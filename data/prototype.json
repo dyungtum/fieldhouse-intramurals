@@ -1,0 +1,467 @@
+{
+  "version": 1,
+  "collections": {
+    "people": {
+      "demo-user": {
+        "name": "Demo Organizer",
+        "joined": "@today-14T12:00"
+      },
+      "demo-official": {
+        "name": "Casey Referee",
+        "joined": "@today-10T12:00"
+      },
+      "demo-player": {
+        "name": "Morgan Player",
+        "joined": "@today-10T12:00"
+      }
+    },
+    "roles": {
+      "demo-official": {
+        "role": "official"
+      }
+    },
+    "sports": {
+      "demo-basketball": {
+        "name": "Basketball",
+        "minRoster": 5,
+        "maxRoster": 12,
+        "minToPlay": 4,
+        "ejectionGames": 1,
+        "allowTies": false,
+        "rules": "Two 20-minute halves. Bring a student ID to check-in."
+      },
+      "demo-volleyball": {
+        "name": "Volleyball",
+        "minRoster": 6,
+        "maxRoster": 12,
+        "minToPlay": 4,
+        "ejectionGames": 1,
+        "allowTies": false,
+        "rules": "Best two of three sets. Rally scoring."
+      }
+    },
+    "leagues": {
+      "demo-open-basketball": {
+        "name": "Open 5v5",
+        "sport": "demo-basketball",
+        "season": "Sample season",
+        "division": "Open",
+        "maxTeams": 12,
+        "regOpen": "@today-28",
+        "regDeadline": "@today-15",
+        "seasonStart": "@today-14",
+        "seasonEnd": "@today+14",
+        "playoffStart": "@today+21",
+        "playoffEnd": "@today+28",
+        "status": "season",
+        "allowTeams": false,
+        "requireCheckin": true,
+        "minSport": 3,
+        "brackets": [
+          {
+            "id": "demo-league-playoffs",
+            "name": "Playoffs",
+            "teams": 4
+          }
+        ],
+        "sample": true
+      },
+      "demo-corec-volleyball": {
+        "name": "Co-Rec 6s",
+        "sport": "demo-volleyball",
+        "season": "Sample season",
+        "division": "Co-Rec",
+        "maxTeams": 8,
+        "regOpen": "@today-3",
+        "regDeadline": "@today+14",
+        "seasonStart": "@today+21",
+        "status": "registration",
+        "allowTeams": true,
+        "requireCheckin": true,
+        "waiver": "Sample waiver for trying the Fieldhouse registration workflow.",
+        "quiz": {
+          "questions": [
+            {
+              "q": "Which scoring system is used?",
+              "opts": [
+                "Rally scoring",
+                "Side-out scoring"
+              ],
+              "a": 0
+            }
+          ],
+          "pass": 1
+        },
+        "sample": true
+      },
+      "demo-hoops-open": {
+        "name": "Open division",
+        "tour": "demo-hoops-classic",
+        "sport": "demo-basketball",
+        "maxTeams": 8,
+        "poolSize": 4,
+        "order": 0,
+        "status": "season",
+        "allowTeams": false,
+        "requireCheckin": false,
+        "brackets": [
+          {
+            "id": "demo-tournament-playoffs",
+            "name": "Championship",
+            "teams": 4
+          }
+        ],
+        "sample": true
+      }
+    },
+    "teams": {
+      "demo-falcons": {
+        "name": "Campus Falcons",
+        "league": "demo-open-basketball",
+        "visibility": "public",
+        "members": [
+          "demo-user",
+          "demo-player"
+        ],
+        "invites": [],
+        "requests": [],
+        "created": "@today-14T12:00",
+        "sample": true,
+        "captain": "demo-user"
+      },
+      "demo-owls": {
+        "name": "Night Owls",
+        "league": "demo-open-basketball",
+        "visibility": "public",
+        "members": [],
+        "invites": [],
+        "requests": [],
+        "created": "@today-14T12:00",
+        "sample": true
+      },
+      "demo-hawks": {
+        "name": "North Hall Hawks",
+        "league": "demo-open-basketball",
+        "visibility": "public",
+        "members": [],
+        "invites": [],
+        "requests": [],
+        "created": "@today-14T12:00",
+        "sample": true
+      },
+      "demo-bears": {
+        "name": "Rec Center Bears",
+        "league": "demo-open-basketball",
+        "visibility": "public",
+        "members": [],
+        "invites": [],
+        "requests": [],
+        "created": "@today-14T12:00",
+        "sample": true
+      },
+      "demo-lightning": {
+        "name": "Lakeside Lightning",
+        "league": "demo-hoops-open",
+        "visibility": "public",
+        "members": [],
+        "invites": [],
+        "requests": [],
+        "created": "@today-14T12:00",
+        "sample": true,
+        "tour": "demo-hoops-classic",
+        "club": "Lakeside",
+        "coach": "demo-user",
+        "coachName": "Demo Organizer",
+        "pool": "A",
+        "paid": "card",
+        "roster": [
+          {
+            "num": "12",
+            "name": "Alex Example"
+          }
+        ]
+      },
+      "demo-rush": {
+        "name": "Riverbend Rush",
+        "league": "demo-hoops-open",
+        "visibility": "public",
+        "members": [],
+        "invites": [],
+        "requests": [],
+        "created": "@today-14T12:00",
+        "sample": true,
+        "tour": "demo-hoops-classic",
+        "club": "Riverbend",
+        "coach": null,
+        "coachName": "Taylor Example",
+        "pool": "A",
+        "paid": "card",
+        "roster": [
+          {
+            "num": "5",
+            "name": "Sam Example"
+          }
+        ]
+      },
+      "demo-storm": {
+        "name": "Prairie Storm",
+        "league": "demo-hoops-open",
+        "visibility": "public",
+        "members": [],
+        "invites": [],
+        "requests": [],
+        "created": "@today-14T12:00",
+        "sample": true,
+        "tour": "demo-hoops-classic",
+        "club": "Prairie",
+        "coach": null,
+        "coachName": "Pat Example",
+        "pool": "A",
+        "paid": "card",
+        "roster": [
+          {
+            "num": "23",
+            "name": "Riley Example"
+          }
+        ]
+      },
+      "demo-select": {
+        "name": "Summit Select",
+        "league": "demo-hoops-open",
+        "visibility": "public",
+        "members": [],
+        "invites": [],
+        "requests": [],
+        "created": "@today-14T12:00",
+        "sample": true,
+        "tour": "demo-hoops-classic",
+        "club": "Summit",
+        "coach": null,
+        "coachName": "Jamie Example",
+        "pool": "A",
+        "paid": "card",
+        "roster": [
+          {
+            "num": "8",
+            "name": "Robin Example"
+          }
+        ]
+      }
+    },
+    "games": {
+      "demo-league-result": {
+        "league": "demo-open-basketball",
+        "home": "demo-falcons",
+        "away": "demo-owls",
+        "when": "@today-7T18:00",
+        "location": "Court 1",
+        "stage": "regular",
+        "status": "final",
+        "officials": [
+          "demo-user"
+        ],
+        "checkins": [],
+        "sample": true,
+        "hs": 58,
+        "as": 51,
+        "spH": "5",
+        "spA": "4"
+      },
+      "demo-league-next": {
+        "league": "demo-open-basketball",
+        "home": "demo-falcons",
+        "away": "demo-hawks",
+        "when": "@today+3T18:00",
+        "location": "Court 1",
+        "stage": "regular",
+        "status": "scheduled",
+        "officials": [
+          "demo-user"
+        ],
+        "checkins": [],
+        "sample": true
+      },
+      "demo-league-second": {
+        "league": "demo-open-basketball",
+        "home": "demo-owls",
+        "away": "demo-bears",
+        "when": "@today+3T19:00",
+        "location": "Court 1",
+        "stage": "regular",
+        "status": "scheduled",
+        "officials": [
+          "demo-user"
+        ],
+        "checkins": [],
+        "sample": true
+      },
+      "demo-pool-result": {
+        "league": "demo-hoops-open",
+        "home": "demo-lightning",
+        "away": "demo-rush",
+        "when": "@today+0T09:00",
+        "location": "North Fieldhouse · Court 1",
+        "stage": "pool",
+        "status": "final",
+        "officials": [
+          "demo-user"
+        ],
+        "checkins": [],
+        "sample": true,
+        "tour": "demo-hoops-classic",
+        "pool": "A",
+        "hs": 62,
+        "as": 55
+      },
+      "demo-pool-next": {
+        "league": "demo-hoops-open",
+        "home": "demo-storm",
+        "away": "demo-select",
+        "when": "@today+1T10:00",
+        "location": "North Fieldhouse · Court 2",
+        "stage": "pool",
+        "status": "scheduled",
+        "officials": [
+          "demo-user"
+        ],
+        "checkins": [],
+        "sample": true,
+        "tour": "demo-hoops-classic",
+        "pool": "A"
+      },
+      "demo-pool-second": {
+        "league": "demo-hoops-open",
+        "home": "demo-lightning",
+        "away": "demo-select",
+        "when": "@today+1T12:00",
+        "location": "North Fieldhouse · Court 1",
+        "stage": "pool",
+        "status": "scheduled",
+        "officials": [
+          "demo-user"
+        ],
+        "checkins": [],
+        "sample": true,
+        "tour": "demo-hoops-classic",
+        "pool": "A"
+      },
+      "demo-semifinal-1": {
+        "league": "demo-hoops-open",
+        "home": null,
+        "away": null,
+        "when": "@today+1T14:00",
+        "location": "North Fieldhouse · Court 1",
+        "stage": "playoff",
+        "status": "scheduled",
+        "officials": [
+          "demo-user"
+        ],
+        "checkins": [],
+        "sample": true,
+        "tour": "demo-hoops-classic",
+        "bracket": "demo-tournament-playoffs",
+        "round": 1,
+        "slot": 0
+      },
+      "demo-semifinal-2": {
+        "league": "demo-hoops-open",
+        "home": null,
+        "away": null,
+        "when": "@today+1T14:00",
+        "location": "North Fieldhouse · Court 2",
+        "stage": "playoff",
+        "status": "scheduled",
+        "officials": [
+          "demo-user"
+        ],
+        "checkins": [],
+        "sample": true,
+        "tour": "demo-hoops-classic",
+        "bracket": "demo-tournament-playoffs",
+        "round": 1,
+        "slot": 1
+      },
+      "demo-championship": {
+        "league": "demo-hoops-open",
+        "home": null,
+        "away": null,
+        "when": "@today+1T16:00",
+        "location": "North Fieldhouse · Court 1",
+        "stage": "playoff",
+        "status": "scheduled",
+        "officials": [
+          "demo-user"
+        ],
+        "checkins": [],
+        "sample": true,
+        "tour": "demo-hoops-classic",
+        "bracket": "demo-tournament-playoffs",
+        "round": 2,
+        "slot": 0
+      }
+    },
+    "tours": {
+      "demo-hoops-classic": {
+        "name": "Fieldhouse Hoops Classic",
+        "city": "Sample City",
+        "sport": "demo-basketball",
+        "start": "@today+0",
+        "end": "@today+1",
+        "days": [
+          {
+            "date": "@today+0",
+            "start": "08:00",
+            "end": "19:00"
+          },
+          {
+            "date": "@today+1",
+            "start": "08:00",
+            "end": "19:00"
+          }
+        ],
+        "venues": [
+          {
+            "id": "demo-venue",
+            "name": "North Fieldhouse",
+            "courts": [
+              "Court 1",
+              "Court 2"
+            ]
+          }
+        ],
+        "gameLen": 50,
+        "buffer": 10,
+        "minRest": 60,
+        "maxPerDay": 3,
+        "guarantee": 3,
+        "bracket": "all",
+        "bracketStart": "last",
+        "fee": 100,
+        "regClose": "@today-1",
+        "allowReg": false,
+        "status": "",
+        "created": "@today-14T12:00",
+        "tix": {
+          "on": true,
+          "price": 10,
+          "cap": 100
+        },
+        "sample": true
+      }
+    },
+    "tix": {
+      "demo-ticket": {
+        "tour": "demo-hoops-classic",
+        "order": "demo-order",
+        "code": "DEMA-2345",
+        "holder": "Demo Organizer",
+        "buyer": "demo-user",
+        "price": 10,
+        "fee": 1,
+        "status": "valid",
+        "created": "@today-1T16:00",
+        "sample": true
+      }
+    }
+  }
+}

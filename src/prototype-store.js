@@ -1,0 +1,139 @@
+export const collections = [
+  'roles', 'people', 'sports', 'leagues', 'teams', 'games', 'incidents',
+  'fa', 'waivers', 'quizzes', 'tours', 'tix', 'settings',
+];
+
+const databaseName = 'fieldhouse-prototype-v1';
+const seedUrl = new URL('../data/prototype.json', import.meta.url);
+
+function requestResult(request) {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function transactionComplete(transaction) {
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = resolve;
+    transaction.onabort = () => reject(transaction.error || new Error('The browser could not save your changes.'));
+  });
+}
+
+async function openDatabase() {
+  const request = indexedDB.open(databaseName, 1);
+  request.onupgradeneeded = () => {
+    for (const name of ['changes', 'files', 'metadata']) request.result.createObjectStore(name);
+  };
+  const database = await requestResult(request);
+  database.onversionchange = () => database.close();
+  return database;
+}
+
+async function getSampleDate(database) {
+  const transaction = database.transaction('metadata', 'readwrite');
+  const complete = transactionComplete(transaction);
+  const metadata = transaction.objectStore('metadata');
+  const getDate = requestResult(metadata.get('sampleDate')).then(date => {
+    if (date) return date;
+    const now = new Date();
+    const dateParts = [now.getFullYear(), now.getMonth(), now.getDate()];
+    metadata.put(dateParts, 'sampleDate');
+    return dateParts;
+  });
+  const [date] = await Promise.all([getDate, complete]);
+  return date;
+}
+
+function expandSampleDate(value, dateParts) {
+  if (typeof value !== 'string') return value;
+  const match = /^@today([+-]\d+)(T\d{2}:\d{2})?$/.exec(value);
+  if (!match) return value;
+  const [year, month, day] = dateParts;
+  const date = new Date(year, month, day + Number(match[1]));
+  const pad = number => String(number).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}${match[2] || ''}`;
+}
+
+async function loadSeed(dateParts) {
+  const response = await fetch(seedUrl, { cache: 'no-cache', signal: AbortSignal.timeout(15000) });
+  if (!response.ok) throw new Error(`Could not load the sample data (HTTP ${response.status}).`);
+
+  const seed = JSON.parse(await response.text(), (_, value) => expandSampleDate(value, dateParts));
+  if (seed.version !== 1 || !seed.collections?.people?.['demo-user']) {
+    throw new Error('The sample data file is missing its version or demo user.');
+  }
+  return seed.collections;
+}
+
+export async function openPrototypeStore(onChange, onError) {
+  const database = await openDatabase();
+  let seed;
+  try {
+    seed = await loadSeed(await getSampleDate(database));
+  } catch (error) {
+    database.close();
+    throw error;
+  }
+
+  function publish(collection, changes) {
+    const records = { ...seed[collection] };
+    for (const [id, data] of Object.entries(changes)) {
+      if (data === null) delete records[id];
+      else records[id] = data;
+    }
+    const entries = Object.entries(records).map(([id, data]) => [id, { ...structuredClone(data), id }]);
+    onChange(collection, Object.fromEntries(entries));
+  }
+
+  async function refresh(collection) {
+    const changes = database.transaction('changes').objectStore('changes');
+    publish(collection, await requestResult(changes.get(collection)) || {});
+  }
+
+  const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(databaseName) : null;
+  if (channel) channel.onmessage = ({ data: collection }) => {
+    if (collections.includes(collection)) refresh(collection).catch(onError);
+  };
+  try {
+    await Promise.all(collections.map(refresh));
+  } catch (error) {
+    channel?.close();
+    database.close();
+    throw error;
+  }
+
+  async function change(collection, id, transform) {
+    const transaction = database.transaction('changes', 'readwrite');
+    const complete = transactionComplete(transaction);
+    const store = transaction.objectStore('changes');
+    // Read and write in the same transaction so edits in another tab cannot be lost between those steps.
+    const update = requestResult(store.get(collection)).then(previous => {
+      const changes = previous || {};
+      const record = Object.hasOwn(changes, id) ? changes[id] : seed[collection]?.[id];
+      const next = { ...changes, [id]: transform(record) };
+      store.put(next, collection);
+      return next;
+    });
+    const [changes] = await Promise.all([update, complete]);
+    publish(collection, changes);
+    channel?.postMessage(collection);
+  }
+
+  async function writeFile(operation) {
+    const transaction = database.transaction('files', 'readwrite');
+    await Promise.all([requestResult(operation(transaction.objectStore('files'))), transactionComplete(transaction)]);
+  }
+
+  return {
+    set: (collection, id, record) => change(collection, id, () => record),
+    update: (collection, id, patch) => change(collection, id, record => {
+      if (!record) throw new Error('This record was removed. Reload the view and try again.');
+      return { ...record, ...patch };
+    }),
+    remove: (collection, id) => change(collection, id, () => null),
+    saveFile: (id, file) => writeFile(files => files.put(file, id)),
+    getFile: id => requestResult(database.transaction('files').objectStore('files').get(id)),
+    removeFile: id => writeFile(files => files.delete(id)),
+  };
+}

@@ -5,7 +5,7 @@ An ad-free platform for running basketball competitions, in two modes:
 - **Tournaments**, for tournament directors running weekend events. Coaches register and pay for whole teams, fans buy tickets in the browser, and staff check them in at the door.
 - **Intramural leagues**, for campus rec and season-long leagues. Players sign up individually, build their own teams, sign waivers and check in before games.
 
-The first time an admin opens Fieldhouse, it asks which one they're running. The answer sets the menus, roles and defaults for the whole workspace. Admins can switch later in **Settings**; nothing is deleted when they do.
+Choose a workspace on first launch. Switch between the two modes in **Settings** and use **Preview as** to try each role.
 
 Both modes share one engine: the scheduler, brackets, game sheets and standings. A live stats layer (court cameras feeding a stat engine, then game sheets) is planned and can be switched on in either mode.
 
@@ -23,7 +23,7 @@ Roles: **Director**, **Staff** (door check-in and scoring) and **Fan / coach**.
 
 **Tickets.** One admission ticket type per tournament, good every day. Fans buy in the browser with no app, pay face value plus a Fieldhouse service fee (5% + $0.50 per ticket, set in `SVC`), and get a QR code and an 8-character code per ticket. Staff check tickets in from the Door tab: each ticket works once, codes are matched without regard to case or dashes, and a search by name covers fans whose phones died. Directors see tickets sold, revenue, service fees and check-in counts.
 
-**Sample data.** A two-day tournament with 22 teams in three divisions on five courts, results filled in up to the current time, and ticket sales with check-ins underway.
+**Sample data.** The prototype opens with a two-day basketball tournament, pool games, a bracket, and a sample ticket.
 
 ## Intramural mode
 
@@ -52,27 +52,40 @@ Roles: **Admin**, **Official** and **Player**.
 
 **Admin dashboard.** League stage progress bars, a "next step" for every league, a needs-attention list and warnings (such as a waiver that hasn't been uploaded yet).
 
-**Sample data.** A 12-team sample season that admins can show, hide or delete.
+**Sample data.** The prototype opens with a basketball season in progress and volleyball registration.
 
-## How it runs today
+## Run the prototype
 
-Fieldhouse is a single self-contained `index.html` built as a [Claude](https://claude.ai) artifact. It relies on the artifact runtime (`window.claude.use(...)`) for:
+[Open Fieldhouse on GitHub Pages](https://dyungtum.github.io/fieldhouse-intramurals/). GitHub Pages serves the files directly from the root of `main`. To run locally, serve the repo over HTTP and visit `http://localhost:3000/`.
 
-- `db`: the shared, real-time database
-- `user`: sign-in and names
-- `assets`: uploaded PDFs
+```sh
+python3 -m http.server 3000
+```
 
-Opening the file directly in a browser, or on GitHub Pages, shows a message saying the database isn't available. To run it standalone, swap those three capabilities for your own backend (for example Firebase or Supabase for data and auth, plus file storage for uploads). Everything else is plain HTML, CSS and JavaScript with no build step.
+| Path | Purpose |
+| --- | --- |
+| `index.html` | Page shell |
+| `assets/styles.css` | Styles for both workspaces |
+| `src/app.js` | Views, game rules, scheduling and actions |
+| `src/prototype-store.js` | Loads sample records and saves browser edits and PDFs |
+| `data/prototype.json` | Versioned, fictional sample data |
 
-**Payments are simulated.** Entry fees and ticket checkout behave like the real thing, but no card is charged. Real payments need a payment processor (such as Stripe Connect, so fees reach directors and the service fee reaches Fieldhouse) and a backend.
+## Update the sample data
 
-**Data.** Collections: `settings` (workspace mode), `sports`, `leagues` (tournament divisions are leagues with a `tour` field), `tours`, `teams`, `games`, `tix` (one document per ticket), plus `roles`, `people`, `incidents`, `fa`, `waivers` and `quizzes` for intramurals. `settings`, `tours`, `leagues`, `sports` and `roles` are writable by admins only.
+Edit `data/prototype.json` in a pull request. Once it merges and GitHub Pages redeploys, visitors load the updated file the next time they open the app. Records are keyed by ID within each collection. Keep IDs stable and use matching IDs for references such as a team's `league` or a game's `home` and `away`. Dates can use ISO format or relative values such as `@today+3T18:00`. Relative dates use the date the browser first opened the prototype, so fixtures stay stable across reloads.
 
-**Third-party code.** QR codes are drawn with [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4 by Kazuhiko Arase (MIT license), inlined in `index.html`.
+Scores, registrations, tickets and other demo edits are stored in IndexedDB in the browser. Edited or deleted records take precedence over the published sample. To start over completely, clear this site's data in the browser. Test PDFs also live in the browser. Use fictional data for the demo, including roster names, contact information and uploaded documents.
+
+## Audit notes
+
+- **Deployment.** The original app rendered a Claude-only message on GitHub Pages because sign-in, shared records and PDFs depended on the Claude artifact runtime. The prototype uses a fictional profile, a checked-in JSON file, and browser storage. Existing Claude artifact records would need a separate export and migration.
+- **Shared data.** GitHub works as a free, versioned source for sample data. A commit updates the published baseline. Live edits by referees, directors and players on different devices need a shared database and server-side authorization. The role picker is a demo control.
+- **Payments and check-in.** Checkout is simulated. Live ticketing needs a payment provider and a server database that can validate and redeem a ticket once across devices.
+- **Maintainability.** The UI and scheduling logic still share one JavaScript module and render HTML templates. Extract and test scheduling, scoring and bracket rules as those workflows grow. QR codes use [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4 (MIT). DOCX uploads use Mammoth from jsDelivr when requested.
 
 ## Roadmap ideas
 
-- Standalone hosting with public tournament pages, so fans and coaches need no account
+- Shared storage with public tournament pages and authenticated staff editing
 - Real payments for entry fees and tickets
 - A native staff app that scans ticket QR codes with the phone camera
 - Live game pages: a scorekeeper screen for points, rebounds and assists by jersey number, then court cameras feeding the same screen
