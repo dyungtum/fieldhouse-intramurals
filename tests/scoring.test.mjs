@@ -72,7 +72,7 @@ test('replayed commands do not count twice and a final game can be reopened', ()
   assert.throws(() => changeScore(final, { ...firstShot, id: 'late' }), /Open the game/);
   const reopened = changeScore(final, { id: 'reopen', type: 'status', status: 'live', actor, at });
   assert.equal(changeScore(reopened, { ...firstShot, id: 'late' }).hs, 24);
-  assert.throws(() => changeScore({ ...game, hs: 13 }, { id: 'tie', type: 'status', status: 'final', actor, at }), /tied game/);
+  assert.throws(() => changeScore({ ...game, hs: 13 }, { id: 'tie', type: 'status', status: 'final', actor, at }), /Record overtime or correct the score before finishing/);
 });
 
 test('the public fixtures have matching scores and preserve a linked player across tournaments', () => {

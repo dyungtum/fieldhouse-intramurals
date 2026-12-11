@@ -68,7 +68,8 @@ function finish(game, scoring, status, allowTies) {
     throw new Error('Scores must be non-negative whole numbers.');
   }
   if (status === 'final' && !allowTies && score.home === score.away) {
-    throw new Error('A tied game can’t be final. Reopen the game to correct the score.');
+    const next = game.status === 'final' ? 'Reopen the game to correct the score.' : 'Record overtime or correct the score before finishing.';
+    throw new Error(`A tied game can’t be final. ${next}`);
   }
   return { ...game, status, hs: score.home, as: score.away, scoring };
 }

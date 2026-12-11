@@ -23,6 +23,8 @@ const viewKey='fieldhouse-demo-view';
 let account=readDemoSession();
 let me=account?.id || '';
 let store,viewAs='',tab='gameDay';
+const showingSavedSchedule=()=>store?.usingSavedSchedule;
+const liveScheduleLabel=()=>showingSavedSchedule()?'Last saved':'Live';
 const ctx={league:'',team:'',q:'',mine:true,showSample:true};
 try {
   if(account?.role==='organizer') Object.assign(ctx, JSON.parse(localStorage.getItem(preferenceKey)||'{}').ctx || {});
@@ -148,7 +150,11 @@ function closeM(){
   overlay.innerHTML='';
   $('#main').inert=false;
   $('.top').inert=false;
-  const target=modalFocus?.isConnected?modalFocus:$('#nav [aria-current="page"]');
+  const {act,id}=modalFocus?.dataset||{};
+  const visibleButton=button=>button.getClientRects().length>0;
+  const replacement=act?[...document.querySelectorAll('button[data-act]')]
+    .find(button=>button.dataset.act===act&&button.dataset.id===id&&visibleButton(button)):null;
+  const target=modalFocus?.isConnected&&visibleButton(modalFocus)?modalFocus:replacement||$('#nav [aria-current="page"]');
   target?.focus({preventScroll:true});
   if(message)toast(message);
 }
@@ -189,7 +195,7 @@ function leaguePicker(ls,all){
 
 /* ---------- shared renderers ---------- */
 function gameRow(g){
-  const r=result(g),w=r?.winner;const sc=g.status==='final'?`${g.hs??0}–${g.as??0}`:g.status==='forfeit'?'FFT':g.status==='live'?'<span class="pill hot">Live</span>':'';
+  const r=result(g),w=r?.winner;const sc=g.status==='final'?`${g.hs??0}–${g.as??0}`:g.status==='forfeit'?'FFT':g.status==='live'?`<span class="pill${showingSavedSchedule()?'':' hot'}">${liveScheduleLabel()}</span>`:'';
   const offs=(g.officials||[]).length?' · Officials: '+g.officials.map(o=>esc(nm(o))).join(', '):(offish()&&!done(g)?' · <b class="muted">No official assigned</b>':'');
   let a='';const R=role();
   if(R==='admin')a+=`<button class="btn sm" data-act="editGame" data-id="${g.id}">Edit</button><button class="btn sm" data-act="assign" data-id="${g.id}">Officials</button>`;
@@ -471,6 +477,7 @@ V.people=()=>{if(role()!=='admin')return V.history();const pv=['players','susp',
 const gameDay=createGameDay({
   records:S,
   account:()=>account,
+  usingSavedSchedule:showingSavedSchedule,
   visible:game=>ctx.showSample!==false||!hidSample('games',game),
   esc, formatDate:fmtWhen, draw:render, openForm:form, openDialog:modal, closeDialog:closeM, confirm:confirmM,
   fail:error=>toast(errMsg(error)),
@@ -495,7 +502,7 @@ const gameDay=createGameDay({
     }
   },
 });
-V.gameDay=()=>gameDay.view(store.usingSavedSchedule);
+V.gameDay=gameDay.view;
 V.playerHistory=gameDay.history;
 
 function changeAccount(next){
@@ -568,13 +575,15 @@ function render(){
   if(nav.innerHTML!==navHtml)nav.innerHTML=navHtml;
   const legacy=organizer&&!['gameDay','playerHistory'].includes(tab);
   const previewName=R==='admin'?'Organizer':R==='official'?(M==='tour'?'Staff preview':'Official preview'):(M==='tour'?'Guest preview':'Player preview');
+  const headerGames=canScore(account)?'<button class="gd-header-button gd-header-games" type="button" data-act="gdFixtures" aria-haspopup="dialog">Games</button>':'';
+  const headerMenu=organizer?'<button class="gd-header-button gd-header-menu" type="button" data-act="gdMenu" aria-haspopup="dialog">Menu</button>':'';
   const whoHtml=account?`${legacy||viewAs?`<button class="gd-account-button" type="button" data-act="legacyRole" aria-haspopup="dialog">${previewName}</button>`
-    :`<span class="gd-account">${esc(account.label)}</span>`}<button type="button" class="gd-header-button" data-act="signOut">Sign out</button>`
+    :`<span class="gd-account">${esc(account.label)}</span>${headerGames}${headerMenu}`}<button type="button" class="gd-header-button" data-act="signOut">Sign out</button>`
     :'<button type="button" class="gd-header-button" data-act="signIn">Sign in</button>';
   if(who.innerHTML!==whoHtml)who.innerHTML=whoHtml;
 
   try{
-    const savedSchedule=store.usingSavedSchedule&&tab!=='gameDay'?`<div class="gd-schedule-notice"><span role="status">Using saved schedule</span><button class="btn sm" type="button" data-act="retryLoad">Check for updates</button></div>`:'';
+    const savedSchedule=showingSavedSchedule()&&tab!=='gameDay'?`<div class="gd-schedule-notice"><span role="status">Using saved schedule</span><button class="btn sm" type="button" data-act="retryLoad">Check for updates</button></div>`:'';
     main.innerHTML=savedSchedule+V[tab]();
     const fixtureList=main.querySelector('.gd-fixture-picker-dense .gd-fixture-list');
     if(fixtureScroll&&fixtureList)fixtureList.scrollTop=fixtureScroll;
@@ -808,13 +817,28 @@ const A={
     const next=demoAccounts.find(candidate=>candidate.id===id);
     if(next)changeAccount(next);
   },
+  gdMenu:()=>{
+    const views=[...$('#nav').querySelectorAll('button[data-act="tab"]')];
+    modal(`<div class="gd-sign-head"><h2>Workspace</h2><button class="ghost" type="button" data-act="close">Close</button></div>
+      <div class="gd-role-choices">${views.map(view=>`<button class="btn" type="button" data-act="gdMenuTab" data-id="${esc(view.dataset.id)}"${view.hasAttribute('aria-current')?' aria-current="page"':''}>${esc(view.textContent)}</button>`).join('')}
+      <button class="btn gd-menu-signout" type="button" data-act="signOut">Sign out</button></div>`);
+  },
+  gdMenuTab:({id})=>{
+    closeM();
+    A.tab({id});
+    const selected=$('#nav [aria-current="page"]');
+    if(selected?.getClientRects().length)selected.focus({preventScroll:true});
+  },
   gdOpen:({id})=>{
     const game=S.games[id];
     if(!game||!gameDay.canOpen(game))return;
+    const pickingGame=modalFocus?.dataset.act==='gdFixtures'&&!$('#modal').hidden;
     gameDay.open(id);
     tab='gameDay';
     closeM();
     render();
+    if(pickingGame)[...document.querySelectorAll('button[data-act="gdFixtures"]')]
+      .find(button=>button.getClientRects().length)?.focus({preventScroll:true});
     scrollTo(0,0);
   },
   retryLoad:()=>location.reload(),
@@ -1323,7 +1347,7 @@ function tourPage(T){
   if(admin&&ctx.tt==='tickets'){
     actions.push(`<button class="pri" data-act="ttab" data-tab="door" data-id="${esc(T.id)}">Door check-in</button>`);
   }else if(ctx.tt!=='door'){
-    if(live)actions.push(`<button class="pri" data-act="gdOpen" data-id="${esc(live.id)}">Open live game</button>`);
+    if(live)actions.push(`<button class="pri" data-act="gdOpen" data-id="${esc(live.id)}">${showingSavedSchedule()?'Open game':'Open live game'}</button>`);
     else if(admin&&next.a&&next.a!=='tLate')actions.push(stepBtn(next,T.id));
   }
   if(admin&&ctx.tt==='board'&&games.some(game=>!done(game)))actions.push(`<button class="btn" data-act="tLate" data-id="${esc(T.id)}">Running late</button>`);
@@ -1364,7 +1388,7 @@ function courtAgenda(games){
   return `<ol class="court-agenda">${games.map(game=>{
     const action=tournamentGameAction(game),tag=action?'button':'div';
     const score=game.status==='live'||game.status==='final';
-    const meta=[game.location||'Court TBD',game.status==='live'?'Live':done(game)?'Final':gTag(game)].map(esc);
+    const meta=[game.location||'Court TBD',game.status==='live'?liveScheduleLabel():done(game)?'Final':gTag(game)].map(esc);
     return `<li><${tag} class="court-agenda-game"${action?` type="button" data-act="${action}" data-id="${esc(game.id)}"`:''}>
       <span class="court-agenda-time">${esc(hm(game.when.slice(11)))}</span>
       <span class="court-agenda-teams">
@@ -1385,7 +1409,7 @@ function tBoard(T){const dates=tDates(T.start,T.end);if(!dates.length)return '<d
   const PX=1.6,H=(s1-s0)*PX,keys=new Set(cts.map(c=>c.key)),extra=[...new Set(gs.map(g=>g.location).filter(l=>l&&!keys.has(l)))].map(k=>({v:'Other',c:k,key:k}));
   const cols=[...cts,...extra],card=g=>{const m=toMin(g.when.slice(11)),r=result(g),w=r?.winner,me2=[g.home,g.away].some(id=>id&&mineT(S.teams[id]||{})),act=tournamentGameAction(g),tag=act?'button':'div';
     const row=side=>{const id=g[side],sc=g.status==='final'||g.status==='live'?(side==='home'?g.hs:g.as)??0:g.status==='forfeit'&&g.forfeit===id?'FF':'';return `<div class="tm${w&&w===id?' w':''}${id?'':' tbd'}"><span>${esc(teamLabel(g,side))}</span><b>${esc(sc)}</b></div>`};
-    return `<${tag} class="cb-g${me2?' me':''}${g.status==='live'?' live':''}"${act?` data-act="${act}" data-id="${g.id}" aria-label="${esc(teamLabel(g,'home'))} vs ${esc(teamLabel(g,'away'))}, ${esc(hm(g.when.slice(11)))}"`:''} style="top:${(m-s0)*PX+2}px;height:${gl*PX-4}px;--dc:${dColor(g.league)}"><div class="tg"><span>${esc(hm(g.when.slice(11)))} · ${esc(S.leagues[g.league]?.name||'')}</span><span>${g.status==='live'?'<b style="color:var(--hotink)">LIVE</b>':g.status==='final'||g.status==='forfeit'?'Final':esc(gTag(g))}</span></div>${row('home')}${row('away')}</${tag}>`};
+    return `<${tag} class="cb-g${me2?' me':''}${g.status==='live'?' live':''}"${act?` data-act="${act}" data-id="${g.id}" aria-label="${esc(teamLabel(g,'home'))} vs ${esc(teamLabel(g,'away'))}, ${esc(hm(g.when.slice(11)))}"`:''} style="top:${(m-s0)*PX+2}px;height:${gl*PX-4}px;--dc:${dColor(g.league)}"><div class="tg"><span>${esc(hm(g.when.slice(11)))} · ${esc(S.leagues[g.league]?.name||'')}</span><span>${g.status==='live'?showingSavedSchedule()?liveScheduleLabel():`<b style="color:var(--hotink)">${liveScheduleLabel()}</b>`:g.status==='final'||g.status==='forfeit'?'Final':esc(gTag(g))}</span></div>${row('home')}${row('away')}</${tag}>`};
   let ax='';for(let m=s0;m<s1;m+=60)ax+=`<span style="top:${(m-s0)*PX}px">${esc(hm(fromMin(m)).replace(':00',''))}</span>`;
   const nowM=toMin(nowS().slice(11)),nowOn=ctx.tday===today()&&nowM>=s0&&nowM<=s1,nowL=lb=>nowOn?`<div class="cb-now" style="top:${(nowM-s0)*PX}px">${lb?'<span>Now</span>':''}</div>`:'';
 
@@ -1800,8 +1824,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
 document.addEventListener('keydown',e=>{
   const sheet=$('#modal .sheet');
   if(sheet&&e.key==='Tab'){
-    const controls=[...sheet.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href]')]
-      .filter(element=>element.getClientRects().length&&element.tabIndex>=0);
+    const controls=[...sheet.querySelectorAll('button, input, select, textarea, a[href], [tabindex]')]
+      .filter(element=>!element.matches(':disabled')&&element.getClientRects().length&&element.tabIndex>=0);
     const first=controls[0],last=controls.at(-1);
     if(e.shiftKey&&(e.target===first||e.target===sheet)&&last){e.preventDefault();last.focus()}
     else if(!e.shiftKey&&e.target===last&&first){e.preventDefault();first.focus()}

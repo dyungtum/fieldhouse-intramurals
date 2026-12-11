@@ -29,7 +29,7 @@
 .top .bar { min-height: 64px; }
 
 .top .bar { padding-block: 8px; }
-.top .brand { font-size: 32px; letter-spacing: -.02em; }
+.top .brand { font: 700 32px/1.2 "Barlow Condensed", Barlow, sans-serif; letter-spacing: -.02em; }
 .top .brand span { color: var(--gd-coral); }
 .top nav { gap: 14px; padding-top: 4px; }
 .top nav button {
@@ -52,6 +52,7 @@
   cursor: pointer;
 }
 .gd-header-button:hover { background: #304865; }
+.gd-header-games, .gd-header-menu, .gd-compact-latest { display: none; }
 
 .gd-page { color: var(--gd-text); }
 .gd-page h1, .gd-page h2, .gd-page h3 { margin: 0; }
@@ -118,6 +119,7 @@
 }
 .gd-board .gd-state { background: #29364b; color: #e8eef7; }
 .gd-state.live, .gd-board .gd-state.live { color: var(--gd-coral); background: #382c32; }
+.gd-state.gd-state-saved { color: light-dark(#6e481a, #f9deab); background: light-dark(#f5e8d3, #3c352d); }
 .gd-board .gd-state-saved { color: #f9deab; background: #3c352d; }
 .gd-state.live::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .gd-scoreline {
@@ -462,4 +464,77 @@
 }
 
 .gd-fields { align-items: start; }
-.gd-active-team { font-size: 13px; font-weight: 400; overflow-wrap: anywhere; }
+.gd-active-team { grid-column: 1 / -1; color: var(--gd-subtle); font-size: 13px; font-weight: 400; overflow-wrap: anywhere; }
+
+body:has(.gd-short-scorekeeper) .top .bar { flex-wrap: nowrap; column-gap: 8px; }
+body:has(.gd-short-scorekeeper) .top .who { flex-wrap: nowrap; }
+body:has(.gd-short-scorekeeper) .top .gd-header-button { padding-inline: 9px; white-space: nowrap; }
+body:has(.gd-short-scorekeeper) .top .gd-account { display: none; }
+body:has(.gd-short-scorekeeper) .top :is(.gd-header-games, .gd-header-menu) { display: inline-block; }
+body:has(.gd-short-scorekeeper) .top:has(.gd-header-menu) :is(nav, [data-act="signOut"]) { display: none; }
+main:has(.gd-short-scorekeeper) { padding-top: 8px; }
+.gd-short-scorekeeper .gd-heading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  margin: 0;
+}
+.gd-short-scorekeeper .gd-heading :is(.gd-game-picker, .gd-heading-actions) { display: none; }
+.gd-short-scorekeeper .gd-board { padding-block: 10px 4px; }
+.gd-short-scorekeeper .gd-board-division { display: none; }
+.gd-short-scorekeeper .gd-board-location { min-width: 0; }
+.gd-short-scorekeeper .gd-board-location > :is(b, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gd-short-scorekeeper .gd-score-team strong { font-size: 50px; }
+.gd-short-scorekeeper .gd-team-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.gd-short-scorekeeper .gd-team-variant { display: grid; width: 100%; }
+.gd-short-scorekeeper .gd-team-variant > * {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.gd-short-scorekeeper .gd-scoreline { padding-bottom: 4px; }
+.gd-short-scorekeeper .gd-board .gd-compact-refresh {
+  display: inline-flex;
+  min-height: 44px;
+  border: 0;
+  cursor: pointer;
+}
+.gd-short-scorekeeper .gd-compact-refresh:focus-visible { outline-color: #afc6e4; }
+.gd-short-scorekeeper .gd-game { gap: 8px; }
+.gd-short-scorekeeper .gd-controls { padding-top: 10px; }
+.gd-short-scorekeeper .gd-controls h2 { font-size: 26px; }
+.gd-short-scorekeeper .gd-controls .gd-panel-head .btn { padding-inline: 8px; white-space: nowrap; }
+.gd-short-scorekeeper .gd-shot-row { margin-top: 8px; }
+.gd-short-scorekeeper .gd-compact-latest {
+  display: block;
+  margin: 3px 0 0;
+  overflow: hidden;
+  color: var(--gd-subtle);
+  font-size: 12px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gd-short-scorekeeper .gd-compact-latest b { color: var(--gd-text); }
+.gd-role-choices .gd-menu-signout { justify-self: start; }
+.gd-role-choices button[aria-current="page"] { border-color: var(--gd-action); }
+.gd-quarter-dialog .gd-sign-head h2 { font-size: 28px; }
+.gd-quarter-dialog .gd-line-score { margin-top: 12px; }
+.gd-quarter-dialog .gd-line-score :is(th, td) { color: var(--gd-text); border-bottom-color: var(--gd-outline); }
+.gd-quarter-dialog .gd-line-score thead th { color: var(--gd-subtle); }
+.gd-quarter-dialog .gd-line-score .is-current { color: var(--gd-action); }
+.gd-quarter-dialog .gd-line-score th:first-child {
+  position: sticky;
+  left: 0;
+  max-width: 120px;
+  background: var(--card);
+}
+.gd-quarter-scroll { margin: 8px 0 0; color: var(--gd-subtle); font-size: 13px; }
