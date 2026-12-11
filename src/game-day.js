@@ -202,7 +202,7 @@ export function createGameDay({ records, account, refreshGames, gameRoute, publi
     const periods = Array.from({ length: Math.min(20, Math.max(5, period + 1)) }, (_, i) => [i + 1, periodLabel(i + 1)]);
     return `<section class="gd-panel gd-controls" aria-labelledby="gd-control-title">
       <div class="gd-panel-head"><div class="gd-control-heading"><h2 id="gd-control-title">Scorekeeper</h2>
-        ${isLive && last ? `<p class="gd-compact-latest" aria-hidden="true" title="${esc(lastPlayer)}"><span>Play ${playNumber} · ${esc(compactPlayer)}</span><b>${esc(lastResult)}</b></p>` : ''}</div>
+        ${isLive && last ? `<button type="button" class="gd-compact-latest" data-act="gdPlayLog" aria-haspopup="dialog" title="Open play log"><span>Play ${playNumber} · ${esc(compactPlayer)}</span><b>${esc(lastResult)}</b></button>` : ''}</div>
         <div class="gd-control-actions">
           ${isLive && last ? `<button type="button" class="btn sm gd-compact-edit" data-act="gdEdit" data-id="${esc(last.id)}" aria-label="${lastEditLabel}">${last.type === 'shot' ? 'Edit' : 'Remove'}</button>` : ''}
           <button type="button" class="btn sm" data-act="gdStatus"${pendingState}>${isLive ? 'Finish game' : statusButton}</button>
@@ -337,14 +337,14 @@ export function createGameDay({ records, account, refreshGames, gameRoute, publi
     return `${action} ${shotLabel[event.value].toLowerCase()}`;
   }
 
-  function shotRow(event, game, editable, personal = false) {
+  function shotRow(event, game, editable, personal = false, playNumber) {
     const shot = event.type === 'shot';
     const name = shot ? event.playerName : teamName(game[event.side]);
     const detail = shot ? describeShot(event) : 'Score adjustment';
     const result = shot ? (event.made ? `+${event.value}` : 'Miss') : `${event.delta > 0 ? '+' : '−'}${Math.abs(event.delta)}`;
     return `<li class="gd-play"><span class="gd-period">${periodLabel(event.period)}</span>
       <span><b>${esc(personal ? detail : name)}</b>
-        ${personal ? '' : `<span class="gd-play-detail">${esc(detail)}${event.version ? ' · Corrected' : ''}</span>`}
+        ${personal ? '' : `<span class="gd-play-detail">${playNumber ? `Play ${playNumber} · ` : ''}${esc(detail)}${event.version ? ' · Corrected' : ''}</span>`}
         ${editable && !shot ? `<span class="gd-play-detail">${esc(event.reason)}</span>` : ''}
       </span>
       <span class="gd-play-result${shot && event.made ? ' made' : ''}">${result}</span>
@@ -353,9 +353,11 @@ export function createGameDay({ records, account, refreshGames, gameRoute, publi
     </li>`;
   }
 
-  function plays(game) {
-    const entries = scoringEvents(game);
-    return entries.length ? `<ol class="gd-play-list">${entries.slice().reverse().map(event => shotRow(event, game, canScore(account()) && game.status !== 'forfeit')).join('')}</ol>`
+  function plays(game,period=0) {
+    const entries = scoringState(game).events.map((event,index)=>({event,number:index+1}))
+      .filter(({event})=>!event.voided&&(!period||event.period===period));
+    const editable=canScore(account())&&game.status!=='forfeit';
+    return entries.length ? `<ol class="gd-play-list">${entries.reverse().map(({event,number}) => shotRow(event,game,editable,false,number)).join('')}</ol>`
       : '<p class="gd-note">No plays recorded.</p>';
   }
 
@@ -580,6 +582,20 @@ export function createGameDay({ records, account, refreshGames, gameRoute, publi
   }
 
   const actions = {
+    gdPlayLog: () => {
+      const game = currentGame();
+      if (!game || !canScore(account())) return;
+      const periods = [...new Set(scoringEvents(game).map(event => event.period))].sort((a,b) => a-b);
+      const sheet = openDialog(`<div class="gd-sign-head"><h2>Play log</h2><button class="ghost" type="button" data-act="close">Close</button></div>
+        <label class="gd-field"><span>Period</span><select id="gd-log-period"><option value="0">All periods</option>
+          ${periods.map(period=>`<option value="${period}">${periodLabel(period)}</option>`).join('')}</select></label>
+        <div id="gd-log-plays" aria-label="Recorded plays">${plays(game)}</div>`);
+      sheet.classList.add('gd-play-log');
+      sheet.querySelector('#gd-log-period').onchange = event => {
+        const current = records.games[game.id];
+        sheet.querySelector('#gd-log-plays').innerHTML = current ? plays(current, Number(event.target.value)) : '<p class="gd-note">This game is no longer scheduled.</p>';
+      };
+    },
     gdDismissLink: () => {
       dismissLinkNotice();
       draw();

@@ -576,6 +576,9 @@ button.court-agenda-game { cursor: pointer; }
   white-space: nowrap;
 }
 .tour-schedule-search { flex: 1 1 12rem; }
+.tour-active-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin-block-start: 4px; }
+.tour-active-filters ul { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 0; padding: 0; list-style: none; }
+.tour-active-filters li { padding: 2px 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; overflow-wrap: anywhere; }
 .tour-registration { padding-block: 10px; }
 .tour-registration summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 600; }
 .tour-registration summary .muted { margin-left: 8px; font-weight: 400; }

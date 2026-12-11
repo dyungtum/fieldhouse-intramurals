@@ -547,6 +547,13 @@ main:has(.gd-short-scorekeeper) { padding-top: 8px; }
 .gd-short-scorekeeper .gd-compact-latest {
   display: grid;
   margin: 0;
+  padding: 0;
+  border: 0;
+  min-height: 44px;
+  align-content: center;
+  text-align: left;
+  background: transparent;
+  cursor: pointer;
   color: var(--gd-subtle);
   font-size: 12px;
   line-height: 1.25;
@@ -557,6 +564,10 @@ main:has(.gd-short-scorekeeper) { padding-top: 8px; }
   white-space: nowrap;
 }
 .gd-short-scorekeeper .gd-compact-latest b { color: var(--gd-text); }
+.gd-short-scorekeeper .gd-compact-latest > span { text-decoration: underline; text-underline-offset: 2px; }
+.gd-play-log .gd-field { margin: 8px 0; }
+.gd-play-log .gd-play-list { max-height: 49dvh; }
+.gd-play-log .gd-edit { min-height: 44px; }
 .gd-role-choices .gd-menu-signout { justify-self: start; }
 .gd-role-choices button[aria-current="page"] { border-color: var(--gd-action); }
 .gd-quarter-dialog .gd-sign-head h2 { font-size: 28px; }

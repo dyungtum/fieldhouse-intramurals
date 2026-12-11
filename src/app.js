@@ -1374,6 +1374,7 @@ const tRange=T=>{if(!T.start)return 'Dates TBD';const a=fmtDate(T.start),[y]=T.s
 const tDivs=tid=>Object.values(S.leagues).filter(l=>l.tour===tid&&!(ctx.showSample===false&&l.sample)).sort((a,b)=>(a.order??0)-(b.order??0)||a.name.localeCompare(b.name));
 const tTeams=tid=>arr('teams').filter(t=>t.tour===tid).sort((a,b)=>a.name.localeCompare(b.name));
 const tGames=tid=>arr('games').filter(g=>g.tour===tid).sort(byWhen);
+const coachKey=team=>team&&`coach:${(team.email||'').trim().toLowerCase()||team.coach||team.id}`;
 const courtsOf=T=>(T.venues||[]).flatMap(v=>(v.courts||[]).map(c=>({v:v.name,c,key:`${v.name} · ${c}`})));
 const tReg=T=>!T.allowReg||T.status==='complete'?'closed':T.regClose&&today()>T.regClose?'closed':'open';
 const dColor=lid=>TCOL[(+S.leagues[lid]?.order||0)%TCOL.length];
@@ -1449,7 +1450,7 @@ function planTour(T,divs,teams,o={}){
       if(!c.length){stuck.add(x.id);warn.push(`${x.name} can only get ${cnt[x.id]} game${cnt[x.id]===1?'':'s'}: it has already played everyone in ${L.name}.`);continue}
       const y=c[0];items.push({L,dx,pool:pools[x.id]===pools[y.id]?pools[x.id]:'X',cross:true,h:x.id,a:y.id,r:maxR});cnt[x.id]++;cnt[y.id]++;met.add(key(x.id,y.id))}
     brk[L.id]=bracketDefs(T,ts.length,np)});
-  const grp={},cEnd={},tEnd={},perDay={},nb={};teams.forEach(t=>{const k=(t.email||'').trim().toLowerCase()||t.coach||t.id;grp[t.id]='c:'+k;tEnd[t.id]=-1e9;perDay[t.id]={};nb[t.id]=t.notBefore?toMin(t.notBefore):0});
+  const grp={},cEnd={},tEnd={},perDay={},nb={};teams.forEach(t=>{grp[t.id]=coachKey(t);tEnd[t.id]=-1e9;perDay[t.id]={};nb[t.id]=t.notBefore?toMin(t.notBefore):0});
   const ok=(id,s)=>tEnd[id]+rest<=s.t&&(perDay[id][s.di]||0)<mpd&&!(s.di===0&&s.m<nb[id])&&(cEnd[grp[id]]??-1e9)<=s.t;
   const used=new Set(),out=[],ends={};let pi=items.sort((a,b)=>a.r-b.r||a.dx-b.dx||a.pool.localeCompare(b.pool));
   const doc=(g,s)=>({...blankGame(g.L.id,g.h,g.a,s?{when:`${s.d}T${fromMin(s.m)}`,location:s.loc}:{when:'',location:''}),stage:'pool',pool:g.pool,tour:T.id,...(g.cross?{cross:true}:{})});
@@ -1593,13 +1594,15 @@ function tBoard(T){const dates=tDates(T.start,T.end);if(!dates.length)return '<d
   const denseFilters=all.length>12&&matchMedia('(max-width: 480px)').matches;
   const chosenCourt=courts.find(court=>court.key===ctx.tCourt);
   const courtLabel=chosenCourt?.v?`${chosenCourt.c} · ${chosenCourt.v}`:chosenCourt?.c;
-  const scope=[teamQuery,ctx.tdiv&&S.leagues[ctx.tdiv]?.name,courtLabel].filter(Boolean).map(esc).join(' · ');
+  const scope=[teamQuery.trim(),ctx.tdiv&&S.leagues[ctx.tdiv]?.name,courtLabel].filter(Boolean);
+  const count=scope.length&&gs.length!==dayGames.length?`${gs.length} of ${dayGames.length} games`:`${gs.length} game${gs.length===1?'':'s'}`;
   return `<div class="card schedule-${layout}" data-tour-schedule="${esc(T.id)}"><div class="row sp schedule-options">${dayControl}
     ${all.length?`<div class="seg schedule-view" role="group" aria-label="Schedule layout">
       ${[['list','List'],['courts','Courts']].map(([id,label])=>`<button data-act="tLayout" data-id="${id}" aria-pressed="${layout===id}">${label}</button>`).join('')}
     </div>`:''}</div>
-    ${denseFilters?`<details class="tour-schedule-disclosure" data-keep-open><summary><span>Filters</span>${scope?`<span>${scope}</span>`:''}</summary>${filters}</details>`:filters}
-    <p class="schedule-meta"><span id="schedule-game-count">${gs.length} game${gs.length===1?'':'s'}</span><span>Court hours ${esc(hm(dy.start))}–${esc(hm(dy.end))}</span></p>
+    ${denseFilters?`<details class="tour-schedule-disclosure" data-keep-open><summary><span>Filters</span>${scope.length?`<span>${scope.length} active</span>`:''}</summary>${filters}</details>`:filters}
+    ${scope.length?`<div class="tour-active-filters"><ul aria-label="Active schedule filters">${scope.map(label=>`<li>${esc(label)}</li>`).join('')}</ul><button class="ghost sm" type="button" data-act="tClearScheduleFilters">Clear filters</button></div>`:''}
+    <p class="schedule-meta"><span id="schedule-game-count">${count}</span><span>Court hours ${esc(hm(dy.start))}–${esc(hm(dy.end))}</span></p>
   ${all.length?(layout==='list'?courtAgenda(gs,emptyMessage):gs.length?`<div class="cbwrap" style="margin-top:12px"><div class="cb" style="grid-template-columns:52px repeat(${cols.length},minmax(150px,1fr));--hr:${60*PX}px"><div></div>${cols.map(c=>`<div class="cb-h">${c.v?`<small>${esc(c.v)}</small>`:''}<b>${esc(c.c)}</b></div>`).join('')}<div class="cb-ax" style="height:${H}px">${ax}${nowL(1)}</div>${cols.map(c=>`<div class="cb-col" style="height:${H}px">${gs.filter(g=>courtKey(g)===c.key).map(card).join('')}${nowL(0)}</div>`).join('')}</div></div>`:`<p class="muted">${esc(emptyMessage)}</p>`)
   :`<div class="empty"><h3>No schedule yet</h3><p class="muted">${R==='admin'?'Build the schedule once teams are registered. Every game lands on a court and time here.':'The schedule shows up here once the director builds it.'}</p>${R==='admin'&&tTeams(T.id).length>1?`<button class="pri" data-act="tGen" data-id="${T.id}">Build schedule</button>`:''}</div>`}</div>
   ${tbd.length?`<div class="card"><h3>Time TBD · ${tbd.length}</h3>${gameList(tbd,'')}</div>`:''}`}
@@ -1864,7 +1867,7 @@ function payModal(id,fresh,n=0){const t=S.teams[id];if(!t){if(n<20)setTimeout(()
     <div class="row end"><button class="ghost" data-act="close">${fresh?'Pay later':'Cancel'}</button><button class="pri" id="pp">Pay ${money(fee)}</button></div>`);
   if(fresh)closeMsg='Registered. You can pay any time from My team.';
   sh.querySelector('#pp').onclick=()=>run(async()=>{closeMsg='';await upd('teams',id,{paid:'card',paidAt:nowS(),amount:fee});closeM();toast(`Paid ${money(fee)}. Your spot is confirmed.`)})}
-function planDelay(T,games,{day,court,from,minutes}){
+function planDelay(T,games,{day,court,from,minutes},teams){
   const gameLength=+T.gameLen||50;
   const selected=games.filter(game=>!done(game)&&game.status!=='live'&&(game.when||'').startsWith(day)&&game.when.slice(11)>=from&&(
     court==='*'||(court.startsWith('v:')&&(game.location||'').startsWith(court.slice(2)+' · '))||(court.startsWith('c:')&&game.location===court.slice(2))));
@@ -1876,14 +1879,15 @@ function planDelay(T,games,{day,court,from,minutes}){
   if(shifts.some(({start})=>start<toMin(hours.start)))return {updates,error:`This delay leaves a game before courts open at ${hm(hours.start)}.`};
   for(const {game,start} of shifts)updates.set(game.id,`${day}T${fromMin(start)}`);
   const proposed=new Map(shifts.map(({game})=>[game.id,{...game,when:updates.get(game.id)}]));
-  return {updates,error:scheduleConflict(T,games,proposed)};
+  return {updates,error:scheduleConflict(T,games,proposed,teams)};
 }
 
-function scheduleConflict(T,games,proposed){
+function scheduleConflict(T,games,proposed,teams){
   const gameLength=+T.gameLen||50,rest=+T.minRest||0;
   const scheduled=games.map(game=>proposed.get(game.id)||game).filter(game=>game.when)
-    .map(game=>({game,at:Date.parse(game.when+'Z')/60000}));
-  for(const {game,at} of scheduled){
+    .map(game=>({game,at:Date.parse(game.when+'Z')/60000,
+      coaches:[teams[game.home],teams[game.away]].filter(Boolean).map(team=>[coachKey(team),team])}));
+  for(const {game,at,coaches} of scheduled){
     if(!proposed.has(game.id))continue;
     for(const other of scheduled){
       if(other.game.id===game.id)continue;
@@ -1894,6 +1898,14 @@ function scheduleConflict(T,games,proposed){
       const sharedTeam=[game.home,game.away].find(team=>team&&(team===other.game.home||team===other.game.away));
       if(sharedTeam&&gap<gameLength+rest){
         return gap<gameLength?`${tName(sharedTeam)} would be scheduled for overlapping games.`:`${tName(sharedTeam)} would have less than ${rest} minutes of rest.`;
+      }
+      if(gap<gameLength){
+        const sharedCoach=coaches.find(([key])=>other.coaches.some(([otherKey])=>otherKey===key));
+        if(sharedCoach){
+          const [,team]=sharedCoach;
+          const name=team.coachName||S.people[team.coach]?.name||`The coach for ${team.name}`;
+          return `${name} would be coaching overlapping games.`;
+        }
       }
     }
   }
@@ -1910,7 +1922,7 @@ function lateModal(T){const dates=tDates(T.start,T.end),nx=tGames(T.id).find(g=>
   let selection,preview,applying=false;
   const redraw=()=>{
     selection={day:sh.querySelector('#ld').value,court:sh.querySelector('#lw').value,from:sh.querySelector('#lf').value||'00:00',minutes:+sh.querySelector('#lm').value};
-    preview=planDelay(T,tGames(T.id),selection);
+    preview=planDelay(T,tGames(T.id),selection,S.teams);
     const count=preview.updates.size;
     sh.querySelector('#lp').textContent=preview.error?'':count?`Moves ${count} ${count===1?'game':'games'}.`:'No unfinished games match.';
     error.textContent=preview.error;
@@ -1925,17 +1937,17 @@ function lateModal(T){const dates=tDates(T.start,T.end),nx=tGames(T.id).find(g=>
     applying=true;
     apply.disabled=true;
     try{
-      await store.editMany('games',(records,{tours})=>{
+      await store.editMany('games',(records,{tours,teams})=>{
         const event=tours[T.id];
         if(!event)throw new Error('This tournament is no longer available.');
         const games=Object.values(records).filter(game=>game.tour===T.id);
-        const current=planDelay(event,games,selected);
+        const current=planDelay(event,games,selected,teams);
         if(current.error)throw new Error(current.error);
         if(current.updates.size!==expected.size||[...expected].some(([id,when])=>current.updates.get(id)!==when)){
           throw new Error('The schedule changed. Review the updated preview before applying the delay.');
         }
         return Object.fromEntries([...current.updates].map(([id,when])=>[id,{...records[id],when}]));
-      },['tours']);
+      },['tours','teams']);
       if(sh.isConnected)closeM();
       toast(`Pushed back ${expected.size} ${expected.size===1?'game':'games'} by ${selected.minutes} minutes.`);
     }catch(problem){
@@ -1994,7 +2006,7 @@ function moveGame(id){
     {k:'time',label:'Start time',type:'time',value:time||hoursFor(T,firstDay).start,req:1},
     {k:'loc',label:'Court',type:'select',value:game.location||courts[0]?.key,options:courts.map(court=>[court.key,court.key])},
   ],async selection=>{
-    await store.editMany('games',(records,{tours})=>{
+    await store.editMany('games',(records,{tours,teams})=>{
       const current=records[id],event=tours[T.id];
       if(!current||!event)throw new Error('This game is no longer available.');
       if(done(current)||current.status==='live')throw new Error('The game has started. Its scheduled start can’t be moved.');
@@ -2007,10 +2019,10 @@ function moveGame(id){
       }
       const next={...current,when:`${selection.day}T${selection.time}`,location:selection.loc};
       const games=Object.values(records).filter(item=>item.tour===T.id);
-      const conflict=scheduleConflict(event,games,new Map([[id,next]]));
+      const conflict=scheduleConflict(event,games,new Map([[id,next]]),teams);
       if(conflict)throw new Error(conflict);
       return {[id]:next};
-    },['tours']);
+    },['tours','teams']);
     toast('Game moved.');
   },{sub:'Move game',intro:`<span id="move-hours" role="status">${esc(hoursText(hoursFor(T,firstDay)))}</span>`});
   const day=sheet.querySelector('[name="day"]');
@@ -2034,6 +2046,15 @@ Object.assign(A,{
   tday:d=>{ctx.tday=d.id;render()},
   tLayout:d=>{ctx.tLayout=d.id;render()},
   tdiv:d=>{ctx.tdiv=d.id;render()},
+  tClearScheduleFilters:()=>{
+    ctx.tdiv='';ctx.tCourt='';ctx.tScheduleQuery='';
+    render();
+    const search=$('#schedule-team-query'),summary=$('.tour-schedule-disclosure summary');
+    if(search)search.value='';
+    (summary||search||$('#tour-court')||$('#tour-division')||$('.schedule-options button'))?.focus({preventScroll:true});
+    const count=$('#schedule-game-count');
+    if(count)announce(count.textContent);
+  },
   tNew:()=>tourWizard(),
   tEdit:d=>tourWizard(S.tours[d.id]),
   tRegister:d=>{const T=S.tours[d.id];if(tReg(T)!=='open')return toast('Registration is closed.');teamForm(T)},
@@ -2180,15 +2201,24 @@ function tTixAdmin(T){const t=T.tix||{},ts=tTix(T.id),used=ts.filter(x=>x.status
   ${t.cap?`<div class="prog" style="margin-top:12px"><i style="width:${Math.min(100,Math.round(ts.length/t.cap*100))}%"></i></div>`:''}<p class="proto">Demo purchases are simulated.</p></div>
   <div class="card"><div class="row sp"><h3 style="margin:0">Orders · ${ol.length}</h3></div>${ol.length?`<div class="scroll" style="margin-top:8px"><table class="stack"><thead><tr><th>Name</th><th class="n">Tickets</th><th class="n">Paid</th><th>Bought</th><th class="n">Checked in</th></tr></thead><tbody>${ol.slice(0,200).map(o=>`<tr><td><b>${esc(o[0].holder)}</b></td><td class="n">${o.length}</td><td class="n">${money(o.reduce((n,x)=>n+(+x.price||0)+(+x.fee||0),0))}</td><td>${esc(fmtWhen(o[0].created))}</td><td class="n">${o.filter(x=>x.status==='used').length}/${o.length}</td></tr>`).join('')}</tbody></table></div>`:`<p class="muted">No tickets sold yet. Fans see a <b>Buy tickets</b> button on this tournament${t.on?'':' once sales are on'}.</p>`}</div>`}
 
-let doorRes=null,doorDraft=null;
-function tDoor(T){const ts=tTix(T.id),used=ts.filter(x=>x.status==='used'),q=(ctx.dq||'').trim().toLowerCase(),codeQuery=normCode(q),hits=q.length>1?ts.filter(x=>x.holder.toLowerCase().includes(q)||(codeQuery&&normCode(x.code).includes(codeQuery))).slice(0,12):[];
+let doorRes=null,doorDraft=null,doorFromName=false,doorMatchLimit=12;
+function tDoor(T){const ts=tTix(T.id),used=ts.filter(x=>x.status==='used'),q=searchText(ctx.dq||''),codeQuery=normCode(ctx.dq);
+  const matches=q.length>1?ts.filter(x=>searchText(x.holder||'').includes(q)||(codeQuery&&normCode(x.code).includes(codeQuery)))
+    .sort((a,b)=>Number(a.status==='used')-Number(b.status==='used')||a.holder.localeCompare(b.holder)||a.code.localeCompare(b.code)):[];
+  const hits=matches.slice(0,doorMatchLimit);
   const r=doorRes&&doorRes.tour===T.id?doorRes:null,last=used.sort((a,b)=>(b.usedAt||'').localeCompare(a.usedAt||'')).slice(0,8);
   const code=doorDraft?.tour===T.id?doorDraft.code:'';
+  const outcome=r?`<div class="dres ${r.ok?'ok':'bad'}"><b>${esc(r.t)}</b><span>${esc(r.s)}</span></div>`:'';
   return `<div class="card door"><div class="row sp"><h2 style="margin:0">Door check-in</h2><span class="cond" style="font-size:28px">${used.length}<small class="muted" style="font-size:18px"> / ${ts.length} in</small></span></div>
-  <form id="dform" class="dform" data-tournament="${esc(T.id)}"><label for="dcode">Ticket code</label><div class="row door-code"><input id="dcode" value="${esc(code)}" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345" inputmode="text"${r?'':' aria-describedby="door-result"'}><button class="pri">Check in</button></div></form>
-  <div id="door-result">${r?`<div class="dres ${r.ok?'ok':'bad'}"><b>${esc(r.t)}</b><span>${esc(r.s)}</span></div>`:'<p class="muted door-hint">Enter the 8-character code below the QR code.</p>'}</div></div>
-  <div class="grid"><div class="card"><h3>Find a ticket by name</h3><input id="dq" data-ctl="dq" value="${esc(ctx.dq||'')}" placeholder="Name or part of a code" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);min-height:44px"><div class="list" style="margin-top:8px">${q.length>1?hits.map(x=>`<div class="row sp"><span><b>${esc(x.holder)}</b> <span class="muted">${esc(x.code)}</span></span>${x.status==='used'?`<span class="pill">Used ${esc(hm(x.usedAt.slice(11)))}</span>`:`<button class="pri sm" data-act="tAdmit" data-id="${x.id}">Admit</button>`}</div>`).join('')||'<p class="muted">No tickets match.</p>':'<p class="muted" style="margin:0">For a fan whose phone died: search their name and admit them here.</p>'}</div></div>
-  <div class="card"><h3>Recent check-ins</h3>${last.length?`<div class="list">${last.map(x=>`<div class="row sp"><span>${esc(x.holder)} <span class="muted">${esc(x.code)}</span></span><span class="muted">${esc(hm(x.usedAt.slice(11)))}</span></div>`).join('')}</div>`:'<p class="muted" style="margin:0">No one checked in yet.</p>'}</div></div>`}
+  <form id="dform" class="dform" data-tournament="${esc(T.id)}"><label for="dcode">Ticket code</label><div class="row door-code"><input id="dcode" value="${esc(code)}" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345" inputmode="text"${r&&!doorFromName?'':' aria-describedby="door-result"'} required><button class="pri">Check in</button></div></form>
+  <div id="door-result">${r&&!doorFromName?outcome:'<p class="muted door-hint">Enter the 8-character code below the QR code.</p>'}</div></div>
+  <div class="grid"><div class="card"><h3>Find a ticket by name</h3><label class="vh" for="dq">Name or ticket code</label>
+  <input id="dq" type="search" data-ctl="dq" value="${esc(ctx.dq||'')}" placeholder="Name or part of a code" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);min-height:44px">
+  ${doorFromName?outcome:''}
+  <div class="list" style="margin-top:8px">${q.length>1?hits.map(x=>`<div class="row sp"><span><b>${esc(x.holder)}</b> <span class="muted">${esc(x.code)}</span></span>${x.status==='used'?`<span class="pill">Used${x.usedAt?' '+esc(hm(x.usedAt.slice(11))):''}</span>`:`<button class="pri sm" data-act="tAdmit" data-id="${esc(x.id)}">Admit</button>`}</div>`).join('')||'<p class="muted">No tickets match.</p>':''}</div>
+  ${matches.length?`<p class="muted door-hint">${matches.length>hits.length?`Showing ${hits.length} of ${matches.length}`:matches.length} ${matches.length===1?'ticket':'tickets'}</p>`:''}
+  ${matches.length>hits.length?'<button type="button" class="btn sm" data-act="tDoorMore">Show more tickets</button>':''}</div>
+  <div class="card"><h3>Recent check-ins</h3>${last.length?`<div class="list">${last.map(x=>`<div class="row sp"><span>${esc(x.holder)} <span class="muted">${esc(x.code)}</span></span><span class="muted">${x.usedAt?esc(hm(x.usedAt.slice(11))):'—'}</span></div>`).join('')}</div>`:'<p class="muted" style="margin:0">No one checked in yet.</p>'}</div></div>`}
 async function admit(T,x){
   if(!x){doorRes={tour:T.id,ok:false,t:'Ticket not found',s:'Check the code for typos. Codes use letters and numbers, never O, I, 0 or 1.'};return}
   if(x.tour!==T.id){doorRes={tour:T.id,ok:false,t:'Wrong event',s:`This ticket is for ${S.tours[x.tour]?.name||'another tournament'}.`};return}
@@ -2232,15 +2262,19 @@ Object.assign(A,{
   }),
   tAdmit:d=>{const x=S.tix[d.id];run(async()=>{
     await admit(S.tours[x.tour],x);
+    doorFromName=true;
+    doorMatchLimit=12;
     ctx.dq='';render();
     const search=$('#dq');
     if(search){search.value='';search.focus();}
     announce(`${doorRes.t}. ${doorRes.s}`,!doorRes.ok);
-  })}
+  })},
+  tDoorMore:()=>{doorMatchLimit+=12;render();if(!$('[data-act="tDoorMore"]'))$('#dq')?.focus({preventScroll:true});},
 });
 document.addEventListener('submit',e=>{if(e.target.id!=='dform')return;e.preventDefault();const T=S.tours[ctx.tp],c=normCode(e.target.querySelector('#dcode').value);if(!T||!c)return;
   const x=Object.values(S.tix).find(y=>normCode(y.code)===c);run(async()=>{
     await admit(T,x);
+    doorFromName=false;
     if(doorDraft?.tour===T.id&&normCode(doorDraft.code)===c&&(doorRes.ok||doorRes.t==='Already used'))doorDraft=null;
     render();
     const input=$('#dcode');
@@ -2258,7 +2292,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='dform')return;e.prevent
   })});
 document.addEventListener('input',e=>{
   if(e.target.id==='dcode')doorDraft={tour:ctx.tp,code:e.target.value};
-  if(e.target.dataset?.ctl==='dq'){ctx.dq=e.target.value;queue()}
+  if(e.target.dataset?.ctl==='dq'){ctx.dq=e.target.value;doorMatchLimit=12;queue()}
 });
 
 function tHomePromo(){const ts=arr('tours').filter(T=>tixOn(T)||myTix(T.id).length||tReg(T)==='open').sort((a,b)=>(a.start||'').localeCompare(b.start||''));if(!ts.length)return '';
