@@ -32,7 +32,7 @@ Roles: **Director**, **Staff** (door check-in and scoring) and **Fan / coach**.
 
 **Setup.** A six-step wizard: event dates, divisions with team limits and pool sizes, venues with court counts and hours for each day, game rules (game length, turnover time, rest between games, games per day, guaranteed games), bracket format (Gold and Silver, everyone, top 2 per pool, or pool play only) and the entry fee. It checks that the court time can fit the games before anything is created.
 
-**Registration and entry fees.** Coaches register a team into a division, enter the roster with jersey numbers (needed for live stats) and pay online. Directors see fees collected and outstanding, and can mark cash or check payments.
+**Registration and entry fees.** Coaches register a team into a division, enter the roster with jersey numbers (needed for live stats) and pay online. Directors see fees collected and outstanding, and can mark cash or check payments. Fee changes apply to new registrations. Existing teams keep the fee recorded at registration.
 
 **Scheduling.** Draws pools, then places games on courts. It respects rest time, games per day, "can't play before" requests and coaches with more than one team. It adds crossover games to meet the pool-play minimum where the field allows and can hold bracket play for the last day. Directors preview the proposed matchups, courts and times before saving.
 

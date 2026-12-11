@@ -57,7 +57,9 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     canOpen(game) && !records.tours[game.tour].archive;
   const status = game => game.status === 'live' && usingSavedSchedule() ? 'Last saved' : statusLabel[game.status] || 'Scheduled';
   const gameName = game => `${teamName(game.home)} vs ${teamName(game.away)}`;
-  const spokenScore = game => `${teamName(game.home)}, ${game.hs ?? 0}. ${teamName(game.away)}, ${game.as ?? 0}.`;
+  const forfeitWinner = game => game.forfeit === game.home ? game.away : game.home;
+  const spokenScore = game => game.status === 'forfeit' ? `${teamName(forfeitWinner(game))} wins by forfeit.` :
+    `${teamName(game.home)}, ${game.hs ?? 0}. ${teamName(game.away)}, ${game.as ?? 0}.`;
   const gameAnnouncement = game => game.status === 'scheduled' ? `${gameName(game)}. Scheduled.` : `${status(game)}. ${spokenScore(game)}`;
   const closed = game => records.tours[game.tour]?.status === 'complete';
   const canEdit = game => canScore(account()) && !closed(game);
@@ -174,6 +176,9 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     const renderSide = teamSide => {
       const { name, prefix, variant } = labels[teamSide];
       const score = teamSide === 'home' ? game.hs : game.as;
+      if(game.status === 'forfeit')return `<div class="gd-score-team ${teamSide} gd-forfeit-team">
+        <strong>${game[teamSide] === game.forfeit ? 'Forfeited' : 'Win by forfeit'}</strong><span class="gd-team-name">${esc(name)}</span>
+      </div>`;
       const label = isShort && prefix ? `<span class="gd-team-name gd-team-variant" title="${esc(name)}" aria-hidden="true">
         <span>${esc(prefix)}</span><b>${esc(variant)}</b></span>`
         : `<span class="gd-team-name" aria-hidden="true"${isShort ? ` title="${esc(name)}"` : ''}>${esc(name)}</span>`;
@@ -296,7 +301,8 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
       const match = matchesSearch(search, terms);
       if (match) shown++;
       const teamRow = (key, points) => `<span class="gd-fixture-team"><b>${esc(teamName(game[key]))}</b>${
-        game.status === 'scheduled' ? '' : `<span class="gd-fixture-score">${esc(points ?? 0)}</span>`}</span>`;
+        game.status === 'scheduled' ? '' : game.status === 'forfeit' ? `<span>${game[key] === game.forfeit ? 'Forfeited' : 'Win'}</span>` :
+          `<span class="gd-fixture-score">${esc(points ?? 0)}</span>`}</span>`;
       return `<li${searchable ? ` data-game-search="${esc(search)}"${match ? '' : ' hidden'}` : ''}>
       <button type="button" class="gd-fixture" data-act="gdOpen" data-id="${esc(game.id)}"
         ${game.id === current.id ? ' aria-current="true"' : ''}>
@@ -561,7 +567,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
       <div class="gd-player-game-head"><div><h2>${esc(gameName(game))}</h2>
         <p><span>${esc(records.tours[game.tour]?.name || 'Tournament')}</span><span>${esc(formatDate(game.when))}</span></p></div>${stateBadge(game)}</div>
       <div class="gd-history-score">
-        <span class="vh">${esc(spokenScore(game))}</span><strong aria-hidden="true">${game.hs ?? 0}–${game.as ?? 0}</strong>
+        <span class="vh">${esc(spokenScore(game))}</span><strong aria-hidden="true">${game.status === 'forfeit' ? 'Forfeit' : `${game.hs ?? 0}–${game.as ?? 0}`}</strong>
         ${canOpen(game) && !records.tours[game.tour].archive ?
           `<button class="gd-text-button" type="button" data-act="gdOpen" data-id="${esc(game.id)}">Game details</button>` : ''}
       </div>
@@ -633,6 +639,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     }, {
       sub: 'Save correction',
       discardTitle: 'Discard this correction?',
+      confirmCancel: true,
       left: '<button type="button" class="ghost dan" id="gdRemoveShot">Remove shot</button><button type="button" class="btn" id="gdReviewShot" hidden>Review updated play</button>',
       onError(error, dialog) {
         if (error instanceof ScoreConflictError) {
