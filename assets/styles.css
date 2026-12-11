@@ -141,7 +141,7 @@ th{font-size:13px;color:var(--mut);font-weight:600}td.n,th.n{text-align:right;fo
 .bk-n i{font-style:normal;font-size:11px;color:var(--mut);font-weight:600;margin-right:5px}
 .bk-n.w{color:var(--hotink);font-weight:700}.bk-n.tbd{color:var(--mut);font-style:italic;font-weight:400}.bk-n.me{background:light-dark(#ffe6dc,#3a2017)}
 .bk-s{position:absolute;width:32px;text-align:right;font-family:"Barlow Condensed";font-weight:700;font-size:18px;line-height:20px}
-.bk-i{position:absolute;font-size:12px;line-height:15px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bk-i b{color:var(--ink);font-weight:600}
+.bk-i{position:absolute;font-size:14px;line-height:17px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bk-i b{color:var(--ink);font-weight:600}
 .bk-m{position:absolute;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .bk-w{font-size:12px;color:var(--mut);padding:2px 10px;height:34px;line-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:light-dark(#edf1f7,#182639)}.bk-w b{color:var(--ink)}
 .bk-t{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 10px;height:30px;border-top:1px solid var(--line)}
@@ -455,7 +455,7 @@ button.court-agenda-game { cursor: pointer; }
 .mode-option b { display: block; color: var(--ink); font-weight: 600; }
 .mode-option small { display: block; color: var(--mut); font-size: 14px; }
 .mode-option[aria-pressed="true"] { background: var(--bg); border-color: var(--hotink); }
-.mode-current { color: var(--hotink); font-size: 13px; font-weight: 600; }
+.mode-current { flex: none; color: var(--hotink); font-size: 13px; font-weight: 600; }
 .league-standings .league-mobile-detail { display: none; }
 
 @media (max-width: 380px) {

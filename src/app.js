@@ -222,7 +222,7 @@ function bracketCard(lid,b,multi,st){
     if(r===2){if(sh.bye(2*i))v.hSeed=o[4*i];if(sh.bye(2*i+1))v.aSeed=o[4*i+2]}
     return v});
   const avail=Math.max(300,($('#main')?.clientWidth||900)-66),W=Math.max(158,Math.min(320,Math.floor(avail/(R+1))));
-  const P=72,G=44,TOP=50,X=r=>(r-1)*W,top=[],bot=[];
+  const P=80,G=44,TOP=50,X=r=>(r-1)*W,top=[],bot=[];
   top[1]=by[1].map((g,i)=>TOP+i*(P+G));bot[1]=top[1].map(y=>y+P);
   for(let r=2;r<=R;r++){top[r]=by[r].map((g,i)=>(top[r-1][2*i]+bot[r-1][2*i])/2);bot[r]=by[r].map((g,i)=>(top[r-1][2*i+1]+bot[r-1][2*i+1])/2)}
   const H=TOP+by[1].length*(P+G),width=(R+1)*W+4;
