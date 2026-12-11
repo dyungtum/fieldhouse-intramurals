@@ -261,8 +261,6 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
   .tour-tabs button { font-size: 15px; }
   .tour-panel { gap: 12px; }
   .tour-panel .card { padding: 16px; }
-  .tour-panel .cbwrap { display: none; }
-  .court-agenda { display: block; }
 }
 
 .vh {
@@ -426,11 +424,41 @@ button.court-agenda-game { cursor: pointer; }
 .ticket-sale { white-space: nowrap; }
 
 @media (max-width: 680px) {
-  .schedule-options .schedule-view { display: none; }
   .court-agenda-game { grid-template-columns: 64px minmax(0,1fr); }
   .bracket-champ-summary { display: none; }
 }
 
 @media (max-width: 350px) {
   .league-standings :is(th, td) { padding-inline: 2px; }
+}
+
+.schedule-options .seg button[aria-pressed="true"] {
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--hotink);
+}
+.schedule-options .seg button { min-height: 44px; }
+.mode-options { display: grid; gap: 8px; }
+.mode-option {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--card);
+  text-align: left;
+  cursor: pointer;
+}
+.mode-option b { display: block; color: var(--ink); font-weight: 600; }
+.mode-option small { display: block; color: var(--mut); font-size: 14px; }
+.mode-option[aria-pressed="true"] { background: var(--bg); border-color: var(--hotink); }
+.mode-current { color: var(--hotink); font-size: 13px; font-weight: 600; }
+.league-standings .league-mobile-detail { display: none; }
+
+@media (max-width: 380px) {
+  .league-standings .league-detail { display: none; }
+  .league-standings .league-mobile-detail { display: block; }
 }

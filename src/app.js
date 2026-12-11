@@ -199,17 +199,18 @@ function standTable(lid){
   if(!rows.length)return '<p class="muted">No teams in this league.</p>';
   return `<table class="league-standings"><thead><tr><th scope="col">Team</th>
     <th class="n" scope="col" aria-label="Wins, losses, and ties">W–L–T</th>
-    <th class="n" scope="col" aria-label="Points for and against">PF–PA</th>
+    <th class="n league-detail" scope="col" aria-label="Points for and against">PF–PA</th>
     <th class="n" scope="col" aria-label="Point difference">Diff</th>
-    <th class="n" scope="col" aria-label="Sportsmanship">Sport.</th></tr></thead><tbody>
+    <th class="n league-detail" scope="col" aria-label="Sportsmanship">Sport.</th></tr></thead><tbody>
     ${rows.map((r,i)=>{
       const team=r.t,slot=slotOf(team),low=minimum&&r.spAvg!=null&&r.spAvg<minimum;
       return `<tr><th scope="row"><span class="league-team"><span>${i+1}</span><b>${esc(team.name)}</b></span>
         ${(team.members||[]).includes(me)?'<small>Your team</small>':''}
-        ${slot?`<small>${esc(slotLabel(slot))}</small>`:''}</th>
-        <td class="n">${r.w}–${r.l}–${r.ti}</td><td class="n">${r.pf}–${r.pa}</td>
+        ${slot?`<small>${esc(slotLabel(slot))}</small>`:''}
+        <small class="league-mobile-detail">PF–PA ${r.pf}–${r.pa}${r.spAvg==null?'':` · Sport. ${r.spAvg.toFixed(1)}${low?' ↓':''}`}</small></th>
+        <td class="n">${r.w}–${r.l}–${r.ti}</td><td class="n league-detail">${r.pf}–${r.pa}</td>
         <td class="n">${r.diff>0?'+':''}${r.diff}</td>
-        <td class="n${low?' low-sport':''}"${low?' aria-label="Below the playoff minimum"':''}>${r.spAvg==null?'–':r.spAvg.toFixed(1)}${low?' ↓':''}</td></tr>`;
+        <td class="n league-detail${low?' low-sport':''}"${low?' aria-label="Below the playoff minimum"':''}>${r.spAvg==null?'–':r.spAvg.toFixed(1)}${low?' ↓':''}</td></tr>`;
     }).join('')}</tbody></table>`;
 }
 function bracket(lid){const bs=bracketsOf(lid);let st=1;return bs.map(b=>{const h=bracketCard(lid,b,bs.length>1,st);st+=+b.teams||0;return h}).join('')}
@@ -1355,7 +1356,7 @@ function tBoard(T){const dates=tDates(T.start,T.end);if(!dates.length)return '<d
   if(!dates.includes(ctx.tday))ctx.tday=dates.includes(today())?today():dates[0];
   const gl=+T.gameLen||50,dy=(T.days||[]).find(x=>x.date===ctx.tday)||{start:'08:00',end:'20:00'},cts=courtsOf(T),R=role(),fl=g=>!ctx.tdiv||g.league===ctx.tdiv;
   const all=tGames(T.id),gs=all.filter(g=>(g.when||'').startsWith(ctx.tday)&&fl(g)),tbd=all.filter(g=>!g.when&&fl(g));
-  const layout=ctx.tLayout || (gs.length>3?'courts':'list');
+  const layout=ctx.tLayout || (gs.length>3&&!matchMedia('(max-width: 680px)').matches?'courts':'list');
   let s0=toMin(dy.start),s1=toMin(dy.end);gs.forEach(g=>{const m=toMin(g.when.slice(11));s0=Math.min(s0,m);s1=Math.max(s1,m+gl)});s0=Math.floor(s0/60)*60;s1=Math.ceil(s1/60)*60;
   const PX=1.6,H=(s1-s0)*PX,keys=new Set(cts.map(c=>c.key)),extra=[...new Set(gs.map(g=>g.location).filter(l=>l&&!keys.has(l)))].map(k=>({v:'Other',c:k,key:k}));
   const cols=[...cts,...extra],card=g=>{const m=toMin(g.when.slice(11)),r=result(g),w=r?.winner,me2=[g.home,g.away].some(id=>id&&mineT(S.teams[id]||{})),act=tournamentGameAction(g),tag=act?'button':'div';
@@ -1724,10 +1725,17 @@ document.addEventListener('input',e=>{if(e.target.dataset?.ctl==='dq'){ctx.dq=e.
 
 function tHomePromo(){const ts=arr('tours').filter(T=>tixOn(T)||myTix(T.id).length||tReg(T)==='open').sort((a,b)=>(a.start||'').localeCompare(b.start||''));if(!ts.length)return '';
   return ts.map(T=>{const mt=myTix(T.id),sell=tixOn(T)&&tixLeft(T)>0;return `<div class="next tbuy" style="margin-top:0"><div><span class="lbl">${mt.length?'YOUR TICKETS':sell?'TICKETS ON SALE':'TEAM REGISTRATION OPEN'}</span><b>${esc(T.name)}</b><span class="muted" style="font-size:14px">${esc(tRange(T))}${T.city?' · '+esc(T.city):''}${sell&&!mt.length?` · Admission ${money(T.tix.price)}, good every day`:mt.length?` · ${mt.length} ticket${mt.length>1?'s':''} ready for the door`:''}</span></div><span class="row">${mt.length?`<button class="btn" data-act="ttab" data-id="${T.id}" data-tab="mytix">Show my tickets</button>`:''}${sell?`<button class="pri" data-act="tBuy" data-id="${T.id}">${mt.length?'Buy more':'Buy tickets'}</button>`:''}${!sell&&!mt.length?`<button class="pri" data-act="tOpen" data-id="${T.id}">View tournament</button>`:''}</span></div>`}).join('')}
-const MODES={tour:['Tournaments','For tournament directors running weekend events.',['Coaches register and pay for whole teams','Pools, brackets and a court-by-court schedule','Fan tickets and door check-in','Players never need an account']],
-  im:['Intramural leagues','For campus rec and season-long leagues.',['Players sign up and build their own teams','Weekly schedules, standings and playoffs','Waivers, rules quizzes and check-ins','No fees or tickets']]};
-const modeCard=(k,cur)=>{const[t,s,l]=MODES[k];return `<button class="choice${k==='tour'?' feat':''}" data-act="setMode" data-id="${k}"${cur===k?' aria-pressed="true"':''}><b>${t}</b><span>${s}</span><ul class="mlist">${l.map(x=>`<li>${x}</li>`).join('')}</ul><em>${cur===k?'Current mode':cur?'Switch to this':'Choose'}</em></button>`};
-V.wset=()=>{const M=md();return `<div class="card"><h2>What this workspace runs</h2><p class="muted" style="margin-top:0">Switch between tournaments and intramural leagues in this browser. Each mode keeps its data.</p><div class="grid">${modeCard('tour',M)}${modeCard('im',M)}</div></div>
+const MODES={
+  tour:['Tournaments','Manage divisions, courts, brackets, and tickets.'],
+  im:['Intramural leagues','Run seasons with registration, weekly schedules, and playoffs.'],
+};
+const modeCard=(key,current)=>{
+  const [title,description]=MODES[key];
+  return `<button class="mode-option" data-act="setMode" data-id="${key}" type="button" aria-pressed="${key===current}">
+    <span><b>${title}</b><small>${description}</small></span>${key===current?'<span class="mode-current">Current</span>':''}
+  </button>`;
+};
+V.wset=()=>{const M=md();return `<div class="card"><h2>Workspace mode</h2><div class="mode-options">${modeCard('tour',M)}${modeCard('im',M)}</div></div>
   <div class="card row sp"><b>Sample data</b><span class="row">${(M==='tour'?isSample('tours'):sampleL()).length?
     `<button class="btn sm" data-act="toggleSamples">${ctx.showSample===false?'Show sample data':'Hide sample data'}</button><button class="ghost sm dan" data-act="clearSample">Delete sample data</button>`
     :`<button class="btn sm" data-act="${M==='tour'?'demoTour':'demo'}">Load sample data</button>`}</span></div>`};
@@ -1780,7 +1788,8 @@ async function start(){
     render();
   }catch(error){
     console.warn('Fieldhouse data could not load',error);
-    $('#main').innerHTML='<div class="gd-page"><div class="gd-heading"><h1>Game day</h1></div><div class="gd-layout"><section class="gd-panel gd-load-error"><h2>Games didn’t load</h2><p class="muted">Check your connection and try again.</p><button class="pri" data-act="retryLoad">Try again</button></section></div></div>';
+    const message=navigator.onLine===false?'Reconnect to load the games.':'Game data is temporarily unavailable.';
+    $('#main').innerHTML=`<div class="gd-page"><div class="gd-heading"><h1>Game day</h1></div><div class="gd-layout"><section class="gd-panel gd-load-error"><h2>Games didn’t load</h2><p class="muted">${esc(message)}</p><button class="pri" data-act="retryLoad">Try again</button></section></div></div>`;
   }
 }
 

@@ -118,7 +118,7 @@
   font-variant-numeric: tabular-nums;
   margin-bottom: 8px;
 }
-.gd-score-period { color: #c9d4e2; font-size: 15px; font-weight: 600; min-width: 36px; align-self: start; margin-top: 18px; }
+.gd-score-period { color: #c9d4e2; font-size: 18px; font-weight: 600; min-width: 36px; align-self: start; margin-top: 18px; }
 .gd-line-score { overflow-x: auto; }
 .gd-line-score table { font-size: 14px; font-variant-numeric: tabular-nums; }
 .gd-line-score th, .gd-line-score td {
@@ -386,3 +386,9 @@
 }
 .gd-ledger-trigger span { color: var(--gd-coral); }
 .gd-ledger-trigger:focus-visible { outline-color: #afc6e4; }
+
+.gd-shot-types button[aria-pressed="true"] {
+  color: light-dark(#8f301f, #ffb297);
+  background: light-dark(#fff3ee, #332b32);
+  border-color: var(--gd-action);
+}
