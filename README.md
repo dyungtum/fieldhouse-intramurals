@@ -11,7 +11,7 @@ Both modes share one engine: the scheduler, brackets, game sheets and standings.
 
 ## Try game day
 
-[Open Fieldhouse](https://dyungtum.github.io/fieldhouse-intramurals/) to browse published tournament schedules and scores. Choose **Sign in** and select a demo account to try scoring, player history, registration, or ticket checkout. The sign-in form also accepts these credentials.
+[Open Fieldhouse](https://dyungtum.github.io/fieldhouse-intramurals/) to browse published tournament schedules and scores. Choose **Sign in** and select a demo account to try scoring, player history, registration, or ticket checkout. Open **Use a username and password** to enter these credentials.
 
 | Username | Password | Access |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ Both modes share one engine: the scheduler, brackets, game sheets and standings.
 
 Open two tabs in the same browser and choose different demo accounts to see scoring updates across views. Each tab keeps its own sign-in. Use the Morgan, Sam, and Casey accounts in separate tabs to try campus registration, invites, and officiating. Game records and edits are shared within that browser. The demo uses fictional accounts and rosters. The role checks illustrate the product’s access rules in the UI. Production access control and updates across devices require a backend.
 
-Use **Share** when both teams match the published fixture. Use **Share event** under **Event info** to link directly to a published tournament. Locally created events, assigned bracket matchups, and score edits stay in the browser where they were made.
+Use **Share** when both teams match the published fixture. Use **Share event** under **Event info** to link directly to a published tournament. Locally created events, assigned bracket matchups, and score edits stay in the browser where they were made. A tournament guest in another tab of that browser can register a team or buy tickets for a local event.
 
 A game keeps its opening score, tracked shots, team adjustments, and correction history together. The scorekeeper can record a shot for the team and assign the shooter later without changing the team total. Changing the outcome or removing the shot recalculates the totals. Historical profiles show games with recorded shots for the linked player, including plays recorded before a forfeit. Each player’s ID stays attached to the shot, so their detail remains available across tournaments. Scores from older games can include points without individual shot records.
 

@@ -65,8 +65,9 @@ const remember=()=>{
 
 const hidSample=(c,x)=>x.sample||((c==='teams'||c==='games'||c==='fa')&&S.leagues[x.league]?.sample)||(c==='incidents'&&S.games[x.game]?.sample);
 const md=()=>account?.role==='organizer'?S.settings.org?.mode||'tour':account?.workspace||'tour';
+const localGuestEvent=(demo,id)=>demo?.role==='guest'&&Boolean(S.tours[id])&&!store?.hasPublishedTournament(id);
 const tournamentVisible=t=>Boolean(t?.id)&&!t.archive&&!(t.sample&&ctx.showSample===false)&&
-  (store?.hasPublishedTournament(t.id)||canSeeTournamentStats(account,t.id));
+  (store?.hasPublishedTournament(t.id)||canSeeTournamentStats(account,t.id)||localGuestEvent(account,t.id));
 const arr=c=>{let v=Object.values(S[c]);if(c==='leagues')v=v.filter(x=>!x.tour);if(c==='games'||c==='teams'){const m=tab==='tours'?'tour':md();if(m==='im')v=v.filter(x=>!x.tour);else if(m==='tour')v=v.filter(x=>x.tour)}return ctx.showSample===false?v.filter(x=>!hidSample(c,x)):v};
 const done=g=>g.status==='final'||g.status==='forfeit';
 const gameStarted=g=>g&&(g.status==='live'||done(g)||Boolean(g.scoring?.events?.length));
@@ -142,8 +143,14 @@ const role=()=>{
 };
 const offish=()=>role()!=='player';
 const guestPreview=()=>account?.role==='organizer'&&viewAs==='player';
-const gameDayAccount=()=>guestPreview()
-  ?{...account,role:'guest',tournaments:Object.keys(S.tours)}:account;
+function gameDayAccount(){
+  if(guestPreview())return {...account,role:'guest',tournaments:Object.keys(S.tours)};
+  if(account?.role!=='guest')return account;
+  const events=new Set(account.tournaments);
+  for(const team of Object.values(S.teams))if(team.tour&&team.coach===account.id)events.add(team.tour);
+  for(const ticket of Object.values(S.tix))if(ticket.buyer===account.id)events.add(ticket.tour);
+  return {...account,tournaments:[...events]};
+}
 
 function result(g){
   if(g.status==='forfeit')return{winner:g.forfeit===g.home?g.away:g.home,loser:g.forfeit};
@@ -748,16 +755,18 @@ function signIn({id,intent}={}){
   };
   const sheet=modal(`<div class="gd-sign-head"><h2 id="gd-sign-title">Sign in</h2><button type="button" class="ghost sm" data-act="close">Close</button></div>
     ${pending?`<p class="muted gd-sign-context">${intent==='ticket'?'Buy tickets':'Register a team'} · ${esc(pending.name)}</p>`:''}
-    <form id="gd-sign-form">
-      <label>Username<input name="username" required autocomplete="username" autocapitalize="none" spellcheck="false"></label>
-      <label>Password<input name="password" type="password" required autocomplete="current-password"></label>
-      <p class="err" id="gd-sign-error" role="alert"></p>
-      <button class="pri" type="submit">Sign in</button>
-    </form>
-    <div class="gd-demo-accounts"><h3>Demo accounts</h3><p>Use fictional data. Changes save in this browser.</p>
+    <div class="gd-demo-accounts"><h3>Demo accounts</h3><p>Changes save in this browser.</p>
       ${quickChoices(choices.filter(demo=>demo.workspace!=='im'))}
       ${campus.length?`<h4>Campus leagues</h4>${quickChoices(campus)}`:''}
-    </div>`);
+    </div>
+    <details class="gd-credentials"><summary tabindex="0">Use a username and password</summary>
+      <form id="gd-sign-form">
+        <label>Username<input name="username" required autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+        <label>Password<input name="password" type="password" required autocomplete="current-password"></label>
+        <p class="err" id="gd-sign-error" role="alert"></p>
+        <button class="pri" type="submit">Sign in</button>
+      </form>
+    </details>`);
   sheet.classList.add('gd-sign-in');
   sheet.setAttribute('aria-labelledby','gd-sign-title');
   const login=sheet.querySelector('form');
@@ -770,7 +779,10 @@ function signIn({id,intent}={}){
   sheet.querySelectorAll('[data-demo-account]').forEach(button=>{
     button.onclick=()=>resume(demoAccounts.find(demo=>demo.id===button.dataset.demoAccount));
   });
-  login.elements.username.focus();
+  const credentials=sheet.querySelector('.gd-credentials');
+  credentials.addEventListener('toggle',()=>{
+    if(credentials.open)login.elements.username.focus();
+  });
 }
 
 /* ---------- render ---------- */
@@ -2768,7 +2780,8 @@ function planTour(T,divs,teams,o={}){
 
 /* ----- views ----- */
 const canPurchase=()=>Boolean(account)&&role()==='player'&&!guestPreview();
-const canBuyAs=(demo,tournament)=>['guest','parent'].includes(demo.role)&&canSeeTournamentStats(demo,tournament);
+const canBuyAs=(demo,tournament)=>['guest','parent'].includes(demo.role)&&
+  (canSeeTournamentStats(demo,tournament)||localGuestEvent(demo,tournament));
 const canStartPurchase=tournament=>account?canPurchase()&&canBuyAs(account,tournament):demoAccounts.some(demo=>canBuyAs(demo,tournament));
 function purchaseButton(T,intent,label,title=''){
   const action=account?(intent==='ticket'?'tBuy':'tRegister'):'signIn';
@@ -4246,8 +4259,23 @@ V.wset=()=>{const M=md();return `<div class="card"><h2>Workspace mode</h2><div c
   <div class="card row sp"><b>Sample data</b><span class="row">${(M==='tour'?isSample('tours'):sampleL()).length?
     `<button class="btn sm" data-act="toggleSamples">${ctx.showSample===false?'Show sample data':'Hide sample data'}</button><button class="ghost sm dan" data-act="clearSample">Delete sample data</button>`
     :`<button class="btn sm" data-act="${M==='tour'?'demoTour':'demo'}">Load sample data</button>`}</span></div>`};
-A.setMode=d=>{const M=md();if(M===d.id)return;const go=()=>run(async()=>{await put('settings','org',{mode:d.id});viewAs='';tab='';ctx.tp=''});
-  confirmM(`Switch this workspace to ${MODES[d.id][0].toLowerCase()}? This changes the menus in this browser.`,go)};
+A.setMode=({id})=>{
+  if(role()!=='admin'||!MODES[id]||md()===id)return;
+  const [modeName]=MODES[id];
+  confirmM(`Switch this workspace to ${modeName.toLowerCase()}?`,async()=>{
+    await put('settings','org',{mode:id});
+    viewAs='';tab='gameDay';
+    Object.assign(ctx,{tp:'',tt:'',tCourt:'',tTeamQuery:'',tScheduleQuery:''});
+    closeM();
+    gameRoute('',{view:currentView()});
+    render();
+    scrollTo(0,0);
+    requestAnimationFrame(()=>{
+      const heading=$('#main h1');
+      if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
+    });
+  },{summary:'This changes the organizer workspace in this browser.',submitLabel:'Switch workspace'});
+};
 const sampleL=()=>isSample('leagues').filter(l=>!l.tour);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const f=A[b.dataset.act];if(f){e.preventDefault();f(b.dataset)}});
 document.addEventListener('focusin',event=>{
@@ -4268,7 +4296,7 @@ document.addEventListener('keydown',e=>{
   }
   const sheet=$('#modal .sheet');
   if(sheet&&e.key==='Tab'){
-    const controls=[...sheet.querySelectorAll('button, input, select, textarea, a[href], [tabindex]')]
+    const controls=[...sheet.querySelectorAll('button, input, select, textarea, summary, a[href], [tabindex]')]
       .filter(element=>!element.matches(':disabled')&&element.getClientRects().length&&element.tabIndex>=0);
     const first=controls[0],last=controls.at(-1);
     if(e.shiftKey&&(e.target===first||e.target===sheet)&&last){e.preventDefault();last.focus()}
