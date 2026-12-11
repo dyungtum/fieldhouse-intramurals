@@ -350,6 +350,7 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .tour-panel { display: grid; gap: 16px; }
 :is(.tour-panel,.league-panel):focus-visible { outline: 2px solid var(--hotink); outline-offset: 3px; }
 .tour-panel .single-pool { grid-template-columns: minmax(0, 1fr); }
+.fixture-change { color: var(--hotink); font-weight: 600; }
 .tour-panel .pool { border: 0; padding: 0; background: transparent; }
 .tour-panel .pool th, .tour-panel .pool td { padding: 8px; }
 .tour-panel .pool th:first-child, .tour-panel .pool td:first-child { padding-inline-start: 0; }
@@ -611,6 +612,11 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .league-panel .warn { margin-top: 10px; }
 .league-slot-select { min-height: 44px; max-width: min(100%, 220px); padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
 .door-result-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 10px; }
+.door-activity { list-style: none; margin: 8px 0 0; padding: 0; }
+.door-activity li { display: flex; gap: 6px 12px; align-items: center; justify-content: space-between; padding: 6px 0; overflow-wrap: anywhere; }
+.door-activity li + li { border-block-start: 1px solid var(--line); }
+.door-activity small { display: block; }
+.door-activity .btn { min-height: 44px; flex: none; }
 .dres [data-act="tFindTicket"] { min-height: 44px; color: var(--ink); }
 [data-bracket-title] { scroll-margin-block-start: 132px; }
 .tour-index { border-block: 1px solid var(--line); }

@@ -19,7 +19,7 @@ function percentage(makes, attempts) {
   return attempts ? `${Math.round(100 * makes / attempts)}%` : '—';
 }
 
-export function createGameDay({ records, account, viewTitle, refreshGames, gameRoute, publishedGame, visible, usingSavedSchedule, esc, formatDate, save, draw, patchChildren, openForm, openDialog, closeDialog, resumeDialog, confirm, fail }) {
+export function createGameDay({ records, account, viewTitle, refreshGames, gameRoute, publishedGame, publishedTournament, previousScheduleText, visible, usingSavedSchedule, esc, formatDate, save, draw, patchChildren, openForm, openDialog, closeDialog, resumeDialog, confirm, fail }) {
   let gameId = '';
   let historicalGame = '';
   try {
@@ -179,23 +179,32 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
       </div>`;
     };
     const ledger = lineScore(game);
+    const previousSchedule = previousScheduleText(game);
     const collapseLedger = isShort || (canScore(account()) && matchMedia('(max-width: 350px)').matches);
+    const period = game.status === 'live' ? periodLabel(scoringState(game).period) : '–';
+    const periodControl = ledger && isShort
+      ? `<button type="button" class="gd-score-period gd-ledger-trigger gd-compact-ledger" data-act="gdLedger" aria-haspopup="dialog" aria-label="Quarter scores · ${esc(period)}" title="Quarter scores"><b>${esc(period)}</b><span aria-hidden="true">+</span></button>`
+      : `<span class="gd-score-period">${period}</span>`;
     const location = game.location || 'Court TBD';
     const locationParts = location.split(' · ');
     const court = isShort && locationParts.length > 1 ? [locationParts.pop(), ...locationParts].join(' · ') : location;
     const division = esc(records.leagues[game.league]?.name || 'Basketball');
+    const eventName = `<b${isShort ? ` title="${esc(event.name)}"` : ''}>${esc(event.name)}</b>`;
+    const eventHeading = !canScore(account()) && publishedTournament(event.id)
+      ? `<a class="gd-board-event" href="?${new URLSearchParams({ event: event.id })}" data-act="tOpen" data-id="${esc(event.id)}" data-game="${esc(game.id)}" aria-label="${esc(event.name)} schedule">${eventName}</a>`
+      : eventName;
     return `<section id="game-scoreboard" class="gd-board" aria-label="Scoreboard" tabindex="-1">
       <div class="gd-board-top">
-        <div class="gd-board-location"><b${isShort ? ` title="${esc(event.name)}"` : ''}>${esc(event.name)}</b><span><span class="gd-board-division">${division} · </span>${esc(court)}</span></div>
+        <div class="gd-board-location">${eventHeading}<span><span class="gd-board-division">${division} · </span>${esc(court)}</span></div>
         ${stateBadge(game, isShort)}
       </div>
-      <div class="gd-scoreline">${renderSide('home')}<span class="gd-score-period">${game.status === 'live' ? periodLabel(scoringState(game).period) : '–'}</span>${renderSide('away')}</div>
+      <div class="gd-scoreline">${renderSide('home')}${periodControl}${renderSide('away')}</div>
       ${canScore(account()) ? '' : `<p class="vh" aria-live="polite" aria-atomic="true">${esc(gameAnnouncement(game))}</p>`}
-      ${ledger && collapseLedger ? `<button type="button" class="gd-ledger-trigger" data-act="gdLedger" ${isShort ? 'aria-haspopup="dialog"' : `aria-expanded="${ledgerExpanded}"`}>
-        ${!isShort && ledgerExpanded ? 'Hide quarter scores' : 'Quarter scores'} <span aria-hidden="true">${!isShort && ledgerExpanded ? '−' : '+'}</span>
+      ${ledger && collapseLedger && !isShort ? `<button type="button" class="gd-ledger-trigger" data-act="gdLedger" aria-expanded="${ledgerExpanded}">
+        ${ledgerExpanded ? 'Hide quarter scores' : 'Quarter scores'} <span aria-hidden="true">${ledgerExpanded ? '−' : '+'}</span>
       </button>` : ''}
       ${!collapseLedger || (!isShort && ledgerExpanded) ? ledger : ''}
-      ${game.status === 'scheduled' ? `<p class="gd-board-foot">${esc(formatDate(game.when))}</p>` : ''}
+      ${game.status === 'scheduled' ? `<p class="gd-board-foot">${esc(formatDate(game.when))}${previousSchedule ? `<span class="gd-previous-schedule">${esc(previousSchedule)}</span>` : ''}</p>` : ''}
     </section>`;
   }
 

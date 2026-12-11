@@ -48,8 +48,8 @@ const tournamentContext=()=>{
   return {tp,tt,tday,tdiv,tLayout,tCourt,tTeamQuery,tScheduleQuery};
 };
 const currentView=()=>({account:me,tab,game:tab==='gameDay'?gameDay.selectedId():'',tournament:tournamentContext()});
-const saveCurrentView=fixture=>gameRoute(new URL(location.href).searchParams.get('game'),{
-  view:{...currentView(),...(fixture?{fixture}:{})},
+const saveCurrentView=focus=>gameRoute(new URL(location.href).searchParams.get('game'),{
+  view:{...currentView(),...focus},
 });
 try {
   if(account?.role==='organizer') Object.assign(ctx, JSON.parse(localStorage.getItem(preferenceKey)||'{}').ctx || {});
@@ -827,6 +827,8 @@ const gameDay=createGameDay({
   refreshGames:()=>store.refresh('games'),
   gameRoute,
   publishedGame:game=>store.hasPublishedMatchup(game),
+  publishedTournament:id=>store.hasPublishedTournament(id)&&tournamentVisible(S.tours[id]),
+  previousScheduleText,
   usingSavedSchedule:showingSavedSchedule,
   visible:game=>ctx.showSample!==false||!hidSample('games',game),
   esc, formatDate:fmtWhen, draw:render, patchChildren:updateLiveChildren, openForm:form, openDialog:modal, closeDialog:closeM, resumeDialog:resumeModal, confirm:confirmM,
@@ -1052,6 +1054,8 @@ function render(){
   const main=$('#main');
   const nav=$('#nav');
   const who=$('#who');
+  const schedule=tab==='tours'&&ctx.tt==='board'&&R!=='admin'?main.querySelector('[data-tour-schedule]'):null;
+  const scheduleVersions=schedule?new Map([...schedule.querySelectorAll('[data-schedule-version]')].map(fixture=>[fixture.dataset.id,fixture.dataset.scheduleVersion])):null;
   const fixtureScroll=main.querySelector('.gd-fixture-picker-dense .gd-fixture-list')?.scrollTop;
   const leagueTabs=main.querySelector('.league-tabs');
   const leaguePosition=leagueTabs?.scrollLeft||0;
@@ -1133,6 +1137,14 @@ function render(){
     }else if(ticket&&!ae.isConnected)focusTicket(ticket);
   }
   const openSheet=$('#modal').firstElementChild;
+  if(scheduleVersions&&main.querySelector('[data-tour-schedule]')?.dataset.tourSchedule===schedule.dataset.tourSchedule){
+    const changed=[...main.querySelectorAll('[data-schedule-version]')].filter(fixture=>scheduleVersions.has(fixture.dataset.id)&&
+      scheduleVersions.get(fixture.dataset.id)!==fixture.dataset.scheduleVersion&&previousScheduleText(S.games[fixture.dataset.id]));
+    if(changed.length===1){
+      const game=S.games[changed[0].dataset.id];
+      announce(`${teamLabel(game,'home')} vs ${teamLabel(game,'away')} moved to ${fmtWhen(game.when)} · ${game.location||'Court TBD'}.`);
+    }else if(changed.length)announce(`Schedule updated for ${changed.length} games.`);
+  }
   gameDay.refreshOpenDialog(openSheet);
   sheetUpdates.get(openSheet)?.();
   remember();
@@ -1635,7 +1647,7 @@ const A={
     const navigating=previous.tab!=='gameDay'||previous.game!==id;
     const trigger=document.activeElement;
     const fixture=previous.tab==='tours'&&trigger?.dataset?.id===id&&trigger.matches('.cb-g,.court-agenda-game')?id:null;
-    if(navigating)saveCurrentView(fixture);
+    if(navigating)saveCurrentView(fixture?{fixture}:undefined);
     gameDay.open(id);
     tab='gameDay';
     gameRoute(gameDay.canShare(game)?id:'',{push:navigating,view:currentView()});
@@ -2315,7 +2327,8 @@ function bracketTimes(lid,b,initialRound=1){const sh=shape(b),{B,R}=sh,gs=bGames
           if(current?.id!==original?.id||(current&&(current.when!==original.when||current.location!==original.location)))throw new Error(stale);
           const problem=event&&tournamentPlacementError(event,placement);
           if(problem)throw new Error(`Game ${sh.num[key]}. ${problem}`);
-          const next={...doc,...current,...placement,id:current?.id||rid(),...(event?{tour:event.id}:{}),...((event?.sample||currentLeague.sample)?{sample:true}:{})};
+          const fixture={...doc,...current,id:current?.id||rid(),...(event?{tour:event.id}:{}),...((event?.sample||currentLeague.sample)?{sample:true}:{})};
+          const next=event?rescheduleTournamentGame(fixture,placement):{...fixture,...placement};
           proposed.set(next.id,next);
           if(!current)all.push(next);
         }
@@ -2895,7 +2908,12 @@ function gameSheet(id,section){
     for(const label of sh.querySelectorAll('[data-result-score]'))label.hidden=forfeited;
   };
   const setResult=({status:state,home,away})=>{status.value=state;homeScore.value=home;awayScore.value=away;updateScoreFields();};
-  const draftResult=()=>({status:status.value,home:homeScore.value,away:awayScore.value});
+  const draftResult=()=>({
+    status:status.value,
+    home:homeScore.closest('[data-result-score]').hidden?'':homeScore.value,
+    away:awayScore.closest('[data-result-score]').hidden?'':awayScore.value,
+  });
+  const sameResult=(first,second)=>first.status===second.status&&first.home===second.home&&first.away===second.away;
   let baseline=gameResult(g);
   setResult(baseline);
   status.addEventListener('change',updateScoreFields);
@@ -3022,7 +3040,7 @@ function gameSheet(id,section){
       if(sh.isConnected)error.textContent=errMsg(problem);
     }finally{reviewCheckIn.disabled=false;}
   };
-  const changedResult=()=>Object.entries(draftResult()).filter(([key,value])=>value!==baseline[key]);
+  const hasResultEdits=()=>!sameResult(draftResult(),baseline);
   const detailFields={spH:sh.querySelector('#spH'),spA:sh.querySelector('#spA'),notes:sh.querySelector('#nt')};
   const gameDetails=game=>({spH:String(game.spH??''),spA:String(game.spA??''),notes:String(game.notes??'').trim()});
   let detailBaseline=gameDetails(g);
@@ -3030,6 +3048,13 @@ function gameSheet(id,section){
     .filter(([key,value])=>value!==detailBaseline[key]);
   const conflictingDetails=(draft,saved)=>draft.filter(([key,value])=>saved[key]!==detailBaseline[key]&&saved[key]!==value);
   const detailsChanged='Notes or ratings changed in another tab. Review those changes before saving.';
+  const reviewChoices=(title,description,options,applyLabel,cancel,apply)=>{
+    const resolution=modal(`<header class="schedule-builder-heading"><h3>${esc(title)}</h3></header><div class="form-scroll"><p class="muted">${esc(description)}</p>${options}</div><footer class="schedule-builder-actions"><div class="row end"><button class="ghost" type="button" id="cancel-sheet-review">Cancel</button><button class="pri" type="button" id="apply-sheet-review">${esc(applyLabel)}</button></div></footer>`);
+    resolution.classList.add('pinned-form');
+    resolution.querySelector('#cancel-sheet-review').onclick=cancel;
+    onDraftEscape(resolution,cancel);
+    resolution.querySelector('#apply-sheet-review').onclick=()=>apply(resolution);
+  };
   reviewDetails.onclick=async()=>{
     reviewDetails.disabled=true;
     try{
@@ -3050,25 +3075,20 @@ function gameSheet(id,section){
       if(!conflicts.length){applyChoices();return;}
       const label={spH:`${H.name} sportsmanship`,spA:`${W.name} sportsmanship`,notes:'Game notes'};
       const valueLabel=(key,value)=>key==='notes'?value||'No notes':ratings.find(([rating])=>String(rating)===value)?.[1]||'Not rated';
-      const resolution=modal(`<header class="schedule-builder-heading"><h3>Review notes and ratings</h3></header><div class="form-scroll"><p class="muted">Choose what to keep for each field. Your other edits stay in the draft.</p>
-        ${conflicts.map(([key,value])=>`<fieldset class="game-detail-options"><legend>${esc(label[key])}</legend>
-          <label><input type="radio" name="detail-${key}" value="saved" checked><span><b>Use saved</b><span>${esc(valueLabel(key,saved[key]))}</span></span></label>
-          <label><input type="radio" name="detail-${key}" value="draft"><span><b>Keep my edit</b><span>${esc(valueLabel(key,value))}</span></span></label>
-        </fieldset>`).join('')}</div><footer class="schedule-builder-actions"><div class="row end"><button class="ghost" type="button" id="cancel-detail-review">Cancel</button><button class="pri" type="button" id="apply-detail-review">Apply choices</button></div></footer>`);
-      resolution.classList.add('pinned-form');
-      const cancel=()=>resumeModal(sh,reviewDetails);
-      resolution.querySelector('#cancel-detail-review').onclick=cancel;
-      onDraftEscape(resolution,cancel);
-      resolution.querySelector('#apply-detail-review').onclick=()=>{
+      const options=conflicts.map(([key,value])=>`<fieldset class="game-detail-options"><legend>${esc(label[key])}</legend>
+        <label><input type="radio" name="detail-${key}" value="saved" checked><span><b>Use saved</b><span>${esc(valueLabel(key,saved[key]))}</span></span></label>
+        <label><input type="radio" name="detail-${key}" value="draft"><span><b>Keep my edit</b><span>${esc(valueLabel(key,value))}</span></span></label>
+      </fieldset>`).join('');
+      reviewChoices('Review notes and ratings','Choose what to keep for each field. Your other edits stay in the draft.',options,'Apply choices',()=>resumeModal(sh,reviewDetails),resolution=>{
         for(const [key] of conflicts)if(resolution.querySelector(`[name="detail-${key}"]:checked`).value==='saved')merged[key]=saved[key];
         applyChoices();
-      };
+      });
     }catch(problem){if(sh.isConnected)error.textContent=errMsg(problem);}
     finally{reviewDetails.disabled=false;}
   };
   const requestClose=(control,close=closeM)=>{
     const checkedIn=ci.size!==initialCheckins.size||[...ci].some(player=>!initialCheckins.has(player));
-    if(!checkedIn&&!changedResult().length&&!changedDetails().length){close();return;}
+    if(!checkedIn&&!hasResultEdits()&&!changedDetails().length){close();return;}
     confirmM('Discard this game sheet draft?',close,{
       summary:'Unsaved check-ins, scores and notes will be lost.',
       submitLabel:'Discard changes',onCancel:()=>resumeModal(sh,control),
@@ -3084,30 +3104,44 @@ function gameSheet(id,section){
       if(!sh.isConnected)return;
       const current=S.games[id];
       if(!sameMatchup(current)){error.textContent=matchupChanged;return;}
-      const draft=Object.fromEntries(changedResult());
-      baseline=gameResult(current);
-      setResult(baseline);
-      const state=status.selectedOptions[0].textContent;
-      clearRecovery(review);
+      const draft=draftResult(),saved=gameResult(current);
+      const stateName=result=>[...status.options].find(option=>option.value===result.status)?.textContent||'Scheduled';
       const feedback=sh.querySelector('#result-review');
-      feedback.hidden=false;
-      const currentResult=`Current result: ${state}${current.status==='forfeit'?` · ${forfeitSummary(current)}`:` · ${baseline.home||'—'}–${baseline.away||'—'}`}.`;
+      const scoreLabel=result=>`${result.home||'—'}–${result.away||'—'}`;
       if(current.scoring){
         scoreManaged=true;
+        baseline=saved;
+        setResult(saved);
+        clearRecovery(review);
         const link=lockScoreFields();
-        feedback.textContent=`${currentResult} Edit the score in Scorekeeper. Save game to keep your check-ins, ratings or notes.`;
+        feedback.hidden=false;
+        const info=current.status==='forfeit'?stateName(saved):`${stateName(saved)} · ${scoreLabel(saved)}`;
+        feedback.textContent=`Current result: ${info}. Edit the score in Scorekeeper. Save game to keep your check-ins, ratings or notes.`;
         jumpTo('result');
         link.focus();
         return;
       }
-      setResult({...baseline,...draft});
-      feedback.textContent=`${currentResult} Review your edits before saving.`;
-      status.focus();
+      const applyResult=selected=>{
+        baseline=saved;
+        setResult(selected);
+        clearRecovery(review);
+        feedback.hidden=false;
+        feedback.textContent=sameResult(selected,saved)?'Saved result loaded. Your other edits are still in the draft.':'Your result is selected. Save game to apply it.';
+        if(sh.isConnected)save.focus();
+        else resumeModal(sh,save);
+      };
+      if(sameResult(draft,saved)){applyResult(saved);return;}
+      const option=(label,key,result)=>`<label><input type="radio" name="result-choice" value="${key}"${key==='saved'?' checked':''}><span><b>${label}</b><span>${esc(stateName(result))}</span>
+        ${result.status.startsWith('ff')?'':`<span>${esc(H.name)} · ${esc(result.home||'—')}<br>${esc(W.name)} · ${esc(result.away||'—')}</span>`}</span></label>`;
+      const options=`<fieldset class="game-detail-options"><legend>Result to keep</legend>${option('Use saved result','saved',saved)}${option('Use my result','draft',draft)}</fieldset>`;
+      reviewChoices('Review current result','Choose the result to keep. Your other edits stay in the draft.',options,'Apply choice',()=>resumeModal(sh,review),resolution=>{
+        applyResult(resolution.querySelector('[name="result-choice"]:checked').value==='saved'?saved:draft);
+      });
     }catch(problem){if(sh.isConnected)error.textContent=errMsg(problem);}
     finally{review.disabled=false;}
   };
   const saveGame=async approvedTime=>{
-    const editsResult=!scoreManaged&&changedResult().length>0;
+    const editsResult=!scoreManaged&&hasResultEdits();
     const {status:st,home:hs,away:as}=draftResult();
     const result={hs:hs===''?null:+hs,as:as===''?null:+as,status:st,forfeit:null};
     if(st==='ffH'||st==='ffA')Object.assign(result,{status:'forfeit',forfeit:st==='ffH'?g.home:g.away,hs:null,as:null});
@@ -3127,7 +3161,7 @@ function gameSheet(id,section){
         const current=games[id];
         if(!sameMatchup(current))throw new Error(matchupChanged);
         checkGameSheetEdit(current,records);
-        if(editsResult&&(current.scoring||JSON.stringify(gameResult(current))!==JSON.stringify(baseline)))throw new Error(resultChanges);
+        if(editsResult&&(current.scoring||!sameResult(gameResult(current),baseline)))throw new Error(resultChanges);
         if(conflictingDetails(details,gameDetails(current)).length)throw new Error(detailsChanged);
         const checkins=new Set(current.checkins||[]);
         const latest={...records,games};
@@ -3577,6 +3611,22 @@ function tournamentGameAction(game){
   if(gameDay.canOpen(game))return 'gdOpen';
   return md()==='tour'&&role()==='official'&&game.home&&game.away?'sheet':'';
 }
+function previousScheduleText(game,short=false){
+  const previous=game?.previousSchedule;
+  if(!previous?.when||!game.when||game.status!=='scheduled')return '';
+  const parts=[];
+  if(previous.when!==game.when)parts.push(short&&previous.when.slice(0,10)===game.when.slice(0,10)?hm(previous.when.slice(11)):fmtWhen(previous.when));
+  if(previous.location&&previous.location!==game.location)parts.push(previous.location);
+  return parts.length?`Previously ${parts.join(' · ')}`:'';
+}
+const scheduleVersion=game=>`${game.when||''}|${game.location||''}`;
+function rescheduleTournamentGame(game,placement){
+  const updated={...game,...placement};
+  if(game.when&&(game.when!==updated.when||game.location!==updated.location)){
+    updated.previousSchedule={when:game.when,location:game.location||''};
+  }
+  return updated;
+}
 
 function courtAgenda(games,emptyMessage,previewBrackets){
   return `<ol class="court-agenda">${games.map(game=>{
@@ -3585,12 +3635,14 @@ function courtAgenda(games,emptyMessage,previewBrackets){
     const score=game.status==='live'||game.status==='final';
     const status=game.status==='forfeit'?forfeitSummary(game):game.status==='live'?liveScheduleLabel():done(game)?'Final':gTag(game,brackets);
     const meta=[game.location||'Court TBD',status].map(esc);
-    return `<li><${tag} class="court-agenda-game"${action?` type="button" data-act="${action}" data-id="${esc(game.id)}"`:''}>
+    const change=previewBrackets?'':previousScheduleText(game,true);
+    return `<li><${tag} class="court-agenda-game"${action?` type="button" data-act="${action}" data-id="${esc(game.id)}" data-schedule-version="${esc(scheduleVersion(game))}"`:''}>
     <span class="court-agenda-time">${game.when?esc(hm(game.when.slice(11))):'Time TBD'}</span>
       <span class="court-agenda-teams">
         <span><b>${esc(teamLabel(game,'home',bracket))}</b>${score?`<strong>${esc(game.hs??0)}</strong>`:''}</span>
         <span><b>${esc(teamLabel(game,'away',bracket))}</b>${score?`<strong>${esc(game.as??0)}</strong>`:''}</span>
         <small>${meta.join(' · ')}</small>
+        ${change?`<small class="fixture-change">${esc(change)}</small>`:''}
       </span>
     </${tag}></li>`;
   }).join('')||`<li><p class="muted">${esc(emptyMessage)}</p></li>`}</ol>`;
@@ -3643,9 +3695,11 @@ function tBoard(T,all,schedule){
   const cols=courts.filter(court=>!ctx.tCourt||court.key===ctx.tCourt);
   const card=g=>{const m=toMin(g.when.slice(11)),r=result(g),w=r?.winner,me2=[g.home,g.away].some(id=>id&&mineT(S.teams[id]||{})),act=tournamentGameAction(g),tag=act?'button':'div';
     const row=side=>{const id=g[side],sc=g.status==='final'||g.status==='live'?(side==='home'?g.hs:g.as)??0:g.status==='forfeit'&&g.forfeit===id?'FF':'';return `<div class="tm${w&&w===id?' w':''}${id?'':' tbd'}"><span>${esc(teamLabel(g,side))}</span><b>${esc(sc)}</b></div>`};
+    const change=previousScheduleText(g,true);
+    const changeLabel=g.previousSchedule?.when===g.when?'Court changed':'Time changed';
     const outcome=g.status==='forfeit'?'Forfeit':g.status==='final'?'Final':gTag(g);
     const spokenStatus=g.status==='forfeit'?forfeitSummary(g):g.status==='scheduled'?'Scheduled':'';
-    return `<${tag} class="cb-g${me2?' me':''}${g.status==='live'?' live':''}"${g===gs[0]?' data-first-court-game':''}${act?` data-act="${act}" data-id="${g.id}"`:''} style="top:${(m-s0)*PX+2}px;height:${gl*PX-4}px;--dc:${dColor(g.league)}"><div class="tg"><span>${esc(hm(g.when.slice(11)))} · ${esc(S.leagues[g.league]?.name||'')}</span><span>${g.status==='live'?showingSavedSchedule()?liveScheduleLabel():`<b style="color:var(--hotink)">${liveScheduleLabel()}</b>`:esc(outcome)}</span></div>${row('home')}${row('away')}${spokenStatus?`<span class="vh">${esc(spokenStatus)}</span>`:''}</${tag}>`};
+    return `<${tag} class="cb-g${me2?' me':''}${g.status==='live'?' live':''}"${g===gs[0]?' data-first-court-game':''}${act?` data-act="${act}" data-id="${esc(g.id)}" data-schedule-version="${esc(scheduleVersion(g))}"`:''} style="top:${(m-s0)*PX+2}px;height:${gl*PX-4}px;--dc:${dColor(g.league)}"><div class="tg"><span>${esc(hm(g.when.slice(11)))} · ${esc(S.leagues[g.league]?.name||'')}</span><span>${g.status==='live'?showingSavedSchedule()?liveScheduleLabel():`<b style="color:var(--hotink)">${liveScheduleLabel()}</b>`:change?`<b class="fixture-change" title="${esc(change)}">${changeLabel}</b>`:esc(outcome)}</span></div>${row('home')}${row('away')}${spokenStatus||change?`<span class="vh">${esc([spokenStatus,change].filter(Boolean).join(' · '))}</span>`:''}</${tag}>`};
   let ax='';for(let m=s0;m<s1;m+=60)ax+=`<span style="top:${(m-s0)*PX}px">${esc(hm(fromMin(m)).replace(':00',''))}</span>`;
   const nowM=toMin(nowS().slice(11)),nowOn=ctx.tday===today()&&nowM>=s0&&nowM<=s1,nowL=lb=>nowOn?`<div class="cb-now" style="top:${(nowM-s0)*PX}px">${lb?'<span>Now</span>':''}</div>`:'';
 
@@ -4416,7 +4470,7 @@ function lateModal(T){const dates=tDates(T.start,T.end),nx=tGames(T.id).find(g=>
           !sameScheduleRecords(reviewed,games.filter(game=>current.updates.has(game.id)),['when','location','home','away','stage','bracket','round','slot','pool'])){
           throw new Error('The schedule changed. Review the updated preview before applying the delay.');
         }
-        return Object.fromEntries([...current.updates].map(([id,when])=>[id,{...records[id],when}]));
+        return Object.fromEntries([...current.updates].map(([id,when])=>[id,rescheduleTournamentGame(records[id],{when})]));
       },['tours','teams']);
       if(sh.isConnected)closeM();
       toast(`Pushed back ${expected.size} ${expected.size===1?'game':'games'} by ${selected.minutes} minutes.`);
@@ -4571,16 +4625,20 @@ function seedModal(T,only){const ds=tDivs(T.id).filter(l=>(!only||l.id===only)&&
 
 function tGameModal(id){const g=S.games[id],L=S.leagues[g.league],T=S.tours[g.tour];if(!T)return gameForm(g.league,g);const both=g.home&&g.away;
   const closed=T.status==='complete';
+  const scorebook=gameDay.canOpen(g);
+  const sheetJob=closed?'Review check-ins, results and incidents.':!both?'Both teams have to be set before the game sheet opens.':g.scoring?
+    'Record check-ins, ratings and incidents. Scores come from Scorekeeper.':'Enter a result, check players in or log incidents.';
   const conflict=!closed&&!gameStarted(g)&&g.stage==='playoff'?scheduledMatchProblem(T,g,tGames(T.id),S.teams):'';
   const outcome=g.status==='forfeit'?forfeitSummary(g):g.status==='final'?`Final ${g.hs??'–'}–${g.as??'–'}`:'';
   const sh=modal(`<h3>${esc(teamLabel(g,'home'))} vs ${esc(teamLabel(g,'away'))}</h3><p class="muted" style="margin-top:0">${esc(L?.name||'')} · ${esc(gTag(g))} · ${esc(fmtWhen(g.when))} · ${esc(g.location||'Court TBD')}${outcome?` · <b>${esc(outcome)}</b>`:''}</p>
     ${conflict?`<p class="err">${esc(conflict)} Choose Move game to resolve the schedule.</p>`:''}
-    <div class="presets"><button class="preset" id="gs"${both?'':' disabled'}><b>${closed?'View game sheet':'Game sheet'}</b><span>${closed?'Review check-ins, results, and incidents.':both?'Enter the score, mark it live or final, log fouls and forfeits.':'Both teams have to be set before the game sheet opens.'}</span></button><button class="preset" id="gm"${closed||done(g)||g.status==='live'?' disabled':''}><b>Move game</b><span>${done(g)?'This game is finished.':g.status==='live'?'This game is underway.':'Change the day, start time or court.'}</span></button></div><div class="row end" style="margin-top:12px"><button class="ghost" data-act="close">Close</button></div>`);
-  if(gameDay.canOpen(g)){
+    <div class="presets"><button class="preset" id="gs"${both?'':' disabled'}><b>${closed?'View game sheet':'Game sheet'}</b><span>${esc(sheetJob)}</span></button><button class="preset" id="gm"${closed||done(g)||g.status==='live'?' disabled':''}><b>Move game</b><span>${done(g)?'This game is finished.':g.status==='live'?'This game is underway.':'Change the day, start time or court.'}</span></button></div><div class="row end" style="margin-top:12px"><button class="ghost" data-act="close">Close</button></div>`);
+  if(scorebook){
     const scores=document.createElement('button');
     scores.type='button';
     scores.className='preset';
-    scores.innerHTML=closed?'<b>View scorebook</b><span>See the final score and recorded plays.</span>':'<b>Scorekeeper</b><span>Record and correct shots and team scores.</span>';
+    scores.innerHTML=closed?'<b>View scorebook</b><span>See the final score and recorded plays.</span>':g.scoring?
+      '<b>Scorekeeper</b><span>Current scorebook. Record or correct shots and player stats.</span>':'<b>Scorekeeper</b><span>Track makes, misses and player stats during the game.</span>';
     scores.onclick=()=>A.gdOpen({id});
     sh.querySelector('.presets').prepend(scores);
   }
@@ -4612,7 +4670,7 @@ function moveGame(id){
       if(!current||!event)throw new Error('This game is no longer available.');
       if(done(current)||current.status==='live')throw new Error('The game has started. Its scheduled start can’t be moved.');
       if(current.when!==game.when||current.location!==game.location)throw new Error('This game was moved. Reopen it to see its current time and court.');
-      const next={...current,when:`${selection.day}T${selection.time}`,location:selection.loc};
+      const next=rescheduleTournamentGame(current,{when:`${selection.day}T${selection.time}`,location:selection.loc});
       const problem=tournamentPlacementError(event,next);
       if(problem)throw new Error(problem);
       const games=Object.values(records).filter(item=>item.tour===T.id);
@@ -4640,8 +4698,11 @@ Object.assign(A,{
   tOpen:d=>{
     const previous=ctx.tp;
     const navigating=tab!=='tours'||(ctx.tp||'')!==d.id;
-    if(navigating)saveCurrentView();
-    ctx.tp=d.id;ctx.tt='';ctx.tdiv='';ctx.tday='';ctx.tCourt='';ctx.tTeamQuery='';ctx.tScheduleQuery='';publishedSchedule='';tab='tours';
+    const game=S.games[d.game];
+    const fromScoreboard=tab==='gameDay'&&game&&game.tour===d.id;
+    if(navigating)saveCurrentView(fromScoreboard?{focusEventSchedule:true}:undefined);
+    ctx.tp=d.id;ctx.tt='';ctx.tdiv='';ctx.tday=fromScoreboard?game.when?.slice(0,10)||'':'';
+    ctx.tCourt='';ctx.tTeamQuery='';ctx.tScheduleQuery='';publishedSchedule='';tab='tours';
     render();gameRoute('',{push:navigating,view:currentView()});scrollTo(0,0);
     if(navigating){
       const opener=!d.id&&previous&&$(`#main [data-act="tOpen"][data-id="${CSS.escape(previous)}"]`);
@@ -4896,11 +4957,17 @@ function doorClosedMessage(event){
   if(eventEnded(event))return 'Check-in ended with the tournament.';
   return '';
 }
+const ticketActivity=ticket=>ticket.admissions||(ticket.status==='used'?[{action:'admit',at:ticket.usedAt,by:ticket.usedBy}]:[]);
+const admissionVersion=ticket=>ticket?.status==='used'?(ticket.admissionId||`${ticket.usedAt||''}|${ticket.usedBy||''}`):'';
 function tDoor(T){const ts=tTix(T.id),used=ts.filter(x=>x.status==='used'),q=searchText(ctx.dq||''),codeQuery=normCode(ctx.dq);
   const matches=q.length>1?ts.filter(x=>searchText(x.holder||'').includes(q)||(codeQuery&&normCode(x.code).includes(codeQuery)))
     .sort((a,b)=>Number(a.status==='used')-Number(b.status==='used')||a.holder.localeCompare(b.holder)||a.code.localeCompare(b.code)):[];
   const hits=matches.slice(0,doorMatchLimit);
-  const r=doorRes&&doorRes.tour===T.id?doorRes:null,last=used.sort((a,b)=>(b.usedAt||'').localeCompare(a.usedAt||'')).slice(0,8);
+  const r=doorRes?.tour===T.id&&(!doorRes.ticketId||admissionVersion(S.tix[doorRes.ticketId])===doorRes.version)?doorRes:null;
+  const recent=ts.flatMap(ticket=>{
+    const history=ticketActivity(ticket);
+    return history.map((entry,index)=>({ticket,entry,latest:index===history.length-1}));
+  }).sort((a,b)=>(Date.parse(b.entry.at)||0)-(Date.parse(a.entry.at)||0)).slice(0,8);
   const code=doorDraft?.tour===T.id?doorDraft.code:'';
   const checking=pendingDoorCode===T.id;
   const closed=doorClosedMessage(T);
@@ -4915,13 +4982,18 @@ function tDoor(T){const ts=tTix(T.id),used=ts.filter(x=>x.status==='used'),q=sea
   <div class="list" style="margin-top:8px">${q.length>1?hits.map(x=>`<div class="row sp"><span><b>${esc(x.holder)}</b> <span class="muted">${esc(x.code)}</span></span>${x.status==='used'?`<span class="pill">Used${x.usedAt?' '+esc(hm(x.usedAt.slice(11))):''}</span>`:closed?'<span class="pill">Unused</span>':`<button class="pri sm" data-act="tAdmit" data-id="${esc(x.id)}" data-order="${esc(x.order)}" aria-label="Admit ${esc(x.holder)}, ticket ${esc(x.code)}">Admit</button>`}</div>`).join('')||'<p class="muted">No tickets match.</p>':''}</div>
   ${matches.length?`<p class="muted door-hint">${matches.length>hits.length?`Showing ${hits.length} of ${matches.length}`:matches.length} ${matches.length===1?'ticket':'tickets'}</p>`:''}
   ${matches.length>hits.length?'<button type="button" class="btn sm" data-act="tDoorMore">Show more tickets</button>':''}</div>
-  <div class="card"><h3>Recent check-ins</h3>${last.length?`<div class="list">${last.map(x=>`<div class="row sp"><span>${esc(x.holder)} <span class="muted">${esc(x.code)}</span></span><span class="muted">${x.usedAt?esc(hm(x.usedAt.slice(11))):'—'}</span></div>`).join('')}</div>`:'<p class="muted" style="margin:0">No one checked in yet.</p>'}</div></div>`}
+  <div class="card"><h3>Recent check-ins</h3>${recent.length?`<ul class="list door-activity">${recent.map(({ticket,entry,latest})=>{
+    const instant=Date.parse(entry.at);
+    const when=Number.isFinite(instant)?hm(localISO(new Date(instant)).slice(11)):'—';
+    const canUndo=latest&&entry.action==='admit'&&ticket.status==='used'&&!closed;
+    return `<li><span><b>${esc(ticket.holder)}</b> <span class="muted">${esc(ticket.code)}</span><small class="muted">${entry.action==='undo'?'Check-in undone · ':''}${esc(when)}</small></span>${canUndo?`<button type="button" class="btn sm" data-act="tUndoAdmission" data-id="${esc(ticket.id)}" aria-label="Undo check-in for ${esc(ticket.holder)}, ticket ${esc(ticket.code)}">Undo</button>`:''}</li>`;
+  }).join('')}</ul>`:'<p class="muted" style="margin:0">No one checked in yet.</p>'}</div></div>`}
 async function admit(T,x){
   if(!x){doorRes={tour:T.id,ok:false,t:'Ticket not found',s:'Check the code against the ticket.'};return true;}
   if(x.tour!==T.id){doorRes={tour:T.id,ok:false,t:'Wrong event',s:`This ticket is for ${S.tours[x.tour]?.name||'another tournament'}.`};return true;}
   if(pendingAdmissions.has(x.id))return false;
   pendingAdmissions.add(x.id);
-  let alreadyUsed,closed;
+  let alreadyUsed,closed,admissionId;
   try{
     await store.editMany('tix',(tickets,{tours})=>{
       const current=tickets[x.id],event=tours[T.id];
@@ -4932,22 +5004,47 @@ async function admit(T,x){
         alreadyUsed=current;
         throw new Error('Ticket already checked in.');
       }
-      return {[x.id]:{...current,status:'used',usedAt:nowS(),usedBy:me}};
+      admissionId=crypto.randomUUID();
+      const admissions=[...ticketActivity(current),{action:'admit',id:admissionId,at:new Date().toISOString(),by:me}];
+      return {[x.id]:{...current,status:'used',usedAt:nowS(),usedBy:me,admissionId,admissions}};
     },['tours']);
   }catch(error){
     if(closed){doorRes={tour:T.id,ok:false,t:'Check-in closed',s:closed};return true;}
     if(!alreadyUsed)throw error;
-    doorRes={tour:T.id,ok:false,t:'Already used',s:`${alreadyUsed.holder}’s ticket ${alreadyUsed.code} was checked in ${fmtWhen(alreadyUsed.usedAt)}.`};return true;
+    doorRes={tour:T.id,ticketId:x.id,version:admissionVersion(alreadyUsed),ok:false,t:'Already used',s:`${alreadyUsed.holder}’s ticket ${alreadyUsed.code} was checked in ${fmtWhen(alreadyUsed.usedAt)}.`};return true;
   }finally{
     pendingAdmissions.delete(x.id);
   }
   const o=tTix(T.id).filter(y=>y.order===x.order),inN=o.filter(y=>y.status==='used').length;
-  doorRes={tour:T.id,ok:true,t:'Admit one',s:`${x.holder} · ${x.code}${o.length>1?` · ticket ${inN} of ${o.length} in this order`:''}`};
+  doorRes={tour:T.id,ticketId:x.id,version:admissionId,ok:true,t:'Admit one',s:`${x.holder} · ${x.code}${o.length>1?` · ticket ${inN} of ${o.length} in this order`:''}`};
   return true;
 }
 
 Object.assign(A,{
   tBuy:d=>buyModal(S.tours[d.id]),
+  tUndoAdmission:({id})=>{
+    const ticket=S.tix[id],event=S.tours[ctx.tp];
+    if(!ticket||!event||ctx.tt!=='door'||!offish()||ticket.tour!==event.id||ticket.status!=='used')return;
+    const review=confirmM('Undo this check-in?',async()=>{
+      await store.editMany('tix',(tickets,{tours})=>{
+        const current=tickets[id],latestEvent=tours[event.id];
+        if(!current||!latestEvent||current.tour!==event.id)throw new Error('This ticket is no longer available.');
+        const closed=doorClosedMessage(latestEvent);
+        if(closed)throw new Error(closed);
+        if(admissionVersion(current)!==admissionVersion(ticket)){
+          throw new Error('This ticket changed. Close this review to see its current check-in.');
+        }
+        const admissions=[...ticketActivity(current),{action:'undo',id:current.admissionId||'',at:new Date().toISOString(),by:me}];
+        return {[id]:{...current,status:'valid',usedAt:null,usedBy:null,admissionId:null,admissions}};
+      },['tours']);
+      if(review.isConnected)closeM();
+      if(ctx.tp!==event.id||ctx.tt!=='door')return;
+      const summary=`${ticket.holder} · ${ticket.code} is ready for check-in again.`;
+      doorRes={tour:event.id,ticketId:id,version:'',ok:true,t:'Check-in undone',s:summary};doorFromName=false;
+      render();$('#dcode')?.focus({preventScroll:true});
+      announce(`Check-in undone. ${summary}`);
+    },{summary:`${ticket.holder} · ${ticket.code}. This ticket can be checked in again.`,submitLabel:'Undo check-in'});
+  },
   tFindTicket:()=>{
     const search=$('#dq');
     if(search){search.focus({preventScroll:true});search.scrollIntoView({block:'center'});}
@@ -5073,7 +5170,10 @@ A.setMode=({id})=>{
   },{summary:'This changes the organizer workspace in this browser.',submitLabel:'Switch workspace'});
 };
 const sampleL=()=>isSample('leagues').filter(l=>!l.tour);
-document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const f=A[b.dataset.act];if(f){e.preventDefault();f(b.dataset)}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;
+  if(b.matches('.gd-board-event')&&(e.metaKey||e.ctrlKey||e.altKey||e.shiftKey))return;
+  const f=A[b.dataset.act];if(f){e.preventDefault();f(b.dataset)}
+});
 document.addEventListener('focusin',event=>{
   const control=event.target;
   if(!$('#main').contains(control)||!control.matches(':focus-visible'))return;
@@ -5165,6 +5265,8 @@ addEventListener('popstate',event=>{
     fixture.scrollIntoView({block:'center',inline:'nearest'});
     return;
   }
+  const eventSchedule=view.account===me&&tab==='gameDay'&&view.focusEventSchedule?$('#main .gd-board-event'):null;
+  if(eventSchedule){eventSchedule.focus({preventScroll:true});return;}
   const heading=$('#main h1,#main h2');
   if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
 });
