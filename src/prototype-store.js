@@ -74,37 +74,48 @@ async function fetchSeed(dateParts, timeout) {
   return seed.collections;
 }
 
+async function readSavedSeed(metadata) {
+  const [seed, updatedAt] = await Promise.all([
+    requestResult(metadata.get('seed-v1')),
+    requestResult(metadata.get('seedUpdatedAt')),
+  ]);
+  return { seed, updatedAt };
+}
+
 async function loadSeed(database) {
-  const cachedSeed = () => requestResult(database.transaction('metadata').objectStore('metadata').get('seed-v1'));
+  const cachedSeed = () => readSavedSeed(database.transaction('metadata').objectStore('metadata'));
   const dateParts = await getSampleDate(database);
   const cached = await cachedSeed();
   let seed;
   try {
-    seed = await fetchSeed(dateParts, cached ? 4000 : 15000);
+    seed = await fetchSeed(dateParts, cached.seed ? 4000 : 15000);
   } catch (error) {
-    if (!cached) throw error;
-    return { seed: await cachedSeed().catch(() => cached) || cached, usingSavedSchedule: true };
+    if (!cached.seed) throw error;
+    const latest = await cachedSeed().catch(() => cached);
+    return { ...(latest.seed ? latest : cached), usingSavedSchedule: true };
   }
 
+  const updatedAt = new Date().toISOString();
   const transaction = database.transaction('metadata', 'readwrite');
   const complete = transactionComplete(transaction);
   const metadata = transaction.objectStore('metadata');
   const update = requestResult(metadata.get('sampleDate')).then(current => {
     // A reset may have occurred while the published file was loading.
-    if (current?.join() !== dateParts.join()) return requestResult(metadata.get('seed-v1'));
+    if (current?.join() !== dateParts.join()) return readSavedSeed(metadata);
     metadata.put(seed, 'seed-v1');
-    return seed;
+    metadata.put(updatedAt, 'seedUpdatedAt');
+    return { seed, updatedAt };
   });
   // A failed cache write should not prevent the current schedule from opening.
-  const [latest] = await Promise.all([update, complete]).catch(() => [seed]);
-  return { seed: latest || seed, usingSavedSchedule: false };
+  const [latest] = await Promise.all([update, complete]).catch(() => []);
+  return { ...(latest?.seed ? latest : { seed, updatedAt }), usingSavedSchedule: false };
 }
 
 export async function openPrototypeStore(onChange, onError) {
   const database = await openDatabase();
-  let seed, usingSavedSchedule;
+  let seed, updatedAt, usingSavedSchedule;
   try {
-    ({ seed, usingSavedSchedule } = await loadSeed(database));
+    ({ seed, updatedAt, usingSavedSchedule } = await loadSeed(database));
   } catch (error) {
     database.close();
     throw error;
@@ -130,9 +141,9 @@ export async function openPrototypeStore(onChange, onError) {
     const changes = transaction.objectStore('changes');
     const [snapshots, replacement] = await Promise.all([
       Promise.all(names.map(name => requestResult(changes.get(name)))),
-      fromReset ? requestResult(transaction.objectStore('metadata').get('seed-v1')) : nextSeed?.seed,
+      fromReset ? readSavedSeed(transaction.objectStore('metadata')) : nextSeed,
     ]);
-    if (replacement) seed = replacement;
+    if (replacement?.seed) ({ seed, updatedAt } = replacement);
     if (nextSeed && !fromReset) usingSavedSchedule = nextSeed.usingSavedSchedule;
     names.forEach((name, index) => publish(name, snapshots[index] || {}));
   }
@@ -171,6 +182,7 @@ export async function openPrototypeStore(onChange, onError) {
         if (!reset) return Object.entries(changes);
         const metadata = transaction.objectStore('metadata');
         metadata.put(reset.seed, 'seed-v1');
+        metadata.put(reset.updatedAt, 'seedUpdatedAt');
         metadata.put(reset.date, 'sampleDate');
         return Object.entries({ ...current, ...changes });
       } catch (error) {
@@ -180,7 +192,7 @@ export async function openPrototypeStore(onChange, onError) {
     });
     const [changes] = await Promise.all([update, complete]);
     if (reset) {
-      seed = reset.seed;
+      ({ seed, updatedAt } = reset);
       usingSavedSchedule = false;
     }
     for (const [name, next] of changes) publish(name, next);
@@ -238,11 +250,12 @@ export async function openPrototypeStore(onChange, onError) {
         if (Object.keys(removals).length || Object.keys(next).length !== Object.keys(previous).length) changes[name] = next;
       }
       return changes;
-    }, { seed: latest, date });
+    }, { seed: latest, date, updatedAt: new Date().toISOString() });
   }
 
   return {
     get usingSavedSchedule() { return usingSavedSchedule; },
+    get scheduleUpdatedAt() { return updatedAt; },
     retrySeed: async () => refreshMany(collections, await loadSeed(database)),
     refresh,
     refreshMany,

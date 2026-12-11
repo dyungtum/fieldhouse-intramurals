@@ -28,6 +28,12 @@ const sheetUpdates=new WeakMap();
 let awaitingConnection=navigator.onLine===false;
 const showingSavedSchedule=()=>store?.usingSavedSchedule||awaitingConnection;
 const liveScheduleLabel=()=>showingSavedSchedule()?'Saved schedule':'Demo live';
+const savedScheduleFreshness=()=>{
+  const timestamp=Date.parse(store?.scheduleUpdatedAt);
+  if(!Number.isFinite(timestamp))return '';
+  const saved=localISO(new Date(timestamp)),display=fmtWhen(saved);
+  return `Last refreshed ${saved.startsWith(today())?display.split(' · ')[1]:display}`;
+};
 function gameRoute(id,{push=false,view}={}){
   const url=new URL(location.href);
   if(id)url.searchParams.set('game',id);
@@ -642,9 +648,10 @@ V.schedule=()=>{
   if(sf==='late')gs=gs.filter(g=>!done(g)&&g.when&&g.when<nowS()&&g.home&&g.away);
   if(sf==='unstaffed')gs=gs.filter(g=>!done(g)&&g.home&&g.away&&!(g.officials||[]).length&&(g.when||'')>=today());
   const up=gs.filter(g=>!done(g)),fin=gs.filter(done).reverse();
+  const emptyUpcoming={late:'No past games need a result.',unstaffed:'No upcoming games need an official.'}[sf]||'No upcoming games.';
   return `${title}<div class="row sp">${pk}${!staff?`<label class="row" style="gap:8px"><input type="checkbox" data-ctl="mine" ${ctx.mine?'checked':''} style="width:22px;height:22px"> Only my team’s games</label>`:''}${Rl==='admin'&&ctx.league!=='*'&&S.leagues[ctx.league]?.status!=='complete'?`<button class="btn" data-act="addGame" data-id="${ctx.league}">Add a game</button>`:''}</div>
   ${staff?`<div class="seg">${[['all','All games'],['late','Needs a result'],['unstaffed','No official']].map(([k,l])=>`<button data-act="sf" data-id="${k}" aria-pressed="${k===sf}">${l}</button>`).join('')}</div>`:''}
-  <div class="card"><h3>${sf==='late'?'Waiting on a result':sf==='unstaffed'?'Upcoming games without an official':'Upcoming'}</h3>${gameList(up,sf==='all'?'No upcoming games.':'Nothing here. Nice work.')}</div>${sf==='all'?`<div class="card"><h3>Results</h3>${gameList(fin,'No results yet.')}</div>`:''}`;
+  <div class="card"><h3>${sf==='late'?'Waiting on a result':sf==='unstaffed'?'Upcoming games without an official':'Upcoming'}</h3>${gameList(up,emptyUpcoming)}</div>${sf==='all'?`<div class="card"><h3>Results</h3>${gameList(fin,'No results yet.')}</div>`:''}`;
 };
 
 V.standings=()=>{
@@ -706,7 +713,7 @@ function nextStep(L){const ts=lgTeams(L.id),N=ts.length,reg=lgGames(L.id).filter
   if(!reg.length){
     if(N<2&&L.allowTeams&&regState(L)==='soon')return{t:`Registration opens ${fmtDate(L.regOpen)}`,s:'Players can see the league now and create teams starting that day.'};
     if(N<2&&regState(L)==='closed')return{t:'Team registration is closed',a:'toggleReg',l:leagueRegistrationAction(L)};
-    if(N<2)return{t:`Waiting for teams · ${N} signed up`,s:`Share Fieldhouse with your players so they can create teams.${L.regDeadline?' Registration closes '+fmtDate(L.regDeadline)+'.':''}`};
+    if(N<2)return{t:'Waiting for teams',s:`At least two teams are needed to schedule games.${L.regDeadline?' Registration closes '+fmtDate(L.regDeadline)+'.':''}`};
     if(!L.noSeason)return{t:`${N} teams are in. Build the schedule`,s:L.allowTeams?'Generating the schedule also closes registration.':'Creates the regular season for every team.',a:'genRR',l:'Generate schedule'}}
   const left=reg.filter(g=>!done(g)).length;
   if(L.noPlayoffs)return left?{t:`Regular season · ${left} game${left===1?'':'s'} left`,s:'No playoffs in this league. The season ends after the last game.'}:{t:'Regular season finished',s:`Regular-season champion: ${standings(L.id)[0]?.t.name||'—'}. Close out the season.`,a:'complete',l:'Mark season complete'};
@@ -728,7 +735,9 @@ function nextStep(L){const ts=lgTeams(L.id),N=ts.length,reg=lgGames(L.id).filter
   const pl=bs.flatMap(b=>bGames(L.id,b.id)).filter(g=>!done(g)).length;return{t:`Playoffs · ${pl} game${pl===1?'':'s'} left`,s:'Winners move on automatically as results come in.',a:'ltab',tab:'post',l:'View brackets'}}
 const stepBtn=(n,id,cls='pri')=>n.a?`<button class="${cls}" data-act="${n.a}" data-id="${id}"${n.b!=null?` data-b="${esc(n.b)}"`:''}${n.tab?` data-tab="${n.tab}"`:''}${n.state?` data-state="${n.state}"`:''}>${esc(n.l)}</button>`:'';
 function leagueCard(l,{showNext=true}={}){const n=showNext?nextStep(l):null;
-  return `<div class="card lcard"><div class="row sp" style="align-items:flex-start"><div><b class="cond" style="font-size:24px">${esc(l.name)}</b><div class="muted" style="font-size:14px">${esc(S.sports[l.sport]?.name||'')}${seasonLabel(l)?' · '+esc(seasonLabel(l)):''} · ${lgTeams(l.id).length} teams</div></div><span class="row" style="gap:6px">${l.sample?'<span class="pill">Sample</span>':''}<span class="pill">${STAT[stage(l)]}</span></span></div>
+  const season=seasonLabel(l),count=lgTeams(l.id).length,details=[S.sports[l.sport]?.name,season,`${count} ${count===1?'team':'teams'}`].filter(Boolean);
+  const sampleBadge=l.sample&&!season.toLowerCase().includes('sample')?'<span class="pill">Sample</span>':'';
+  return `<div class="card lcard"><div class="row sp" style="align-items:flex-start"><div><h3 class="cond league-card-title">${esc(l.name)}</h3><div class="muted" style="font-size:14px">${details.map(esc).join(' · ')}</div></div><span class="row" style="gap:6px">${sampleBadge}<span class="pill">${STAT[stage(l)]}</span></span></div>
   ${n?`<p class="league-next">${esc(n.t)}</p>`:''}<button class="btn" data-act="openL" data-id="${l.id}">Open league<span class="vh"> ${esc(l.name)}</span></button></div>`}
 const SAMPLE_BAR=()=>`<details class="sample-league-settings" data-keep-open><summary>Sample data</summary><div class="row">
   ${!sampleL().length?'<button class="btn" data-act="demo">Load sample season</button>'
@@ -828,8 +837,10 @@ const gameDay=createGameDay({
   gameRoute,
   publishedGame:game=>store.hasPublishedMatchup(game),
   publishedTournament:id=>store.hasPublishedTournament(id)&&tournamentVisible(S.tours[id]),
+  visibleTournament:id=>tournamentVisible(S.tours[id]),
   previousScheduleText,
   usingSavedSchedule:showingSavedSchedule,
+  savedScheduleFreshness,
   visible:game=>ctx.showSample!==false||!hidSample('games',game),
   esc, formatDate:fmtWhen, draw:render, patchChildren:updateLiveChildren, openForm:form, openDialog:modal, closeDialog:closeM, resumeDialog:resumeModal, confirm:confirmM,
   fail:error=>toast(errMsg(error)),
@@ -1084,7 +1095,8 @@ function render(){
   if(who.innerHTML!==whoHtml)who.innerHTML=whoHtml;
 
   try{
-    const savedSchedule=showingSavedSchedule()&&tab!=='gameDay'?`<div class="gd-schedule-notice"><span role="status">Using saved schedule</span><button class="btn sm" type="button" data-act="retryLoad"><span data-retry-label>Check for updates</span></button></div>`:'';
+    const freshness=showingSavedSchedule()&&tab!=='gameDay'?savedScheduleFreshness():'';
+    const savedSchedule=showingSavedSchedule()&&tab!=='gameDay'?`<div class="gd-schedule-notice"><div role="status"><span>Using saved schedule</span>${freshness?`<small>${esc(freshness)}</small>`:''}</div><button class="btn sm" type="button" data-act="retryLoad"><span data-retry-label>Check for updates</span></button></div>`:'';
     const content=savedSchedule+V[tab]();
     const shown=main.firstElementChild;
     const gameView=tab==='gameDay'&&shown?.dataset.gameDayView;
@@ -1674,7 +1686,13 @@ const A={
     const publicNavigation=!account&&tab!==d.id;
     const navigating=tab!==d.id;
     const fromContent=navigating&&$('#main').contains(document.activeElement);
+    const localEvent=tab==='tours'&&d.id==='gameDay'&&ctx.tp&&!store.hasPublishedTournament(ctx.tp)?ctx.tp:'';
     if(navigating)saveCurrentView();
+    if(localEvent&&S.games[gameDay.selectedId()]?.tour!==localEvent){
+      const fixtures=tGames(localEvent).filter(gameDay.canOpen);
+      const featured=fixtures.find(game=>game.status==='live')||fixtures.find(game=>!done(game))||fixtures.at(-1);
+      if(featured)gameDay.open(featured.id);
+    }
     tab=d.id;
     const routed=tab==='gameDay'?new URL(location.href).searchParams.get('game'):'';
     render();
@@ -2858,7 +2876,8 @@ function gameSheet(id,section){
     ${!canEdit?`<p class="muted">${esc(readOnlyMessage)}</p>`:''}
     <div class="game-sheet-jumps" role="group" aria-label="Game sheet sections">
       ${jumps.map(([target,label])=>`<button class="ghost" type="button" data-sheet-jump="${target}">${label}</button>`).join('')}
-    </div></header>
+    </div>${!readOnly&&req?`<div class="game-readiness" role="group" aria-label="Eligible check-ins" hidden>${[H,W].map(team=>
+      `<div data-readiness="${esc(team.id)}"><b>${esc(team.name||'TBD')}</b><span role="status"></span></div>`).join('')}</div>`:''}</header>
   <div class="game-sheet-body">
   ${readOnly?'':checkIn}
   <h3 id="game-sheet-result" tabindex="-1" style="margin-top:${readOnly?0:12}px">Result</h3>${attribution}${readOnly?resultSummary+checkIn:`<p id="result-review" class="muted" role="status" hidden></p><div class="game-result-fields"><label class="game-result-status">Status<select id="st"><option value="scheduled">Scheduled</option><option value="live">In progress</option><option value="final">Final</option><option value="ffH">Forfeit — ${esc(H.name)} forfeits</option><option value="ffA">Forfeit — ${esc(W.name)} forfeits</option></select></label>
@@ -2928,14 +2947,25 @@ function gameSheet(id,section){
     return link;
   };
   if(scoreManaged)lockScoreFields();
-  const cnt=()=>currentTeams().forEach(t=>{
-    const el=sh.querySelector(`[data-cnt="${CSS.escape(t.id)}"]`);
+  const readiness=sh.querySelector('.game-readiness');
+  const cnt=()=>{
     const current=S.games[id]||g;
-    const n=membersOf(t).filter(p=>ci.has(p)&&(done(current)||!checkInIssue(g.league,p))).length;
     const minimum=req&&!gameStarted(current)?+sp.minToPlay||1:0;
-    el.textContent=minimum?`${n} checked in · ${minimum} required`:`${n} checked in`;
-    el.classList.toggle('ready',minimum>0&&n>=minimum);
-  });
+    if(readiness)readiness.hidden=!minimum;
+    for(const t of currentTeams()){
+      const key=CSS.escape(t.id),el=sh.querySelector(`[data-cnt="${key}"]`);
+      const n=membersOf(t).filter(p=>ci.has(p)&&(done(current)||!checkInIssue(g.league,p))).length;
+      const ready=minimum>0&&n>=minimum;
+      el.textContent=minimum?`${n} checked in · ${minimum} required`:`${n} checked in`;
+      el.classList.toggle('ready',ready);
+      const badge=readiness?.querySelector(`[data-readiness="${key}"]`);
+      if(badge&&minimum){
+        const label=badge.querySelector('[role="status"]'),wording=`${n} checked in · ${minimum} needed`;
+        if(label.textContent!==wording)label.textContent=wording;
+        badge.classList.toggle('ready',ready);
+      }
+    }
+  };
   const il=()=>{sh.querySelector('#il').innerHTML=renderIncidents();};
   if(!done(g))for(const player of ppl)if(checkInIssue(g.league,player))ci.delete(player);
   const initialCheckins=new Set(ci);
@@ -4843,16 +4873,24 @@ function focusTicket(ticket,align=false){
 
 function buyModal(T){if(!account||!T||!canStartPurchase(T.id))return;if(!tixOn(T))return toast('Ticket sales are closed for this tournament.');const p=+T.tix.price||0,left=tixLeft(T);if(left<1)return toast('This tournament is sold out.');
   let max=Math.min(10,left),q=1;
-  const sh=modal(`<div class="row sp"><h3 style="margin:0">Tickets · ${esc(T.name)}</h3><button class="ghost sm" type="button" data-checkout-close>Close</button></div>
-    <p class="muted" style="margin-top:4px">${esc(tRange(T))}${T.city?' · '+esc(T.city):''}. Each ticket admits one person once, on any tournament day.</p>
-    <form id="ticket-checkout" novalidate><div class="pay"><div class="row sp" style="align-items:center"><span><b>Admission</b><br><span class="muted" style="font-size:14px">${money(p)} each</span></span><span class="qty" role="group" aria-label="Number of tickets"><button type="button" class="mini" id="qm" aria-label="One fewer">−</button><b id="qn" aria-live="polite">1</b><button type="button" class="mini" id="qp" aria-label="One more">+</button></span></div></div>
-    <label>Name on the tickets<input id="bn" autocomplete="name" value="${esc(nm(me)||'')}"></label><label>Demo email<input id="be" type="email" autocomplete="email" placeholder="you@example.com"></label>
-    <div class="pay" id="sum"></div>
-    <p class="proto">Simulated checkout.</p>
-    <p class="err" id="ferr" role="alert"></p><div class="row end"><button class="ghost" type="button" data-checkout-close>Cancel</button><button class="pri" id="pay" type="submit"></button></div></form>`);
+  const sh=modal(`<header class="checkout-heading"><h3>Tickets · ${esc(T.name)}</h3>
+    <p class="muted">${esc(tRange(T))}${T.city?' · '+esc(T.city):''}</p></header>
+    <form id="ticket-checkout" novalidate><div class="form-scroll">
+    <p class="muted checkout-terms">Each ticket admits one person on any tournament day.</p>
+    <div class="row sp checkout-quantity"><span><b>Admission</b><br><span class="muted">${money(p)} each</span></span><span class="qty" role="group" aria-label="Number of tickets"><button type="button" class="mini" id="qm" aria-label="One fewer">−</button><b id="qn" aria-live="polite">1</b><button type="button" class="mini" id="qp" aria-label="One more">+</button></span></div>
+    <label>Name on the tickets<input id="bn" autocomplete="name" value="${esc(nm(me)||'')}"></label><label>Demo email<input id="be" type="email" autocomplete="email" placeholder="you@example.com"></label></div>
+    <footer class="schedule-builder-actions checkout-actions"><div class="checkout-summary" id="sum"><div id="checkout-lines"></div><div class="row sp tot"><span>Demo checkout</span><strong id="checkout-total" role="status"></strong></div></div>
+    <p class="err" id="ferr" role="alert"></p><div class="row end"><button class="ghost" type="button" data-checkout-close>Cancel</button><button class="pri" id="pay" type="submit"></button></div></footer></form>`);
+  sh.classList.add('pinned-form');
   const pay=sh.querySelector('#pay'),err=sh.querySelector('#ferr'),less=sh.querySelector('#qm'),more=sh.querySelector('#qp');
+  const lines=sh.querySelector('#checkout-lines'),total=sh.querySelector('#checkout-total');
   let processing=false,blocked='';
   const nameInput=sh.querySelector('#bn'),emailInput=sh.querySelector('#be'),initialName=nameInput.value;
+  for(const field of [nameInput,emailInput])field.addEventListener('input',()=>{
+    if(!field.hasAttribute('aria-invalid'))return;
+    field.removeAttribute('aria-invalid');field.removeAttribute('aria-describedby');
+    err.textContent='';
+  });
   const requestClose=control=>{
     if(processing)return;
     if(blocked||q===1&&nameInput.value===initialName&&!emailInput.value){closeM();return;}
@@ -4861,8 +4899,10 @@ function buyModal(T){if(!account||!T||!canStartPurchase(T.id))return;if(!tixOn(T
   sh.querySelectorAll('[data-checkout-close]').forEach(button=>{button.onclick=()=>requestClose(button);});
   onDraftEscape(sh,requestClose);
   const draw=()=>{const f=SVC(p);sh.querySelector('#qn').textContent=q;less.disabled=processing||Boolean(blocked)||q<=1;more.disabled=processing||Boolean(blocked)||q>=max;
-    sh.querySelector('#sum').innerHTML=`<div class="row sp"><span>${q} × Admission</span><span>${money(q*p)}</span></div><div class="row sp"><span>Service fee</span><span>${money(q*f)}</span></div><div class="row sp tot"><span>Total</span><span>${money(q*(p+f))}</span></div>`;
-    pay.disabled=processing||Boolean(blocked);pay.textContent=processing?'Processing…':blocked||`Pay ${money(q*(p+f))}`;};
+    const amount=money(q*(p+f)),summary=`Total ${amount}`;
+    lines.innerHTML=`<div class="row sp"><span>${q} × Admission</span><span>${money(q*p)}</span></div><div class="row sp"><span>Service fee</span><span>${money(q*f)}</span></div>`;
+    if(total.textContent!==summary)total.textContent=summary;
+    pay.disabled=processing||Boolean(blocked);pay.textContent=processing?'Processing…':blocked||`Pay ${amount}`;};
   less.onclick=()=>{q--;err.textContent='';draw()};
   more.onclick=()=>{q++;err.textContent='';draw()};
   draw();
@@ -4870,8 +4910,8 @@ function buyModal(T){if(!account||!T||!canStartPurchase(T.id))return;if(!tixOn(T
     event.preventDefault();
     if(processing||blocked)return;
     const name=sh.querySelector('#bn').value.trim(),em=sh.querySelector('#be').value.trim();
-    if(!name){err.textContent='Add the name for the tickets.';sh.querySelector('#bn').focus();return;}
-    if(!/^\S+@\S+\.\S+$/.test(em)){err.textContent='Enter a demo email.';sh.querySelector('#be').focus();return;}
+    if(!name)return presentFormIssue(sh,{message:'Add the name for the tickets.',field:'#bn'});
+    if(!/^\S+@\S+\.\S+$/.test(em))return presentFormIssue(sh,{message:'Enter a demo email.',field:'#be'});
     const quantity=q,buyer=me,order=rid(),fee=SVC(p),created=nowS();
     processing=true;err.textContent='';draw();
     try{
@@ -5171,7 +5211,7 @@ A.setMode=({id})=>{
 };
 const sampleL=()=>isSample('leagues').filter(l=>!l.tour);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;
-  if(b.matches('.gd-board-event')&&(e.metaKey||e.ctrlKey||e.altKey||e.shiftKey))return;
+  if(b.matches('a.gd-board-event')&&(e.metaKey||e.ctrlKey||e.altKey||e.shiftKey))return;
   const f=A[b.dataset.act];if(f){e.preventDefault();f(b.dataset)}
 });
 document.addEventListener('focusin',event=>{
