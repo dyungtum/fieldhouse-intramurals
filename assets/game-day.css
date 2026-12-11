@@ -325,7 +325,8 @@
 .gd-demo-accounts { padding-top: 16px; border-top: 1px solid var(--gd-outline); margin-top: 18px; }
 .gd-demo-accounts h3 { margin: 0; }
 .gd-demo-accounts p { color: var(--gd-subtle); font-size: 14px; margin: 5px 0 12px; }
-.gd-demo-accounts > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gd-demo-accounts h4 { margin: 14px 0 6px; font: 600 16px/1.25 Barlow, sans-serif; }
+.gd-demo-account-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .gd-sign-in .pri, .gd-access .pri { background: var(--gd-action); border-color: transparent; color: var(--gd-action-text); }
 
 .gd-control-foot {

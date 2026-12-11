@@ -3,6 +3,9 @@ export const demoAccounts = [
   { id: 'demo-guest', username: 'guest', password: 'guest1', role: 'guest', label: 'Tournament guest', tournaments: ['demo-hoops-classic', 'demo-river-city'] },
   { id: 'demo-parent', username: 'parent', password: 'parent1', role: 'parent', label: 'Parent', tournaments: ['demo-hoops-classic'], children: ['demo-athlete-alex'] },
   { id: 'demo-user', username: 'organizer', password: 'organizer1', role: 'organizer', label: 'Organizer' },
+  { id: 'demo-player', username: 'morgan', password: 'morgan1', role: 'player', workspace: 'im', label: 'Morgan Player' },
+  { id: 'league-sam', username: 'sam', password: 'sam1', role: 'player', workspace: 'im', label: 'Sam Rivera' },
+  { id: 'demo-official', username: 'official', password: 'official1', role: 'official', workspace: 'im', label: 'Casey Referee' },
 ];
 
 const sessionKey = 'fieldhouse-demo-session';

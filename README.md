@@ -19,8 +19,11 @@ Both modes share one engine: the scheduler, brackets, game sheets and standings.
 | `guest` | `guest1` | Follow scores, the box score, and play-by-play for the demo tournament |
 | `parent` | `parent1` | Follow the demo tournament and see Alex Ellis’s detailed history by game |
 | `organizer` | `organizer1` | Manage tournaments and intramural leagues, rosters, schedules, tickets, and scores |
+| `morgan` | `morgan1` | Register or join a campus team as Morgan Player |
+| `sam` | `sam1` | Register or join a campus team as Sam Rivera |
+| `official` | `official1` | Open campus assignments, check in rosters, and record results as Casey Referee |
 
-Open two tabs in the same browser and choose different demo accounts to see scoring updates across views. Each tab keeps its own sign-in. Game records and edits are shared within that browser. The demo uses fictional accounts and rosters. The role checks illustrate the product’s access rules in the UI. Production access control and updates across devices require a backend.
+Open two tabs in the same browser and choose different demo accounts to see scoring updates across views. Each tab keeps its own sign-in. Use the Morgan, Sam, and Casey accounts in separate tabs to try campus registration, invites, and officiating. Game records and edits are shared within that browser. The demo uses fictional accounts and rosters. The role checks illustrate the product’s access rules in the UI. Production access control and updates across devices require a backend.
 
 Use **Share** when both teams match the published fixture. Use **Share event** under **Event info** to link directly to a published tournament. Locally created events, assigned bracket matchups, and score edits stay in the browser where they were made.
 

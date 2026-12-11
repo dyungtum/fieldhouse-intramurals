@@ -52,17 +52,19 @@ try {
   if(view.account===me){
     tab=view.tab||'gameDay';viewAs=view.viewAs||'';
     if(view.tournament)Object.assign(ctx,view.tournament);
+    if(view.campus)Object.assign(ctx,view.campus);
   }
 } catch {}
 const remember=()=>{
   try {
     if(account?.role==='organizer')localStorage.setItem(preferenceKey,JSON.stringify({ctx}));
-    sessionStorage.setItem(viewKey,JSON.stringify({account:me,tab,viewAs,tournament:tournamentContext()}));
+    const campus={league:ctx.league,team:ctx.team,mine:ctx.mine};
+    sessionStorage.setItem(viewKey,JSON.stringify({account:me,tab,viewAs,tournament:tournamentContext(),campus}));
   } catch {}
 };
 
 const hidSample=(c,x)=>x.sample||((c==='teams'||c==='games'||c==='fa')&&S.leagues[x.league]?.sample)||(c==='incidents'&&S.games[x.game]?.sample);
-const md=()=>account?.role==='organizer' ? S.settings.org?.mode||'tour' : 'tour';
+const md=()=>account?.role==='organizer'?S.settings.org?.mode||'tour':account?.workspace||'tour';
 const tournamentVisible=t=>Boolean(t?.id)&&!t.archive&&!(t.sample&&ctx.showSample===false)&&
   (store?.hasPublishedTournament(t.id)||canSeeTournamentStats(account,t.id));
 const arr=c=>{let v=Object.values(S[c]);if(c==='leagues')v=v.filter(x=>!x.tour);if(c==='games'||c==='teams'){const m=tab==='tours'?'tour':md();if(m==='im')v=v.filter(x=>!x.tour);else if(m==='tour')v=v.filter(x=>x.tour)}return ctx.showSample===false?v.filter(x=>!hidSample(c,x)):v};
@@ -133,7 +135,11 @@ const champOf=(lid,bid='')=>{const b=bracketsOf(lid).find(x=>x.id===bid);if(!b)r
 const wday=ds=>{const[y,m,d]=ds.split('-').map(Number);return new Date(y,m-1,d).getDay()};
 const STAT={registration:'Registration',season:'Regular season',playoffs:'Playoffs',complete:'Complete'};
 const INC={warning:'Warning',technical:'Technical foul',unsportsmanlike:'Unsportsmanlike conduct',flagrant:'Flagrant foul',ejection:'Ejection',suspension:'Suspension'};
-const role=()=>account?.role==='organizer' ? viewAs||'admin' : account?.role==='scorekeeper' ? 'official' : 'player';
+const role=()=>{
+  if(account?.role==='organizer')return viewAs||'admin';
+  if(account?.workspace==='im')return S.roles[account.id]?.role==='official'?'official':'player';
+  return account?.role==='scorekeeper'?'official':'player';
+};
 const offish=()=>role()!=='player';
 const guestPreview=()=>account?.role==='organizer'&&viewAs==='player';
 const gameDayAccount=()=>guestPreview()
@@ -688,7 +694,7 @@ V.gameDay=()=>leagueGameDayActive()?leagueGameDay():gameDay.view();
 V.playerHistory=gameDay.history;
 
 function changeAccount(next){
-  const viewingTournament=next&&next.role!=='scorekeeper'&&tab==='tours';
+  const viewingTournament=next&&!next.workspace&&next.role!=='scorekeeper'&&tab==='tours';
   const viewed=viewingTournament?tournamentContext():null;
   account=next;
   me=next?.id||'';
@@ -708,6 +714,10 @@ function changeAccount(next){
     tab='tours';
     if(!viewed.tp||tournamentVisible(S.tours[viewed.tp]))Object.assign(ctx,viewed);
   }
+  if(next?.workspace==='im'){
+    ctx.team='';ctx.league='';ctx.mine=true;
+    gameRoute('',{view:currentView()});
+  }
   closeM();
   render();
   saveCurrentView();
@@ -719,6 +729,9 @@ function changeAccount(next){
 function signIn({id,intent}={}){
   const pending=intent&&S.tours[id];
   const choices=pending?demoAccounts.filter(demo=>canBuyAs(demo,id)):demoAccounts;
+  const campus=choices.filter(demo=>demo.workspace==='im');
+  const quickChoices=accounts=>`<div class="gd-demo-account-list">${accounts.map(demo=>
+    `<button class="btn" type="button" data-demo-account="${esc(demo.id)}">${esc(demo.label)}</button>`).join('')}</div>`;
   const resume=next=>{
     if(pending&&!choices.includes(next)){
       sheet.querySelector('#gd-sign-error').textContent=`Choose ${choices.map(demo=>demo.label).join(' or ')} to continue.`;
@@ -742,7 +755,8 @@ function signIn({id,intent}={}){
       <button class="pri" type="submit">Sign in</button>
     </form>
     <div class="gd-demo-accounts"><h3>Demo accounts</h3><p>Use fictional data. Changes save in this browser.</p>
-      <div>${choices.map(demo=>`<button class="btn" type="button" data-demo-account="${demo.id}">${demo.label}</button>`).join('')}</div>
+      ${quickChoices(choices.filter(demo=>demo.workspace!=='im'))}
+      ${campus.length?`<h4>Campus leagues</h4>${quickChoices(campus)}`:''}
     </div>`);
   sheet.classList.add('gd-sign-in');
   sheet.setAttribute('aria-labelledby','gd-sign-title');
@@ -811,7 +825,7 @@ function render(){
   const R=role(),M=md(),organizer=account?.role==='organizer';
   const tabs=[['gameDay','Game day']];
   if(account?.children?.length)tabs.push(['playerHistory','Player history']);
-  if(organizer)tabs.push(...(M==='tour'?TT:TABS)[R]);
+  if(organizer||M==='im')tabs.push(...(M==='tour'?TT:TABS)[R]);
   else if(account?.role!=='scorekeeper')tabs.push(['tours','Tournaments']);
   if(tab==='tours'&&!tabs.some(([key])=>key==='tours'))tabs.push(['tours','Tournaments']);
   if(!tabs.some(([key])=>key===tab))tab='gameDay';
@@ -936,7 +950,11 @@ function builderPlan(st){normSB(st);if(!st.locs.some(l=>l.name.trim()))return 'N
     out.push({id:rid(),day:+l.day,times:[...l.times],locs:[...new Set(spots.map(x=>x[1]))],spots,cap:+st.cap||2*spots.length})}
   return out.sort((a,b)=>a.day-b.day||a.times[0].localeCompare(b.times[0]))}
 function mountSlotBuilder(el,st){normSB(st);let sel={day:null,times:[]};
-  const draw=()=>{normSB(st);const days=Object.keys(st.nights).map(Number).sort(),free=DAYS.map((d,i)=>i).filter(i=>!days.includes(i)),multi=st.locs.length>1,capL=l=>+st.cap||2*l.times.reduce((n,t)=>n+courtsAt(st,l.day,t).length,0);
+  const draw=focusTarget=>{
+    const active=document.activeElement;
+    const previous=el.contains(active)?(active.id?'#'+CSS.escape(active.id):[...active.attributes]
+      .filter(attribute=>attribute.name.startsWith('data-')).map(({name,value})=>`[${name}="${CSS.escape(value)}"]`).join('')):'';
+    normSB(st);const days=Object.keys(st.nights).map(Number).sort(),free=DAYS.map((d,i)=>i).filter(i=>!days.includes(i)),multi=st.locs.length>1,capL=l=>+st.cap||2*l.times.reduce((n,t)=>n+courtsAt(st,l.day,t).length,0);
     const loose=days.reduce((n,d)=>n+unlinked(st,d).length,0),plan=builderPlan(st);
     const tabs=`<div class="seg" style="margin-bottom:12px"><button type="button" data-mode="times" aria-pressed="${st.mode==='times'}">1. Game times</button><button type="button" data-mode="link" aria-pressed="${st.mode==='link'}">2. Make slots</button></div>`;
     const addNight=free.length?`<select data-addday aria-label="Add a night"><option value="">+ Night</option>${free.map(i=>`<option value="${i}">${DAYL[i]}</option>`).join('')}</select>`:'';
@@ -954,20 +972,58 @@ function mountSlotBuilder(el,st){normSB(st);let sel={day:null,times:[]};
     q('[data-addt]').forEach(b=>b.onclick=()=>{const a=st.nights[+b.dataset.addt];a.push(addHour(a[a.length-1]));draw()});
     q('[data-rmt]').forEach(b=>b.onclick=()=>{const[d,j]=b.dataset.rmt.split('_').map(Number);const t=st.nights[d].splice(j,1)[0];st.offc=st.offc.filter(k=>!k.startsWith(`${d}|${t}|`));draw()});
     q('[data-pick]').forEach(b=>b.onclick=()=>{const[d,t]=b.dataset.pick.split('_');if(sel.day!==+d)sel={day:+d,times:[]};sel.times=sel.times.includes(t)?sel.times.filter(x=>x!==t):[...sel.times,t].sort();if(!sel.times.length)sel.day=null;draw()});
-    q('[data-link]').forEach(b=>b.onclick=()=>{if(!sel.times.length)return;st.links.push({id:rid(),day:sel.day,times:[...sel.times]});sel={day:null,times:[]};draw()});
-    q('[data-unlink]').forEach(b=>b.onclick=()=>{st.links=st.links.filter(l=>l.id!==b.dataset.unlink);draw()});
+    q('[data-link]').forEach(b=>b.onclick=()=>{
+      if(!sel.times.length)return;
+      const link={id:rid(),day:sel.day,times:[...sel.times]};
+      st.links.push(link);sel={day:null,times:[]};
+      draw(`[data-unlink="${link.id}"]`);
+    });
+    q('[data-unlink]').forEach(b=>b.onclick=()=>{
+      const link=st.links.find(item=>item.id===b.dataset.unlink);
+      if(!link)return;
+      st.links=st.links.filter(item=>item.id!==link.id);
+      draw(`[data-pick="${link.day}_${link.times[0]}"]`);
+    });
     q('[data-pairall]').forEach(b=>b.onclick=()=>{days.forEach(d=>{const u=unlinked(st,d);for(let i=0;i+1<u.length;i+=2)st.links.push({id:rid(),day:d,times:[u[i],u[i+1]]})});sel={day:null,times:[]};draw()});
-    q('[data-loc]').forEach(i=>i.onchange=()=>{st.locs[+i.dataset.loc].name=i.value;draw()});
+    q('[data-loc]').forEach(input=>input.oninput=()=>{
+      const court=st.locs[+input.dataset.loc];
+      court.name=input.value;
+      const chip=input.closest('.tchip');
+      const shortName=chip.querySelector('.ab'),remove=chip.querySelector('[data-rml]');
+      if(shortName)shortName.textContent=abbr(court.name);
+      if(remove)remove.setAttribute('aria-label',`Remove ${court.name||'court'}`);
+      for(const control of q('[data-ct]')){
+        const [day,time,id]=control.dataset.ct.split('|');
+        if(id!==court.id)continue;
+        control.title=court.name;
+        control.textContent=abbr(court.name);
+        const availability=control.getAttribute('aria-pressed')==='true'?'available':'not available';
+        control.setAttribute('aria-label',`${court.name||'Court'} at ${DAYL[day]} ${ap(time)}: ${availability}`);
+      }
+    });
     q('[data-addl]').forEach(b=>b.onclick=()=>{st.locs.push({id:'c'+rid(),name:`Court ${st.locs.length+1}`});draw();el.querySelector(`[data-loc="${st.locs.length-1}"]`)?.select()});
     q('[data-rml]').forEach(b=>b.onclick=()=>{const c=st.locs.splice(+b.dataset.rml,1)[0];st.offc=st.offc.filter(k=>!k.endsWith('|'+c.id));draw()});
     q('[data-ct]').forEach(b=>b.onclick=()=>{const k=b.dataset.ct;st.offc=st.offc.includes(k)?st.offc.filter(x=>x!==k):[...st.offc,k];draw()});
     el.querySelector('#capauto').onchange=e=>{st.cap=e.target.checked?'':'4';draw()};
-    const cn=el.querySelector('#capn');if(cn)cn.onchange=()=>{st.cap=cn.value;draw()}};
+    const cn=el.querySelector('#capn');if(cn)cn.oninput=()=>{
+      st.cap=cn.value;
+      for(const link of st.links){
+        const label=el.querySelector(`[data-unlink="${link.id}"]`)?.previousElementSibling?.querySelector('small');
+        if(label)label.textContent=`${capL(link)} teams`;
+      }
+    };
+    if(focusTarget||previous){
+      const target=el.querySelector(focusTarget||previous)||el.querySelector('.seg [aria-pressed="true"]');
+      target?.focus({preventScroll:!focusTarget});
+    }
+  };
   draw()}
 function leagueWizard(L,fresh,startAt){const edit=!!L,sorted=()=>arr('sports').sort((a,b)=>a.name.localeCompare(b.name));if(fresh){saveDraft(null);wzFiles={}}const resumed=!edit&&!!wzDraft;
   const w=edit?{...L,format:L.noSeason?'bracket':L.noPlayoffs?'season':'both',playoffs:!L.noPlayoffs,hasSeason:!L.noSeason,slotB:defaultSB(),useSlots:!!L.slots?.length,limitTeams:L.maxTeams?(L.slots?.length&&+L.maxTeams===L.slots.reduce((n,x)=>n+(+x.cap||0),0)?'slots':true):false,hasMin:!!L.minSport,waiverMode:L.waiverFile||L.waiverPending?'file':L.waiver?'text':'none',quizOn:quizOn(L),quiz:L.quiz?JSON.parse(JSON.stringify(L.quiz)):{questions:[],pass:''},requireCheckin:L.requireCheckin??false}
     :{division:'',sport:sorted()[0]?.id||'',format:null,playoffs:null,hasSeason:null,slotB:defaultSB(),useSlots:null,limitTeams:null,hasMin:null,waiverMode:null,quizOn:null,requireCheckin:null,quiz:{questions:[],pass:''},slotDays:[1,2,3,4],slotLines:'18:00, 19:00\n20:00, 21:00',slotLocs:'Court 1',slotCap:''};
   w.gameMinutes=leagueGameMinutes(L);
+  const startingWaiverMode=w.waiverMode;
+  const startingRules=new Map(Object.values(S.sports).map(sport=>[sport.id,sport.rules||'']));
   let step=0,seen=edit?WZ.length-1:0,file=null,wfile=null,hl=null,banner=resumed;const sp=()=>S.sports[w.sport];
   if(resumed){Object.assign(w,wzDraft.w);if(!w.slotB)w.slotB=defaultSB();step=wzDraft.step||0;seen=wzDraft.seen||0;hl=wzDraft.hl??null;file=wzFiles.file||null;wfile=wzFiles.wfile||null;if(w.sport&&!S.sports[w.sport])w.sport=sorted()[0]?.id||''}
   if(edit&&startAt!=null)step=startAt;
@@ -999,7 +1055,7 @@ function leagueWizard(L,fresh,startAt){const edit=!!L,sorted=()=>arr('sports').s
   const opt=(k,v,t,d)=>{const cur=w[k]===true?'1':w[k]===false?'0':w[k];return `<label class="opt"><input type="radio" name="${k}" data-w="${k}" value="${v}"${cur===v?' checked':''}><span><b>${t}</b><small>${d}</small></span></label>`};
   const inp=(k,label,type='text',hint='',ph='',dis)=>`<label>${label}${hint?`<span class="hint">${hint}</span>`:''}<input data-w="${k}" type="${type}" value="${esc(w[k]??'')}" placeholder="${esc(ph)}"${type==='number'?' min="1" inputmode="numeric"':''}${dis?' disabled':''}></label>`;
   const opn=' <span class="muted" style="font-weight:400">(optional)</span>';
-  const fileRow=(f,cur,id,label)=>f?`<div class="row sp filebox"><span>Ready to upload: <b>${esc(f.name)}</b></span><button type="button" class="ghost sm" data-rm="${id}">Remove</button></div>`:cur?`<div class="row sp filebox"><span>Current: <b>${esc(cur.name)}</b></span><button type="button" class="btn sm" data-pick="${id}">Replace</button></div>`:`<button type="button" class="btn" data-pick="${id}">${label}</button>`;
+  const fileRow=(f,cur,id,label)=>f?`<div class="row sp filebox"><span>Ready to upload: <b>${esc(f.name)}</b></span><button type="button" class="ghost sm" data-remove-document="${id}">Remove</button></div>`:cur?`<div class="row sp filebox"><span>Current: <b>${esc(cur.name)}</b></span><button type="button" class="btn sm" data-upload-document="${id}">Replace</button></div>`:`<button type="button" class="btn" data-upload-document="${id}">${label}</button>`;
   const body=()=>{const k=WZ[step][0],s=sp();
     if(k==='basics')return `${inp('name','League name','text','','Men’s Open')}<label>Sport<span class="hint">The sport sets roster sizes, forfeit and ejection rules, and the rules document. Every league of that sport shares them.</span>${sorted().length?`<select data-w="sport">${sorted().map(x=>`<option value="${esc(x.id)}"${x.id===w.sport?' selected':''}>${esc(x.name)}</option>`).join('')}<option value="__new">+ Add a new sport…</option></select>`:''}</label>${sorted().length?'':'<button type="button" class="btn" id="addsp" style="margin-bottom:10px">Add your first sport</button>'}
       <label>Division${opn}<span class="hint">A label to help players find the right league. It doesn’t limit who can join.</span><select data-w="division">${['','Open','Men’s','Women’s','Co-Rec','Competitive','Recreational'].map(x=>`<option value="${esc(x)}"${(w.division||'')===x?' selected':''}>${x||'None'}</option>`).join('')}</select></label>`;
@@ -1012,8 +1068,8 @@ function leagueWizard(L,fresh,startAt){const edit=!!L,sorted=()=>arr('sports').s
       ${w.playoffs&&w.hasSeason?`<div class="fl">Playoff sportsmanship minimum</div><p class="hint" style="margin-top:0">Officials rate each team from 1 to 5 after every game.</p>${opt('hasMin','0','No minimum','Sportsmanship ratings don’t affect who makes the playoffs.')}${opt('hasMin','1','Set a minimum average','Teams averaging below it miss the playoffs.')}${w.hasMin?inp('minSport','Minimum average (1–5)','number','','3'):''}`:''}`}
     if(k==='day')return `${inp('gameMinutes','Game length (minutes)','number','Reserves this time for both teams and the court.')}<div class="fl">Check-in before every game</div>${opt('requireCheckin','1','Yes, officials check in every player','Players must be checked in to play. Suspended players and anyone without a signed waiver or passed quiz are blocked.')}${opt('requireCheckin','0','No, check-in is optional','Officials can still take attendance, but players don’t need it to play.')}`;
     if(k==='waiver')return `<p class="hint">Players must tick “I have read and agree” and sign with their name before joining a team.</p>${opt('waiverMode','none','No waiver','Players can join teams without signing anything.')}${opt('waiverMode','file','Upload a waiver file','A PDF or Word document, like the one your office already uses.')}${opt('waiverMode','text','Type or paste the waiver','For short waivers or when you don’t have a file.')}
-      ${w.waiverMode==='file'?fileRow(wfile,w.waiverFile,'w','Upload waiver (PDF or Word)')+(wfile||w.waiverFile?'':`<p class="hint">No file yet? Skip it and add it later from the league page. ${w.requireCheckin?'Since check-in is on, no one can be checked in to play until it\u2019s posted and signed.':'Since check-in is off, players could play before signing it.'}</p>`):w.waiverMode==='text'?`<label>Waiver text<textarea data-w="waiver" rows="6" placeholder="Paste your waiver here">${esc(w.waiver||'')}</textarea></label>`:''}`;
-    if(k==='rules')return `<div class="fl">Rules document${opn}</div><p class="hint" style="margin-top:0">PDF or Word. ${s?`Rules belong to ${esc(s.name)}, so every ${esc(s.name)} league shares them.`:''}</p>${fileRow(file,s?.rulesFile,'r','Upload rules (PDF or Word)')}
+      ${w.waiverMode==='file'?fileRow(wfile,w.waiverFile,'waiver','Upload waiver (PDF or Word)')+(wfile||w.waiverFile?'':`<p class="hint">No file yet? Skip it and add it later from the league page. ${w.requireCheckin?'Since check-in is on, no one can be checked in to play until it\u2019s posted and signed.':'Since check-in is off, players could play before signing it.'}</p>`):w.waiverMode==='text'?`<label>Waiver text<textarea data-w="waiver" rows="6" placeholder="Paste your waiver here">${esc(w.waiver||'')}</textarea></label>`:''}`;
+    if(k==='rules')return `<div class="fl">Rules document${opn}</div><p class="hint" style="margin-top:0">PDF or Word. ${s?`Rules belong to ${esc(s.name)}, so every ${esc(s.name)} league shares them.`:''}</p>${fileRow(file,s?.rulesFile,'rules','Upload rules (PDF or Word)')}
       <label style="margin-top:14px">Rule highlights${opn}<span class="hint">A few key rules players should see at a glance, like game length or the mercy rule.</span><textarea id="hl" rows="3">${esc(hl??s?.rules??'')}</textarea></label>
       <div class="fl">Rules quiz</div>${opt('quizOn','0','No quiz','Players can join teams without a quiz.')}${opt('quizOn','1','Players must pass a rules quiz','You write multiple-choice questions and pick the passing score. Players take it before joining a team and can retake it.')}
       ${w.quizOn?`<div class="sub">${w.quiz.questions.map((q,i)=>`<div class="qb"><div class="row sp"><b>Question ${i+1}</b><button type="button" class="ghost sm dan" data-qdel="${i}">Remove</button></div><input data-qq="${i}" value="${esc(q.q)}" placeholder="e.g. How long is each half?" aria-label="Question ${i+1}">
@@ -1060,9 +1116,9 @@ function leagueWizard(L,fresh,startAt){const edit=!!L,sorted=()=>arr('sports').s
     sh.querySelectorAll('input[type=radio][data-w]').forEach(x=>x.onchange=()=>{const k=x.dataset.w;read(sh);draw();const sh2=$('#modal .sheet');sh2.scrollTop=keep;sh2.querySelector(`[data-w="${k}"]:checked`)?.focus()});
     const sel=sh.querySelector('select[data-w=sport]');if(sel){const pv=w.sport;sel.onchange=()=>{if(sel.value!=='__new')return;read(sh);w.sport=pv;addSport()}}
     const ad=sh.querySelector('#addsp');if(ad)ad.onclick=()=>{read(sh);addSport()};
-    sh.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{read(sh);const i=document.createElement('input');i.type='file';i.accept='.pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-      i.onchange=()=>{const f=i.files[0];if(!f)return;if(/\.doc$/i.test(f.name))return err('Older .doc files can’t be read. Save it as .docx or PDF first.');if(!/\.(pdf|docx)$/i.test(f.name))return err('Pick a PDF or a Word (.docx) file.');if(b.dataset.pick==='w')wfile=f;else file=f;draw()};i.click()});
-    sh.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{read(sh);if(b.dataset.rm==='w')wfile=null;else file=null;draw()});
+    sh.querySelectorAll('[data-upload-document]').forEach(b=>b.onclick=()=>{read(sh);const i=document.createElement('input');i.type='file';i.accept='.pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      i.onchange=()=>{const f=i.files[0];if(!f)return;if(/\.doc$/i.test(f.name))return err('Older .doc files can’t be read. Save it as .docx or PDF first.');if(!/\.(pdf|docx)$/i.test(f.name))return err('Pick a PDF or a Word (.docx) file.');if(b.dataset.uploadDocument==='waiver')wfile=f;else file=f;draw()};i.click()});
+    sh.querySelectorAll('[data-remove-document]').forEach(b=>b.onclick=()=>{read(sh);if(b.dataset.removeDocument==='waiver')wfile=null;else file=null;draw()});
     const qa=sh.querySelector('#qadd');if(qa)qa.onclick=()=>{read(sh);w.quiz.questions.push({q:'',opts:['','','',''],a:0});draw();const s2=$('#modal .sheet');s2.scrollTop=s2.scrollHeight;$(`#modal [data-qq="${w.quiz.questions.length-1}"]`)?.focus()};
     sh.querySelectorAll('[data-qdel]').forEach(b=>b.onclick=()=>{read(sh);w.quiz.questions.splice(+b.dataset.qdel,1);redraw()});
     const save=async()=>{read(sh);for(let j=0;j<WZ.length-1;j++){const m=check(j);if(m)return fail(j,m)}
@@ -1072,38 +1128,65 @@ function leagueWizard(L,fresh,startAt){const edit=!!L,sorted=()=>arr('sports').s
       if(w.hasSeason&&w.useSlots&&!(edit&&L.slots?.length))data.slots=slotPlan();
       if(!(w.hasSeason&&w.useSlots)&&edit&&L.slots?.length){if(lgTeams(L.id).some(t=>t.slot))return fail(1,'Teams are signed up for time slots. Move them off their slots before turning time slots off.');data.slots=[]}
       sh.querySelectorAll('.pri,#sv2').forEach(b=>b.disabled=true);
-      let newWaiver;
-      try{toast('Saving…');
-        data.waiverPending=false;
-        if(w.waiverMode==='file'){
-          if(wfile)newWaiver=await fileToDoc(wfile);
-          data.waiverFile=newWaiver||w.waiverFile||null;
-          data.waiverPending=!data.waiverFile;
-          data.waiver='';
-        }else{
-          data.waiverFile=null;
+      let newWaiver,newRules,oldWaiver,oldRules,uploadStep;
+      const id=L?.id||rid();
+      try{
+        toast('Saving…');
+        const changesWaiver=!edit||Boolean(wfile&&w.waiverMode==='file')||w.waiverMode!==startingWaiverMode||
+          (w.waiverMode==='text'&&w.waiver!==(L?.waiver||''));
+        if(changesWaiver){
+          if(wfile&&w.waiverMode==='file'){uploadStep=5;newWaiver=await fileToDoc(wfile);}
+          data.waiverFile=w.waiverMode==='file'?newWaiver||w.waiverFile||null:null;
+          data.waiverPending=w.waiverMode==='file'&&!data.waiverFile;
           data.waiver=w.waiverMode==='text'?w.waiver:'';
         }
-        let id=L?.id;
-        if(edit)await store.editMany('leagues',(leagues,{games})=>{
-          const current=leagues[id];
-          if(!current)throw new Error('This league is no longer available.');
-          const updated={...current,...data};
-          if(leagueGameMinutes(updated)!==leagueGameMinutes(current)){
+        if(file){uploadStep=6;newRules=await fileToDoc(file);}
+        uploadStep=null;
+        await store.editCollections(['leagues','sports','games','teams'],({leagues,sports,games,teams})=>{
+          const sport=sports[w.sport],current=leagues[id];
+          if(!sport)throw new Error('This sport is no longer available. Choose another on the Basics step.');
+          if(edit&&!current)throw new Error('This league is no longer available.');
+          if(current&&changesWaiver&&!sameScheduleRecords([L],[current],['waiver','waiverFile','waiverPending'])){
+            throw new Error('The waiver changed in another tab. Reopen this league to review the current document.');
+          }
+          if(current?.slots?.length&&data.slots?.length===0&&Object.values(teams).some(team=>team.league===id&&team.slot)){
+            throw new Error('Move teams off their weekly slots before turning time slots off.');
+          }
+          if(changesWaiver)oldWaiver=current?.waiverFile;
+          const updated=current?{...current,...data}:{...data,status:'registration',created:nowS()};
+          if(current&&leagueGameMinutes(updated)!==leagueGameMinutes(current)){
             const fixtures=Object.values(games).filter(game=>!game.tour);
             const affected=new Map(fixtures.filter(game=>game.league===id&&!done(game)&&game.when).map(game=>[game.id,game]));
             const problem=leaguePlacementError(fixtures,affected,{...leagues,[id]:updated});
             if(problem)throw new Error(problem);
           }
-          return {[id]:updated};
-        },['games']);
-        else{id=rid();await put('leagues',id,{...data,status:'registration',created:nowS()})}
-        newWaiver=null;
-        if(L?.waiverFile?.id!==data.waiverFile?.id)await dropAsset(L?.waiverFile);
-        const s=S.sports[w.sport],extra=hl!=null&&hl!==(s?.rules||'')?{rules:hl}:{};
-        if(file)await saveRules(w.sport,file,extra);else if(s&&Object.keys(extra).length){const{id:_,...rest}=s;await put('sports',w.sport,{...rest,...extra})}
-        if(!edit){saveDraft(null);wzFiles={}}closeMsg='';closeM();if(!edit){ctx.lp=id;ctx.lv='';ctx.lt='teams';ctx.league=id;tab='manage';render();scrollTo(0,0);toast('League created. Follow the next step at the top.')}else toast('Settings saved.')}
-      catch(e){await dropAsset(newWaiver);err(errMsg(e));sh.querySelectorAll('.pri,#sv2').forEach(b=>b.disabled=false)}};
+          const updates={leagues:{[id]:updated}};
+          const changesRules=hl!=null&&hl!==(startingRules.get(w.sport)||'');
+          if(newRules||changesRules){
+            if(newRules)oldRules=sport.rulesFile;
+            updates.sports={[w.sport]:{...sport,...(changesRules?{rules:hl}:{}),...(newRules?{rulesFile:newRules}:{})}};
+          }
+          return updates;
+        });
+        newWaiver=newRules=null;
+        if(oldWaiver?.id!==data.waiverFile?.id)await dropAsset(oldWaiver);
+        await dropAsset(oldRules);
+        if(!edit){saveDraft(null);wzFiles={}}
+        closeMsg='';closeM();
+        if(!edit){
+          ctx.lp=id;ctx.lv='';ctx.lt='teams';ctx.league=id;tab='manage';render();scrollTo(0,0);
+          toast('League created.');
+        }else toast('Settings saved.');
+      }catch(problem){
+        await Promise.all([dropAsset(newWaiver),dropAsset(newRules)]);
+        if(!sh.isConnected){toast(errMsg(problem));return;}
+        if(uploadStep!==null&&uploadStep!==undefined)fail(uploadStep,errMsg(problem));
+        else{
+          err(errMsg(problem));
+          sh.querySelectorAll('.pri,#sv2').forEach(button=>button.disabled=false);
+        }
+      }
+    };
     sh.querySelector('#wf').onsubmit=e=>{e.preventDefault();last?save():go(step+1)};const s2=sh.querySelector('#sv2');if(s2)s2.onclick=save;
   }
   draw();
@@ -1275,7 +1358,10 @@ const A={
     scrollTo(0,0);
     announce(gameDay.gameAnnouncement(game));
   },
-  retryLoad:()=>location.reload(),
+  retryLoad:()=>{
+    history.replaceState({...history.state,fieldhouseRetry:true},'');
+    location.reload();
+  },
   downloadPdf:d=>run(async()=>{
     const file=await store.getFile(d.id);
     if(!file)throw new Error('This PDF is missing from this browser.');
@@ -1300,7 +1386,7 @@ const A={
       if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
     }
   },
-  openTeam:d=>{ctx.team=d.id;tab='team';render()},
+  openTeam:d=>{ctx.team=d.id;ctx.league=S.teams[d.id]?.league||'';tab='team';render()},
   manageL:d=>{ctx.lp=d.id;ctx.lv='';tab='manage';render();scrollTo(0,0)},
   openL:d=>{ctx.lp=d.id;ctx.lv='';ctx.lt='teams';tab='manage';render();scrollTo(0,0)},
   lv:d=>{ctx.lv=d.id;if(!d.id)ctx.lp='';render();scrollTo(0,0)},
@@ -1427,7 +1513,14 @@ const A={
   delInc:d=>confirmM('Delete this record?',()=>del('incidents',d.id)),
   addSusp:()=>pickPerson('Suspend which player?',p=>suspForm(p)),
   uploadRules:d=>{const i=document.createElement('input');i.type='file';i.accept='.pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document';i.onchange=()=>{if(i.files[0])run(()=>saveRules(d.id,i.files[0]))};i.click()},
-  removeRules:d=>confirmM('Remove the uploaded rules document?',async()=>{const old=S.sports[d.id].rulesFile;await upd('sports',d.id,{rulesFile:null});await dropAsset(old)}),
+  removeRules:d=>confirmM('Remove the uploaded rules document?',async()=>{
+    let previous;
+    await store.edit('sports',d.id,current=>{
+      previous=current.rulesFile;
+      return {...current,rulesFile:null};
+    });
+    await dropAsset(previous);
+  }),
   addOfficial:()=>pickPerson('Make someone an official',p=>run(async()=>{await put('roles',p,{role:'official'});if(!S.people[p])toast('Saved. They’ll appear in the list after they open Fieldhouse.');closeM()})),
   demo:()=>{if(sampleL().length){ctx.showSample=true;tab='overview';render();return toast('Sample data is showing again.')}ctx.showSample=true;run(demo)},
   reloadSample:()=>confirmM('Remove the sample leagues and tournaments from this browser and create a fresh sample season?',async()=>{await clearSample();await demo()}),
@@ -1452,7 +1545,7 @@ const A={
         ...(fa[freeAgent]?{fa:{[freeAgent]:null}}:{}),
       };
     });
-    ctx.team=id;tab='team';
+    ctx.team=id;ctx.league=d.id;tab='team';
   },{sub:'Create team',confirmCancel:true})}),
   fa:d=>{const k=d.id+'_'+me;if(S.fa[k])return run(()=>del('fa',k));form('List me as a free agent',[{k:'note',label:'Note for captains (optional)',ph:'Positions, availability…'}],async x=>{await put('fa',k,{league:d.id,player:me,note:x.note,at:nowS()})},{sub:'List me'})},
   joinTeam:d=>gate(S.teams[d.id].league,()=>run(()=>joinTeam(d.id))),
@@ -1510,7 +1603,7 @@ async function addLeaguePlayer(id,player,approval=false){
 }
 async function joinTeam(id){
   await addLeaguePlayer(id,me);
-  ctx.team=id;tab='team';toast(`You joined ${tName(id)}.`);
+  ctx.team=id;ctx.league=S.teams[id]?.league||'';tab='team';toast(`You joined ${tName(id)}.`);
 }
 function slotField(L,t){
   if(!L?.slots?.length)return [];
@@ -1985,25 +2078,70 @@ function leagueForm(sport,step,pre={}){
 function rulesDocHTML(sp){const f=sp?.rulesFile;if(!f)return '';
   if(f.kind==='pdf')return `<div class="row" style="margin:8px 0">${pdfButton(f,'rules')}<span class="muted" style="font-size:13px">${esc(f.name)}</span></div>`;
   return `<details style="margin:8px 0"><summary style="cursor:pointer;font-weight:600">Read the rules <span class="muted" style="font-weight:400;font-size:13px">· ${esc(f.name)}</span></summary><div class="rulestext">${esc(f.text)}</div></details>`}
-let mamP;const loadMammoth=()=>mamP||(mamP=new Promise(res=>{if(window.mammoth)return res(window.mammoth);const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js';sc.onload=()=>res(window.mammoth||null);sc.onerror=()=>{mamP=null;res(null)};document.head.appendChild(sc)}));
-async function fileToDoc(f){const n=f.name||'Document',pdf=/\.pdf$/i.test(n)||f.type==='application/pdf',docx=/\.docx$/i.test(n);
-  if(/\.doc$/i.test(n))throw{message:'Older .doc files can’t be read. Open it in Word, save it as .docx or PDF, and upload that.'};
-  if(!pdf&&!docx)throw{message:'Upload a PDF or a Word (.docx) file.'};
+let mamP;
+function loadMammoth(){
+  if(window.mammoth)return Promise.resolve(window.mammoth);
+  if(mamP)return mamP;
+  mamP=new Promise(resolve=>{
+    const script=document.createElement('script');
+    const finish=reader=>{
+      clearTimeout(timeout);
+      script.onload=script.onerror=null;
+      if(!reader){script.remove();mamP=null;}
+      resolve(reader);
+    };
+    const timeout=setTimeout(()=>finish(null),10000);
+    script.src='https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js';
+    script.onload=()=>finish(window.mammoth||null);
+    script.onerror=()=>finish(null);
+    document.head.appendChild(script);
+  });
+  return mamP;
+}
+async function fileToDoc(file){
+  const name=file.name||'Document';
+  const pdf=/\.pdf$/i.test(name)||file.type==='application/pdf',word=/\.docx$/i.test(name);
+  if(/\.doc$/i.test(name))throw new Error('Open this file in Word and save it as .docx or PDF before uploading.');
+  if(!pdf&&!word)throw new Error('Upload a PDF or a Word (.docx) file.');
+  if(file.size>20*1024*1024)throw new Error('The file is over 20 MB. Choose a smaller document.');
   if(pdf){
-    if(f.size>20*1024*1024)throw new Error('That PDF is over 20 MB. Try a smaller file.');
+    const prefix=await file.slice(0,1024).text();
+    if(!prefix.includes('%PDF-'))throw new Error('This file could not be read as a PDF. Export it as PDF and upload it again.');
     const id=rid();
-    await store.saveFile(id,new Blob([f],{type:'application/pdf'}));
-    return {kind:'pdf',id,name:n,at:nowS()};
+    await store.saveFile(id,new Blob([file],{type:'application/pdf'}));
+    return {kind:'pdf',id,name,at:nowS()};
   }
-  const m=await loadMammoth();if(!m)throw{message:'Couldn’t open the Word reader. Save the file as PDF and upload that instead.'};
-  let text='';try{text=(await m.extractRawText({arrayBuffer:await f.arrayBuffer()})).value.replace(/\n{3,}/g,'\n\n').trim()}catch(e){throw{message:'Couldn’t read that Word file. Save it as PDF and upload that instead.'}}
-  if(!text)throw{message:'That document looks empty.'};if(text.length>180000)throw{message:'That document is very long. Save it as PDF and upload that instead.'};return{kind:'word',name:n,text,at:nowS()}}
-async function dropAsset(f){if(f?.kind==='pdf'&&f.id)await store.removeFile(f.id).catch(error=>console.warn('Could not remove a local PDF',error))}
-const pdfButton=(f,what)=>`<button class="btn sm" data-act="downloadPdf" data-id="${esc(f.id)}" data-name="${esc(f.name)}">Download ${esc(what)} (PDF)</button>`;
-async function saveRules(sid,f,extra={}){toast('Uploading…');let rf;try{rf=await fileToDoc(f)}catch(e){return toast(e.message)}
-  const old=S.sports[sid]?.rulesFile;
-  try{await upd('sports',sid,{...extra,rulesFile:rf})}catch(error){await dropAsset(rf);return toast(errMsg(error))}
-  await dropAsset(old);toast('Rules document saved. Open it from the Leagues page in this browser.')}
+  const reader=await loadMammoth();
+  if(!reader)throw new Error('The Word reader could not load. Retry or upload a PDF.');
+  let text;
+  try{
+    const document=await reader.extractRawText({arrayBuffer:await file.arrayBuffer()});
+    text=document.value.replace(/\n{3,}/g,'\n\n').trim();
+  }catch{
+    throw new Error('This Word file could not be read. Export it as PDF and upload it again.');
+  }
+  if(!text)throw new Error('This document has no readable text.');
+  if(text.length>180000)throw new Error('This document is too long for a text preview. Export it as PDF and upload it again.');
+  return {kind:'word',name,text,at:nowS()};
+}
+async function dropAsset(file){if(file?.kind==='pdf'&&file.id)await store.removeFile(file.id).catch(error=>console.warn('Could not remove a local PDF',error))}
+const pdfButton=(file,kind)=>`<button class="btn sm" data-act="downloadPdf" data-id="${esc(file.id)}" data-name="${esc(file.name)}">Download ${esc(kind)} (PDF)</button>`;
+async function saveRules(sportId,file){
+  toast('Uploading…');
+  const document=await fileToDoc(file);
+  let previous;
+  try{
+    await store.edit('sports',sportId,current=>{
+      previous=current.rulesFile;
+      return {...current,rulesFile:document};
+    });
+  }catch(problem){
+    await dropAsset(document);
+    throw problem;
+  }
+  await dropAsset(previous);
+  toast('Rules document saved.');
+}
 function docView(f,what){if(!f)return '';if(f.kind==='pdf')return `<div class="row filebox" style="margin:10px 0"><span>Read the ${what} first:</span>${pdfButton(f,what)}</div>`;return `<div class="rulestext" style="max-height:42vh">${esc(f.text)}</div>`}
 function needWaiver(lid,then){
   const L=S.leagues[lid];if(signed(lid,me))return then();
@@ -2439,7 +2577,14 @@ const tDivs=tid=>Object.values(S.leagues).filter(l=>l.tour===tid&&!(ctx.showSamp
 const tTeams=tid=>arr('teams').filter(t=>t.tour===tid).sort((a,b)=>a.name.localeCompare(b.name));
 const tGames=tid=>arr('games').filter(g=>g.tour===tid).sort(byWhen);
 const coachKey=team=>team&&`coach:${(team.email||'').trim().toLowerCase()||team.coach||team.id}`;
-const courtsOf=T=>(T.venues||[]).flatMap(v=>(v.courts||[]).map(c=>({v:v.name,c,key:`${v.name} · ${c}`})));
+function courtsOf(event){
+  const courts=new Map();
+  for(const venue of event.venues||[])for(const name of venue.courts||[]){
+    const key=`${venue.name} · ${name}`,identity=courtName(key);
+    if(!courts.has(identity))courts.set(identity,{v:venue.name,c:name,key});
+  }
+  return [...courts.values()];
+}
 const tournamentHasSchedule=(id,games=S.games)=>Object.values(games).some(game=>game.tour===id);
 const deadlinePassed=T=>Boolean(T.regClose&&today()>T.regClose);
 const eventEnded=T=>today()>(T.end||T.start||'9');
@@ -2654,7 +2799,7 @@ V.tours=()=>{const A=role()==='admin',T=S.tours[ctx.tp];if(tournamentVisible(T))
   return `<div class="gd-heading"><h1 tabindex="-1">Tournaments</h1>${A?'<button class="pri sm" data-act="tNew">New tournament</button>':''}</div><div class="tour-index" data-tour-index="events">${ts.map(tourCard).join('')}</div>${A&&!isSample('tours').length?`<div class="row tour-index-sample"><button class="btn sm" data-act="demoTour">Load a sample tournament</button></div>`:''}`};
 
 function tourPage(T){
-  const R=role(),admin=R==='admin',staff=R==='official';
+  const R=role(),admin=R==='admin',staff=R==='official'&&md()==='tour';
   const teams=tTeams(T.id),games=tGames(T.id),registration=tReg(T),tickets=myTix(T.id);
   const mine=teams.filter(mineT),live=games.find(game=>game.status==='live'&&gameDay.canOpen(game)),next=tNext(T);
   const tabs=[
@@ -3109,8 +3254,12 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
     }
     if(key==='courts'){
       if(!w.venues.length)return error('Add a venue before continuing.');
+      const names=new Set();
       for(const [index,venue] of w.venues.entries()){
-        if(!venue.name)return error('Name every venue.',`[data-vn="${index}:name"]`);
+        const field=`[data-vn="${index}:name"]`,name=courtName(venue.name);
+        if(!name)return error('Name every venue.',field);
+        if(names.has(name))return error('Give each venue a unique name. Add courts within the same venue.',field);
+        names.add(name);
         if(!num(venue.courts,1,20))return error(`Enter a whole number of courts from 1 to 20 for ${venue.name}.`,`[data-vn="${index}:courts"]`);
       }
       if(!w.days.length)return error('Pick dates on the Event step first.');
@@ -3411,7 +3560,7 @@ function scheduleConflict(T,games,proposed,teams){
         return `${fixtureName(next.game)} can start ${fmtWhen(earliest)} or later, after ${fixtureName(first.game)}${rest?` and ${rest} minutes of rest`:''}.`;
       }
       const gap=Math.abs(other.at-at);
-      if(gap<gameLength+turnover&&game.location&&game.location===other.game.location){
+      if(gap<gameLength+turnover&&game.location&&courtName(game.location)===courtName(other.game.location)){
         const booking=`${game.location} already has ${teamLabel(other.game,'home')} vs ${teamLabel(other.game,'away')} at ${hm(other.game.when.slice(11))}.`;
         return turnover?`${booking} Leave ${turnover} minutes between games on that court.`:booking;
       }
@@ -4202,6 +4351,8 @@ document.addEventListener('input',event=>{
 });
 
 async function start(){
+  const {fieldhouseRetry,...previous}=history.state||{};
+  if(fieldhouseRetry)history.replaceState(previous,'');
   try{
     store=await openPrototypeStore((collection,records)=>{
       S[collection]=records;
@@ -4225,6 +4376,12 @@ async function start(){
     const message=navigator.onLine===false?'Reconnect to load the games.':'Game data is temporarily unavailable.';
     $('#main').innerHTML=`<div class="gd-page"><div class="gd-heading"><h1>Game day</h1></div><div class="gd-layout"><section class="gd-panel gd-load-error"><h2>Games didn’t load</h2><p class="muted">${esc(message)}</p><button class="pri" data-act="retryLoad">Try again</button></section></div></div>`;
   }
+  if(fieldhouseRetry)requestAnimationFrame(()=>{
+    const retry=[...document.querySelectorAll('#main [data-act="retryLoad"]')].find(control=>control.getClientRects().length);
+    const heading=$('#main h1,#main h2');
+    if(heading)heading.tabIndex=-1;
+    (retry||heading)?.focus({preventScroll:true});
+  });
 }
 
 start();
