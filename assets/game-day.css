@@ -192,6 +192,32 @@
 .gd-text-button:hover { color: var(--gd-text); }
 
 .gd-fixture-list, .gd-history-games ul { padding: 0; margin: 12px 0 0; list-style: none; }
+.gd-fixture-search { margin-top: 12px; }
+.gd-fixture-search input, .sheet .gd-fixture-search input[type="search"] {
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--gd-field-edge);
+  border-radius: 7px;
+  color: var(--gd-text);
+  background: var(--bg);
+  font-size: 16px;
+}
+.gd-fixture-search input::placeholder { color: var(--gd-subtle); opacity: 1; }
+.gd-fixture-empty { color: var(--gd-subtle); margin: 12px 0 0; }
+.gd-fixture-picker-dense .gd-fixture-list {
+  overflow-y: auto;
+  padding: 4px;
+  scrollbar-gutter: stable;
+}
+.gd-fixtures .gd-fixture-picker-dense .gd-fixture-list { max-height: min(54vh, 33rem); }
+.gd-fixture-dialog {
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 28px);
+}
+.gd-fixture-dialog .gd-fixture-picker { display: flex; flex-direction: column; min-height: 0; }
 .gd-fixture, .gd-history-game {
   display: grid;
   width: 100%;
@@ -203,7 +229,7 @@
   border-radius: 6px;
   cursor: pointer;
 }
-.gd-fixture-list li + li, .gd-history-games li + li { border-top: 1px solid var(--gd-outline); }
+.gd-fixture-list li:not([hidden]) ~ li:not([hidden]), .gd-history-games li + li { border-top: 1px solid var(--gd-outline); }
 .gd-fixture { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
 .gd-fixture[aria-current], .gd-history-game[aria-current] {
   background: var(--gd-soft);
@@ -369,6 +395,18 @@
 }
 .gd-load-error { display: grid; align-content: center; justify-items: start; gap: 12px; }
 .gd-load-error p { margin: 0; }
+.gd-schedule-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  color: var(--gd-subtle);
+  background: var(--gd-soft);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 14px;
+}
+.gd-schedule-notice button { min-height: 44px; }
 
 .gd-shooter-team { display: block; margin-top: 4px; color: var(--gd-subtle); font-size: 13px; font-weight: 400; }
 

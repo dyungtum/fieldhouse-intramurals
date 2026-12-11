@@ -551,6 +551,7 @@ function render(){
   const main=$('#main');
   const nav=$('#nav');
   const who=$('#who');
+  const fixtureScroll=main.querySelector('.gd-fixture-picker-dense .gd-fixture-list')?.scrollTop;
   const fid=ae?.id&&main.contains(ae)?ae.id:null;
   const sel=fid?[ae.selectionStart,ae.selectionEnd]:null;
   const action=ae?.dataset?.act;
@@ -569,7 +570,10 @@ function render(){
   if(who.innerHTML!==whoHtml)who.innerHTML=whoHtml;
 
   try{
-    main.innerHTML=V[tab]();
+    const savedSchedule=store.usingSavedSchedule?`<div class="gd-schedule-notice"><span role="status">Using saved schedule</span><button class="btn sm" type="button" data-act="retryLoad">Check for updates</button></div>`:'';
+    main.innerHTML=savedSchedule+V[tab]();
+    const fixtureList=main.querySelector('.gd-fixture-picker-dense .gd-fixture-list');
+    if(fixtureScroll&&fixtureList)fixtureList.scrollTop=fixtureScroll;
     for(const table of main.querySelectorAll('table.stack')){
       const labels=[...table.tHead?.rows[0]?.cells||[]].map(cell=>cell.textContent.trim());
       for(const body of table.tBodies)for(const row of body.rows)for(const cell of row.cells){
@@ -1785,7 +1789,7 @@ document.addEventListener('keydown',e=>{
     return;
   }
   if(e.key!=='Escape'||$('#modal').hidden)return;
-  if($('#gd-sign-form')||(!e.target.closest?.('input,select,textarea,form')&&!$('#modal form')))closeM();
+  if($('#gd-sign-form')||e.target.matches?.('[data-fixture-search]')||(!e.target.closest?.('input,select,textarea,form')&&!$('#modal form')))closeM();
 });
 document.addEventListener('change',e=>{const c=e.target.dataset?.ctl;if(!c)return;
   if(c==='workspaceView'){A.tab({id:e.target.value});$('#nav select')?.focus({preventScroll:true});return}
@@ -1798,6 +1802,7 @@ document.addEventListener('change',e=>{const c=e.target.dataset?.ctl;if(!c)retur
 });
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(queue,250)});
 document.addEventListener('input',e=>{if(e.target.dataset?.ctl==='q'){ctx.q=e.target.value;queue()}});
+document.addEventListener('input',e=>{if(e.target.matches?.('[data-fixture-search]'))gameDay.searchFixtures(e.target)});
 
 async function start(){
   try{

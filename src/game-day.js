@@ -5,6 +5,9 @@ const showcase = 'demo-hoops-classic';
 const statusLabel = { scheduled: 'Scheduled', live: 'Live', final: 'Final', forfeit: 'Forfeit' };
 const shotLabel = { 1: 'Free throw', 2: '2-pointer', 3: '3-pointer' };
 const typeNames = { 1: 'Free throws', 2: 'Two-pointers', 3: 'Three-pointers' };
+const searchText = value => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const searchTerms = value => searchText(value).split(' ').filter(Boolean);
+const matchesSearch = (text, terms) => terms.every(term => text.includes(term));
 
 function percentage(makes, attempts) {
   return attempts ? `${Math.round(100 * makes / attempts)}%` : '—';
@@ -23,6 +26,7 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
   let section = 'box';
   let pending = false;
   let ledgerExpanded = false;
+  let fixtureQuery = '';
 
   const teamName = id => records.teams[id]?.name || 'TBD';
   const roster = (game, teamSide) => rosterFor(records.teams[game[teamSide]]);
@@ -168,16 +172,50 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
     return player.number === '' || player.number == null ? player.name : `#${player.number} ${player.name}`;
   }
 
-  function fixtureRows(available, current) {
-    return `<ul class="gd-fixture-list">${available.map(game => `<li>
+  function fixtureRows(available, current, inDialog = false) {
+    const searchable = available.length > 8;
+    const query = searchable && !inDialog ? fixtureQuery : '';
+    const terms = searchTerms(query);
+    const inputId = inDialog ? 'gd-dialog-game-search' : 'gd-game-search';
+    let shown = 0;
+    const rows = available.map(game => {
+      const date = formatDate(game.when);
+      const search = searchText([teamName(game.home), teamName(game.away), game.location,
+        records.tours[game.tour]?.name, records.leagues[game.league]?.name, date, status(game)].join(' '));
+      const match = matchesSearch(search, terms);
+      if (match) shown++;
+      return `<li${searchable ? ` data-game-search="${esc(search)}"${match ? '' : ' hidden'}` : ''}>
       <button type="button" class="gd-fixture" data-act="gdOpen" data-id="${esc(game.id)}"
         ${game.id === current.id ? ' aria-current="true"' : ''}>
         <span class="gd-fixture-teams"><b>${esc(teamName(game.home))}</b><b>${esc(teamName(game.away))}</b></span>
         <span class="gd-fixture-score">${game.status === 'scheduled' ? '—' : `${esc(game.hs ?? 0)}<br>${esc(game.as ?? 0)}`}</span>
         <span class="gd-fixture-context"><span class="gd-fixture-state${game.status === 'live' ? ' live' : ''}">${esc(status(game))}</span>
           <span>${esc(game.location?.split(' · ').at(-1) || 'Court TBD')}</span>
-          <span>${esc(formatDate(game.when))}</span></span>
-      </button></li>`).join('')}</ul>`;
+          <span>${esc(date)}</span></span>
+      </button></li>`;
+    }).join('');
+    return `<div class="gd-fixture-picker${searchable ? ' gd-fixture-picker-dense' : ''}">
+      ${searchable ? `<label class="gd-field gd-fixture-search" for="${inputId}"><span>Find a game</span>
+        <input id="${inputId}" type="search" data-fixture-search placeholder="Team or court" autocomplete="off" value="${esc(query)}" aria-controls="${inputId}-results">
+      </label><p class="gd-fixture-empty"${shown ? ' hidden' : ''}>No matching games.</p>
+      <div class="vh" role="status" aria-atomic="true"></div>` : ''}
+      <ul class="gd-fixture-list"${searchable ? ` id="${inputId}-results"` : ''}>${rows}</ul>
+    </div>`;
+  }
+
+  function searchFixtures(input) {
+    if (input.id === 'gd-game-search') fixtureQuery = input.value;
+    const picker = input.closest('.gd-fixture-picker');
+    const terms = searchTerms(input.value);
+    const rows = [...picker.querySelectorAll('[data-game-search]')];
+    let shown = 0;
+    for (const row of rows) {
+      row.hidden = !matchesSearch(row.dataset.gameSearch, terms);
+      if (!row.hidden) shown++;
+    }
+    picker.querySelector('.gd-fixture-empty').hidden = shown > 0;
+    picker.querySelector('.gd-fixture-list').scrollTop = 0;
+    picker.querySelector('[role="status"]').textContent = shown ? `${shown} matching ${shown === 1 ? 'game' : 'games'}.` : 'No matching games.';
   }
 
   function fixtures(available, current) {
@@ -418,7 +456,8 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
       const available = games();
       const game = currentGame(available);
       if (!game) return;
-      openDialog(`<div class="gd-sign-head"><h2>Games</h2><button class="ghost" type="button" data-act="close">Close</button></div>${fixtureRows(available, game)}`);
+      const sheet = openDialog(`<div class="gd-sign-head"><h2>Games</h2><button class="ghost" type="button" data-act="close">Close</button></div>${fixtureRows(available, game, true)}`);
+      if (sheet.querySelector('[data-fixture-search]')) sheet.classList.add('gd-fixture-dialog');
     },
     gdValue: ({ id }) => { value = Number(id); draw(); },
     gdSection: ({ id }) => { section = id; draw(); },
@@ -475,5 +514,5 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
     }
   }
 
-  return { view, history, open, actions, change, canOpen, isBasketball };
+  return { view, history, open, actions, change, canOpen, isBasketball, searchFixtures };
 }

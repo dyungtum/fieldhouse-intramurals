@@ -55,22 +55,43 @@ function expandSampleDate(value, dateParts) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}${match[2] || ''}`;
 }
 
-async function loadSeed(dateParts) {
-  const response = await fetch(seedUrl, { cache: 'no-cache', signal: AbortSignal.timeout(15000) });
+async function fetchSeed(dateParts, timeout) {
+  const response = await fetch(seedUrl, { cache: 'no-cache', signal: AbortSignal.timeout(timeout) });
   if (!response.ok) throw new Error(`Could not load the sample data (HTTP ${response.status}).`);
-
   const seed = JSON.parse(await response.text(), (_, value) => expandSampleDate(value, dateParts));
-  if (seed.version !== 1 || !seed.collections?.people?.['demo-user']) {
-    throw new Error('The sample data file is missing its version or demo user.');
+  if (seed?.version !== 1 || !seed.collections?.people?.['demo-user'] ||
+      !['sports', 'leagues', 'teams', 'games', 'tours'].every(name => {
+        const records = seed.collections[name];
+        return records && typeof records === 'object' && !Array.isArray(records);
+      })) {
+    throw new Error('The sample data file is missing required collections.');
   }
   return seed.collections;
 }
 
-export async function openPrototypeStore(onChange, onError) {
-  const database = await openDatabase();
+async function loadSeed(database, dateParts) {
+  const cached = await requestResult(database.transaction('metadata').objectStore('metadata').get('seed-v1'));
   let seed;
   try {
-    seed = await loadSeed(await getSampleDate(database));
+    seed = await fetchSeed(dateParts, cached ? 4000 : 15000);
+  } catch (error) {
+    if (!cached) throw error;
+    return { seed: cached, usingSavedSchedule: true };
+  }
+
+  const transaction = database.transaction('metadata', 'readwrite');
+  const complete = transactionComplete(transaction);
+  transaction.objectStore('metadata').put(seed, 'seed-v1');
+  // A failed cache write should not prevent the current schedule from opening.
+  await complete.catch(() => {});
+  return { seed, usingSavedSchedule: false };
+}
+
+export async function openPrototypeStore(onChange, onError) {
+  const database = await openDatabase();
+  let seed, usingSavedSchedule;
+  try {
+    ({ seed, usingSavedSchedule } = await loadSeed(database, await getSampleDate(database)));
   } catch (error) {
     database.close();
     throw error;
@@ -126,6 +147,7 @@ export async function openPrototypeStore(onChange, onError) {
   }
 
   return {
+    usingSavedSchedule,
     set: (collection, id, record) => change(collection, id, () => record),
     edit: (collection, id, transform) => change(collection, id, record => {
       if (!record) throw new Error('This record was removed. Reload the view and try again.');
