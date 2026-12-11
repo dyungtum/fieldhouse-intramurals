@@ -26,6 +26,8 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
 
   const teamName = id => records.teams[id]?.name || 'TBD';
   const roster = (game, teamSide) => rosterFor(records.teams[game[teamSide]]);
+  const gameRoster = game => sides.flatMap(key => roster(game, key).map(player => ({ ...player, side: key })));
+  const chosenPlayer = players => players.find(player => player.side === side && player.id === playerId) || players[0];
   const isBasketball = game => {
     const sport = records.leagues[game.league]?.sport || records.tours[game.tour]?.sport;
     return game.tour && game.home && game.away && /^basketball$/i.test(records.sports[sport]?.name?.trim());
@@ -117,8 +119,8 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
 
   function controls(game) {
     if (!canScore(account()) || game.status === 'forfeit') return '';
-    const people = roster(game, side);
-    const player = people.find(p => p.id === playerId) || people[0];
+    const people = gameRoster(game);
+    const player = chosenPlayer(people);
     const isLive = game.status === 'live';
     const last = scoringEvents(game).at(-1);
     const statusButton = (game.status === 'final') ? 'Reopen game' : 'Start game';
@@ -129,8 +131,15 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
         <button type="button" class="btn sm" data-act="gdStatus"${pending ? ' disabled' : ''}>${isLive ? 'Finish game' : statusButton}</button>
       </div>
       ${isLive ? `<div class="gd-fields">
-        ${select('gdSide', side, 'Team', sides.map(key => [key, teamName(game[key])]))}
-        ${select('gdPlayer', player?.id, 'Shooter', people.length ? people.map(p => [p.id, playerOption(p)]) : [['', 'No players on roster']])}
+        <label class="gd-field"><span class="gd-field-caption">Shooter ${player ? `<small>${esc(teamName(game[player.side]))}</small>` : ''}</span>
+          <select id="gdPlayer" data-ctl="gdPlayer" aria-label="Shooter">
+            ${people.length ? sides.map(key => {
+              const players = people.filter(p => p.side === key);
+              if (!players.length) return '';
+              return `<optgroup label="${esc(teamName(game[key]))}">${players.map(p => `<option value="${esc(p.side)}:${esc(p.id)}"${p === player ? ' selected' : ''}>${esc(playerOption(p))}</option>`).join('')}</optgroup>`;
+            }).join('') : '<option value="">No players on either roster</option>'}
+          </select>
+        </label>
         ${select('gdPeriod', period, 'Period', periods)}
       </div>
       <div class="gd-shot-row">
@@ -437,10 +446,9 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
     gdRecord: ({ id }) => {
       const game = currentGame();
       if (!game || !canScore(account())) return;
-      const people = roster(game, side);
-      const player = people.find(p => p.id === playerId) || people[0];
+      const player = chosenPlayer(gameRoster(game));
       if (!player) return;
-      submit(game, { type: 'shot', ...shotCommand(game, side, player, id === 'made', value) }).catch(fail);
+      submit(game, { type: 'shot', ...shotCommand(game, player.side, player, id === 'made', value) }).catch(fail);
     },
     gdEdit: ({ id }) => {
       const game = currentGame();
@@ -454,8 +462,12 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
   };
 
   function change(control, selection) {
-    if (control === 'gdSide') { side = selection; playerId = ''; draw(); }
-    if (control === 'gdPlayer') playerId = selection;
+    if (control === 'gdPlayer' && selection) {
+      const separator = selection.indexOf(':');
+      side = selection.slice(0, separator);
+      playerId = selection.slice(separator + 1);
+      draw();
+    }
     if (control === 'gdPeriod') {
       const game = currentGame();
       if (game && canScore(account())) submit(game, { type: 'period', period: Number(selection) }).catch(fail);

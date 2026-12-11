@@ -136,7 +136,7 @@
 .gd-line-score .is-current { color: var(--gd-coral); font-weight: 600; }
 .gd-board-foot { color: #c9d4e2; text-align: center; font-weight: 600; font-size: 14px; margin: 0; }
 
-.gd-fields { display: grid; grid-template-columns: 1fr 1.2fr 72px; gap: 10px; }
+.gd-fields { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 8px; }
 .gd-field { display: grid; gap: 5px; font-size: 14px; font-weight: 700; color: var(--gd-subtle); }
 .gd-field select {
   background: var(--card);
@@ -318,7 +318,6 @@
   .gd-panel-head { margin-bottom: 8px; }
   .gd-scoreline { gap: 5px; }
   .gd-fields { grid-template-columns: minmax(0, 1fr) 72px; gap: 6px; }
-  .gd-fields .gd-field:first-child { grid-column: 1 / -1; }
   .gd-field select { padding-inline: 6px; }
   .gd-shot-row { gap: 8px; }
   .gd-shot-types button { padding-inline: 4px; font-size: 14px; }
@@ -349,14 +348,12 @@
 
 @media (max-width: 680px) {
   .gd-history-layout > .gd-history-games { display: none; }
-  .gd-shot-row { grid-template-columns: minmax(134px, 1fr) minmax(96px, .9fr); }
   .gd-shot-types { padding: 2px; gap: 2px; }
   .gd-shot-types button { min-height: 44px; }
 }
 
 @media (max-width: 350px) {
   .gd-controls { padding-block: 10px; }
-  .gd-shot-types button { padding-inline: 2px; }
   .gd-control-foot { gap: 0 6px; }
   .gd-last-play { gap: 0 6px; }
 }
@@ -391,4 +388,13 @@
   color: light-dark(#8f301f, #ffb297);
   background: light-dark(#fff3ee, #332b32);
   border-color: var(--gd-action);
+}
+
+.gd-field-caption { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; }
+.gd-field-caption small { font-size: 12px; font-weight: 400; }
+
+@media (max-width: 420px) {
+  .gd-shot-row { grid-template-columns: 1fr; }
+  .gd-shot-types, .gd-shot-actions { gap: 8px; }
+  .gd-shot-actions button { min-height: 48px; }
 }
