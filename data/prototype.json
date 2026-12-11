@@ -1289,7 +1289,7 @@
         "buffer": 10,
         "minRest": 60,
         "maxPerDay": 3,
-        "guarantee": 3,
+        "guarantee": 1,
         "bracket": "all",
         "bracketStart": "last",
         "fee": 100,

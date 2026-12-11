@@ -543,7 +543,8 @@ main:has(.gd-short-scorekeeper) { padding-top: 8px; }
 .gd-short-scorekeeper .gd-shot-row { margin-top: 4px; }
 .gd-short-scorekeeper .gd-fields { row-gap: 4px; }
 .gd-short-scorekeeper .gd-board .gd-ledger-trigger { min-height: 44px; }
-.gd-short-scorekeeper .gd-switch-shooter { padding-inline: 8px; }
+.gd-short-scorekeeper .gd-active-team small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gd-short-scorekeeper .gd-switch-shooter { padding-inline: 8px; max-inline-size: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gd-short-scorekeeper .gd-compact-latest {
   display: grid;
   margin: 0;

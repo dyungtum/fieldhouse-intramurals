@@ -154,22 +154,27 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     </table></div>`;
   }
 
-  function scoreboard(game, isShort) {
-    const event = records.tours[game.tour];
+  function teamLabels(game) {
     const names = Object.fromEntries(sides.map(key => [key, teamName(game[key])]));
     const words = sides.map(key => names[key].split(/\s+/));
     const firstDifferentWord = words[0].findIndex((word, i) => word.toLowerCase() !== words[1][i]?.toLowerCase());
     const sharedWords = firstDifferentWord < 0 ? Math.min(words[0].length, words[1].length) : firstDifferentWord;
-    // Keep a team’s distinguishing name visible when the clubs share a long prefix.
-    const showVariants = isShort && sharedWords > 0 && names.home.toLowerCase() !== names.away.toLowerCase();
-    const renderSide = teamSide => {
-      const name = names[teamSide];
-      const score = teamSide === 'home' ? game.hs : game.as;
-      const teamWords = words[sides.indexOf(teamSide)];
-      const lastWordMatches = words[0].at(-1).toLowerCase() === words[1].at(-1).toLowerCase();
+    const differentNames = names.home.toLowerCase() !== names.away.toLowerCase();
+    const lastWordMatches = words[0].at(-1).toLowerCase() === words[1].at(-1).toLowerCase();
+    return Object.fromEntries(sides.map((side, index) => {
+      const teamWords = words[index];
       const variant = lastWordMatches ? teamWords[sharedWords] || teamWords.at(-1) : teamWords.at(-1);
-      const prefix = teamWords.slice(0, Math.min(sharedWords, teamWords.length - 1)).join(' ');
-      const label = showVariants && prefix ? `<span class="gd-team-name gd-team-variant" title="${esc(name)}" aria-hidden="true">
+      const prefix = differentNames ? teamWords.slice(0, Math.min(sharedWords, teamWords.length - 1)).join(' ') : '';
+      return [side, { name: names[side], prefix, variant }];
+    }));
+  }
+
+  function scoreboard(game, isShort, labels) {
+    const event = records.tours[game.tour];
+    const renderSide = teamSide => {
+      const { name, prefix, variant } = labels[teamSide];
+      const score = teamSide === 'home' ? game.hs : game.as;
+      const label = isShort && prefix ? `<span class="gd-team-name gd-team-variant" title="${esc(name)}" aria-hidden="true">
         <span>${esc(prefix)}</span><b>${esc(variant)}</b></span>`
         : `<span class="gd-team-name" aria-hidden="true"${isShort ? ` title="${esc(name)}"` : ''}>${esc(name)}</span>`;
       return `<div class="gd-score-team ${teamSide}" role="group" aria-label="${esc(name)} score">
@@ -198,11 +203,12 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     </section>`;
   }
 
-  function controls(game) {
+  function controls(game, isShort, labels) {
     if (!canScore(account()) || game.status === 'forfeit') return '';
     if (closed(game)) return '<section class="gd-panel gd-access"><p>Tournament complete. Results are locked.</p></section>';
     const people = gameRoster(game);
     const player = chosenPlayer(people);
+    const activeTeam = player && labels[player.side];
     const isLive = game.status === 'live';
     const scoring = scoringState(game);
     const other = player && otherShooter(people, player.side, scoring.events);
@@ -239,7 +245,8 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
         </label>
         ${select('gdPeriod', period, 'Period', periods)}
         ${player ? `<div class="gd-active-team">
-          <small id="gd-active-team">${esc(teamName(game[player.side]))}</small>
+          <small id="gd-active-team" title="${esc(activeTeam.name)}">${isShort&&activeTeam.prefix?
+            `<span aria-hidden="true">${esc(activeTeam.variant)}</span><span class="vh">${esc(activeTeam.name)}</span>`:esc(activeTeam.name)}</small>
           ${other ? `<button type="button" class="btn sm gd-switch-shooter" data-act="gdSwitchShooter" aria-label="Switch ${esc(switchLabel)}, ${esc(other.name)}, ${esc(teamName(game[other.side]))}">Switch ${esc(switchLabel)}</button>` : ''}
         </div>` : ''}
       </div>
@@ -497,11 +504,12 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
       </section></div>`;
     open(game.id);
     const isShort = usesShortScorekeeper(game);
+    const labels = teamLabels(game);
     return `<div class="gd-page${isShort ? ' gd-short-scorekeeper' : ''}" data-game-day-view="${esc(game.id)}" data-view-account="${esc(account()?.id || '')}">
       ${heading}
       ${notice}
       <div class="gd-layout">
-        <div class="gd-game">${scoreboard(game, isShort)}${controls(game)}${details(game)}</div>
+        <div class="gd-game">${scoreboard(game, isShort, labels)}${controls(game, isShort, labels)}${details(game)}</div>
         ${fixtures(available, game)}
       </div>
     </div>`;
@@ -651,6 +659,19 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     const updateTeam = () => { team.textContent = teamName(game[people[Number(shooter.value)].side]); };
     shooter.addEventListener('change', updateTeam);
     updateTeam();
+    const form = sheet.querySelector('form');
+    const draft = () => JSON.stringify([...new FormData(form)]);
+    const initialDraft = draft();
+    sheet.addEventListener('keydown', key => {
+      if (key.key !== 'Escape' || key.defaultPrevented) return;
+      if (key.target.matches('select') && CSS.supports('selector(:open)') && key.target.matches(':open')) return;
+      key.preventDefault();
+      key.stopPropagation();
+      if (draft() === initialDraft) closeDialog();
+      else confirm('Discard this correction?', () => {}, {
+        submitLabel: 'Discard changes', onCancel: () => resumeDialog(sheet, key.target),
+      });
+    });
     const removeButton = sheet.querySelector('#gdRemoveShot');
     removeButton.parentElement.append(removeButton);
     removeButton.onclick = () => confirm('Remove this shot?',

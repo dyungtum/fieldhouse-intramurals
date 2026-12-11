@@ -34,7 +34,7 @@ Roles: **Director**, **Staff** (door check-in and scoring) and **Fan / coach**.
 
 **Registration and entry fees.** Coaches register a team into a division, enter the roster with jersey numbers (needed for live stats) and pay online. Directors see fees collected and outstanding, and can mark cash or check payments.
 
-**Scheduling.** Draws pools, then places every game on a court and time. It respects rest time, games per day, "can't play before" requests and coaches with more than one team. It adds crossover games so every team reaches the guarantee, and can hold bracket play for the last day. Directors preview the schedule and can redraw pools before saving.
+**Scheduling.** Draws pools, then places games on courts. It respects rest time, games per day, "can't play before" requests and coaches with more than one team. It adds crossover games to meet the pool-play minimum where the field allows and can hold bracket play for the last day. Directors preview the proposed matchups, courts and times before saving.
 
 **Game day.** A court-by-court board with games colour-coded by division, live games highlighted and a "Now" line. Directors can move a game, open its game sheet, or push back every game on a court or venue with **Running late**. When pool play ends, brackets are seeded from pool finishes and winners advance automatically.
 

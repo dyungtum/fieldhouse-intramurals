@@ -134,6 +134,12 @@ test('the public fixtures have matching scores and preserve a linked player acro
   const childId = parent.children[0];
   const history = Object.values(collections.games).filter(row => scoringEvents(row).some(event => event.playerId === childId));
   assert.equal(new Set(history.map(row => row.tour)).size, 2);
+  const tournament = 'demo-hoops-classic';
+  const poolGames = Object.values(collections.games).filter(game => game.tour === tournament && game.stage === 'pool');
+  const teams = Object.entries(collections.teams).filter(([, team]) => team.tour === tournament);
+  for (const [id] of teams) {
+    assert(poolGames.filter(game => game.home === id || game.away === id).length >= collections.tours[tournament].guarantee);
+  }
 });
 
 test('the line score distinguishes future quarters and retains opening points', () => {

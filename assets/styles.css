@@ -204,6 +204,8 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .tix-code{font-family:"Barlow Condensed";font-size:32px;font-weight:700;letter-spacing:2px;text-align:center;line-height:1}
 .tix-meta{display:flex;justify-content:space-between;gap:8px;font-size:13px;opacity:.9}.tix-meta span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tix-st{background:var(--hot);border-radius:8px;text-align:center;font-weight:700;font-size:14px;padding:6px}
+.tix-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tix-actions .tix-st{flex:1}
 .tix.used{background:light-dark(#43516a,#2a3346)}.tix.used .tix-qr{opacity:.35}.tix.used .tix-st{background:rgba(0,0,0,.25)}
 .dform label{display:block;font-weight:600;margin:14px 0 6px}.dform input{flex:1;font-family:"Barlow Condensed";font-size:28px;letter-spacing:2px;text-transform:uppercase;padding:8px 14px;min-height:56px;border:2px solid var(--line);border-radius:12px;background:var(--bg)}.dform .pri{min-height:56px;padding:0 22px;font-size:18px}
 .dres{margin-top:14px;border-radius:14px;padding:16px 18px;display:grid;gap:2px}.dres b{font-family:"Barlow Condensed";font-size:34px;line-height:1.05}
