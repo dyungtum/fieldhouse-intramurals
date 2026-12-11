@@ -66,7 +66,10 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
       `<option value="${esc(key)}"${String(key) === String(index) ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></label>`;
   }
 
-  function stateBadge(game) {
+  function stateBadge(game, usingSavedSchedule) {
+    if (usingSavedSchedule && game.status === 'live') {
+      return '<span class="gd-state gd-state-saved">Last saved</span>';
+    }
     if (game.status === 'live') {
       return `<span class="gd-state live">Live</span>`;
     }
@@ -93,7 +96,7 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
     </div>`;
   }
 
-  function scoreboard(game) {
+  function scoreboard(game, usingSavedSchedule) {
     const event = records.tours[game.tour];
     const renderSide = teamSide => {
       const name = teamName(game[teamSide]);
@@ -110,7 +113,7 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
     return `<section class="gd-board" aria-label="Scoreboard">
       <div class="gd-board-top">
         <div><b>${esc(event.name)}</b><span>${division} · ${court}</span></div>
-        ${stateBadge(game)}
+        ${stateBadge(game, usingSavedSchedule)}
       </div>
       <div class="gd-scoreline" aria-live="polite">${renderSide('home')}<span class="gd-score-period">${game.status === 'live' ? periodLabel(scoringState(game).period) : '–'}</span>${renderSide('away')}</div>
       ${ledger && collapseLedger ? `<button type="button" class="gd-ledger-trigger" data-act="gdLedger" aria-expanded="${ledgerExpanded}">
@@ -304,7 +307,7 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
     return `<div class="gd-page">
       ${heading}
       <div class="gd-layout">
-        <div class="gd-game">${scoreboard(game)}${controls(game)}${details(game)}</div>
+        <div class="gd-game">${scoreboard(game, usingSavedSchedule)}${controls(game)}${details(game)}</div>
         ${fixtures(available, game)}
       </div>
     </div>`;

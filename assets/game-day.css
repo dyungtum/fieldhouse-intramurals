@@ -118,6 +118,7 @@
 }
 .gd-board .gd-state { background: #29364b; color: #e8eef7; }
 .gd-state.live, .gd-board .gd-state.live { color: var(--gd-coral); background: #382c32; }
+.gd-board .gd-state-saved { color: #f9deab; background: #3c352d; }
 .gd-state.live::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .gd-scoreline {
   display: grid;
@@ -425,6 +426,11 @@
   font-size: 14px;
 }
 .gd-schedule-notice button { min-height: 44px; }
+.door-code { flex-wrap: nowrap; }
+@media (max-width: 360px) {
+  .door-code { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .door-code input { width: 100%; }
+}
 
 .gd-shooter-team { display: block; margin-top: 4px; color: var(--gd-subtle); font-size: 13px; font-weight: 400; }
 

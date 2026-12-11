@@ -1322,8 +1322,10 @@ function tourPage(T){
   const actions=[];
   if(admin&&ctx.tt==='tickets'){
     actions.push(`<button class="pri" data-act="ttab" data-tab="door" data-id="${esc(T.id)}">Door check-in</button>`);
-  }else if(live)actions.push(`<button class="pri" data-act="gdOpen" data-id="${esc(live.id)}">Open live game</button>`);
-  else if(admin&&next.a&&next.a!=='tLate')actions.push(stepBtn(next,T.id));
+  }else if(ctx.tt!=='door'){
+    if(live)actions.push(`<button class="pri" data-act="gdOpen" data-id="${esc(live.id)}">Open live game</button>`);
+    else if(admin&&next.a&&next.a!=='tLate')actions.push(stepBtn(next,T.id));
+  }
   if(admin&&ctx.tt==='board'&&games.some(game=>!done(game)))actions.push(`<button class="btn" data-act="tLate" data-id="${esc(T.id)}">Running late</button>`);
   if(!admin&&registration==='open')actions.push(`<button class="btn" data-act="tRegister" data-id="${esc(T.id)}">Register a team</button>`);
   if(!admin&&tixOn(T)&&tixLeft(T)>0)actions.push(`<button class="btn" data-act="tBuy" data-id="${esc(T.id)}">${tickets.length?'Buy more tickets':'Buy tickets'}</button>`);
@@ -1731,7 +1733,7 @@ function tDoor(T){const ts=tTix(T.id),used=ts.filter(x=>x.status==='used'),q=(ct
   const r=doorRes&&doorRes.tour===T.id?doorRes:null,last=used.sort((a,b)=>(b.usedAt||'').localeCompare(a.usedAt||'')).slice(0,8);
   const code=doorDraft?.tour===T.id?doorDraft.code:'';
   return `<div class="card door"><div class="row sp"><h2 style="margin:0">Door check-in</h2><span class="cond" style="font-size:28px">${used.length}<small class="muted" style="font-size:18px"> / ${ts.length} in</small></span></div>
-  <form id="dform" class="dform"><label for="dcode">Ticket code</label><div class="row" style="flex-wrap:nowrap"><input id="dcode" value="${esc(code)}" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345" inputmode="text"><button class="pri">Check in</button></div></form>
+  <form id="dform" class="dform"><label for="dcode">Ticket code</label><div class="row door-code"><input id="dcode" value="${esc(code)}" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345" inputmode="text"><button class="pri">Check in</button></div></form>
   <p class="muted" style="font-size:14px;margin:6px 0 0">Enter the 8-character code below the QR code.</p>
   ${r?`<div class="dres ${r.ok?'ok':'bad'}" role="status"><b>${esc(r.t)}</b><span>${esc(r.s)}</span></div>`:''}</div>
   <div class="grid"><div class="card"><h3>Find a ticket by name</h3><input id="dq" data-ctl="dq" value="${esc(ctx.dq||'')}" placeholder="Name or part of a code" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);min-height:44px"><div class="list" style="margin-top:8px">${q.length>1?hits.map(x=>`<div class="row sp"><span><b>${esc(x.holder)}</b> <span class="muted">${esc(x.code)}</span></span>${x.status==='used'?`<span class="pill">Used ${esc(hm(x.usedAt.slice(11)))}</span>`:`<button class="pri sm" data-act="tAdmit" data-id="${x.id}">Admit</button>`}</div>`).join('')||'<p class="muted">No tickets match.</p>':'<p class="muted" style="margin:0">For a fan whose phone died: search their name and admit them here.</p>'}</div></div>
