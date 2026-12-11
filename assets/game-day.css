@@ -398,3 +398,6 @@
   .gd-shot-types, .gd-shot-actions { gap: 8px; }
   .gd-shot-actions button { min-height: 48px; }
 }
+
+.gd-fields { align-items: start; }
+.gd-active-team { font-size: 13px; font-weight: 400; overflow-wrap: anywhere; }

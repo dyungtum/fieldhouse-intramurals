@@ -131,14 +131,15 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
         <button type="button" class="btn sm" data-act="gdStatus"${pending ? ' disabled' : ''}>${isLive ? 'Finish game' : statusButton}</button>
       </div>
       ${isLive ? `<div class="gd-fields">
-        <label class="gd-field"><span class="gd-field-caption">Shooter ${player ? `<small>${esc(teamName(game[player.side]))}</small>` : ''}</span>
-          <select id="gdPlayer" data-ctl="gdPlayer" aria-label="Shooter">
+        <label class="gd-field"><span>Shooter</span>
+          <select id="gdPlayer" data-ctl="gdPlayer" aria-label="Shooter"${player?' aria-describedby="gd-active-team"':''}>
             ${people.length ? sides.map(key => {
               const players = people.filter(p => p.side === key);
               if (!players.length) return '';
               return `<optgroup label="${esc(teamName(game[key]))}">${players.map(p => `<option value="${esc(p.side)}:${esc(p.id)}"${p === player ? ' selected' : ''}>${esc(playerOption(p))}</option>`).join('')}</optgroup>`;
             }).join('') : '<option value="">No players on either roster</option>'}
           </select>
+          ${player?`<small class="gd-active-team" id="gd-active-team">${esc(teamName(game[player.side]))}</small>`:''}
         </label>
         ${select('gdPeriod', period, 'Period', periods)}
       </div>

@@ -482,3 +482,19 @@ button.court-agenda-game { cursor: pointer; }
     text-underline-offset: 3px;
   }
 }
+
+.tour-team-details { display: none; }
+@media (max-width: 850px) {
+  .tour-team-table td[data-col="coach"], .tour-team-wide-actions { display: none; }
+  .tour-team-details { display: block; }
+  .tour-team-details summary {
+    width: max-content;
+    display: list-item;
+    min-height: 44px;
+    align-content: center;
+    color: var(--hotink);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .tour-team-coach { margin-bottom: 8px; }
+}

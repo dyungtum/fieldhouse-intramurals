@@ -1416,17 +1416,23 @@ function tTeamsAdmin(T){
     <tbody>${teams.map(t=>{
       const division=S.leagues[t.league];
       const name=esc(t.name),id=esc(t.id);
+      const coach=`<span>${esc(t.coachName||'—')}</span>${t.email?`<small>${esc(t.email)}</small>`:''}${t.phone?`<small>${esc(t.phone)}</small>`:''}`;
+      const actions=`<div class="row">
+        <button class="btn sm" data-act="tEditTeam" data-id="${id}" aria-label="Edit ${name}">Edit</button>
+        ${fee?`<button class="btn sm" data-act="tPaid" data-id="${id}" aria-label="${t.paid?'Undo payment for':'Mark paid for'} ${name}">${t.paid?'Undo payment':'Mark paid'}</button>`:''}
+        <button class="ghost sm dan" data-act="tDelTeam" data-id="${id}" aria-label="Remove ${name}">Remove</button>
+      </div>`;
       return `<tr>
         <th scope="row" data-col="team"><b>${name}</b>${t.club?`<small>${esc(t.club)}</small>`:''}</th>
         <td data-col="division"><span>${esc(division?.name||'—')}</span>${t.pool?`<small>Pool ${esc(t.pool)}</small>`:''}</td>
-        <td data-col="coach"><span>${esc(t.coachName||'—')}</span>${t.email?`<small>${esc(t.email)}</small>`:''}${t.phone?`<small>${esc(t.phone)}</small>`:''}</td>
+        <td data-col="coach">${coach}</td>
         <td data-col="roster" class="n">${(t.roster||[]).length}</td>
         ${fee?`<td data-col="payment"><span class="pill ${t.paid?'ok':'bad'}">${t.paid==='cash'?'Paid · cash/check':t.paid?'Paid online':'Unpaid'}</span></td>`:''}
-        <td data-col="actions"><div class="row">
-          <button class="btn sm" data-act="tEditTeam" data-id="${id}" aria-label="Edit ${name}">Edit</button>
-          ${fee?`<button class="btn sm" data-act="tPaid" data-id="${id}" aria-label="${t.paid?'Undo payment for':'Mark paid for'} ${name}">${t.paid?'Undo payment':'Mark paid'}</button>`:''}
-          <button class="ghost sm dan" data-act="tDelTeam" data-id="${id}" aria-label="Remove ${name}">Remove</button>
-        </div></td>
+        <td data-col="actions"><div class="tour-team-wide-actions">${actions}</div>
+          <details class="tour-team-details"><summary aria-label="Manage ${name}">Manage</summary>
+            <div class="tour-team-coach">${coach}</div>${actions}
+          </details>
+        </td>
       </tr>`;
     }).join('')}</tbody>
   </table>`:'<p class="muted">No teams registered.</p>'}</section>`;
