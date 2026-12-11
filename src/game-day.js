@@ -5,7 +5,7 @@ const showcase = 'demo-hoops-classic';
 const statusLabel = { scheduled: 'Scheduled', live: 'Demo live', final: 'Final', forfeit: 'Forfeit' };
 const shotLabel = { 1: 'Free throw', 2: '2-pointer', 3: '3-pointer' };
 const typeNames = { 1: 'Free throws', 2: 'Two-pointers', 3: 'Three-pointers' };
-const shortScorekeeper = '(max-width: 420px) and (max-height: 650px)';
+const shortScorekeeper = '(max-width: 540px) and (max-height: 735px)';
 export const searchText = value => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const searchTerms = value => searchText(value).match(/\bcourt (?:\d+[a-z]?|[a-z])\b|\S+/g) || [];
 const matchesSearch = (text, terms) => terms.every(term => term.includes(' ')
@@ -376,6 +376,10 @@ export function createGameDay({ records, account, refreshGames, gameRoute, publi
   function view() {
     const available = games();
     const game = currentGame(available);
+    if (gameId && game?.id !== gameId && new URL(location.href).searchParams.get('game') === gameId) {
+      unavailableLink = true;
+      gameRoute('');
+    }
     const saved = usingSavedSchedule() ? `<button class="gd-saved-schedule" type="button" data-act="retryLoad">
       <span>Saved schedule</span><span>Check updates</span></button>` : '';
     const picker = game ? '<button class="btn gd-game-picker" type="button" data-act="gdFixtures">Games</button>' : '';
