@@ -249,7 +249,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
           <button type="button" class="btn sm gd-last-edit" data-act="gdEdit" data-id="${esc(last.id)}"
             aria-label="${lastEditLabel}">${last.type === 'shot' ? 'Edit' : 'Remove'}</button>
         </div>` : ''}
-        <button type="button" class="gd-text-button" data-act="gdAdjust">Adjust team score</button>
+        ${game.status==='live'||game.status==='final'?'<button type="button" class="gd-text-button" data-act="gdAdjust">Adjust team score</button>':''}
       </div>
     </section>`;
   }
@@ -876,7 +876,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     },
     gdAdjust: () => {
       const game = currentGame();
-      if (game && canScore(account())) adjust(game);
+      if (game && ['live','final'].includes(game.status) && canScore(account())) adjust(game);
     },
   };
 

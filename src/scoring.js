@@ -117,6 +117,7 @@ export function changeScore(game, command, allowTies = false) {
       scoring.events.push(after);
       break;
     case 'adjustment': {
+      if (status !== 'live' && status !== 'final') throw new Error('Start the game before adjusting its score.');
       const { side, target, reason } = command;
       if (!sides.includes(side) || !Number.isSafeInteger(target) || target < 0 || !reason?.trim()) {
         throw new Error('Enter a valid team score and a reason.');

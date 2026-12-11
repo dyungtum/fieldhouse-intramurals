@@ -129,6 +129,18 @@
         ],
         "sample": true
       },
+      "demo-river-city-14u": {
+        "name": "14U division",
+        "tour": "demo-river-city",
+        "sport": "demo-basketball",
+        "maxTeams": 8,
+        "poolSize": 4,
+        "order": 0,
+        "status": "registration",
+        "allowTeams": false,
+        "requireCheckin": false,
+        "sample": true
+      },
       "demo-invitational-open": {
         "name": "Open division",
         "tour": "demo-autumn-invitational",
@@ -138,6 +150,27 @@
       }
     },
     "teams": {
+      "demo-harbor-hawks": {
+        "name": "Harbor Hawks",
+        "league": "demo-river-city-14u",
+        "tour": "demo-river-city",
+        "club": "Harbor Juniors",
+        "coach": null,
+        "coachName": "Morgan Avery",
+        "email": "morgan@harbor.example",
+        "pool": "",
+        "paid": "card",
+        "roster": [
+          {"num": "5", "name": "Riley Stone", "playerId": "demo-hawks-riley"},
+          {"num": "12", "name": "Casey Bell", "playerId": "demo-hawks-casey"}
+        ],
+        "members": [],
+        "invites": [],
+        "requests": [],
+        "visibility": "private",
+        "created": "@today-3T12:00",
+        "sample": true
+      },
       "demo-falcons": {
         "name": "Campus Falcons",
         "league": "demo-open-basketball",
@@ -1269,6 +1302,33 @@
           "price": 10,
           "cap": 100
         },
+        "sample": true
+      },
+      "demo-river-city": {
+        "name": "River City Invitational",
+        "city": "River City",
+        "sport": "demo-basketball",
+        "start": "@today+21",
+        "end": "@today+21",
+        "days": [
+          {"date": "@today+21", "start": "09:00", "end": "17:00"}
+        ],
+        "venues": [
+          {"id": "demo-river-venue", "name": "River City Recreation Center", "courts": ["Court 1", "Court 2"]}
+        ],
+        "gameLen": 40,
+        "buffer": 10,
+        "minRest": 45,
+        "maxPerDay": 3,
+        "guarantee": 1,
+        "bracket": "all",
+        "bracketStart": "last",
+        "fee": 60,
+        "regClose": "@today+18",
+        "allowReg": true,
+        "status": "",
+        "created": "@today-7T12:00",
+        "tix": {"on": false, "price": 0, "cap": 0},
         "sample": true
       },
       "demo-autumn-invitational": {

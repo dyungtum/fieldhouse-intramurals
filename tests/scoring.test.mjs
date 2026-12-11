@@ -76,6 +76,7 @@ test('score adjustments preserve player points and require a reason', () => {
   assert.equal(adjusted.hs, 24);
   assert.equal(shootingStats(scoringEvents(adjusted)).points, 3);
   assert.equal(adjusted.scoring.events.at(-1).delta, 3);
+  assert.throws(() => changeScore({ ...game, status: 'scheduled' }, command), /Start the game/);
   assert.throws(() => changeScore(scored, { ...command, reason: ' ' }), /reason/);
   assert.throws(() => changeScore(scored, { ...command, target: -1 }), /valid team score/);
 });

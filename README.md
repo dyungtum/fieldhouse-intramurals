@@ -40,7 +40,7 @@ Roles: **Director**, **Staff** (door check-in and scoring) and **Fan / coach**.
 
 **Tickets.** Each admission ticket admits one person once, on any tournament day. Fans buy in the browser with no app, pay face value plus a Fieldhouse service fee (5% + $0.50 per ticket, set in `SVC`), and get a QR code and an 8-character code per ticket. Staff check tickets in from the Door tab: each ticket works once, codes are matched without regard to case or dashes, and a search by name covers fans whose phones died. Directors see tickets sold, revenue, service fees and check-in counts.
 
-**Sample data.** The prototype opens with a two-day basketball tournament, pool games, a bracket, and a sample ticket.
+**Sample data.** Fieldhouse Hoops Classic has pool games, a bracket, and a sample ticket. Sign in as Tournament guest and open River City Invitational to try team registration and simulated entry fees before its schedule is built.
 
 ## Intramural mode
 
