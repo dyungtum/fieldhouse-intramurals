@@ -52,7 +52,7 @@
   cursor: pointer;
 }
 .gd-header-button:hover { background: #304865; }
-.gd-header-games, .gd-header-menu, .gd-compact-latest { display: none; }
+.gd-header-games, .gd-header-menu, .gd-compact-latest, .gd-compact-edit { display: none; }
 
 .gd-page { color: var(--gd-text); }
 .gd-page h1, .gd-page h2, .gd-page h3 { margin: 0; }
@@ -392,6 +392,7 @@
   border-color: transparent;
   padding-inline: 0;
 }
+.gd-correct-shot #gdReviewShot { grid-column: 1 / -1; }
 
 @media (max-width: 680px) {
   .gd-history-layout > .gd-history-games { display: none; }
@@ -511,16 +512,29 @@ main:has(.gd-short-scorekeeper) { padding-top: 8px; }
 .gd-short-scorekeeper .gd-game { gap: 6px; }
 .gd-short-scorekeeper .gd-controls { padding-top: 8px; }
 .gd-short-scorekeeper .gd-control-heading { min-width: 0; }
+.gd-short-scorekeeper .gd-control-heading:has(.gd-compact-latest) h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .gd-short-scorekeeper .gd-controls h2 { font-size: 26px; line-height: 1; }
 .gd-short-scorekeeper .gd-controls .gd-panel-head .btn { padding-inline: 8px; white-space: nowrap; }
+.gd-short-scorekeeper .gd-control-actions { display: flex; gap: 6px; }
+.gd-short-scorekeeper .gd-control-actions .btn { min-height: 44px; }
+.gd-short-scorekeeper .gd-compact-edit { display: inline-block; min-width: 44px; }
+.gd-short-scorekeeper .gd-last-edit { display: none; }
 .gd-short-scorekeeper .gd-shot-row { margin-top: 6px; }
 .gd-short-scorekeeper .gd-compact-latest {
-  display: block;
-  margin: 2px 0 0;
-  overflow: hidden;
+  display: grid;
+  margin: 0;
   color: var(--gd-subtle);
   font-size: 12px;
   line-height: 1.25;
+}
+.gd-short-scorekeeper .gd-compact-latest > * {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

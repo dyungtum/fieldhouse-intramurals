@@ -4,6 +4,7 @@ import { createGameDay } from './game-day.js';
 import { changeScore, rosterFor } from './scoring.js';
 
 const $=s=>document.querySelector(s);
+const announce=(message,urgent=false)=>{$(urgent?'#gd-alert':'#gd-feedback').textContent=message};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
 const localISO=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -166,12 +167,14 @@ function field(f){
   return `<label>${esc(f.label)}<input name="${f.k}" type="${f.type||'text'}" value="${esc(v)}"${f.req?' required':''}${f.min!=null?` min="${f.min}"`:''} placeholder="${esc(f.ph||'')}"></label>`;
 }
 function form(title,fields,submit,o={}){
-  const sh=modal(`<h3>${esc(title)}</h3>${o.intro?`<p class="muted">${o.intro}</p>`:''}<form id="f"><div class="two">${fields.map(field).join('')}</div><p class="err" id="ferr"></p><div class="row end">${o.left||''}<button type="button" class="ghost" ${o.onCancel?'id="fc"':'data-act="close"'}>Cancel</button><button class="pri">${esc(o.sub||'Save')}</button></div></form>`);
+  const sh=modal(`<h3>${esc(title)}</h3>${o.intro?`<p class="muted">${o.intro}</p>`:''}<form id="f"><div class="two">${fields.map(field).join('')}</div><p class="err" id="ferr" role="alert"></p><div class="row end">${o.left||''}<button type="button" class="ghost" ${o.onCancel?'id="fc"':'data-act="close"'}>Cancel</button><button class="pri">${esc(o.sub||'Save')}</button></div></form>`);
   if(o.onCancel)sh.querySelector('#fc').onclick=()=>{closeM();o.onCancel()};
   sh.querySelector('#f').onsubmit=async e=>{
     e.preventDefault();const d={};fields.forEach(f=>{if(f.type==='heading')return;const el=sh.querySelector(`[name="${f.k}"]`);d[f.k]=f.type==='check'?el.checked:el.value.trim()});
     const b=sh.querySelector('.pri');b.disabled=true;
-    try{const m=await submit(d);if(m){sh.querySelector('#ferr').textContent=m;b.disabled=false;return}closeM()}catch(err){sh.querySelector('#ferr').textContent=errMsg(err);b.disabled=false}
+    try{const m=await submit(d);if(m){sh.querySelector('#ferr').textContent=m;b.disabled=false;return}closeM()}catch(err){
+      sh.querySelector('#ferr').textContent=errMsg(err);b.disabled=false;o.onError?.(err,sh);
+    }
   };
   return sh;
 }
@@ -477,6 +480,7 @@ V.people=()=>{if(role()!=='admin')return V.history();const pv=['players','susp',
 const gameDay=createGameDay({
   records:S,
   account:()=>account,
+  refreshGames:()=>store.refresh('games'),
   usingSavedSchedule:showingSavedSchedule,
   visible:game=>ctx.showSample!==false||!hidSample('games',game),
   esc, formatDate:fmtWhen, draw:render, openForm:form, openDialog:modal, closeDialog:closeM, confirm:confirmM,
@@ -496,7 +500,7 @@ const gameDay=createGameDay({
       correct:'Shot corrected.', void:'Play removed.', adjustment:'Team score adjusted.',
       status:updated.status==='final'?'Game finished.':'Game opened for scoring.',
     }[command.type];
-    if(updateNote)$('#gd-feedback').textContent=`${updateNote} ${tName(updated.home)} ${updated.hs}, ${tName(updated.away)} ${updated.as}.`;
+    if(updateNote)announce(`${updateNote} ${gameDay.spokenScore(updated)}`);
     if(updated.status==='final'&&previous!==result(updated)?.winner){
       try{await advance(updated,{})}catch(error){toast('Score saved. '+errMsg(error))}
     }
@@ -549,6 +553,45 @@ function signIn(){
 
 /* ---------- render ---------- */
 let rq=0;function queue(){if(!rq)rq=requestAnimationFrame(()=>{rq=0;render()})}
+
+function updateLiveMarkup(current,next){
+  if(current.nodeName!==next.nodeName||current.id!==next.id||
+      current.dataset?.act!==next.dataset?.act||current.dataset?.id!==next.dataset?.id){
+    current.replaceWith(next.cloneNode(true));
+    return;
+  }
+  if(!current.attributes){
+    if(current.nodeValue!==next.nodeValue)current.nodeValue=next.nodeValue;
+    return;
+  }
+  for(const {name} of [...current.attributes]){
+    if(!next.hasAttribute(name))current.removeAttribute(name);
+  }
+  for(const {name,value} of next.attributes){
+    if(current.getAttribute(name)!==value)current.setAttribute(name,value);
+  }
+  updateLiveChildren(current,next);
+  if(current.tagName==='SELECT'&&current.value!==next.value)current.value=next.value;
+}
+
+function updateLiveChildren(current,next){
+  let existing=current.firstChild;
+  for(const proposed of next.childNodes){
+    if(!existing){
+      current.append(proposed.cloneNode(true));
+      continue;
+    }
+    const sibling=existing.nextSibling;
+    updateLiveMarkup(existing,proposed);
+    existing=sibling;
+  }
+  while(existing){
+    const sibling=existing.nextSibling;
+    existing.remove();
+    existing=sibling;
+  }
+}
+
 function render(){
   if(!store)return;
   const R=role(),M=md(),organizer=account?.role==='organizer';
@@ -584,7 +627,20 @@ function render(){
 
   try{
     const savedSchedule=showingSavedSchedule()&&tab!=='gameDay'?`<div class="gd-schedule-notice"><span role="status">Using saved schedule</span><button class="btn sm" type="button" data-act="retryLoad">Check for updates</button></div>`:'';
-    main.innerHTML=savedSchedule+V[tab]();
+    const content=savedSchedule+V[tab]();
+    const shown=main.firstElementChild;
+    const gameView=tab==='gameDay'&&shown?.dataset.gameDayView;
+    const door=tab==='tours'&&main.querySelector('#dform');
+    if(gameView||door){
+      // Keep focused controls and live regions mounted during scoring and check-in.
+      const template=document.createElement('template');
+      template.innerHTML=content;
+      const next=template.content.firstElementChild;
+      const nextDoor=door&&template.content.querySelector('#dform');
+      if(gameView&&next?.dataset.gameDayView===gameView&&next.dataset.viewAccount===shown.dataset.viewAccount)updateLiveMarkup(shown,next);
+      else if(nextDoor&&nextDoor.dataset.tournament===door.dataset.tournament)updateLiveChildren(main,template.content);
+      else main.replaceChildren(template.content);
+    }else main.innerHTML=content;
     const fixtureList=main.querySelector('.gd-fixture-picker-dense .gd-fixture-list');
     if(fixtureScroll&&fixtureList)fixtureList.scrollTop=fixtureScroll;
     for(const table of main.querySelectorAll('table.stack')){
@@ -595,7 +651,7 @@ function render(){
       }
     }
   }catch(e){console.error(e);main.innerHTML='<section class="card"><h2>Can’t open this view</h2><button class="btn" data-act="tab" data-id="gameDay">Back to game day</button></section>'}
-  if(fid){const el=document.getElementById(fid);if(el){el.focus({preventScroll:true});if(sel[0]!=null)try{el.setSelectionRange(...sel)}catch(e){}}}
+  if(fid){const el=document.getElementById(fid);if(el&&el!==ae){el.focus({preventScroll:true});if(sel[0]!=null)try{el.setSelectionRange(...sel)}catch(e){}}}
   else if(actionRoot&&!ae.isConnected){
     [...actionRoot.querySelectorAll('[data-act]')].find(element=>element.dataset.act===action&&element.dataset.id===actionId)?.focus({preventScroll:true});
   }
@@ -840,6 +896,7 @@ const A={
     if(pickingGame)[...document.querySelectorAll('button[data-act="gdFixtures"]')]
       .find(button=>button.getClientRects().length)?.focus({preventScroll:true});
     scrollTo(0,0);
+    announce(gameDay.gameAnnouncement(game));
   },
   retryLoad:()=>location.reload(),
   downloadPdf:d=>run(async()=>{
@@ -1761,9 +1818,9 @@ function tDoor(T){const ts=tTix(T.id),used=ts.filter(x=>x.status==='used'),q=(ct
   const r=doorRes&&doorRes.tour===T.id?doorRes:null,last=used.sort((a,b)=>(b.usedAt||'').localeCompare(a.usedAt||'')).slice(0,8);
   const code=doorDraft?.tour===T.id?doorDraft.code:'';
   return `<div class="card door"><div class="row sp"><h2 style="margin:0">Door check-in</h2><span class="cond" style="font-size:28px">${used.length}<small class="muted" style="font-size:18px"> / ${ts.length} in</small></span></div>
-  <form id="dform" class="dform"><label for="dcode">Ticket code</label><div class="row door-code"><input id="dcode" value="${esc(code)}" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345" inputmode="text"><button class="pri">Check in</button></div></form>
+  <form id="dform" class="dform" data-tournament="${esc(T.id)}"><label for="dcode">Ticket code</label><div class="row door-code"><input id="dcode" value="${esc(code)}" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345" inputmode="text"><button class="pri">Check in</button></div></form>
   <p class="muted" style="font-size:14px;margin:6px 0 0">Enter the 8-character code below the QR code.</p>
-  ${r?`<div class="dres ${r.ok?'ok':'bad'}" role="status"><b>${esc(r.t)}</b><span>${esc(r.s)}</span></div>`:''}</div>
+  ${r?`<div class="dres ${r.ok?'ok':'bad'}"><b>${esc(r.t)}</b><span>${esc(r.s)}</span></div>`:''}</div>
   <div class="grid"><div class="card"><h3>Find a ticket by name</h3><input id="dq" data-ctl="dq" value="${esc(ctx.dq||'')}" placeholder="Name or part of a code" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);min-height:44px"><div class="list" style="margin-top:8px">${q.length>1?hits.map(x=>`<div class="row sp"><span><b>${esc(x.holder)}</b> <span class="muted">${esc(x.code)}</span></span>${x.status==='used'?`<span class="pill">Used ${esc(hm(x.usedAt.slice(11)))}</span>`:`<button class="pri sm" data-act="tAdmit" data-id="${x.id}">Admit</button>`}</div>`).join('')||'<p class="muted">No tickets match.</p>':'<p class="muted" style="margin:0">For a fan whose phone died: search their name and admit them here.</p>'}</div></div>
   <div class="card"><h3>Recent check-ins</h3>${last.length?`<div class="list">${last.map(x=>`<div class="row sp"><span>${esc(x.holder)} <span class="muted">${esc(x.code)}</span></span><span class="muted">${esc(hm(x.usedAt.slice(11)))}</span></div>`).join('')}</div>`:'<p class="muted" style="margin:0">No one checked in yet.</p>'}</div></div>`}
 async function admit(T,x){
@@ -1791,13 +1848,22 @@ Object.assign(A,{
     async x=>{if(!(+x.price>0))return 'Set a price above $0.';if(x.cap!==''&&+x.cap<sold)return `You’ve already sold ${sold}. Set the limit to at least that.`;await upd('tours',T.id,{tix:{price:Math.round(+x.price*100)/100,cap:x.cap===''?'':+x.cap,on:x.on}});toast(x.on?'Tickets are on sale.':'Ticket settings saved.')},
     {intro:`One admission ticket, good every day of the tournament. Fans pay your price plus a Fieldhouse service fee (${money(SVC(+t.price||10))} on a ${money(+t.price||10)} ticket).`})},
   tTixToggle:d=>run(async()=>{const T=S.tours[d.id];await upd('tours',T.id,{tix:{...T.tix,on:!T.tix?.on}});toast(T.tix?.on?'Ticket sales paused.':'Tickets are on sale.')}),
-  tAdmit:d=>{const x=S.tix[d.id];run(async()=>{await admit(S.tours[x.tour],x);ctx.dq='';render()})}
+  tAdmit:d=>{const x=S.tix[d.id];run(async()=>{
+    await admit(S.tours[x.tour],x);ctx.dq='';render();$('#dq')?.focus();announce(`${doorRes.t}. ${doorRes.s}`,!doorRes.ok);
+  })}
 });
 document.addEventListener('submit',e=>{if(e.target.id!=='dform')return;e.preventDefault();const T=S.tours[ctx.tp],c=normCode(e.target.querySelector('#dcode').value);if(!T||!c)return;
   const x=Object.values(S.tix).find(y=>normCode(y.code)===c);run(async()=>{
     await admit(T,x);
     if(doorDraft?.tour===T.id&&normCode(doorDraft.code)===c&&(doorRes.ok||doorRes.t==='Already used'))doorDraft=null;
-    render();$('#dcode')?.focus();
+    render();
+    const input=$('#dcode');
+    if(input){
+      const retained=doorDraft?.tour===T.id?doorDraft.code:'';
+      if(input.value!==retained)input.value=retained;
+      input.focus();
+    }
+    announce(`${doorRes.t}. ${doorRes.s}`,!doorRes.ok);
   })});
 document.addEventListener('input',e=>{
   if(e.target.id==='dcode')doorDraft={tour:ctx.tp,code:e.target.value};

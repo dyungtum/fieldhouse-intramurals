@@ -1,6 +1,13 @@
 export const sides = ['home', 'away'];
 export const shotValues = [1, 2, 3];
 
+export class ScoreConflictError extends Error {
+  constructor() {
+    super('This play changed. Review the latest version before saving.');
+    this.name = 'ScoreConflictError';
+  }
+}
+
 export function periodLabel(period) {
   if (period <= 4) return `Q${period}`;
   return period === 5 ? 'OT' : `OT ${period - 4}`;
@@ -107,7 +114,7 @@ export function changeScore(game, command, allowTies = false) {
     case 'void': {
       const index = scoring.events.findIndex(event => event.id === command.eventId && !event.voided);
       before = scoring.events[index];
-      if (!before || before.version !== command.version) throw new Error('This play changed. Close the form and try again.');
+      if (!before || before.version !== command.version) throw new ScoreConflictError();
       if (command.type === 'correct' && before.type !== 'shot') throw new Error('Only shots can be edited.');
       const patch = command.type === 'void' ? { voided: true } : shotFrom(command);
       after = { ...before, ...patch, version: before.version + 1 };
