@@ -111,43 +111,58 @@ export async function openPrototypeStore(onChange, onError) {
     onChange(collection, recordsFor(collection, changes));
   }
 
-  async function refresh(collection) {
+  async function refreshMany(names) {
     const changes = database.transaction('changes').objectStore('changes');
-    publish(collection, await requestResult(changes.get(collection)) || {});
+    const snapshots = await Promise.all(names.map(name => requestResult(changes.get(name))));
+    names.forEach((name, index) => publish(name, snapshots[index] || {}));
+  }
+
+  function refresh(collection) {
+    return refreshMany([collection]);
   }
 
   const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(databaseName) : null;
-  if (channel) channel.onmessage = ({ data: collection }) => {
-    if (collections.includes(collection)) refresh(collection).catch(onError);
+  if (channel) channel.onmessage = ({ data }) => {
+    const names = Array.isArray(data) ? data : [data];
+    if (names.length && names.every(name => collections.includes(name))) refreshMany(names).catch(onError);
   };
   try {
-    await Promise.all(collections.map(refresh));
+    await refreshMany(collections);
   } catch (error) {
     channel?.close();
     database.close();
     throw error;
   }
 
-  async function writeChanges(collection, transform, dependencies = []) {
+  async function writeChanges(names, transform) {
     const transaction = database.transaction('changes', 'readwrite');
     const complete = transactionComplete(transaction);
     const store = transaction.objectStore('changes');
-    // Read and write in the same transaction so edits in another tab cannot be lost between those steps.
-    const reads = [collection, ...dependencies].map(key => requestResult(store.get(key)));
-    const update = Promise.all(reads).then(([previous, ...related]) => {
-      const next = transform(previous || {}, related);
-      store.put(next, collection);
-      return next;
+    const reads = names.map(name => requestResult(store.get(name)));
+    const update = Promise.all(reads).then(previous => {
+      try {
+        const current = Object.fromEntries(names.map((name, index) => [name, previous[index] || {}]));
+        const changes = Object.entries(transform(current));
+        for (const [name, next] of changes) store.put(next, name);
+        return changes;
+      } catch (error) {
+        transaction.abort();
+        throw error;
+      }
     });
     const [changes] = await Promise.all([update, complete]);
-    publish(collection, changes);
-    channel?.postMessage(collection);
+    for (const [name, next] of changes) publish(name, next);
+    if (changes.length) {
+      const updated = changes.map(([name]) => name);
+      channel?.postMessage(updated.length === 1 ? updated[0] : updated);
+    }
   }
 
   function change(collection, id, transform) {
-    return writeChanges(collection, changes => {
+    return writeChanges([collection], snapshots => {
+      const changes = snapshots[collection];
       const record = Object.hasOwn(changes, id) ? changes[id] : seed[collection]?.[id];
-      return { ...changes, [id]: transform(record) };
+      return { [collection]: { ...changes, [id]: transform(record) } };
     });
   }
 
@@ -159,12 +174,19 @@ export async function openPrototypeStore(onChange, onError) {
   return {
     usingSavedSchedule,
     refresh,
+    refreshMany,
     containsSeed: (collection, id) => Object.hasOwn(seed[collection], id),
-    editMany: (collection, transform, dependencies = []) => writeChanges(collection, (changes, related) => ({
-      ...changes, ...transform(recordsFor(collection, changes), Object.fromEntries(
-        dependencies.map((key, index) => [key, recordsFor(key, related[index] || {})])
-      )),
-    }), dependencies),
+    editMany: (collection, transform, dependencies = []) => writeChanges([collection, ...dependencies], snapshots => ({
+      [collection]: { ...snapshots[collection], ...transform(recordsFor(collection, snapshots[collection]), Object.fromEntries(
+        dependencies.map(name => [name, recordsFor(name, snapshots[name])])
+      )) },
+    })),
+    editCollections: (names, transform) => writeChanges(names, snapshots => {
+      const records = Object.fromEntries(names.map(name => [name, recordsFor(name, snapshots[name])]));
+      return Object.fromEntries(Object.entries(transform(records)).map(([name, changes]) => [
+        name, { ...snapshots[name], ...changes },
+      ]));
+    }),
     set: (collection, id, record) => change(collection, id, () => record),
     edit: (collection, id, transform) => change(collection, id, record => {
       if (!record) throw new Error('This record was removed. Reload the view and try again.');

@@ -46,7 +46,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .vs b{color:var(--hot);font-size:.6em}
 .game{display:grid;grid-template-columns:150px minmax(0,1fr) 70px;gap:4px 14px;padding:12px 0;border-top:1px solid var(--line);align-items:center}
 .game:first-child{border-top:0}
-.game .when{font-weight:600;font-size:14px;white-space:nowrap}
+.game .when{display:flex;align-items:flex-start;flex-direction:column;gap:3px;font-weight:600;font-size:14px;white-space:nowrap}
 .game .teams{font-weight:600}.game .teams i{color:var(--mut);font-style:normal;font-weight:400;padding:0 4px}
 .game .w{color:var(--hotink)}
 .game .score{font-family:"Barlow Condensed";font-size:26px;text-align:right;white-space:nowrap}
@@ -63,7 +63,10 @@ th{font-size:13px;color:var(--mut);font-weight:600}td.n,th.n{text-align:right;fo
 .empty{text-align:center;padding:34px 18px}
 .seg{display:flex;gap:4px;background:light-dark(#e4e9f1,#15212f);padding:4px;border-radius:12px;overflow-x:auto;width:max-content;max-width:100%}
 .seg button{flex:none;border:0;background:none;padding:8px 14px;min-height:40px;border-radius:9px;font-weight:600;cursor:pointer;color:var(--mut)}
-.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.seg button:is([aria-pressed=true],[aria-selected=true]){background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.league-tabs button{min-height:44px}
+.league-tabs button:focus-visible{outline-offset:-2px}
+.league-panel{display:grid;gap:16px;min-width:0}
 .steps{display:flex;margin:18px 0 4px;overflow-x:auto}.steps span{flex:1;min-width:0;font-size:13px;font-weight:600;color:var(--mut);padding-top:8px;border-top:4px solid var(--line);margin-right:4px}
 .steps span.past{border-color:var(--turf2);color:var(--ink)}.steps span.on{border-color:var(--hot);color:var(--ink)}
 .next{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;justify-content:space-between;background:light-dark(#fff4ef,#2a1a14);border:1px solid light-dark(#ffd6c8,#4a2a1f);border-radius:12px;padding:14px 16px;margin-top:14px}
@@ -148,7 +151,7 @@ th{font-size:13px;color:var(--mut);font-weight:600}td.n,th.n{text-align:right;fo
 .bk-t span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bk-t i{font-style:normal;font-size:12px;color:var(--mut);margin-right:6px}
 .bk-t b{font-family:"Barlow Condensed";font-size:20px}.bk-t.w{font-weight:700;color:var(--hotink)}.bk-t.me{background:light-dark(#fff1ec,#2a1a14)}.bk-t.tbd{color:var(--mut);font-style:italic}
 .bk-c{position:absolute;height:56px;border:2px solid var(--hot);border-radius:10px;padding:4px 12px;background:var(--card)}.bk-c b{display:block;font-family:"Barlow Condensed";font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media(max-width:600px){.game{grid-template-columns:minmax(0,1fr) 64px}.game .when{grid-column:1/3}.game .where,.game .acts{grid-column:1/3}
+@media(max-width:600px){.game{grid-template-columns:minmax(0,1fr) 64px}.game .when{grid-column:1/3;flex-direction:row;align-items:center;flex-wrap:wrap;gap:4px 8px}.game .where,.game .acts{grid-column:1/3}
 table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}}
 .scroll{overflow-x:auto}
 
@@ -566,16 +569,11 @@ button.court-agenda-game { cursor: pointer; }
 
 .tour-schedule-disclosure { border-block-start: 1px solid var(--line); margin-block-start: 8px; }
 .tour-schedule-disclosure summary { min-height: 44px; padding-block: 10px; cursor: pointer; }
-.tour-schedule-disclosure summary span + span {
-  display: inline-block;
-  max-width: calc(100% - 80px);
+.tour-schedule-disclosure #schedule-game-count {
+  float: inline-end;
   margin-inline-start: 8px;
-  overflow: hidden;
   color: var(--mut);
   font-size: 14px;
-  text-overflow: ellipsis;
-  vertical-align: bottom;
-  white-space: nowrap;
 }
 .tour-schedule-search { flex: 1 1 12rem; }
 .bk-e select { width: 100%; min-width: 0; }
@@ -594,6 +592,11 @@ button.court-agenda-game { cursor: pointer; }
 }
 .schedule-options > .tour-filter { max-width: 240px; }
 .tour-schedule-filters + .schedule-meta { margin-top: 8px; }
+@media (max-width: 480px) {
+  .tour-panel [data-tour-schedule] { padding: 12px; }
+  .schedule-options .schedule-view button { padding-inline: 10px; }
+  .schedule-options .tour-filter select { padding-inline: 8px; }
+}
 @media (max-width: 520px) {
   .tour-team-filters:has(> .tour-filter + .tour-filter) {
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);

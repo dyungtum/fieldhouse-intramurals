@@ -18,7 +18,7 @@ function percentage(makes, attempts) {
   return attempts ? `${Math.round(100 * makes / attempts)}%` : '—';
 }
 
-export function createGameDay({ records, account, viewTitle, refreshGames, gameRoute, publishedGame, visible, usingSavedSchedule, esc, formatDate, save, draw, openForm, openDialog, closeDialog, resumeDialog, confirm, fail }) {
+export function createGameDay({ records, account, viewTitle, refreshGames, gameRoute, publishedGame, visible, usingSavedSchedule, esc, formatDate, save, draw, patchChildren, openForm, openDialog, closeDialog, resumeDialog, confirm, fail }) {
   let gameId = '';
   let historicalGame = '';
   try {
@@ -34,6 +34,13 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
   let fixtureQuery = '';
   let unavailableLink = false;
   const lastShooter = { home: '', away: '' };
+  const liveDialogs = new WeakMap();
+
+  function markup(html) {
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    return template.content;
+  }
 
   const teamName = id => records.teams[id]?.name || 'TBD';
   const roster = (game, teamSide) => rosterFor(records.teams[game[teamSide]]);
@@ -347,7 +354,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     const name = shot && event.playerId ? event.playerName : teamName(game[event.side]);
     const detail = shot ? describeShot(event) : 'Score adjustment';
     const result = shot ? (event.made ? `+${event.value}` : 'Miss') : `${event.delta > 0 ? '+' : '−'}${Math.abs(event.delta)}`;
-    return `<li class="gd-play"><span class="gd-period">${periodLabel(event.period)}</span>
+    return `<li class="gd-play" data-play-id="${esc(event.id)}"><span class="gd-period">${periodLabel(event.period)}</span>
       <span><b>${esc(personal ? detail : name)}</b>
         ${personal ? '' : `<span class="gd-play-detail">${playNumber ? `Play ${playNumber} · ` : ''}${esc(detail)}${shot&&!event.playerId?' · Unassigned shooter':''}${event.version ? ' · Corrected' : ''}</span>`}
         ${editable && !shot ? `<span class="gd-play-detail">${esc(event.reason)}</span>` : ''}
@@ -364,6 +371,53 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     const editable=canScore(account())&&game.status!=='forfeit';
     return entries.length ? `<ol class="gd-play-list">${entries.reverse().map(({event,number}) => shotRow(event,game,editable,false,number)).join('')}</ol>`
       : '<p class="gd-note">No plays recorded.</p>';
+  }
+
+  function updatePlayLog(sheet, game) {
+    const filter = sheet.querySelector('#gd-log-period');
+    const period = Number(filter.value);
+    const periods = [...new Set([period, ...scoringEvents(game).map(event => event.period)])].filter(Boolean).sort((a,b) => a-b);
+    patchChildren(filter, markup(`<option value="0">All periods</option>${periods.map(value => `<option value="${value}">${periodLabel(value)}</option>`).join('')}`));
+    filter.value = String(period);
+    const content = sheet.querySelector('#gd-log-plays');
+    const list = content.querySelector('.gd-play-list');
+    const scrollTop = list?.scrollTop || 0;
+    const row = scrollTop > 0 ? [...list.children].find(child => child.getBoundingClientRect().bottom > list.getBoundingClientRect().top) : null;
+    const anchorId = row?.dataset.playId;
+    const offset = row ? row.getBoundingClientRect().top - list.getBoundingClientRect().top : 0;
+    const focused = content.contains(document.activeElement) ? document.activeElement : null;
+    patchChildren(content, markup(plays(game, period)));
+    const nextList = content.querySelector('.gd-play-list');
+    if (scrollTop && nextList) {
+      const anchor = anchorId && [...nextList.children].find(child => child.dataset.playId === anchorId);
+      nextList.scrollTop = scrollTop;
+      if (anchor) nextList.scrollTop += anchor.getBoundingClientRect().top - nextList.getBoundingClientRect().top - offset;
+    }
+    if (focused && !focused.isConnected) {
+      const button = [...content.querySelectorAll('button[data-id]')].find(candidate => candidate.dataset.id === focused.dataset.id);
+      (button || filter).focus({ preventScroll: true });
+    }
+  }
+
+  function updateQuarterScroll(sheet, initially = false) {
+    const ledger = sheet.querySelector('.gd-line-score');
+    const scrollable = ledger.scrollHeight > ledger.clientHeight;
+    if (scrollable && initially) {
+      const current = ledger.querySelector('tbody .is-current');
+      if (current) ledger.scrollTop = current.getBoundingClientRect().bottom - ledger.getBoundingClientRect().bottom;
+    }
+    if (scrollable) {
+      ledger.tabIndex = 0;
+      ledger.setAttribute('role', 'region');
+      ledger.setAttribute('aria-label', 'Quarter and overtime scores');
+    } else if (document.activeElement !== ledger) {
+      for (const name of ['tabindex', 'role', 'aria-label']) ledger.removeAttribute(name);
+    }
+    sheet.querySelector('.gd-quarter-scroll').hidden = !scrollable;
+  }
+
+  function refreshOpenDialog(sheet) {
+    liveDialogs.get(sheet)?.();
   }
 
   function details(game) {
@@ -653,15 +707,24 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     gdPlayLog: () => {
       const game = currentGame();
       if (!game || !canScore(account())) return;
-      const periods = [...new Set(scoringEvents(game).map(event => event.period))].sort((a,b) => a-b);
       const sheet = openDialog(`<div class="gd-sign-head"><h2>Play log</h2><button class="ghost" type="button" data-act="close">Close</button></div>
-        <label class="gd-field"><span>Period</span><select id="gd-log-period"><option value="0">All periods</option>
-          ${periods.map(period=>`<option value="${period}">${periodLabel(period)}</option>`).join('')}</select></label>
-        <div id="gd-log-plays" aria-label="Recorded plays">${plays(game)}</div>`);
+        <label class="gd-field"><span>Period</span><select id="gd-log-period"><option value="0">All periods</option></select></label>
+        <div id="gd-log-plays" aria-label="Recorded plays"></div>`);
       sheet.classList.add('gd-play-log');
-      sheet.querySelector('#gd-log-period').onchange = event => {
+      const renderLog = () => {
         const current = records.games[game.id];
-        sheet.querySelector('#gd-log-plays').innerHTML = current ? plays(current, Number(event.target.value)) : '<p class="gd-note">This game is no longer scheduled.</p>';
+        if (current) updatePlayLog(sheet, current);
+        else {
+          sheet.querySelector('#gd-log-plays').innerHTML = '<p class="gd-note">This game is no longer scheduled.</p>';
+          sheet.querySelector('#gd-log-period').disabled = true;
+        }
+      };
+      renderLog();
+      liveDialogs.set(sheet, renderLog);
+      sheet.querySelector('#gd-log-period').onchange = () => {
+        const list = sheet.querySelector('.gd-play-list');
+        if (list) list.scrollTop = 0;
+        renderLog();
       };
     },
     gdDismissLink: () => {
@@ -701,15 +764,15 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
       if (usesShortScorekeeper(game)) {
         const sheet = openDialog(`<div class="gd-sign-head"><h2>Quarter scores</h2><button class="ghost" type="button" data-act="close">Close</button></div>${quarterScoreList(game)}<p class="gd-quarter-scroll" hidden>Scroll for more periods.</p>`);
         sheet.classList.add('gd-quarter-dialog');
-        const ledger = sheet.querySelector('.gd-line-score');
-        if (ledger.scrollHeight > ledger.clientHeight) {
-          const current = ledger.querySelector('tbody .is-current');
-          if (current) ledger.scrollTop = current.getBoundingClientRect().bottom - ledger.getBoundingClientRect().bottom;
-          ledger.tabIndex = 0;
-          ledger.setAttribute('role', 'region');
-          ledger.setAttribute('aria-label', 'Quarter and overtime scores');
-          sheet.querySelector('.gd-quarter-scroll').hidden = false;
-        }
+        updateQuarterScroll(sheet, true);
+        liveDialogs.set(sheet, () => {
+          const current = records.games[game.id];
+          const ledger = sheet.querySelector('.gd-line-score');
+          const content = current ? markup(quarterScoreList(current)).firstElementChild
+            : markup('<p class="gd-note">This game is no longer scheduled.</p>');
+          patchChildren(ledger, content);
+          updateQuarterScroll(sheet);
+        });
         return;
       }
       ledgerExpanded = !ledgerExpanded;
@@ -800,6 +863,6 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     }
   }
 
-  return { view, history, open, followLink, dismissLinkNotice, selectedId: () => currentGame()?.id || '',
+  return { view, history, open, followLink, dismissLinkNotice, refreshOpenDialog, selectedId: () => currentGame()?.id || '',
     actions, change, canOpen, canShare, isBasketball, searchFixtures, gameAnnouncement, spokenScore };
 }
