@@ -228,6 +228,9 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .game-sheet-jumps{display:flex;flex-wrap:wrap;gap:4px;border-block-end:1px solid var(--line);padding-bottom:4px}
 .game-sheet-jumps button{padding-inline:10px}
 .game-sheet-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding-block:8px;scroll-padding-block:8px}
+.game-roster-entry{flex-wrap:wrap}
+.game-roster-entry .pill{white-space:normal}
+.game-roster-entry label.ci{padding:0}
 .game-sheet-body h3[tabindex]:focus-visible{outline:2px solid var(--gd-focus);outline-offset:-2px;border-radius:4px}
 .game-sheet-actions{border-block-start:1px solid var(--line);padding-top:8px}
 .game-sheet-actions .err:empty{min-height:0;margin:0}
@@ -432,6 +435,10 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .bracket-rounds .bracket-winner { color: var(--hotink); font-weight: 600; }
 .bracket-rounds p.bracket-winner { margin: 2px 0 0; }
 .schedule-options { margin-bottom: 8px; }
+.schedule-preview { margin-block: 12px; border-block: 1px solid var(--line); }
+.schedule-preview summary { min-height: 44px; padding-block: 10px; font-weight: 600; cursor: pointer; }
+.schedule-preview section { margin-block: 8px 12px; }
+.schedule-preview h4 { margin: 0; font: 600 20px/1.2 "Barlow Condensed", sans-serif; }
 .schedule-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin: 0; color: var(--mut); font-size: 14px; }
 .schedule-list .cbwrap { display: none; }
 .schedule-list .court-agenda { display: block; }

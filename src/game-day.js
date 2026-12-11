@@ -58,7 +58,9 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
   const gameName = game => `${teamName(game.home)} vs ${teamName(game.away)}`;
   const spokenScore = game => `${teamName(game.home)}, ${game.hs ?? 0}. ${teamName(game.away)}, ${game.as ?? 0}.`;
   const gameAnnouncement = game => game.status === 'scheduled' ? `${gameName(game)}. Scheduled.` : `${status(game)}. ${spokenScore(game)}`;
-  const usesShortScorekeeper = game => game?.status === 'live' && canScore(account()) && matchMedia(shortScorekeeper).matches;
+  const closed = game => records.tours[game.tour]?.status === 'complete';
+  const canEdit = game => canScore(account()) && !closed(game);
+  const usesShortScorekeeper = game => game?.status === 'live' && canEdit(game) && matchMedia(shortScorekeeper).matches;
 
   function games() {
     return Object.values(records.games).filter(game => canOpen(game) && !records.tours[game.tour].archive)
@@ -191,6 +193,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
 
   function controls(game) {
     if (!canScore(account()) || game.status === 'forfeit') return '';
+    if (closed(game)) return '<section class="gd-panel gd-access"><p>Tournament complete. Results are locked.</p></section>';
     const people = gameRoster(game);
     const player = chosenPlayer(people);
     const isLive = game.status === 'live';
@@ -370,7 +373,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
   function plays(game,period=0) {
     const entries = scoringState(game).events.map((event,index)=>({event,number:index+1}))
       .filter(({event})=>!event.voided&&(!period||event.period===period));
-    const editable=canScore(account())&&game.status!=='forfeit';
+    const editable=canEdit(game)&&game.status!=='forfeit';
     return entries.length ? `<ol class="gd-play-list">${entries.reverse().map(({event,number}) => shotRow(event,game,editable,false,number)).join('')}</ol>`
       : '<p class="gd-note">No plays recorded.</p>';
   }
@@ -820,7 +823,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     gdValue: ({ id }) => { value = Number(id); draw(); },
     gdSwitchShooter: () => {
       const game = currentGame();
-      if (pending || game?.status !== 'live' || !canScore(account())) return;
+      if (pending || game?.status !== 'live' || !canEdit(game)) return;
       const people = gameRoster(game);
       const player = chosenPlayer(people);
       if (!player) return;
@@ -850,7 +853,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     },
     gdStatus: () => {
       const game = currentGame();
-      if (pending || !game || !canScore(account())) return;
+      if (pending || !game || !canEdit(game)) return;
       if (game.status === 'live') {
         confirmFinish(game);
       } else {
@@ -864,7 +867,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     },
     gdRecord: ({ id }) => {
       const game = currentGame();
-      if (pending || !game || !canScore(account())) return;
+      if (pending || !game || !canEdit(game)) return;
       const player = chosenPlayer(gameRoster(game));
       if (!player) return;
       submit(game, { type: 'shot', ...shotCommand(game, player.side, player, id === 'made', value) }).catch(fail);
@@ -872,11 +875,11 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     gdEdit: ({ id }) => {
       const game = currentGame();
       const event = game && scoringEvents(game).find(entry => entry.id === id);
-      if (event && canScore(account())) edit(game, event);
+      if (event && canEdit(game)) edit(game, event);
     },
     gdAdjust: () => {
       const game = currentGame();
-      if (game && ['live','final'].includes(game.status) && canScore(account())) adjust(game);
+      if (game && ['live','final'].includes(game.status) && canEdit(game)) adjust(game);
     },
   };
 
@@ -890,7 +893,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     }
     if (control === 'gdPeriod') {
       const game = currentGame();
-      if (game && canScore(account())) submit(game, { type: 'period', period: Number(selection) }).catch(fail);
+      if (game && canEdit(game)) submit(game, { type: 'period', period: Number(selection) }).catch(fail);
     }
   }
 
