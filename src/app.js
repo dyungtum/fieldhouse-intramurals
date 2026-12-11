@@ -800,7 +800,7 @@ function leaguePage(L){const n=nextStep(L),ts=lgTeams(L.id),reg=lgGames(L.id).fi
   </select></label>
   <div class="seg league-tabs" data-league="${esc(L.id)}" role="tablist" aria-label="League">
     ${tabs.map(([key,label])=>`<button id="league-tab-${key}" type="button" role="tab" data-act="ltab" data-tab="${key}" aria-controls="league-panel" aria-selected="${key===ctx.lt}" tabindex="${key===ctx.lt?'0':'-1'}">${label}</button>`).join('')}
-  </div><div class="league-panel" id="league-panel" role="tabpanel" aria-labelledby="league-tab-${ctx.lt}">
+  </div><div class="league-panel" id="league-panel" role="tabpanel" tabindex="0" aria-labelledby="league-tab-${ctx.lt}">
     ${warnings(L).map(x=>`<div class="warn"><div><b>${esc(x.t)}</b><span class="muted" style="font-size:14px">${esc(x.s)}</span></div>${stepBtn(x,L.id,'btn')}</div>`).join('')}${body}
   </div>`}
 
@@ -2855,7 +2855,7 @@ function gameSheet(id,section){
   <label>${esc(W.name)} sportsmanship<select id="spA">${ratings.map(([v,l])=>`<option value="${v}"${String(g.spA??'')===String(v)?' selected':''}>${l}</option>`).join('')}</select></label></div>
   <label>Game notes<textarea id="nt" rows="2">${esc(g.notes||'')}</textarea></label>`}
   <h3 id="game-sheet-incidents" tabindex="-1" style="margin-top:12px">${readOnly?'Incidents':'Log an incident'}</h3>${readOnly?'':`<div id="game-incident-editor"${ppl.length?'':' hidden'}><div class="two"><label>Player<select id="ip">${playerOptions(ppl)}</select></label><label>Type<select id="it">${Object.entries(INC).filter(([k])=>k!=='suspension').map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label></div><label>Details<input id="in" placeholder="What happened"></label><button class="btn" id="lg">Log incident</button><p id="incident-feedback" role="status" class="muted"></p></div><p class="muted" id="game-incident-empty"${ppl.length?' hidden':''}>No players on either roster.</p>`}<div id="il" class="list" style="margin-top:8px">${renderIncidents()}</div>
-  </div><footer class="game-sheet-actions">${readOnly?`<div class="row end"><button class="${canEdit?'ghost':'btn'}" type="button" data-act="close">Close</button>${canEdit?`<button class="pri" type="button" data-act="sheet" data-id="${esc(id)}" data-section="result">Edit result</button>`:''}</div>`:`<p class="err" id="ferr" role="alert"></p><div class="row end"><button class="ghost" type="button" id="close-game-sheet">Close</button><button class="pri" type="button" id="review-check-in" hidden>Review check-in</button><button class="pri" type="button" id="review-result" hidden>Review current result</button><button class="pri" type="button" id="sv">Save game</button></div>`}</footer>`);
+  </div><footer class="game-sheet-actions">${readOnly?`<div class="row end"><button class="${canEdit?'ghost':'btn'}" type="button" data-act="close">Close</button>${canEdit?`<button class="pri" type="button" data-act="sheet" data-id="${esc(id)}" data-section="result">Edit result</button>`:''}</div>`:`<p class="err" id="ferr" role="alert"></p><div class="row end"><button class="ghost" type="button" id="close-game-sheet">Close</button><button class="pri" type="button" id="review-check-in" hidden>Review check-in</button><button class="pri" type="button" id="review-result" hidden>Review current result</button><button class="pri" type="button" id="review-details" hidden>Review notes and ratings</button><button class="pri" type="button" id="sv">Save game</button></div>`}</footer>`);
   sh.classList.add('game-sheet');
   const body=sh.querySelector('.game-sheet-body');
   const jumpTo=sectionId=>{
@@ -2870,7 +2870,7 @@ function gameSheet(id,section){
   if(readOnly)return;
   const status=sh.querySelector('#st'),homeScore=sh.querySelector('#hs'),awayScore=sh.querySelector('#as');
   const save=sh.querySelector('#sv'),review=sh.querySelector('#review-result'),error=sh.querySelector('#ferr');
-  const reviewCheckIn=sh.querySelector('#review-check-in');
+  const reviewCheckIn=sh.querySelector('#review-check-in'),reviewDetails=sh.querySelector('#review-details');
   const clearRecovery=control=>{
     if(control.hidden)return;
     control.hidden=true;
@@ -3023,8 +3023,49 @@ function gameSheet(id,section){
     }finally{reviewCheckIn.disabled=false;}
   };
   const changedResult=()=>Object.entries(draftResult()).filter(([key,value])=>value!==baseline[key]);
-  const changedDetails=()=>Object.entries({spH:sh.querySelector('#spH').value,spA:sh.querySelector('#spA').value,notes:sh.querySelector('#nt').value.trim()})
-    .filter(([key,value])=>value!==String(g[key]??''));
+  const detailFields={spH:sh.querySelector('#spH'),spA:sh.querySelector('#spA'),notes:sh.querySelector('#nt')};
+  const gameDetails=game=>({spH:String(game.spH??''),spA:String(game.spA??''),notes:String(game.notes??'').trim()});
+  let detailBaseline=gameDetails(g);
+  const changedDetails=()=>Object.entries(detailFields).map(([key,field])=>[key,field.value.trim()])
+    .filter(([key,value])=>value!==detailBaseline[key]);
+  const conflictingDetails=(draft,saved)=>draft.filter(([key,value])=>saved[key]!==detailBaseline[key]&&saved[key]!==value);
+  const detailsChanged='Notes or ratings changed in another tab. Review those changes before saving.';
+  reviewDetails.onclick=async()=>{
+    reviewDetails.disabled=true;
+    try{
+      await store.refresh('games');
+      if(!sh.isConnected)return;
+      const current=S.games[id];
+      if(!sameMatchup(current)){error.textContent=matchupChanged;return;}
+      const saved=gameDetails(current),draft=changedDetails(),conflicts=conflictingDetails(draft,saved);
+      const merged={...saved,...Object.fromEntries(draft)};
+      const applyChoices=()=>{
+        detailBaseline=saved;
+        for(const [key,field] of Object.entries(detailFields))field.value=merged[key];
+        clearRecovery(reviewDetails);
+        if(sh.isConnected)save.focus();
+        else resumeModal(sh,save);
+        announce('Draft updated. Save game to apply your edits.');
+      };
+      if(!conflicts.length){applyChoices();return;}
+      const label={spH:`${H.name} sportsmanship`,spA:`${W.name} sportsmanship`,notes:'Game notes'};
+      const valueLabel=(key,value)=>key==='notes'?value||'No notes':ratings.find(([rating])=>String(rating)===value)?.[1]||'Not rated';
+      const resolution=modal(`<header class="schedule-builder-heading"><h3>Review notes and ratings</h3></header><div class="form-scroll"><p class="muted">Choose what to keep for each field. Your other edits stay in the draft.</p>
+        ${conflicts.map(([key,value])=>`<fieldset class="game-detail-options"><legend>${esc(label[key])}</legend>
+          <label><input type="radio" name="detail-${key}" value="saved" checked><span><b>Use saved</b><span>${esc(valueLabel(key,saved[key]))}</span></span></label>
+          <label><input type="radio" name="detail-${key}" value="draft"><span><b>Keep my edit</b><span>${esc(valueLabel(key,value))}</span></span></label>
+        </fieldset>`).join('')}</div><footer class="schedule-builder-actions"><div class="row end"><button class="ghost" type="button" id="cancel-detail-review">Cancel</button><button class="pri" type="button" id="apply-detail-review">Apply choices</button></div></footer>`);
+      resolution.classList.add('pinned-form');
+      const cancel=()=>resumeModal(sh,reviewDetails);
+      resolution.querySelector('#cancel-detail-review').onclick=cancel;
+      onDraftEscape(resolution,cancel);
+      resolution.querySelector('#apply-detail-review').onclick=()=>{
+        for(const [key] of conflicts)if(resolution.querySelector(`[name="detail-${key}"]:checked`).value==='saved')merged[key]=saved[key];
+        applyChoices();
+      };
+    }catch(problem){if(sh.isConnected)error.textContent=errMsg(problem);}
+    finally{reviewDetails.disabled=false;}
+  };
   const requestClose=(control,close=closeM)=>{
     const checkedIn=ci.size!==initialCheckins.size||[...ci].some(player=>!initialCheckins.has(player));
     if(!checkedIn&&!changedResult().length&&!changedDetails().length){close();return;}
@@ -3087,7 +3128,7 @@ function gameSheet(id,section){
         if(!sameMatchup(current))throw new Error(matchupChanged);
         checkGameSheetEdit(current,records);
         if(editsResult&&(current.scoring||JSON.stringify(gameResult(current))!==JSON.stringify(baseline)))throw new Error(resultChanges);
-        if(details.some(([key])=>String(current[key]??'')!==String(g[key]??'')))throw new Error('Game notes or ratings changed in another tab. Open the latest game sheet to review them.');
+        if(conflictingDetails(details,gameDetails(current)).length)throw new Error(detailsChanged);
         const checkins=new Set(current.checkins||[]);
         const latest={...records,games};
         const home=records.teams[current.home],away=records.teams[current.away];
@@ -3168,6 +3209,7 @@ function gameSheet(id,section){
       if(needsCheckIn)showRecovery(reviewCheckIn);
       if(missingRating)sh.querySelector(`#${missingRating}`).focus();
       if(problem.message===resultChanges)showRecovery(review);
+      if(problem.message===detailsChanged)showRecovery(reviewDetails);
       if(rejected.length){
         await store.refreshMany([...checkInCollections,'games']).catch(()=>{});
         if(sh.isConnected)for(const player of rejected){ci.delete(player);updateRoster(player);}
@@ -3466,9 +3508,9 @@ V.tours=()=>{const A=role()==='admin',T=S.tours[ctx.tp];if(tournamentVisible(T))
 function tourPage(T){
   const R=role(),admin=R==='admin',staff=R==='official'&&md()==='tour';
   const teams=tTeams(T.id),games=tGames(T.id),registration=tournamentRegistration(T),tickets=myTix(T.id);
-  const mine=teams.filter(mineT),live=games.find(game=>game.status==='live'&&gameDay.canOpen(game)),next=tNext(T);
+  const mine=teams.filter(mineT),next=tNext(T);
   const tabs=[
-    ['board','Schedule',()=>tBoard(T)],
+    ['board','Schedule',()=>tBoard(T,games,schedule)],
     ['divs','Pools & brackets',()=>tDivView(T)],
     admin?['teams',`Teams (${teams.length})`,()=>tTeamsAdmin(T)]:mine.length?['teams','My teams',()=>tTeamsCoach(T)]:null,
     admin?['tickets','Tickets',()=>tTixAdmin(T)]:tickets.length?['mytix','My tickets',()=>tMyTix(T)]:null,
@@ -3477,6 +3519,9 @@ function tourPage(T){
   ].filter(Boolean);
   if(!tabs.some(([key])=>key===ctx.tt))ctx.tt=games.length?'board':admin?'teams':'info';
   const current=tabs.find(([key])=>key===ctx.tt);
+  const schedule=ctx.tt==='board'?tournamentScheduleSelection(T,games):null;
+  const liveMatches=admin&&schedule?schedule.gs.filter(game=>game.status==='live'&&gameDay.canOpen(game)):[];
+  const live=liveMatches.length===1?liveMatches[0]:null;
   const actions=[];
   const localGuestAccess=admin&&ctx.tt==='info'&&!store.hasPublishedTournament(T.id);
   const nextInView=(ctx.tt==='teams'&&next.a==='tRegToggle')||(ctx.tt==='info'&&next.a==='tEdit')||
@@ -3514,7 +3559,7 @@ function tourPage(T){
       ${tabs.map(([key,label])=>`<button id="tour-tab-${key}" role="tab" type="button" data-act="ttab" data-tab="${key}" aria-controls="tour-panel" aria-selected="${ctx.tt===key}" tabindex="${ctx.tt===key?'0':'-1'}">${label}</button>`).join('')}
     </div>
   </header>
-  <div class="tour-panel" id="tour-panel" role="tabpanel" aria-labelledby="tour-tab-${current[0]}"${current[0]==='divs'?` data-tour-brackets="${esc(T.id)}"`:''}>
+  <div class="tour-panel" id="tour-panel" role="tabpanel" tabindex="0" aria-labelledby="tour-tab-${current[0]}"${current[0]==='divs'?` data-tour-brackets="${esc(T.id)}"`:''}>
     ${admin&&ctx.tt==='info'?`<section class="card tour-event-status" data-tournament="${esc(T.id)}"><h2>Event status</h2>${T.status==='complete'?'':`<p class="muted">${esc(next.t)}</p>`}
       ${warnings.map(item=>`<div class="warn"><div><b>${esc(item.t)}</b><p class="muted">${esc(item.s)}</p></div>${stepBtn(item,T.id,'btn')}</div>`).join('')}
       <details class="tour-event-progress" data-keep-open><summary>Tournament progress</summary>${tSteps(T)}</details></section>`:''}
@@ -3551,17 +3596,11 @@ function courtAgenda(games,emptyMessage,previewBrackets){
   }).join('')||`<li><p class="muted">${esc(emptyMessage)}</p></li>`}</ol>`;
 }
 
-function tBoard(T){const dates=tDates(T.start,T.end);if(!dates.length)return '<div class="card"><p class="muted">Add tournament dates first.</p></div>';
-  const all=tGames(T.id),admin=role()==='admin';
-  if(!all.length){
-    const description=!admin?'Games will appear here once the director publishes the schedule.':
-      eventEnded(T)?'Update the tournament dates before adding games.':tTeams(T.id).length<2?
-        'Register at least two teams to build the schedule.':'You can preview the matchups and courts before saving.';
-    return `<section class="card empty" data-tour-schedule="${esc(T.id)}"><h2>No schedule yet</h2><p class="muted">${description}</p></section>`;
-  }
+function tournamentScheduleSelection(T,all){
+  const dates=tDates(T.start,T.end);
+  if(!dates.length||!all.length)return {dates,gs:[]};
   const liveDay=all.find(game=>game.status==='live'&&dates.includes(game.when?.slice(0,10)))?.when.slice(0,10);
   if(!dates.includes(ctx.tday))ctx.tday=liveDay||(dates.includes(today())?today():dates[0]);
-  const gl=+T.gameLen||50,dy=(T.days||[]).find(x=>x.date===ctx.tday)||{start:'08:00',end:'20:00'};
   const configured=courtsOf(T),courtKeys=new Set(configured.map(court=>court.key));
   const unassigned='__unassigned';
   const courtKey=game=>game.location||unassigned;
@@ -3575,8 +3614,22 @@ function tBoard(T){const dates=tDates(T.start,T.end);if(!dates.length)return '<d
     (!teamTerms.length||['home','away'].some(side=>matchesTeamSearch(searchText(teamLabel(game,side)),teamTerms)));
   const dayGames=all.filter(game=>(game.when||'').startsWith(ctx.tday));
   const gs=dayGames.filter(matches),tbd=all.filter(game=>!game.when&&matches(game));
-  const agenda=admin?gs:[...gs].sort((first,second)=>Number(second.status==='live')-Number(first.status==='live'));
   const outside=all.filter(game=>game.when&&!dates.includes(game.when.slice(0,10))&&matches(game));
+  return {dates,courts,courtKey,divisionFilter,teamQuery,teamTerms,dayGames,gs,tbd,outside};
+}
+
+function tBoard(T,all,schedule){
+  const {dates,courts,courtKey,divisionFilter,teamQuery,teamTerms,dayGames,gs,tbd,outside}=schedule;
+  if(!dates.length)return '<div class="card"><p class="muted">Add tournament dates first.</p></div>';
+  const admin=role()==='admin';
+  if(!all.length){
+    const description=!admin?'Games will appear here once the director publishes the schedule.':
+      eventEnded(T)?'Update the tournament dates before adding games.':tTeams(T.id).length<2?
+        'Register at least two teams to build the schedule.':'You can preview the matchups and courts before saving.';
+    return `<section class="card empty" data-tour-schedule="${esc(T.id)}"><h2>No schedule yet</h2><p class="muted">${description}</p></section>`;
+  }
+  const gl=+T.gameLen||50,dy=(T.days||[]).find(x=>x.date===ctx.tday)||{start:'08:00',end:'20:00'};
+  const agenda=admin?gs:[...gs].sort((first,second)=>Number(second.status==='live')-Number(first.status==='live'));
   const narrowBoard=matchMedia('(max-width: 680px)').matches;
   const layout=ctx.tLayout||(admin&&all.length>3&&!narrowBoard?'courts':'list');
   const emptyMessage=ctx.tCourt||ctx.tdiv||teamTerms.length?'No games match these filters.':'No games on this day.';
@@ -4317,18 +4370,29 @@ function validatePlayoffPlacement(games,changes,leagues,teams,tours){
 }
 
 function lateModal(T){const dates=tDates(T.start,T.end),nx=tGames(T.id).find(g=>g.when&&!done(g)&&g.status!=='live'&&g.when>=nowS())||tGames(T.id).find(g=>g.when&&!done(g)),dflt=nx?nx.when.slice(0,10):dates[0],nm2=nx?nx.when.slice(11):'08:00';
-  const sh=modal(`<h3>Running late</h3><p class="muted" style="margin-top:0">Move upcoming games on the selected courts. Games already underway keep their start times.</p>
+  const sh=modal(`<header class="schedule-builder-heading"><h3>Running late</h3></header><div class="form-scroll"><p class="muted" style="margin:0">Move upcoming games. Games underway keep their start times.</p>
     <div class="two"><label>Day<select id="ld">${dates.map(d=>`<option value="${d}"${d===dflt?' selected':''}>${esc(dayName(d))}</option>`).join('')}</select></label>
     <label>Which courts<select id="lw"><option value="*">Every court</option>${(T.venues||[]).map(v=>`<option value="v:${esc(v.name)}">All of ${esc(v.name)}</option>${v.courts.map(c=>`<option value="c:${esc(v.name+' · '+c)}">${esc(v.name)} · ${esc(c)}</option>`).join('')}`).join('')}</select></label>
     <label>Games starting at or after<input id="lf" type="time" value="${nm2}"></label><label>Push back by<select id="lm">${[5,10,15,20,30,45,60,90].map(n=>`<option value="${n}"${n===15?' selected':''}>${n} minutes</option>`).join('')}</select></label></div>
-    <p id="lp" aria-live="polite"></p><p class="err" id="ferr" role="alert"></p><div class="row end"><button class="ghost" data-act="close">Cancel</button><button class="pri" id="lok">Push back</button></div>`);
+    <section class="delay-preview" aria-labelledby="lp"><h4 id="lp" aria-live="polite"></h4><ul class="delay-games"></ul></section></div>
+    <footer class="schedule-builder-actions"><p class="err" id="ferr" role="alert"></p><div class="row end"><button class="ghost" data-act="close">Cancel</button><button class="pri" id="lok" aria-describedby="lp">Push back</button></div></footer>`);
+  sh.classList.add('pinned-form');
   const apply=sh.querySelector('#lok'),error=sh.querySelector('#ferr');
-  let selection,preview,applying=false;
+  const summary=sh.querySelector('#lp'),list=sh.querySelector('.delay-games'),previewSection=list.parentElement;
+  let selection,preview,reviewedGames,applying=false;
   const redraw=()=>{
     selection={day:sh.querySelector('#ld').value,court:sh.querySelector('#lw').value,from:sh.querySelector('#lf').value||'00:00',minutes:+sh.querySelector('#lm').value};
-    preview=planDelay(T,tGames(T.id),selection,S.teams);
+    const current=S.tours[T.id],games=tGames(T.id);
+    preview=current?planDelay(current,games,selection,S.teams):{updates:new Map(),error:'This tournament is no longer available.'};
+    reviewedGames=games.filter(game=>preview.updates.has(game.id));
     const count=preview.updates.size;
-    sh.querySelector('#lp').textContent=preview.error?'':count?`Moves ${count} ${count===1?'game':'games'}.`:'No unfinished games match.';
+    previewSection.hidden=Boolean(preview.error);
+    summary.textContent=preview.error?'':count?`Moves ${count} ${count===1?'game':'games'}.`:'No unfinished games match.';
+    list.innerHTML=preview.error?'':reviewedGames.map(game=>{
+      const before=hm(game.when.slice(11)),after=hm(preview.updates.get(game.id).slice(11));
+      return `<li><span><b>${esc(teamLabel(game,'home'))} vs ${esc(teamLabel(game,'away'))}</b><small>${esc(game.location||'Court TBD')}</small></span>
+        <span class="delay-times"><span class="vh">${esc(`From ${before} to ${after}`)}</span><span aria-hidden="true">${esc(before)} → <strong>${esc(after)}</strong></span></span></li>`;
+    }).join('');
     error.textContent=preview.error;
     apply.disabled=applying||!count||Boolean(preview.error);
   };
@@ -4337,9 +4401,10 @@ function lateModal(T){const dates=tDates(T.start,T.end),nx=tGames(T.id).find(g=>
   redraw();
   apply.onclick=async()=>{
     if(applying)return;
-    const expected=preview.updates,selected=selection;
+    const expected=preview.updates,selected=selection,reviewed=reviewedGames;
     applying=true;
     apply.disabled=true;
+    apply.textContent='Saving…';
     try{
       await store.editMany('games',(records,{tours,teams})=>{
         const event=tours[T.id];
@@ -4347,7 +4412,8 @@ function lateModal(T){const dates=tDates(T.start,T.end),nx=tGames(T.id).find(g=>
         const games=Object.values(records).filter(game=>game.tour===T.id);
         const current=planDelay(event,games,selected,teams);
         if(current.error)throw new Error(current.error);
-        if(current.updates.size!==expected.size||[...expected].some(([id,when])=>current.updates.get(id)!==when)){
+        if(current.updates.size!==expected.size||[...expected].some(([id,when])=>current.updates.get(id)!==when)||
+          !sameScheduleRecords(reviewed,games.filter(game=>current.updates.has(game.id)),['when','location','home','away','stage','bracket','round','slot','pool'])){
           throw new Error('The schedule changed. Review the updated preview before applying the delay.');
         }
         return Object.fromEntries([...current.updates].map(([id,when])=>[id,{...records[id],when}]));
@@ -4355,9 +4421,9 @@ function lateModal(T){const dates=tDates(T.start,T.end),nx=tGames(T.id).find(g=>
       if(sh.isConnected)closeM();
       toast(`Pushed back ${expected.size} ${expected.size===1?'game':'games'} by ${selected.minutes} minutes.`);
     }catch(problem){
-      await store.refresh('games').catch(()=>{});
+      await store.refreshMany(['games','teams','tours']).catch(()=>{});
       applying=false;
-      if(sh.isConnected){redraw();error.textContent=errMsg(problem);}
+      if(sh.isConnected){redraw();apply.textContent='Push back';error.textContent=errMsg(problem);}
       else toast(errMsg(problem));
     }
   };
@@ -4804,7 +4870,7 @@ function tMyTix(T){const ts=myTix(T.id);
     const admitted=x.status==='used';
     const next=!closed&&admitted&&(ts.slice(i+1).find(ticket=>ticket.status!=='used')||ts.find(ticket=>ticket.status!=='used'));
     const status=admitted?`Used ${fmtWhen(x.usedAt)}`:ended?'Unused · Event ended':closed?'Unused · Check-in closed':'';
-    return `<div class="tix${admitted?' used':closed?' unavailable':''}" role="group" tabindex="-1" aria-label="Ticket ${esc(x.code)}" data-id="${esc(x.id)}" data-order="${esc(x.order)}"><div class="tix-top"><b>${esc(T.name)}</b><span>${esc(tRange(T))} · Demo ticket</span></div><div><div class="tix-code-label">${status?'Ticket code':'Code for check-in in this browser'}</div><div class="tix-code">${esc(x.code)}</div></div><div class="tix-meta"><span>Admission · ${i+1} of ${ts.length}</span><span>${esc(x.holder)}</span></div>
+    return `<div class="tix${admitted?' used':closed?' unavailable':''}" role="group" tabindex="-1" aria-label="${admitted?'Used ticket':'Ticket'} ${esc(x.code)}" data-id="${esc(x.id)}" data-order="${esc(x.order)}"><div class="tix-top"><b>${esc(T.name)}</b><span>${esc(tRange(T))} · Demo ticket</span></div><div><div class="tix-code-label">${admitted?'Used ticket code':status?'Ticket code':'Code for check-in in this browser'}</div><div class="tix-code">${esc(x.code)}</div></div><div class="tix-meta"><span>Admission · ${i+1} of ${ts.length}</span><span>${esc(x.holder)}</span></div>
     ${next?`<div class="tix-actions"><span class="tix-st" title="${esc(fmtWhen(x.usedAt))}">Used</span><button class="btn" type="button" data-act="tNextTicket" data-id="${esc(next.id)}">Next ticket</button></div>`:
       status?`<div class="tix-st">${esc(status)}</div>`:''}${ended||admitted?'':`<details class="tix-qr-disclosure" data-keep-open><summary>QR code</summary><div class="tix-qr" aria-hidden="true">${qrSVG(x.code)}</div></details>`}</div>`;
   }).join('')}</div></div>`}

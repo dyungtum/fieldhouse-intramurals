@@ -232,6 +232,8 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .tix-actions .btn{background:#f3f7fc;border-color:#f3f7fc;color:#142033}
 .tix-actions .btn:focus-visible{outline-color:#afc6e4}
 .tix.used{background:light-dark(#43516a,#2a3346)}.tix.used .tix-st{background:rgba(0,0,0,.25)}
+.tix.used .tix-code{color:#e5edf7;font-size:22px;font-weight:600;letter-spacing:1px}
+.tix:not(.used,.unavailable):focus{box-shadow:inset 0 0 0 3px #ff9e82,0 2px 8px rgba(0,0,0,.12)}
 .tix.unavailable .tix-st{background:rgba(0,0,0,.25)}
 .dform label{display:block;font-weight:600;margin:14px 0 6px}.dform input{flex:1;font-family:"Barlow Condensed";font-size:28px;letter-spacing:2px;text-transform:uppercase;padding:8px 14px;min-height:56px;border:2px solid var(--line);border-radius:12px;background:var(--bg)}.dform .pri{min-height:56px;padding:0 22px;font-size:18px}
 .dform input[aria-invalid="true"]{border-color:var(--bad)}
@@ -299,6 +301,13 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .game-sheet-body h3[tabindex]:focus-visible{outline:2px solid var(--gd-focus);outline-offset:-2px;border-radius:4px}
 .game-sheet-actions,.schedule-builder-actions{border-block-start:1px solid var(--line);padding-top:8px}
 :is(.game-sheet-actions,.schedule-builder-actions) .err:empty{min-height:0;margin:0}
+.game-detail-options{min-width:0;border:0;padding:0;margin:0 0 12px;display:grid;gap:6px}
+.game-detail-options legend{font-weight:700;margin-bottom:4px}
+.sheet .game-detail-options label{display:flex;align-items:flex-start;gap:10px;margin:0;padding:10px;border:1px solid var(--line);border-radius:8px;min-height:44px;cursor:pointer}
+.sheet .game-detail-options input{min-height:auto;width:auto;margin:3px 0 0;flex:none;accent-color:var(--hotink)}
+.game-detail-options label:has(:checked){border-color:var(--hotink);background:var(--bg)}
+.game-detail-options label > span > span{display:block;color:var(--mut);font-weight:400;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(min-width:560px){.game-detail-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.sheet:is(.game-sheet,.schedule-builder,.tour-setup-sheet,.pinned-form){padding:14px}}
 .pick{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:12px 4px;min-height:44px;cursor:pointer}
 .ci{display:flex;gap:10px;align-items:center;padding:6px 0;font-weight:500}.ci input{width:22px;height:22px}
@@ -339,6 +348,7 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .tour-tabs button[aria-selected="true"] { border-color: var(--hotink); color: var(--ink); }
 .tour-tabs button:focus-visible { outline-offset: -2px; }
 .tour-panel { display: grid; gap: 16px; }
+:is(.tour-panel,.league-panel):focus-visible { outline: 2px solid var(--hotink); outline-offset: 3px; }
 .tour-panel .single-pool { grid-template-columns: minmax(0, 1fr); }
 .tour-panel .pool { border: 0; padding: 0; background: transparent; }
 .tour-panel .pool th, .tour-panel .pool td { padding: 8px; }
@@ -728,6 +738,12 @@ button.court-agenda-game { cursor: pointer; }
 
 .schedule-builder-layout { display: grid; gap: 16px; }
 .schedule-builder-summary { margin-block: 4px 12px; font-weight: 600; }
+.delay-preview h4 { margin: 6px 0; font-size: 16px; }
+.delay-games { list-style: none; margin: 0; padding: 0; }
+.delay-games li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; border-block-start: 1px solid var(--line); padding-block: 8px; overflow-wrap: anywhere; }
+.delay-games small { display: block; color: var(--mut); }
+.delay-times { flex: none; color: var(--mut); font-variant-numeric: tabular-nums; }
+.delay-times strong { color: var(--ink); }
 .schedule-builder-layout > * { min-width: 0; }
 .schedule-builder-layout .schedule-list { margin-block: 0; }
 .schedule-builder-divisions section + section { margin-top: 16px; }
