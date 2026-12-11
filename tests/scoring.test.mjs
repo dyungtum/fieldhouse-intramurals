@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { authenticateDemo, canScore, canSeeTournamentStats } from '../src/demo-auth.js';
-import { changeScore, playerLines, rosterFor, scoreFor, scoringEvents, scoringState, shootingStats } from '../src/scoring.js';
+import { changeScore, periodScores, playerLines, rosterFor, scoreFor, scoringEvents, scoringState, shootingStats } from '../src/scoring.js';
 
 const actor = 'demo-scorekeeper';
 const at = '2026-12-11T12:00';
@@ -96,4 +96,17 @@ test('the public fixtures have matching scores and preserve a linked player acro
   const childId = parent.children[0];
   const history = Object.values(collections.games).filter(row => scoringEvents(row).some(event => event.playerId === childId));
   assert.equal(new Set(history.map(row => row.tour)).size, 2);
+});
+
+test('the line score distinguishes future quarters and retains opening points', () => {
+  const scored = changeScore(game, firstShot);
+  assert.deepEqual(periodScores(scored), {
+    opening: { home: 18, away: 13 },
+    periods: [
+      { period: 1, home: 0, away: 0 },
+      { period: 2, home: 3, away: 0 },
+      { period: 3, home: null, away: null },
+      { period: 4, home: null, away: null },
+    ],
+  });
 });

@@ -32,6 +32,18 @@ export function scoringEvents(game) {
   return scoringState(game).events.filter(event => !event.voided);
 }
 
+export function periodScores(game) {
+  const scoring = scoringState(game);
+  const entries = scoringEvents(game);
+  const lastPlayed = Math.max(scoring.period, ...entries.map(event => event.period));
+  const periods = Array.from({ length: Math.max(4, lastPlayed) }, (_, index) => {
+    const period = index + 1;
+    return { period, home: period <= lastPlayed ? 0 : null, away: period <= lastPlayed ? 0 : null };
+  });
+  for (const event of entries) periods[event.period - 1][event.side] += pointsFor(event);
+  return { opening: scoring.opening, periods };
+}
+
 export function rosterFor(team) {
   return (team?.roster || []).map((player, index) => ({
     id: player.playerId || `${team.id}:${player.num}:${player.name.toLowerCase()}:${index}`,

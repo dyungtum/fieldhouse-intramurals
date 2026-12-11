@@ -12,9 +12,19 @@
 </head>
 <body>
 
-<header class="top"><div class="bar"><div class="brand">Field<span>house</span></div><div class="who" id="who"></div></div><nav id="nav" aria-label="Workspace"></nav></header>
+<header class="top"><div class="bar"><button type="button" class="brand" data-act="tab" data-id="gameDay" aria-label="Fieldhouse game day">Field<span>house</span></button><div class="who" id="who"></div></div><nav id="nav" aria-label="Workspace"></nav></header>
 
-<main id="main"><div class="card empty"><h2 role="status">Loading Fieldhouse…</h2></div></main>
+<main id="main">
+  <div class="gd-page">
+    <div class="gd-heading"><h1>Game day</h1></div>
+    <div class="gd-layout">
+      <section class="gd-board gd-loading" aria-label="Loading scoreboard" aria-busy="true">
+        <p role="status">Loading games…</p>
+        <div aria-hidden="true"></div>
+      </section>
+    </div>
+  </div>
+</main>
 
 <div id="modal" hidden></div><div id="toast" hidden role="status"></div>
 

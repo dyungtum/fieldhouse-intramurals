@@ -1,21 +1,16 @@
 import { canScore, canSeeTournamentStats } from './demo-auth.js';
-import { periodLabel, playerLines, rosterFor, scoringEvents, scoringState, shootingStats, shotValues, sides } from './scoring.js';
+import { periodLabel, periodScores, playerLines, rosterFor, scoringEvents, scoringState, shootingStats, shotValues, sides } from './scoring.js';
 
 const showcase = 'demo-hoops-classic';
 const statusLabel = { scheduled: 'Scheduled', live: 'Live', final: 'Final', forfeit: 'Forfeit' };
 const shotLabel = { 1: 'Free throw', 2: '2-pointer', 3: '3-pointer' };
 const typeNames = { 1: 'Free throws', 2: 'Two-pointers', 3: 'Three-pointers' };
 
-function initials(name) {
-  const words = name.trim().split(/\s+/);
-  return words.length > 1 ? words[0][0] + words.at(-1)[0] : name.slice(0, 2);
-}
-
 function percentage(makes, attempts) {
   return attempts ? `${Math.round(100 * makes / attempts)}%` : '—';
 }
 
-export function createGameDay({ records, account, visible, esc, formatDate, save, draw, openForm, confirm, fail }) {
+export function createGameDay({ records, account, visible, esc, formatDate, save, draw, openForm, openDialog, closeDialog, confirm, fail }) {
   let gameId = '';
   let historicalGame = '';
   try {
@@ -63,12 +58,31 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
       `<option value="${esc(key)}"${String(key) === String(index) ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></label>`;
   }
 
-  function teamMark(name, teamSide) {
-    return `<span class="gd-mark ${teamSide}" aria-hidden="true">${esc(initials(name))}</span>`;
+  function stateBadge(game) {
+    if (game.status === 'live') {
+      return `<span class="gd-state live">Live</span>`;
+    }
+    return `<span class="gd-state">${esc(status(game))}</span>`;
   }
 
-  function stateBadge(game) {
-    return `<span class="gd-state${game.status === 'live' ? ' live' : ''}">${esc(status(game))}</span>`;
+  function lineScore(game) {
+    if (!game.scoring || game.status === 'scheduled' || game.status === 'forfeit') return '';
+    const { opening, periods } = periodScores(game);
+    const showOpening = opening.home || opening.away;
+    const active = game.status === 'live' ? scoringState(game).period : null;
+    return `<div class="gd-line-score">
+      <table aria-label="Points by period">
+        <thead><tr><th scope="col">Team</th>
+          ${showOpening ? '<th scope="col" title="Points before tracking started">Opening</th>' : ''}
+          ${periods.map(({ period }) => `<th scope="col"${period === active ? ' class="is-current" aria-current="true"' : ''}>${periodLabel(period)}</th>`).join('')}
+        </tr></thead>
+        <tbody>${sides.map(teamSide => `<tr>
+          <th scope="row">${esc(teamName(game[teamSide]))}</th>
+          ${showOpening ? `<td>${opening[teamSide]}</td>` : ''}
+          ${periods.map(line => `<td${line.period === active ? ' class="is-current"' : ''}>${line[teamSide] ?? '—'}</td>`).join('')}
+        </tr>`).join('')}</tbody>
+      </table>
+    </div>`;
   }
 
   function scoreboard(game) {
@@ -76,17 +90,21 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
     const renderSide = teamSide => {
       const name = teamName(game[teamSide]);
       const score = teamSide === 'home' ? game.hs : game.as;
-      return `<div class="gd-score-team ${teamSide}">${teamMark(name, teamSide)}
-        <span class="gd-team-name">${esc(name)}</span><strong data-score="${teamSide}" aria-label="${esc(name)} score">${esc(score ?? 0)}</strong>
+      return `<div class="gd-score-team ${teamSide}">
+        <strong data-score="${teamSide}" aria-label="${esc(name)} score">${esc(score ?? '—')}</strong>
+        <span class="gd-team-name">${esc(name)}</span>
       </div>`;
     };
+    const court = esc(game.location || 'Court TBD');
+    const division = esc(records.leagues[game.league]?.name || 'Basketball');
     return `<section class="gd-board" aria-label="Scoreboard">
       <div class="gd-board-top">
-        <div><b>${esc(event.name)}</b><span>${esc(records.leagues[game.league]?.name || 'Basketball')} · ${esc(game.location || 'Court TBD')}</span></div>
+        <div><b>${esc(event.name)}</b><span>${division} · ${court}</span></div>
         ${stateBadge(game)}
       </div>
-      <div class="gd-scoreline" aria-live="polite">${renderSide('home')}<span class="gd-score-divider" aria-hidden="true">–</span>${renderSide('away')}</div>
-      <div class="gd-board-foot">${game.status === 'live' ? periodLabel(scoringState(game).period) : esc(formatDate(game.when))}</div>
+      <div class="gd-scoreline" aria-live="polite">${renderSide('home')}<span class="gd-score-period">${game.status === 'live' ? periodLabel(scoringState(game).period) : '–'}</span>${renderSide('away')}</div>
+      ${lineScore(game)}
+      ${game.status === 'scheduled' ? `<p class="gd-board-foot">${esc(formatDate(game.when))}</p>` : ''}
     </section>`;
   }
 
@@ -113,15 +131,15 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
           ${shotValues.map(n => `<button type="button" data-act="gdValue" data-id="${n}" aria-pressed="${n === value}">${n === 1 ? 'FT' : `${n} PT`}</button>`).join('')}
         </div>
         <div class="gd-shot-actions">
-          <button type="button" data-act="gdRecord" data-id="made" class="gd-make"${pending || !player ? ' disabled' : ''}>Make</button>
-          <button type="button" data-act="gdRecord" data-id="missed" class="btn"${pending || !player ? ' disabled' : ''}>Miss</button>
+          <button type="button" data-act="gdRecord" data-id="made" class="gd-make" title="${esc(player ? `${shotLabel[value]} by ${player.name}` : '')}"${pending || !player ? ' disabled' : ''}>Make</button>
+          <button type="button" data-act="gdRecord" data-id="missed" class="btn" title="${esc(player ? `${shotLabel[value]} by ${player.name}` : '')}"${pending || !player ? ' disabled' : ''}>Miss</button>
         </div>
       </div>` : ''}
       <div class="gd-control-foot">
         ${last ? `<div class="gd-last-play">
-          <span><b>${esc(last.type === 'shot' ? last.playerName : teamName(game[last.side]))}</b>
+          <span><span class="gd-latest-label">Latest play</span><b>${esc(last.type === 'shot' ? last.playerName : teamName(game[last.side]))}</b>
             · ${esc(last.type === 'shot' ? describeShot(last) : 'Score adjusted')}</span>
-          <button type="button" class="gd-text-button" data-act="gdEdit" data-id="${esc(last.id)}"
+          <button type="button" class="btn sm gd-last-edit" data-act="gdEdit" data-id="${esc(last.id)}"
             aria-label="${last.type === 'shot' ? 'Edit latest shot' : 'Remove latest adjustment'}">${last.type === 'shot' ? 'Edit' : 'Remove'}</button>
         </div>` : ''}
         <button type="button" class="gd-text-button" data-act="gdAdjust">Adjust team score</button>
@@ -133,16 +151,21 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
     return player.number === '' || player.number == null ? player.name : `#${player.number} ${player.name}`;
   }
 
+  function fixtureRows(available, current) {
+    return `<ul class="gd-fixture-list">${available.map(game => `<li>
+      <button type="button" class="gd-fixture" data-act="gdOpen" data-id="${esc(game.id)}"
+        ${game.id === current.id ? ' aria-current="true"' : ''}>
+        <span class="gd-fixture-teams"><b>${esc(teamName(game.home))}</b><b>${esc(teamName(game.away))}</b></span>
+        <span class="gd-fixture-score">${game.status === 'scheduled' ? '—' : `${esc(game.hs ?? 0)}<br>${esc(game.as ?? 0)}`}</span>
+        <span class="gd-fixture-context"><span class="gd-fixture-state${game.status === 'live' ? ' live' : ''}">${esc(status(game))}</span>
+          <span>${esc(game.location?.split(' · ').at(-1) || 'Court TBD')}</span>
+          <span>${esc(formatDate(game.when))}</span></span>
+      </button></li>`).join('')}</ul>`;
+  }
+
   function fixtures(available, current) {
-    const label = game => gameName(game);
-    return `<aside class="gd-panel gd-fixtures" aria-labelledby="gd-games-title"><h2 id="gd-games-title">Games</h2>
-      <ul>${available.map(game => `<li><button type="button" class="gd-fixture" data-act="gdOpen" data-id="${esc(game.id)}"
-          ${game.id === current.id ? ' aria-current="true"' : ''}>
-          <span class="gd-fixture-teams"><b>${esc(teamName(game.home))}</b><b>${esc(teamName(game.away))}</b></span>
-          <span class="gd-fixture-score">${game.status === 'scheduled' ? '—' : `${esc(game.hs ?? 0)}<br>${esc(game.as ?? 0)}`}</span>
-          <span class="gd-fixture-state${game.status === 'live' ? ' live' : ''}">${esc(status(game))}</span>
-        </button></li>`).join('')}</ul>
-      ${select('gdGamePicker', current.id, 'Game', available.map(game => [game.id, label(game)]))}
+    return `<aside class="gd-panel gd-fixtures" aria-labelledby="gd-games-title">
+      <h2 id="gd-games-title">Games</h2>${fixtureRows(available, current)}
     </aside>`;
   }
 
@@ -151,7 +174,7 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
       const name = teamName(game[teamSide]);
       const players = playerLines(game, teamSide, roster(game, teamSide));
       return `<section class="gd-team-stats">
-        <h3>${teamMark(name, teamSide)} ${esc(name)}</h3>
+        <h3>${esc(name)}</h3>
         ${players.length ? `<table aria-label="${esc(name)} box score"><thead><tr>
           <th scope="col">Player</th><th scope="col" class="n">PTS</th><th scope="col" class="n">FG</th><th scope="col" class="n">FT</th>
           </tr></thead><tbody>${players.map(p => {
@@ -212,10 +235,13 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
   function view() {
     const available = games();
     const game = currentGame(available);
-    if (!game) return '<section class="gd-panel gd-access"><h1>Game day</h1><p>No basketball games are scheduled.</p></section>';
+    if (!game) return `<div class="gd-page"><div class="gd-heading"><h1>Game day</h1></div>
+      <section class="gd-panel gd-access"><p>No basketball games are scheduled.</p>
+        ${account()?.role === 'organizer' ? '<button type="button" class="btn" data-act="tOpen">Open tournaments</button>' : ''}
+      </section></div>`;
     open(game.id);
     return `<div class="gd-page">
-      <div class="gd-heading"><h1>Game day</h1></div>
+      <div class="gd-heading"><h1>Game day</h1><button class="btn gd-game-picker" type="button" data-act="gdFixtures">Games</button></div>
       <div class="gd-layout">
         <div class="gd-game">${scoreboard(game)}${controls(game)}${details(game)}</div>
         ${fixtures(available, game)}
@@ -223,31 +249,40 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
     </div>`;
   }
 
+  function historyMatches(childId) {
+    return Object.values(records.games).filter(game => visible(game) && isBasketball(game) &&
+      scoringEvents(game).some(entry => entry.playerId === childId))
+      .filter(game => game.status === 'live' || game.status === 'final')
+      .sort((a, b) => (b.when || '').localeCompare(a.when || ''));
+  }
+
+  function statLine(game, childId) {
+    return shootingStats(scoringEvents(game).filter(event => event.playerId === childId));
+  }
+
+  function historyRows(matches, current, childId) {
+    return `<ul>${matches.map(match => `<li><button type="button" class="gd-history-game" data-act="gdHistory" data-id="${esc(match.id)}"
+      ${match.id === current.id ? ' aria-current="true"' : ''}>
+      <b>${esc(gameName(match))}</b>
+      <span>${esc(records.tours[match.tour]?.name || 'Tournament')}</span>
+      <small>${esc(formatDate(match.when))} · ${statLine(match, childId).points} pts</small>
+    </button></li>`).join('')}</ul>`;
+  }
+
   function history() {
     const childId = account()?.children?.[0];
     if (!childId || !records.people[childId]) return '<section class="gd-panel gd-access"><p>No linked player profile.</p></section>';
     const child = records.people[childId];
-    const matches = Object.values(records.games).filter(game => visible(game) && isBasketball(game) &&
-      scoringEvents(game).some(entry => entry.playerId === childId))
-      .filter(game => game.status === 'live' || game.status === 'final')
-      .sort((a, b) => (b.when || '').localeCompare(a.when || ''));
+    const matches = historyMatches(childId);
     const game = matches.find(g => g.id === historicalGame) || matches[0];
-    const statLine = dateGame => shootingStats(scoringEvents(dateGame).filter(event => event.playerId === childId));
-
     return `<div class="gd-page gd-history">
-      <div class="gd-heading"><h1>Player history</h1></div>
-      <section class="gd-profile" aria-label="Linked player">${teamMark(child.name, 'home')}<div><span>Linked player</span><h2>${esc(child.name)}</h2></div></section>
+      <div class="gd-heading"><h1>Player history</h1>${game ? '<button class="btn gd-game-picker" type="button" data-act="gdHistoryPicker">Games</button>' : ''}</div>
+      <section class="gd-profile" aria-label="Linked player"><h2>${esc(child.name)}</h2><span>Linked player</span></section>
       ${game ? `<div class="gd-layout gd-history-layout">
         <aside class="gd-panel gd-history-games" aria-labelledby="gd-history-title"><h2 id="gd-history-title">Games</h2>
-          <ul>${matches.map(match => `<li><button type="button" class="gd-history-game" data-act="gdHistory" data-id="${esc(match.id)}"
-            ${match.id === game.id ? ' aria-current="true"' : ''}>
-            <b>${esc(records.tours[match.tour]?.name || 'Tournament')}</b>
-            <span>${esc(gameName(match))}</span><small>${esc(formatDate(match.when))} · ${statLine(match).points} pts</small>
-          </button></li>`).join('')}</ul>
-          ${select('gdHistoryPicker', game.id, 'Game', matches.map(match => [match.id,
-            `${records.tours[match.tour]?.name || 'Tournament'} · ${formatDate(match.when).split(' · ')[0]}`]))}
+          ${historyRows(matches, game, childId)}
         </aside>
-        <div class="gd-history-body">${playerGame(game, childId, statLine(game))}</div>
+        <div class="gd-history-body">${playerGame(game, childId, statLine(game, childId))}</div>
       </div>` : '<section class="gd-panel gd-access"><p>No games recorded for this player.</p></section>'}
     </div>`;
   }
@@ -255,13 +290,14 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
   function playerGame(game, childId, stats) {
     const shots = scoringEvents(game).filter(event => event.type === 'shot' && event.playerId === childId);
     const trackedPeriods = [...new Set(shots.map(shot => shot.period))].sort((a, b) => a - b);
+    const fieldGoals = key => stats.byValue[2][key] + stats.byValue[3][key];
     return `<section class="gd-panel gd-player-game">
       <div class="gd-player-game-head"><div><h2>${esc(gameName(game))}</h2>
         <p><span>${esc(records.tours[game.tour]?.name || 'Tournament')}</span><span>${esc(formatDate(game.when))}</span></p></div>${stateBadge(game)}</div>
       <div class="gd-metrics">
         <div><strong data-child-points>${stats.points}</strong><span>Points</span></div>
-        <div><strong>${stats.makes}/${stats.attempts}</strong><span>Made / attempted</span></div>
-        <div><strong>${percentage(stats.makes, stats.attempts)}</strong><span>Shooting</span></div>
+        <div><strong>${percentage(fieldGoals('makes'), fieldGoals('attempts'))}</strong><span>Field goals</span></div>
+        <div><strong>${percentage(stats.byValue[1].makes, stats.byValue[1].attempts)}</strong><span>Free throws</span></div>
       </div>
       <h3>Shooting breakdown</h3>
       <ul class="gd-breakdown">${shotValues.map(n => {
@@ -322,7 +358,10 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
       return submit(game, { type: 'correct', eventId: event.id, version: event.version,
         ...shotCommand(game, player.side, player, data.result === 'made', Number(data.value), Number(data.period)) });
     }, { sub: 'Save correction', left: '<button type="button" class="ghost dan" id="gdRemoveShot">Remove shot</button>' });
-    sheet.querySelector('#gdRemoveShot').onclick = () => confirm('Remove this shot?',
+    sheet.classList.add('gd-correct-shot');
+    const removeButton = sheet.querySelector('#gdRemoveShot');
+    removeButton.parentElement.append(removeButton);
+    removeButton.onclick = () => confirm('Remove this shot?',
       () => submit(game, { type: 'void', eventId: event.id, version: event.version }));
   }
 
@@ -339,11 +378,28 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
   }
 
   const actions = {
+    gdFixtures: () => {
+      const available = games();
+      const game = currentGame(available);
+      if (!game) return;
+      openDialog(`<div class="gd-sign-head"><h2>Games</h2><button class="ghost" type="button" data-act="close">Close</button></div>${fixtureRows(available, game)}`);
+    },
     gdValue: ({ id }) => { value = Number(id); draw(); },
     gdSection: ({ id }) => { section = id; draw(); },
+    gdHistoryPicker: () => {
+      const childId = account()?.children?.[0];
+      if (!childId) return;
+      const matches = historyMatches(childId);
+      const game = matches.find(match => match.id === historicalGame) || matches[0];
+      if (!game) return;
+      const sheet = openDialog(`<div class="gd-sign-head"><h2>Games</h2><button class="ghost" type="button" data-act="close">Close</button></div>
+        ${historyRows(matches, game, childId)}`);
+      sheet.classList.add('gd-history-games');
+    },
     gdHistory: ({ id }) => {
       historicalGame = id;
       try { sessionStorage.setItem('fieldhouse-history-game', id); } catch {}
+      closeDialog();
       draw();
     },
     gdStatus: () => {
@@ -374,7 +430,6 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
   function change(control, selection) {
     if (control === 'gdSide') { side = selection; playerId = ''; draw(); }
     if (control === 'gdPlayer') playerId = selection;
-    if (control === 'gdHistoryPicker') actions.gdHistory({ id: selection });
     if (control === 'gdPeriod') {
       const game = currentGame();
       if (game && canScore(account())) submit(game, { type: 'period', period: Number(selection) }).catch(fail);
