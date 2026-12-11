@@ -57,10 +57,10 @@ Roles: **Admin**, **Official** and **Player**.
 **Scheduling and playoffs.**
 - Round-robin schedule generation, including per-slot scheduling.
 - Multiple postseason brackets per league (for example, upper and lower), with automatic byes.
-- Brackets drawn in classic printed style. Admins schedule every playoff game right on the bracket, seed from standings or arrange teams by hand, and winners advance automatically.
+- Brackets drawn in classic printed style. Admins set a court and time for each game before seeding from the final standings or arranging eligible teams by hand. Winners advance automatically.
 
 **Game day.**
-- Official game sheets: check-in, scores, forfeits, sportsmanship ratings and incident logging. When check-in is required, each team needs the sport’s minimum number of eligible players before recording play. Suspended players and players missing required waivers or quizzes can’t check in.
+- Official game sheets: check-in, scores, forfeits, sportsmanship ratings and incident logging. When check-in is required, each team needs the sport’s minimum number of eligible players before recording play. Suspended players and players missing required waivers or quizzes can’t check in. If the league sets a sportsmanship minimum, officials rate both teams before posting a final regular-season score.
 - Ejections create suspensions that must be cleared by an official or admin.
 
 **Players.**

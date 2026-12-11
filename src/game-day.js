@@ -33,7 +33,6 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
   let pending = false;
   let ledgerExpanded = false;
   let fixtureQuery = '';
-  let unavailableLink = false;
   const lastShooter = { home: '', away: '' };
   const liveDialogs = new WeakMap();
 
@@ -53,7 +52,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
   };
   const canOpen = game => visible(game) && isBasketball(game) && records.tours[game.tour] &&
     (canSeeTournamentStats(account(), game.tour) || game.tour === showcase);
-  const canOpenLink = game => game.tour === showcase && canOpen(game) && !records.tours[game.tour].archive;
+  const canOpenLink = game => game?.tour === showcase && canOpen(game) && !records.tours[game.tour].archive;
   const canShare = game => canOpenLink(game) && publishedGame(game);
   const status = game => game.status === 'live' && usingSavedSchedule() ? 'Last saved' : statusLabel[game.status] || 'Scheduled';
   const gameName = game => `${teamName(game.home)} vs ${teamName(game.away)}`;
@@ -88,16 +87,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
   }
 
   function followLink(id) {
-    const game = records.games[id];
-    if (game && canOpenLink(game)) open(id);
-    else {
-      unavailableLink = true;
-      gameRoute('');
-    }
-  }
-
-  function dismissLinkNotice() {
-    unavailableLink = false;
+    if (canOpenLink(records.games[id])) open(id);
   }
 
   function select(tag, index, label, values) {
@@ -489,22 +479,24 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
   }
 
   function view() {
+    const linkedId = new URL(location.href).searchParams.get('game');
+    if (linkedId !== null && !canOpenLink(records.games[linkedId])) {
+      return `<div class="gd-page"><div class="gd-heading"><h1>${esc(viewTitle())}</h1></div>
+        <div class="gd-layout"><section class="gd-panel gd-load-error" aria-labelledby="gd-unavailable-game">
+          <h2 id="gd-unavailable-game">The game in this link isn’t available.</h2>
+          <p>The link may be out of date or point to a matchup saved in another browser.</p>
+          <button class="pri" type="button" data-act="gdDismissLink">Browse games</button>
+        </section></div></div>`;
+    }
     const available = games();
     const game = currentGame(available);
-    if (gameId && game?.id !== gameId && new URL(location.href).searchParams.get('game') === gameId) {
-      unavailableLink = true;
-      gameRoute('');
-    }
     const saved = usingSavedSchedule() ? `<button class="gd-saved-schedule" type="button" data-act="retryLoad">
       <span>Saved schedule</span><span>Check updates</span></button>` : '';
     const picker = game ? '<button class="btn gd-game-picker" type="button" data-act="gdFixtures">Games</button>' : '';
     const share = game && canShare(game) && !usesShortScorekeeper(game) ?
       '<button class="btn" type="button" data-act="gdShare" aria-haspopup="dialog" aria-label="Share game">Share</button>' : '';
     const heading = `<div class="gd-heading"><h1>${esc(viewTitle())}</h1>${saved || picker || share ? `<div class="gd-heading-actions">${saved}${share}${picker}</div>` : ''}</div>`;
-    const notice = unavailableLink ? `<div class="gd-schedule-notice"><span role="status">The game in this link isn’t available.</span>
-      <button class="ghost sm" type="button" data-act="gdDismissLink">Dismiss</button></div>` : '';
     if (!game) return `<div class="gd-page">${heading}
-      ${notice}
       <section class="gd-panel gd-access"><p>No basketball games are scheduled.</p>
         ${account()?.role === 'organizer' ? '<button type="button" class="btn" data-act="tOpen">Open tournaments</button>' : ''}
       </section></div>`;
@@ -513,7 +505,6 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     const labels = teamLabels(game);
     return `<div class="gd-page${isShort ? ' gd-short-scorekeeper' : ''}" data-game-day-view="${esc(game.id)}" data-view-account="${esc(account()?.id || '')}">
       ${heading}
-      ${notice}
       <div class="gd-layout">
         <div class="gd-game">${scoreboard(game, isShort, labels)}${controls(game, isShort, labels)}${details(game)}</div>
         ${fixtures(available, game)}
@@ -820,7 +811,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
       };
     },
     gdDismissLink: () => {
-      dismissLinkNotice();
+      gameRoute('');
       draw();
       const heading = document.querySelector('.gd-heading h1');
       heading.tabIndex = -1;
@@ -955,6 +946,6 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     }
   }
 
-  return { view, history, open, followLink, dismissLinkNotice, refreshOpenDialog, selectedId: () => currentGame()?.id || '',
+  return { view, history, open, followLink, refreshOpenDialog, selectedId: () => currentGame()?.id || '',
     actions, change, canOpen, canShare, isBasketball, searchFixtures, gameAnnouncement, spokenScore };
 }

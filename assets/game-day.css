@@ -349,8 +349,11 @@
 }
 
 @media (max-width: 680px) {
-  .top .bar { padding-top: 10px; }
+  .top .bar { padding-top: 10px; flex-wrap: nowrap; column-gap: 8px; }
   .top .brand { font-size: 27px; }
+  .top .who { min-width: 0; flex-wrap: nowrap; }
+  .top .who :is(.gd-account,.gd-account-button) { min-width: 0; line-height: 1.2; }
+  .top .gd-header-button { padding-inline: 9px; white-space: nowrap; }
   .top nav { gap: 15px; padding-inline: 14px; }
   .top nav button { font-size: 17px; min-height: 40px; }
   .gd-heading { margin-top: 0; margin-bottom: 10px; }
