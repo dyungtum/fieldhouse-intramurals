@@ -22,6 +22,8 @@ Both modes share one engine: the scheduler, brackets, game sheets and standings.
 
 Open two tabs in the same browser and choose different demo accounts to see scoring updates across views. Each tab keeps its own sign-in. Game records and edits are shared within that browser. The demo uses fictional accounts and rosters. The role checks illustrate the product’s access rules in the UI. Production access control and updates across devices require a backend.
 
+Use **Share** on a published demo game to copy its direct link. The link opens the same matchup for anyone. Score edits stay in the browser where they were made.
+
 A game keeps its opening score, tracked shots, team adjustments, and correction history together. The scorekeeper can reassign a make without changing the team total. Changing the outcome or removing the shot recalculates the totals. Historical profiles show games with recorded shots for the linked player. Each player’s ID stays attached to the shot, so their detail remains available across tournaments. Scores from older games can include points without individual shot records.
 
 ## Tournament mode
@@ -36,7 +38,7 @@ Roles: **Director**, **Staff** (door check-in and scoring) and **Fan / coach**.
 
 **Game day.** A court-by-court board with games colour-coded by division, live games highlighted and a "Now" line. Directors can move a game, open its game sheet, or push back every game on a court or venue with **Running late**. When pool play ends, brackets are seeded from pool finishes and winners advance automatically.
 
-**Tickets.** One admission ticket type per tournament, good every day. Fans buy in the browser with no app, pay face value plus a Fieldhouse service fee (5% + $0.50 per ticket, set in `SVC`), and get a QR code and an 8-character code per ticket. Staff check tickets in from the Door tab: each ticket works once, codes are matched without regard to case or dashes, and a search by name covers fans whose phones died. Directors see tickets sold, revenue, service fees and check-in counts.
+**Tickets.** Each admission ticket admits one person once, on any tournament day. Fans buy in the browser with no app, pay face value plus a Fieldhouse service fee (5% + $0.50 per ticket, set in `SVC`), and get a QR code and an 8-character code per ticket. Staff check tickets in from the Door tab: each ticket works once, codes are matched without regard to case or dashes, and a search by name covers fans whose phones died. Directors see tickets sold, revenue, service fees and check-in counts.
 
 **Sample data.** The prototype opens with a two-day basketball tournament, pool games, a bracket, and a sample ticket.
 

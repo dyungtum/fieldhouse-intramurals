@@ -128,13 +128,14 @@ export async function openPrototypeStore(onChange, onError) {
     throw error;
   }
 
-  async function writeChanges(collection, transform) {
+  async function writeChanges(collection, transform, dependencies = []) {
     const transaction = database.transaction('changes', 'readwrite');
     const complete = transactionComplete(transaction);
     const store = transaction.objectStore('changes');
     // Read and write in the same transaction so edits in another tab cannot be lost between those steps.
-    const update = requestResult(store.get(collection)).then(previous => {
-      const next = transform(previous || {});
+    const reads = [collection, ...dependencies].map(key => requestResult(store.get(key)));
+    const update = Promise.all(reads).then(([previous, ...related]) => {
+      const next = transform(previous || {}, related);
       store.put(next, collection);
       return next;
     });
@@ -158,9 +159,12 @@ export async function openPrototypeStore(onChange, onError) {
   return {
     usingSavedSchedule,
     refresh,
-    editMany: (collection, transform) => writeChanges(collection, changes => ({
-      ...changes, ...transform(recordsFor(collection, changes)),
-    })),
+    containsSeed: (collection, id) => Object.hasOwn(seed[collection], id),
+    editMany: (collection, transform, dependencies = []) => writeChanges(collection, (changes, related) => ({
+      ...changes, ...transform(recordsFor(collection, changes), Object.fromEntries(
+        dependencies.map((key, index) => [key, recordsFor(key, related[index] || {})])
+      )),
+    }), dependencies),
     set: (collection, id, record) => change(collection, id, () => record),
     edit: (collection, id, transform) => change(collection, id, record => {
       if (!record) throw new Error('This record was removed. Reload the view and try again.');

@@ -68,6 +68,9 @@
 .gd-game-picker { display: none; }
 .gd-heading:has(.gd-heading-actions) { column-gap: 8px; }
 .gd-heading-actions { display: flex; gap: 4px; align-items: center; }
+.gd-history-score { display: flex; align-items: center; gap: 12px; }
+.gd-history-score strong { font: 700 24px/1 "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums; }
+.gd-history-score .gd-text-button { padding-inline: 4px; }
 .gd-saved-schedule {
   display: grid;
   align-content: center;
@@ -465,7 +468,19 @@
 }
 
 .gd-fields { align-items: start; }
-.gd-active-team { grid-column: 1 / -1; color: var(--gd-subtle); font-size: 13px; font-weight: 400; overflow-wrap: anywhere; }
+.gd-active-team {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--gd-subtle);
+  font-size: 13px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.gd-active-team small { font-size: inherit; }
+.gd-switch-shooter { flex: none; min-height: 44px; }
 
 body:has(.gd-short-scorekeeper) .top .bar { flex-wrap: nowrap; column-gap: 8px; }
 body:has(.gd-short-scorekeeper) .top .who { flex-wrap: nowrap; }
@@ -525,7 +540,10 @@ main:has(.gd-short-scorekeeper) { padding-top: 8px; }
 .gd-short-scorekeeper .gd-control-actions .btn { min-height: 44px; }
 .gd-short-scorekeeper .gd-compact-edit { display: inline-block; min-width: 44px; }
 .gd-short-scorekeeper .gd-last-edit { display: none; }
-.gd-short-scorekeeper .gd-shot-row { margin-top: 6px; }
+.gd-short-scorekeeper .gd-shot-row { margin-top: 4px; }
+.gd-short-scorekeeper .gd-fields { row-gap: 4px; }
+.gd-short-scorekeeper .gd-board .gd-ledger-trigger { min-height: 40px; }
+.gd-short-scorekeeper .gd-switch-shooter { padding-inline: 8px; }
 .gd-short-scorekeeper .gd-compact-latest {
   display: grid;
   margin: 0;
