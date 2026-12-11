@@ -63,7 +63,7 @@ const remember=()=>{
 
 const hidSample=(c,x)=>x.sample||((c==='teams'||c==='games'||c==='fa')&&S.leagues[x.league]?.sample)||(c==='incidents'&&S.games[x.game]?.sample);
 const md=()=>account?.role==='organizer' ? S.settings.org?.mode||'tour' : 'tour';
-const tournamentVisible=t=>t&&!t.archive&&!(t.sample&&ctx.showSample===false)&&
+const tournamentVisible=t=>Boolean(t?.id)&&!t.archive&&!(t.sample&&ctx.showSample===false)&&
   (store?.hasPublishedTournament(t.id)||canSeeTournamentStats(account,t.id));
 const arr=c=>{let v=Object.values(S[c]);if(c==='leagues')v=v.filter(x=>!x.tour);if(c==='games'||c==='teams'){const m=tab==='tours'?'tour':md();if(m==='im')v=v.filter(x=>!x.tour);else if(m==='tour')v=v.filter(x=>x.tour)}return ctx.showSample===false?v.filter(x=>!hidSample(c,x)):v};
 const done=g=>g.status==='final'||g.status==='forfeit';
@@ -96,8 +96,8 @@ const roundName=(r,R)=>R-r===0?'Final':R-r===1?'Semifinals':R-r===2?'Quarterfina
 const pow2=n=>2**Math.ceil(Math.log2(Math.max(2,n)));
 function seedOrder(B){let o=[1];while(o.length<B){const n=o.length*2;o=o.flatMap(x=>[x,n+1-x])}return o}
 const bkey=g=>g.bracket||'';
-function bracketsOf(lid){const L=S.leagues[lid];if(L?.brackets?.length)return L.brackets;
-  const ps=lgGames(lid).filter(g=>g.stage==='playoff');if(!ps.length)return [];
+function bracketsOf(lid,L=S.leagues[lid],fixtures){if(L?.brackets?.length)return L.brackets;
+  const ps=(fixtures||lgGames(lid)).filter(g=>g.stage==='playoff');if(!ps.length)return [];
   return [{id:'',name:'Playoffs',teams:Math.max(2**Math.max(...ps.map(g=>+g.round)),2*ps.filter(g=>+g.round===1).length)}]}
 const bGames=(lid,bid)=>lgGames(lid).filter(g=>g.stage==='playoff'&&bkey(g)===bid);
 const bdef=g=>bracketsOf(g.league).find(b=>b.id===bkey(g))||{id:bkey(g),name:'Playoffs',teams:2**Math.max(1,...bGames(g.league,bkey(g)).map(x=>+x.round))};
@@ -400,7 +400,7 @@ function bracketCard(lid,b,multi,st){
   const closed=league.tour?S.tours[league.tour]?.status==='complete':league.status==='complete';
   const started=ps.some(hasGameActivity);
   const canArrange=ps.length&&(!started||needsEntrant(ps))&&!seeding.problem&&!closed&&(league.tour||bracketTimesReady(lid,b));
-  return `<div class="card${roundList?' bracket-list-only':''}"><div class="row sp"><h3 style="margin:0">${esc(multi?b.name:'Playoff bracket')}</h3>${role()==='admin'?`<span class="row">${canArrange?`<button class="btn sm" data-act="arrange" data-id="${lid}" data-b="${esc(b.id)}">${started?'Complete lineup':'Arrange teams'}</button>`:''}<button class="btn sm" data-act="schedBracket" data-id="${lid}" data-b="${esc(b.id)}">${closed?'View':'Edit'} game times</button></span>`:''}${champ?`<span class="bracket-champ-summary"><span class="pill hot">Champion</span> <b>${esc(tName(champ))}</b></span>`:''}</div>
+  return `<div class="card${roundList?' bracket-list-only':''}"><div class="row sp"><h3 data-bracket-title="${esc(lid)}" tabindex="-1" style="margin:0">${esc(multi?b.name:'Playoff bracket')}</h3>${role()==='admin'?`<span class="row">${canArrange?`<button class="btn sm" data-act="arrange" data-id="${lid}" data-b="${esc(b.id)}">${started?'Complete lineup':'Arrange teams'}</button>`:''}<button class="btn sm" data-act="schedBracket" data-id="${lid}" data-b="${esc(b.id)}">${closed?'View':'Edit'} game times</button></span>`:''}${champ?`<span class="bracket-champ-summary"><span class="pill hot">Champion</span> <b>${esc(tName(champ))}</b></span>`:''}</div>
     <p class="muted">${bracketMeta.map(esc).join(' · ')}${pending&&seeding.problem?` · ${esc(seeding.problem)}`:''}</p>
     <div class="scroll bracket-diagram"><div class="bk" style="width:${width}px;height:${H}px"><svg width="${width}" height="${H}" aria-hidden="true">${ln}</svg>${tx}</div></div>
     <div class="bracket-rounds">${rounds}<section><h4>Champion</h4><p class="${champ?'bracket-winner':'muted'}">${champ?esc(tName(champ)):'TBD'}</p></section></div></div>`;
@@ -845,7 +845,7 @@ function render(){
     const content=savedSchedule+V[tab]();
     const shown=main.firstElementChild;
     const gameView=tab==='gameDay'&&shown?.dataset.gameDayView;
-    const matchSurfaces=tab==='tours'?['data-tournament','data-tour-roster','data-tour-schedule','data-ticket-wallet','data-tour-brackets']:tab==='manage'?['data-league']:[];
+    const matchSurfaces=tab==='tours'?['data-tournament','data-tour-roster','data-tour-schedule','data-ticket-wallet','data-tour-brackets','data-tour-coach']:tab==='manage'?['data-league']:[];
     const liveSurface=matchSurfaces.map(attribute=>[attribute,main.querySelector(`[${attribute}]`)]).find(([,element])=>element);
     if(gameView||liveSurface){
       // Keep focused controls and disclosure state during updates.
@@ -1109,9 +1109,10 @@ function rr(ids){const t=[...ids];if(t.length%2)t.push(null);const n=t.length,ou
 async function batch(ws){for(let i=0;i<ws.length;i+=8)await Promise.all(ws.slice(i,i+8).map(f=>f()))}
 const blankGame=(lid,h,a,s)=>({league:lid,home:h,away:a,when:s.when,location:s.location,stage:'regular',status:'scheduled',officials:[],checkins:[]});
 
-function saveRegularSchedule(league,planned,replaceExisting){
+function saveRegularSchedule(original,expectedTeams,planned,replaceExisting){
+  const league=original.id;
   let scheduled=0,preserved=0;
-  return store.editCollections(['games','leagues','incidents'],({games:records,leagues,incidents})=>{
+  return store.editCollections(['games','leagues','incidents','teams'],({games:records,leagues,incidents,teams})=>{
     const current=leagues[league];
     if(!current||current.status==='complete')throw new Error('Reopen this season before changing its schedule.');
     const games=Object.values(records).filter(game=>!game.tour);
@@ -1119,6 +1120,10 @@ function saveRegularSchedule(league,planned,replaceExisting){
     scheduled=0;preserved=0;
     const lock=regularScheduleLock(league,games,incidents);
     if(lock)throw new Error(lock);
+    const roster=Object.values(teams).filter(team=>team.league===league);
+    if(!sameScheduleRecords(expectedTeams,roster,['slot'])||!sameScheduleRecords([original],[current],['slots','gameMinutes'])){
+      throw new Error('Teams or weekly slots changed. Reopen the schedule builder to review the new lineup.');
+    }
     const recorded=incidentGames(incidents);
     const kept=new Map(),matchup=game=>JSON.stringify([game.home,game.away].sort());
     if(replaceExisting)for(const game of games){
@@ -1281,12 +1286,12 @@ const A={
   delLeague:d=>confirmM('Delete this league, its teams and its games? This can’t be undone.',async()=>{await batch([...lgGames(d.id).map(g=>()=>del('games',g.id)),...lgTeams(d.id).map(t=>()=>del('teams',t.id))]);await del('leagues',d.id);ctx.league='';ctx.lp=''}),
   toggleReg:d=>run(()=>upd('leagues',d.id,{allowTeams:!S.leagues[d.id].allowTeams})),
   delTeam:d=>{const team=S.teams[d.id];if(!team)return;if(arr('games').some(g=>g.home===d.id||g.away===d.id))return toast(teamOnScheduleMessage(team));confirmM(`Remove ${team.name}?`,()=>removeUnscheduledTeam(team),{submitLabel:'Remove team'})},
-  genRR:d=>{const ts=lgTeams(d.id),lock=regularScheduleLock(d.id,lgGames(d.id),S.incidents);if(lock)return toast(lock);if(ts.length<2)return toast('Need at least two teams.');if(S.leagues[d.id].slots?.length)return genSlots(d.id);
+  genRR:d=>{const league=S.leagues[d.id],ts=lgTeams(d.id),lock=regularScheduleLock(d.id,lgGames(d.id),S.incidents);if(lock)return toast(lock);if(ts.length<2)return toast('Need at least two teams.');if(league.slots?.length)return genSlots(d.id);
     form('Generate regular season',[...slotFields('First game day').map(f=>f.k==='date'&&S.leagues[d.id].seasonStart?{...f,value:S.leagues[d.id].seasonStart}:f),{k:'cycles',label:'Times each team plays each other',type:'select',value:1,options:[[1,'Once'],[2,'Twice']]},{k:'wipe',label:'Replace regular-season games without records',type:'check',value:true}],async x=>{
       const s=slots(x);if(typeof s==='string')return s;let rounds=rr(ts.map(t=>t.id));if(+x.cycles===2)rounds=[...rounds,...rounds.map(r=>r.map(([a,b])=>[b,a]))];
       const planned=rounds.flatMap((pairings,round)=>pairings.map(([home,away],index)=>
         blankGame(d.id,home,away,slotAt(s,addDays(x.date,7*round),index))));
-      const saved=await saveRegularSchedule(d.id,planned,x.wipe);
+      const saved=await saveRegularSchedule(league,ts,planned,x.wipe);
       toast(scheduleSavedMessage(saved));},{sub:'Generate',intro:`Round robin for ${ts.length} teams, one round per week. Games reserve ${leagueGameMinutes(S.leagues[d.id])} minutes.`})},
   preset:d=>{const N=lgTeams(d.id).length;if(N<2)return toast('Add at least two teams first.');if(d.k==='split'&&N<4)return toast('You need at least four teams for two brackets.');
     const mk=(name,teams)=>({id:rid(),name,teams});
@@ -1351,11 +1356,27 @@ const A={
   reloadSample:()=>confirmM('Remove the sample leagues and tournaments from this browser and create a fresh sample season?',async()=>{await clearSample();await demo()}),
   clearSample:()=>confirmM('Remove the sample leagues, tournaments and their records from this browser?',async()=>{await clearSample();toast('Sample data removed.')}),
   newTeam:d=>gate(d.id,()=>{const L=S.leagues[d.id];form(`New team · ${lgName(d.id)}`,[{k:'name',label:'Team name',req:1},{k:'visibility',label:'Who can join',type:'select',value:'private',options:[['private','Private — invite or approve requests'],['public','Public — anyone can join']]},...slotField(L)],async x=>{
-    const sm=slotCheck(L,x.slot);if(sm)return sm;
-    if(regState(L)==='soon')return `Registration opens ${fmtDate(L.regOpen)}.`;if(regState(L)!=='open')return 'Team registration is closed for this league.';if(lgTeams(d.id).some(t=>t.name.toLowerCase()===x.name.toLowerCase()))return 'That name is taken in this league.';
-    if(lgTeams(d.id).some(t=>(t.members||[]).includes(me)))return 'You’re already on a team in this league.';
-    const id=rid();await put('teams',id,{league:d.id,name:x.name,visibility:x.visibility,slot:x.slot||null,captain:me,members:[me],invites:[],requests:[],created:nowS()});
-    if(S.fa[d.id+'_'+me])await del('fa',d.id+'_'+me);ctx.team=id;tab='team'},{sub:'Create team'})}),
+    const id=rid(),player=me,freeAgent=d.id+'_'+player;
+    await store.editCollections(['leagues','teams','waivers','quizzes','fa'],records=>{
+      const {leagues,teams,fa}=records,league=leagues[d.id];
+      if(!league||league.tour)throw new Error('This league is no longer available.');
+      const registration=regState(league);
+      if(registration==='soon')throw new Error(`Registration opens ${fmtDate(league.regOpen)}.`);
+      if(registration!=='open'||league.status==='complete')throw new Error('Team registration is closed for this league.');
+      const current=Object.values(teams).filter(team=>team.league===d.id);
+      if(current.some(team=>(team.members||[]).includes(player)))throw new Error('You’re already on a team in this league.');
+      if(current.some(team=>team.name.toLowerCase()===x.name.toLowerCase()))throw new Error('That name is taken in this league.');
+      if(+league.maxTeams&&current.length>=+league.maxTeams)throw new Error('This league is full.');
+      const issue=slotCheck(league,x.slot,undefined,teams);
+      if(issue)throw new Error(issue);
+      checkLeagueSignup(d.id,player,records);
+      return {
+        teams:{[id]:{league:d.id,name:x.name,visibility:x.visibility,slot:x.slot||null,captain:player,members:[player],invites:[],requests:[],created:nowS()}},
+        ...(fa[freeAgent]?{fa:{[freeAgent]:null}}:{}),
+      };
+    });
+    ctx.team=id;tab='team';
+  },{sub:'Create team',confirmCancel:true})}),
   fa:d=>{const k=d.id+'_'+me;if(S.fa[k])return run(()=>del('fa',k));form('List me as a free agent',[{k:'note',label:'Note for captains (optional)',ph:'Positions, availability…'}],async x=>{await put('fa',k,{league:d.id,player:me,note:x.note,at:nowS()})},{sub:'List me'})},
   joinTeam:d=>gate(S.teams[d.id].league,()=>run(()=>joinTeam(d.id))),
   reqTeam:d=>gate(S.teams[d.id].league,()=>run(()=>upd('teams',d.id,{requests:[...(S.teams[d.id].requests||[]),me]}))),
@@ -1368,21 +1389,49 @@ const A={
       if(!locked&&L.slots?.length){const sm=slotCheck(L,x.slot,t.id);if(sm)return sm}await upd('teams',d.id,x)},{intro:locked&&L.slots?.length?'Your schedule is set, so ask the intramural office to change your time slot.':''})},
   makeCap:d=>confirmM(`Make ${nm(d.p)} captain? You’ll lose captain controls.`,()=>upd('teams',d.id,{captain:d.p})),
   kick:d=>confirmM(`Remove ${nm(d.p)} from the team?`,()=>upd('teams',d.id,{members:S.teams[d.id].members.filter(x=>x!==d.p)})),
-  approve:d=>run(async()=>{const t=S.teams[d.id],max=+sportOf(t.league).maxRoster||99;if(t.members.length>=max)return toast('Roster is full.');if(onTeamIn(t.league,d.p))return toast(`${nm(d.p)} is already on a team in this league.`);if(!signed(t.league,d.p))return toast(`${nm(d.p)} hasn\u2019t signed the league waiver yet.`);if(!passedQuiz(t.league,d.p))return toast(`${nm(d.p)} hasn\u2019t passed the rules quiz yet.`);await upd('teams',d.id,{members:[...t.members,d.p],requests:t.requests.filter(x=>x!==d.p)})}),
+  approve:d=>run(()=>addLeaguePlayer(d.id,d.p,true)),
   deny:d=>run(()=>upd('teams',d.id,{requests:S.teams[d.id].requests.filter(x=>x!==d.p)})),
   leaveTeam:d=>{const t=S.teams[d.id];if(t.captain===me&&t.members.length>1)return toast('Make someone else captain before you leave.');
     if(t.captain===me)return confirmM('Delete this team?',async()=>{if(arr('games').some(g=>g.home===t.id||g.away===t.id))throw{message:'This team has games scheduled. Ask an admin to remove it.'};await del('teams',t.id)});
     confirmM('Leave this team?',()=>upd('teams',d.id,{members:t.members.filter(x=>x!==me)}))}
 };
-const onTeamIn=(lid,p)=>lgTeams(lid).some(t=>(t.members||[]).includes(p));
-async function joinTeam(id){const t=S.teams[id],max=+sportOf(t.league).maxRoster||99;
-  if(!signed(t.league,me))return toast('Sign the league waiver first.');if(!passedQuiz(t.league,me))return toast('Pass the rules quiz first.');
-  if(onTeamIn(t.league,me))return toast('You’re already on a team in this league.');if((t.members||[]).length>=max)return toast('That roster is full.');
-  await upd('teams',id,{members:[...(t.members||[]),me],invites:(t.invites||[]).filter(x=>x!==me),requests:(t.requests||[]).filter(x=>x!==me)});
-  if(S.fa[t.league+'_'+me])await del('fa',t.league+'_'+me);ctx.team=id;tab='team';toast(`You joined ${t.name}.`)}
+function checkLeagueSignup(lid,player,records,approval=false){
+  if(waitWaiver(records.leagues[lid]))throw new Error('The league waiver has not been posted yet.');
+  if(!signed(lid,player,records))throw new Error(approval?`${nm(player)} hasn’t signed the league waiver yet.`:'Sign the current league waiver before joining.');
+  if(!passedQuiz(lid,player,records))throw new Error(approval?`${nm(player)} hasn’t passed the rules quiz yet.`:'Pass the current rules quiz before joining.');
+}
+async function addLeaguePlayer(id,player,approval=false){
+  const actor=me;
+  await store.editCollections(['leagues','teams','sports','waivers','quizzes','fa'],records=>{
+    const {teams,leagues,sports,fa}=records,team=teams[id];
+    const league=leagues[team?.league];
+    if(!team||!league||league.tour||league.status==='complete')throw new Error('This team is no longer accepting players.');
+    const members=team.members||[],requests=team.requests||[],invites=team.invites||[];
+    if(approval&&(team.captain!==actor||!requests.includes(player)))throw new Error('This join request is no longer available.');
+    if(!approval&&team.visibility!=='public'&&!invites.includes(player))throw new Error('Ask the captain for an invitation to join this team.');
+    if(Object.values(teams).some(candidate=>candidate.league===league.id&&(candidate.members||[]).includes(player)))throw new Error(approval?`${nm(player)} is already on a team in this league.`:'You’re already on a team in this league.');
+    if(members.length>=(+sports[league.sport]?.maxRoster||99))throw new Error('That roster is full.');
+    checkLeagueSignup(league.id,player,records,approval);
+    const freeAgent=league.id+'_'+player;
+    return {
+      teams:{[id]:{...team,members:[...members,player],invites:invites.filter(id=>id!==player),requests:requests.filter(id=>id!==player)}},
+      ...(fa[freeAgent]?{fa:{[freeAgent]:null}}:{}),
+    };
+  });
+}
+async function joinTeam(id){
+  await addLeaguePlayer(id,me);
+  ctx.team=id;tab='team';toast(`You joined ${tName(id)}.`);
+}
 function slotField(L,t){if(!L?.slots?.length)return [];return [{k:'slot',label:'Weekly time slot',type:'select',value:t?.slot||'',options:[['','Pick the night and time your team can play'],...L.slots.map(x=>{const left=x.cap-slotUsed(L.id,x.id,t?.id);return [x.id,`${slotLabel(x)} · ${left>0?left+' spot'+(left>1?'s':'')+' left':'Full'}`]})]}]}
-function slotCheck(L,sid,except){if(!L?.slots?.length)return '';if(!sid)return 'Pick a weekly time slot.';const x=L.slots.find(y=>y.id===sid);if(!x)return 'Pick a weekly time slot.';
-  return slotUsed(L.id,sid,except)>=x.cap?'That time slot is full. Pick another one.':''}
+function slotCheck(L,sid,except,teams=S.teams){
+  if(!L?.slots?.length)return sid?'Weekly time slots changed. Reopen the form before saving.':'';
+  if(!sid)return 'Pick a weekly time slot.';
+  const slot=L.slots.find(item=>item.id===sid);
+  if(!slot)return 'This weekly time slot is no longer available. Reopen the form to pick another one.';
+  const assigned=Object.values(teams).filter(team=>team.league===L.id&&team.slot===sid&&team.id!==except).length;
+  return assigned>=slot.cap?'That time slot is full. Pick another one.':'';
+}
 function slotCard(L){const sl=L.slots||[];
   return `<div class="card"><div class="row sp"><h3 style="margin:0">Weekly time slots</h3><button class="btn sm" data-act="addSlots" data-id="${L.id}">Add time slots</button></div>${sl.length?`<p class="muted">Teams pick one slot when they register. “Generate regular season” then schedules each slot as its own group on its night.</p><div class="scroll"><table class="stack"><thead><tr><th>Slot</th><th>Locations</th><th class="n">Teams</th><th></th></tr></thead><tbody>${sl.map(x=>`<tr><td><b>${esc(slotLabel(x))}</b></td><td>${esc(x.locs.join(', '))}</td><td class="n">${slotUsed(L.id,x.id)}/${esc(x.cap)}</td><td><button class="ghost sm dan" data-act="delSlot" data-id="${L.id}" data-s="${esc(x.id)}">Remove</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted" style="margin-bottom:0">None. Teams aren’t tied to a night, and the schedule generator uses the dates and times you give it. Add slots if teams should sign up for a weekly night and time.</p>'}</div>`}
 function slotDates(day,start,n,skip){let d=start;for(let i=0;i<7&&wday(d)!==day;i++)d=addDays(d,1);const out=[];for(let k=0;out.length<n&&k<200;k++){if(!skip.has(d))out.push(d);d=addDays(d,7)}return out}
@@ -1407,7 +1456,7 @@ function genSlots(lid){const L=S.leagues[lid],ts=lgTeams(lid),none=ts.filter(t=>
       });
     }
     if(!planned.length)return 'Assign at least two teams to the same weekly slot.';
-    const saved=await saveRegularSchedule(lid,planned,x.wipe);
+    const saved=await saveRegularSchedule(L,ts,planned,x.wipe);
     toast(scheduleSavedMessage(saved));},
   {sub:'Generate',intro:`Each slot plays as its own group on its night, at its own times. ${gs.map(g=>`${esc(slotLabel(g.sl))}: ${g.ids.length} team${g.ids.length>1?'s':''}`).join(' · ')||'No teams have picked a slot yet.'}${none.length?` <b>${none.length} team${none.length>1?'s haven’t':' hasn’t'} picked a slot and won’t be scheduled.</b>`:''}`})}
 function saveLeagueBracket(league,brackets,bracket,replacement){
@@ -1454,15 +1503,21 @@ const scheduleSavedMessage=({scheduled,preserved})=>`Scheduled ${scheduled} new 
 function leaguePlacementError(games,changes,leagues,{league,bracket,layout}={}){
   const scheduled=[...games.filter(game=>!changes.has(game.id)),...changes.values()].filter(game=>game?.when);
   if(scheduled.some(game=>changes.has(game.id)&&!Number.isFinite(scheduleMinute(game.when))))return 'Enter a valid date and start time.';
-  const playoff=layout?scheduled.filter(game=>game.league===league&&game.stage==='playoff'&&bkey(game)===bracket&&layout.num[`${game.round}_${game.slot}`]):[];
-  const bySlot=new Map(playoff.map(game=>[`${game.round}_${game.slot}`,game]));
-  for(const game of playoff){
-    if(+game.round<2)continue;
-    const round=+game.round-1;
-    for(const slot of [2*game.slot,2*game.slot+1]){
-      const feeder=bySlot.get(`${round}_${slot}`);
-      if(feeder&&(changes.has(feeder.id)||changes.has(game.id))&&scheduleMinute(game.when)<scheduleMinute(feeder.when)+leagueGameMinutes(leagues[league])){
-        return `Game ${layout.num[`${game.round}_${game.slot}`]} must start after Game ${layout.num[`${round}_${slot}`]} ends.`;
+  const affected=new Set([...changes.values()].filter(game=>game?.stage==='playoff').map(game=>game.league));
+  const brackets=layout?[{league,bracket,layout}]:[...affected].flatMap(lid=>bracketsOf(lid,leagues[lid],scheduled.filter(game=>game.league===lid))
+    .map(b=>({league:lid,bracket:b.id,layout:shape(b)})));
+  for(const entry of brackets){
+    const {num}=entry.layout;
+    const fixtures=scheduled.filter(game=>game.league===entry.league&&game.stage==='playoff'&&bkey(game)===entry.bracket&&num[`${game.round}_${game.slot}`]);
+    const bySlot=new Map(fixtures.map(game=>[`${game.round}_${game.slot}`,game]));
+    for(const game of fixtures){
+      if(+game.round<2)continue;
+      const round=+game.round-1;
+      for(const slot of [2*game.slot,2*game.slot+1]){
+        const feeder=bySlot.get(`${round}_${slot}`);
+        if(feeder&&(changes.has(feeder.id)||changes.has(game.id))&&scheduleMinute(game.when)<scheduleMinute(feeder.when)+leagueGameMinutes(leagues[entry.league])){
+          return `Game ${num[`${game.round}_${game.slot}`]} must start after Game ${num[`${round}_${slot}`]} ends.`;
+        }
       }
     }
   }
@@ -1681,7 +1736,13 @@ function seedAll(lid){const L=S.leagues[lid],bs=bracketsOf(lid),teams=lgTeams(li
   if(short)return toast(`Not enough eligible teams to fill ${short.b.name}. Make it smaller or remove a bracket.`);
   if(bs.some(b=>bGames(lid,b.id).some(hasGameActivity)))return toast('Check-in or play has started. The bracket teams are locked.');
   const sh=modal(`<h3>${L.noSeason?'Draw the bracket':'Seed the postseason'}</h3><p class="muted">${L.noSeason?'Teams were drawn in random order. Cancel to draw again.':'From the current standings'}${!L.noSeason&&ms?`, skipping teams below a ${esc(ms)} sportsmanship average`:''}.</p>${plan.map(p=>`<b class="cond" style="font-size:20px">${esc(p.b.name)}</b><ol style="margin:4px 0 12px;padding-left:22px">${p.sl.map(team=>`<li>${esc(team.name)}</li>`).join('')}</ol>`).join('')}<p class="err" id="ferr" role="alert"></p><div class="row end"><button class="ghost" data-act="close">Cancel</button><button class="pri" id="ok">Seed brackets</button></div>`);
-  saveSeedPreview(sh,[{L,teams,games,bs:plan}]);
+  saveSeedPreview(sh,[{L,teams,games,bs:plan}],()=>{
+    if(tab!=='manage'||ctx.lp!==lid||ctx.lt!=='post'){
+      saveCurrentView();
+      tab='manage';ctx.lp=lid;ctx.lt='post';render();
+      gameRoute('',{push:true,view:currentView()});
+    }
+  });
 }
 function playoffResultChanges(games,before,after,league,teams){
   const changes={[before.id]:after};
@@ -2275,16 +2336,18 @@ function saveSeedPreview(sheet,plan,afterSave){
   save.onclick=async()=>{
     save.disabled=true;
     try{
-      await store.editCollections(['games','leagues','teams'],({games,leagues,teams})=>{
+      await store.editCollections(['games','leagues','teams','incidents','tours'],({games,leagues,teams,incidents,tours})=>{
         const gameChanges={},leagueChanges={};
+        const recorded=incidentGames(incidents);
         for(const entry of plan){
           const {L,bs}=entry,division=leagues[L.id];
           const currentGames=Object.values(games).filter(game=>game.league===L.id);
           const currentTeams=Object.values(teams).filter(team=>team.league===L.id);
           const playoffGames=currentGames.filter(game=>game.stage==='playoff');
+          if(division?.status==='complete'||tours[division?.tour]?.status==='complete')throw new Error('Results are locked. Reopen the competition before seeding.');
           if(!division||!sameScheduleRecords([L],[division],['brackets','minSport','noSeason'])||
             !sameScheduleRecords(entry.games,currentGames,['status','home','away','when','location','hs','as','forfeit','spH','spA','stage','bracket','round','slot','hSeed','aSeed','hBye','aBye'])||
-            !sameScheduleRecords(entry.teams,currentTeams,['name','pool'])||playoffGames.some(hasGameActivity)){
+            !sameScheduleRecords(entry.teams,currentTeams,['name','pool'])||playoffGames.some(game=>hasGameActivity(game)||recorded.has(game.id))){
             throw new Error('Teams or results changed. Open the bracket again to review the latest seeds.');
           }
           Object.assign(gameChanges,seedFill(playoffGames,bs));
@@ -2292,8 +2355,15 @@ function saveSeedPreview(sheet,plan,afterSave){
         }
         return {games:gameChanges,leagues:leagueChanges};
       });
-      if(sheet.isConnected){closeM();afterSave?.();}
-      toast('Brackets seeded. Winners advance automatically.');
+      if(!sheet.isConnected){toast('Brackets seeded.');return;}
+      closeM();afterSave?.();render();
+      const heading=$(`[data-bracket-title="${CSS.escape(plan[0].L.id)}"]`);
+      if(heading){
+        heading.focus({preventScroll:true});
+        const bounds=heading.getBoundingClientRect();
+        if(bounds.top<$('.top').getBoundingClientRect().bottom||bounds.bottom>innerHeight)heading.scrollIntoView({block:'start'});
+        announce('Brackets seeded.');
+      }else toast('Brackets seeded.');
     }catch(error){
       if(sheet.isConnected){sheet.querySelector('#ferr').textContent=errMsg(error);save.disabled=false;}
       else toast(errMsg(error));
@@ -2516,11 +2586,17 @@ function tBoard(T){const dates=tDates(T.start,T.end);if(!dates.length)return '<d
   ${all.length?(layout==='list'?courtAgenda(gs,emptyMessage):gs.length?`<div class="cbwrap" style="margin-top:12px"><div class="cb" style="grid-template-columns:52px repeat(${cols.length},minmax(150px,1fr));--hr:${60*PX}px"><div></div>${cols.map(c=>`<div class="cb-h">${c.v?`<small>${esc(c.v)}</small>`:''}<b>${esc(c.c)}</b></div>`).join('')}<div class="cb-ax" style="height:${H}px">${ax}${nowL(1)}</div>${cols.map(c=>`<div class="cb-col" style="height:${H}px">${gs.filter(g=>courtKey(g)===c.key).map(card).join('')}${nowL(0)}</div>`).join('')}</div></div>`:`<p class="muted">${esc(emptyMessage)}</p>`)
   :`<div class="empty"><h3>No schedule yet</h3><p class="muted">${R==='admin'?'Build the schedule once teams are registered. Every game lands on a court and time here.':'The schedule shows up here once the director builds it.'}</p>${R==='admin'&&tTeams(T.id).length>1?`<button class="pri" data-act="tGen" data-id="${T.id}">Build schedule</button>`:''}</div>`}</div>
   ${tbd.length?`<div class="card"><h3>Time TBD · ${tbd.length}</h3>${gameList(tbd,'')}</div>`:''}
-  ${outside.length?`<section class="card"><h3>Games outside the event dates</h3>${datesOutsideSchedule(outside)}</section>`:''}`}
+  ${outside.length?`<section class="card"><h3>Games outside the event dates</h3>${agendaByDate(outside)}</section>`:''}`}
 
-function datesOutsideSchedule(games){
-  const days=[...new Set(games.map(game=>game.when.slice(0,10)))];
-  return days.map(day=>`<h4>${esc(dayName(day))}</h4>${courtAgenda(games.filter(game=>game.when.startsWith(day)),'')}`).join('');
+function agendaByDate(games){
+  const byDate=new Map();
+  for(const game of games){
+    const date=game.when?.slice(0,10)||'';
+    if(!byDate.has(date))byDate.set(date,[]);
+    byDate.get(date).push(game);
+  }
+  return [...byDate].sort(([first],[second])=>(first||'9').localeCompare(second||'9')).map(([day,matches])=>
+    `<h4>${day?esc(dayName(day)):'Time TBD'}</h4>${courtAgenda([...matches].sort(byWhen),'')}`).join('');
 }
 
 function poolCard(L,p,rows){return `<div class="pool"><h4>Pool ${esc(p)}</h4><table><thead><tr><th>Team</th><th class="n">W</th><th class="n">L</th><th class="n">Diff</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td><b>${i+1}.</b> ${esc(r.t.name)}${mineT(r.t)?' <span class="pill">Your team</span>':''}</td><td class="n">${r.w}</td><td class="n">${r.l}</td><td class="n">${r.diff>0?'+':''}${r.diff}</td></tr>`).join('')}</tbody></table></div>`}
@@ -2626,7 +2702,7 @@ function tTeamsCoach(T){const mine=tTeams(T.id).filter(mineT);
     return `<div class="card"><div class="row sp" style="align-items:flex-start"><div><h2 style="margin:0">${esc(t.name)}</h2><div class="muted">${esc(L?.name||'')}${t.pool?' · Pool '+esc(t.pool):''}${t.club?' · '+esc(t.club):''}</div></div>${r&&r.gp?`<div class="cond" style="font-size:40px">${r.w}-${r.l}</div>`:''}</div>
     ${fee&&!t.paid?`<div class="next"><div><span class="lbl">ENTRY FEE DUE</span><b>${money(fee)}</b><span class="muted" style="font-size:14px">Your spot is held, but the director sees this team as unpaid until it’s settled.</span></div>${guestPreview()?'':`<button class="pri" data-act="tPay" data-id="${t.id}">Pay ${money(fee)}</button>`}</div>`:t.paid?`<p><span class="pill ok">Entry fee paid</span> ${money(paidEntryAmount(T,t))}</p>`:''}
     <div style="margin-top:12px"><div><div class="row sp"><h3 style="margin:0">Roster · ${(t.roster||[]).length}</h3>${guestPreview()?'':`<button class="btn sm" data-act="tEditTeam" data-id="${t.id}">Edit team & roster</button>`}</div>${(t.roster||[]).length?`<div class="list" style="margin-top:6px">${t.roster.map(p=>`<div class="row" style="gap:10px"><b class="cond" style="font-size:20px;width:30px;text-align:right">${esc(p.num||'–')}</b><span>${esc(p.name)}</span></div>`).join('')}</div>`:'<p class="alert" style="margin-top:8px">Add your players with jersey numbers. Live stats use numbers to credit each player.</p>'}</div>
-    <div style="margin-top:18px"><h3>Schedule</h3>${gameList(gs,'Games show up here once the director builds the schedule.')}</div></div></div>`}).join('')}
+    <div class="schedule-list" data-tour-coach="${esc(T.id)}" style="margin-top:18px"><h3>Schedule</h3>${gs.length?agendaByDate(gs):'<p class="muted">Games show up here once the director builds the schedule.</p>'}</div></div></div>`}).join('')}
 function tInfo(T){const A=role()==='admin',dl=(k,v)=>`<dt>${k}</dt><dd>${v}</dd>`;
   return `<div class="card"><div class="row sp"><h3 style="margin:0">Event info</h3>${A?`<button class="pri sm" data-act="tEdit" data-id="${T.id}">Edit tournament</button>`:''}</div><dl class="rv" style="margin-top:12px">${dl('Dates',esc(tRange(T)))}${T.city?dl('Location',esc(T.city)):''}${dl('Divisions',tDivs(T.id).map(l=>esc(l.name)+(l.maxTeams?` <span class="muted">(${esc(l.maxTeams)} teams)</span>`:'')).join(', ')||'None')}
   ${(T.venues||[]).map(v=>dl(esc(v.name),esc((v.courts||[]).join(', ')))).join('')}${tDates(T.start,T.end).map(d=>{const x=(T.days||[]).find(y=>y.date===d)||{start:'08:00',end:'20:00'};return dl(esc(dayName(d)),`Games ${esc(hm(x.start))} to ${esc(hm(x.end))}`)}).join('')}

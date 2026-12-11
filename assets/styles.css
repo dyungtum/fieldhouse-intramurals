@@ -269,7 +269,7 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 @media(max-width:480px){.sheet:is(.game-sheet,.schedule-builder){padding:14px}}
 .pick{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:12px 4px;min-height:44px;cursor:pointer}
 .ci{display:flex;gap:10px;align-items:center;padding:6px 0;font-weight:500}.ci input{width:22px;height:22px}
-#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#141d2b;color:#fff;padding:10px 16px;border-radius:10px;z-index:30;max-width:90vw}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#141d2b;color:#fff;padding:10px 16px;border-radius:10px;z-index:30;max-width:90vw;pointer-events:none}
 #toast[hidden]{display:none}
 
 /* Tournament header and tabs share their leading edge with the schedule. */
@@ -478,6 +478,7 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .league-bracket-setup > div { margin-top: 8px; }
 .league-bracket-setup h3 { margin: 0; }
 .league-panel .warn { margin-top: 10px; }
+[data-bracket-title] { scroll-margin-block-start: 132px; }
 .tour-index { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: stretch; }
 .tour-index .tcard { display: flex; flex-direction: column; }
 .tour-index .tcard > .row:last-child { margin-top: auto; padding-top: 4px; }
