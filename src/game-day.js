@@ -54,7 +54,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     (canSeeTournamentStats(account(), game.tour) || game.tour === showcase);
   const canOpenLink = game => game?.tour === showcase && canOpen(game) && !records.tours[game.tour].archive;
   const canShare = game => canOpenLink(game) && publishedGame(game);
-  const status = game => game.status === 'live' && usingSavedSchedule() ? 'Last saved' : statusLabel[game.status] || 'Scheduled';
+  const status = game => game.status === 'live' && usingSavedSchedule() ? 'Saved schedule' : statusLabel[game.status] || 'Scheduled';
   const gameName = game => `${teamName(game.home)} vs ${teamName(game.away)}`;
   const forfeitWinner = game => game.forfeit === game.home ? game.away : game.home;
   const spokenScore = game => game.status === 'forfeit' ? `${teamName(forfeitWinner(game))} wins by forfeit.` :
@@ -97,8 +97,8 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
 
   function stateBadge(game, canRefresh = false) {
     if (usingSavedSchedule() && game.status === 'live') {
-      return canRefresh ? '<button type="button" class="gd-state gd-state-saved gd-compact-refresh" data-act="retryLoad" aria-label="Last saved score. Check for updates">Last saved <span aria-hidden="true">↻</span></button>'
-        : '<span class="gd-state gd-state-saved">Last saved</span>';
+      return canRefresh ? '<button type="button" class="gd-state gd-state-saved gd-compact-refresh" data-act="retryLoad" aria-label="Saved schedule. Check for updates">Saved schedule <span aria-hidden="true">↻</span></button>'
+        : '<span class="gd-state gd-state-saved">Saved schedule</span>';
     }
     if (game.status === 'live') {
       return `<span class="gd-state live" title="Scores update in this browser">Demo live</span>`;
