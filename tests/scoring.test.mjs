@@ -156,6 +156,22 @@ test('the line score distinguishes future quarters and retains opening points', 
   });
 });
 
+test('the sample league has playable rosters and eligible check-ins on its recorded result', () => {
+  const { collections } = JSON.parse(readFileSync(new URL('../data/prototype.json', import.meta.url)));
+  const league = collections.leagues['demo-open-basketball'];
+  const minimum = collections.sports[league.sport].minToPlay;
+  assert.equal(league.requireCheckin, true);
+  for (const game of Object.values(collections.games).filter(row => row.league === 'demo-open-basketball')) {
+    const [home, away] = [game.home, game.away].map(id => collections.teams[id]);
+    for (const team of [home, away]) {
+      assert(new Set(team.members).size >= minimum);
+      assert(team.members.every(id => collections.people[id]?.name));
+      if (game.status === 'final') assert(team.members.filter(id => game.checkins.includes(id)).length >= minimum);
+    }
+    assert(home.members.every(id => !away.members.includes(id)));
+  }
+});
+
 test('team total corrections keep quarter points separate from adjustments', () => {
   const scored = changeScore(game, firstShot);
   const corrected = changeScore(scored, {

@@ -29,7 +29,25 @@
       "demo-athlete-alex": {
         "name": "Alex Ellis",
         "joined": "@today-35T09:00"
-      }
+      },
+      "league-sam": {"name": "Sam Rivera", "league": "demo-open-basketball", "sample": true},
+      "league-quinn": {"name": "Quinn Miles", "league": "demo-open-basketball", "sample": true},
+      "league-devon": {"name": "Devon Lee", "league": "demo-open-basketball", "sample": true},
+      "league-drew": {"name": "Drew Brooks", "league": "demo-open-basketball", "sample": true},
+      "league-jamie": {"name": "Jamie Santos", "league": "demo-open-basketball", "sample": true},
+      "league-cam": {"name": "Cam Patel", "league": "demo-open-basketball", "sample": true},
+      "league-rory": {"name": "Rory Wallace", "league": "demo-open-basketball", "sample": true},
+      "league-sky": {"name": "Sky Monroe", "league": "demo-open-basketball", "sample": true},
+      "league-taylor": {"name": "Taylor Cho", "league": "demo-open-basketball", "sample": true},
+      "league-kai": {"name": "Kai Morgan", "league": "demo-open-basketball", "sample": true},
+      "league-jules": {"name": "Jules Carter", "league": "demo-open-basketball", "sample": true},
+      "league-rowan": {"name": "Rowan Park", "league": "demo-open-basketball", "sample": true},
+      "league-jordan": {"name": "Jordan Singh", "league": "demo-open-basketball", "sample": true},
+      "league-elliot": {"name": "Elliot Reed", "league": "demo-open-basketball", "sample": true},
+      "league-ren": {"name": "Ren Alvarez", "league": "demo-open-basketball", "sample": true},
+      "league-cameron": {"name": "Cameron Wells", "league": "demo-open-basketball", "sample": true},
+      "league-harper": {"name": "Harper Ortiz", "league": "demo-open-basketball", "sample": true},
+      "league-mika": {"name": "Mika Bennett", "league": "demo-open-basketball", "sample": true}
     },
     "roles": {
       "demo-official": {
@@ -177,7 +195,10 @@
         "visibility": "public",
         "members": [
           "demo-user",
-          "demo-player"
+          "demo-player",
+          "league-sam",
+          "league-quinn",
+          "league-devon"
         ],
         "invites": [],
         "requests": [],
@@ -189,7 +210,8 @@
         "name": "Night Owls",
         "league": "demo-open-basketball",
         "visibility": "public",
-        "members": [],
+        "members": ["league-drew", "league-jamie", "league-cam", "league-rory", "league-sky"],
+        "captain": "league-drew",
         "invites": [],
         "requests": [],
         "created": "@today-14T12:00",
@@ -199,7 +221,8 @@
         "name": "North Hall Hawks",
         "league": "demo-open-basketball",
         "visibility": "public",
-        "members": [],
+        "members": ["league-taylor", "league-kai", "league-jules", "league-rowan", "league-jordan"],
+        "captain": "league-taylor",
         "invites": [],
         "requests": [],
         "created": "@today-14T12:00",
@@ -209,7 +232,8 @@
         "name": "Rec Center Bears",
         "league": "demo-open-basketball",
         "visibility": "public",
-        "members": [],
+        "members": ["league-elliot", "league-ren", "league-cameron", "league-harper", "league-mika"],
+        "captain": "league-elliot",
         "invites": [],
         "requests": [],
         "created": "@today-14T12:00",
@@ -432,7 +456,7 @@
         "officials": [
           "demo-user"
         ],
-        "checkins": [],
+        "checkins": ["demo-user", "demo-player", "league-sam", "league-quinn", "league-drew", "league-jamie", "league-cam", "league-rory"],
         "sample": true,
         "hs": 58,
         "as": 51,

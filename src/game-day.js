@@ -607,19 +607,20 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     }
   }
 
-  function edit(game, event) {
+  function edit(game, event, reviewDraft) {
     if (event.type !== 'shot') {
       return confirm('Remove this score adjustment?', () => submit(game, { type: 'void', eventId: event.id, version: event.version }));
     }
     const people = sides.flatMap(key => {
       const players = roster(game, key);
-      if (event.side === key && event.playerId && !players.some(player => player.id === event.playerId)) {
-        players.push({ id: event.playerId, name: event.playerName, number: event.jersey });
+      const known = [{ side: event.side, id: event.playerId, name: event.playerName, number: event.jersey }, reviewDraft?.shooter];
+      for (const player of known) {
+        if (player?.side === key && player.id && player.id !== unassignedId && !players.some(entry => entry.id === player.id)) players.push(player);
       }
       return [...players.map(player => ({ ...player, side: key })), unassignedPlayer(key)];
     });
     const selected = people.findIndex(p => p.side === event.side && p.id === (event.playerId??unassignedId));
-    const periodOptions = Array.from({ length: Math.max(5, event.period, scoringState(game).period) }, (_, i) => [i + 1, periodLabel(i + 1)]);
+    const periodOptions = Array.from({ length: Math.max(5, event.period, scoringState(game).period, Number(reviewDraft?.draft.period)||0) }, (_, i) => [i + 1, periodLabel(i + 1)]);
     const sheet = openForm('Correct shot', [
       { k: 'person', label: 'Shooter', type: 'select', value: selected, options: people.map((p, i) => [i, playerOption(p)]) },
       { k: 'result', label: 'Outcome', type: 'select', value: event.made ? 'made' : 'missed', options: [['made', 'Make'], ['missed', 'Miss']] },
@@ -631,10 +632,12 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
         ...shotCommand(game, player.side, player, data.result === 'made', Number(data.value), Number(data.period)) });
     }, {
       sub: 'Save correction',
+      discardTitle: 'Discard this correction?',
       left: '<button type="button" class="ghost dan" id="gdRemoveShot">Remove shot</button><button type="button" class="btn" id="gdReviewShot" hidden>Review updated play</button>',
       onError(error, dialog) {
         if (error instanceof ScoreConflictError) {
           const review = dialog.querySelector('#gdReviewShot');
+          dialog.querySelector('.pri').disabled = true;
           review.hidden = false;
           review.focus();
         }
@@ -656,22 +659,42 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     team.className = 'gd-shooter-team';
     shooter.setAttribute('aria-describedby', team.id);
     shooter.after(team);
-    const updateTeam = () => { team.textContent = teamName(game[people[Number(shooter.value)].side]); };
+    const updateTeam = () => { team.textContent = shooter.value === '' ? '' : teamName(game[people[Number(shooter.value)].side]); };
     shooter.addEventListener('change', updateTeam);
+    const identity = player => `${player.side}:${player.id}`;
+    const controls = [...sheet.querySelectorAll('form select')];
+    const valueFor = control => control.name === 'person' && control.value !== '' ? identity(people[Number(control.value)]) : control.value;
+    const readDraft = () => Object.fromEntries(controls.map(control => [control.name, valueFor(control)]));
+    const baseline = readDraft();
+    if (reviewDraft) {
+      let firstConflict;
+      for (const control of controls) {
+        const { name } = control;
+        const draft = reviewDraft.draft[name];
+        const latest = baseline[name];
+        if (draft === reviewDraft.baseline[name] || draft === latest) continue;
+        const value = name === 'person' ? String(people.findIndex(player => identity(player) === draft)) : draft;
+        if (latest === reviewDraft.baseline[name]) {
+          control.value = value;
+          continue;
+        }
+        const mine = [...control.options].find(option => option.value === value);
+        if (mine) mine.textContent = `${mine.textContent} (your edit)`;
+        const theirs = control.selectedOptions[0];
+        theirs.textContent = `${theirs.textContent} (current)`;
+        control.prepend(new Option('Choose a value', ''));
+        control.value = '';
+        control.required = true;
+        firstConflict ??= control;
+      }
+      const feedback = document.createElement('p');
+      feedback.className = 'muted';
+      feedback.setAttribute('role', 'status');
+      feedback.textContent = firstConflict ? 'Both tabs changed a field. Choose the value you want to save.' : 'Latest play loaded. Review your edits before saving.';
+      sheet.querySelector('form').before(feedback);
+      firstConflict?.focus();
+    }
     updateTeam();
-    const form = sheet.querySelector('form');
-    const draft = () => JSON.stringify([...new FormData(form)]);
-    const initialDraft = draft();
-    sheet.addEventListener('keydown', key => {
-      if (key.key !== 'Escape' || key.defaultPrevented) return;
-      if (key.target.matches('select') && CSS.supports('selector(:open)') && key.target.matches(':open')) return;
-      key.preventDefault();
-      key.stopPropagation();
-      if (draft() === initialDraft) closeDialog();
-      else confirm('Discard this correction?', () => {}, {
-        submitLabel: 'Discard changes', onCancel: () => resumeDialog(sheet, key.target),
-      });
-    });
     const removeButton = sheet.querySelector('#gdRemoveShot');
     removeButton.parentElement.append(removeButton);
     removeButton.onclick = () => confirm('Remove this shot?',
@@ -684,7 +707,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
         await refreshGames();
         const latestGame = records.games[game.id];
         const latestPlay = latestGame && scoringEvents(latestGame).find(play => play.id === event.id);
-        if (latestPlay) edit(latestGame, latestPlay);
+        if (latestPlay) edit(latestGame, latestPlay, { baseline, draft: readDraft(), shooter: people[Number(shooter.value)] });
         else sheet.querySelector('#ferr').textContent = 'This play was removed. Close the correction to return to the game.';
       } catch (error) {
         sheet.querySelector('#ferr').textContent = error.message;

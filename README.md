@@ -60,7 +60,7 @@ Roles: **Admin**, **Official** and **Player**.
 - Brackets drawn in classic printed style. Admins schedule every playoff game right on the bracket, seed from standings or arrange teams by hand, and winners advance automatically.
 
 **Game day.**
-- Official game sheets: check-in (blocked for suspended players, unsigned waivers or failed quizzes), scores, forfeits, sportsmanship ratings and incident logging.
+- Official game sheets: check-in, scores, forfeits, sportsmanship ratings and incident logging. When check-in is required, each team needs the sport’s minimum number of eligible players before recording play. Suspended players and players missing required waivers or quizzes can’t check in.
 - Ejections create suspensions that must be cleared by an official or admin.
 
 **Players.**
