@@ -175,7 +175,11 @@ export async function openPrototypeStore(onChange, onError) {
     usingSavedSchedule,
     refresh,
     refreshMany,
-    containsSeed: (collection, id) => Object.hasOwn(seed[collection], id),
+    hasPublishedMatchup(game) {
+      const published = seed.games[game.id];
+      return Boolean(published?.home && published.away && seed.teams[published.home] && seed.teams[published.away] &&
+        published.tour === game.tour && published.home === game.home && published.away === game.away);
+    },
     editMany: (collection, transform, dependencies = []) => writeChanges([collection, ...dependencies], snapshots => ({
       [collection]: { ...snapshots[collection], ...transform(recordsFor(collection, snapshots[collection]), Object.fromEntries(
         dependencies.map(name => [name, recordsFor(name, snapshots[name])])

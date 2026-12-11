@@ -53,8 +53,8 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
   };
   const canOpen = game => visible(game) && isBasketball(game) && records.tours[game.tour] &&
     (canSeeTournamentStats(account(), game.tour) || game.tour === showcase);
-  const canShare = game => game.tour === showcase && publishedGame(game.id) &&
-    canOpen(game) && !records.tours[game.tour].archive;
+  const canOpenLink = game => game.tour === showcase && canOpen(game) && !records.tours[game.tour].archive;
+  const canShare = game => canOpenLink(game) && publishedGame(game);
   const status = game => game.status === 'live' && usingSavedSchedule() ? 'Last saved' : statusLabel[game.status] || 'Scheduled';
   const gameName = game => `${teamName(game.home)} vs ${teamName(game.away)}`;
   const forfeitWinner = game => game.forfeit === game.home ? game.away : game.home;
@@ -89,7 +89,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
 
   function followLink(id) {
     const game = records.games[id];
-    if (game && canShare(game)) open(id);
+    if (game && canOpenLink(game)) open(id);
     else {
       unavailableLink = true;
       gameRoute('');
@@ -834,7 +834,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
       const sheet = openDialog(`<div class="gd-sign-head"><h2>Share game</h2>
         <button class="ghost" type="button" data-act="close">Close</button></div>
         <p><strong>${esc(gameName(game))}</strong></p>
-        <p class="muted">Anyone with the link can open this demo game. Score changes stay in this browser.</p>
+        <p class="muted">Anyone with the link can open the published matchup. Changes made in this browser stay here.</p>
         <label>Game link<input type="url" value="${esc(url.href)}" readonly></label>
         <div class="row"><button class="pri" type="button" data-copy-game>Copy link</button>
           <span role="status"></span></div>`);

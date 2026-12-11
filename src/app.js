@@ -35,6 +35,12 @@ function gameRoute(id,{push=false,view}={}){
   else if(view||url.href!==location.href)history.replaceState(state,'',url);
 }
 const ctx={league:'',team:'',q:'',mine:true,showSample:true};
+const tournamentContext=()=>{
+  const {tp,tt,tday,tdiv,tLayout,tCourt,tTeamQuery,tScheduleQuery}=ctx;
+  return {tp,tt,tday,tdiv,tLayout,tCourt,tTeamQuery,tScheduleQuery};
+};
+const currentView=()=>({account:me,tab,game:tab==='gameDay'?gameDay.selectedId():'',tournament:tournamentContext()});
+const saveCurrentView=()=>gameRoute(new URL(location.href).searchParams.get('game'),{view:currentView()});
 try {
   if(account?.role==='organizer') Object.assign(ctx, JSON.parse(localStorage.getItem(preferenceKey)||'{}').ctx || {});
   const view=JSON.parse(sessionStorage.getItem(viewKey)||'{}');
@@ -46,8 +52,7 @@ try {
 const remember=()=>{
   try {
     if(account?.role==='organizer')localStorage.setItem(preferenceKey,JSON.stringify({ctx}));
-    const {tp,tt,tday,tdiv,tLayout,tCourt,tTeamQuery,tScheduleQuery}=ctx;
-    sessionStorage.setItem(viewKey,JSON.stringify({account:me,tab,viewAs,tournament:{tp,tt,tday,tdiv,tLayout,tCourt,tTeamQuery,tScheduleQuery}}));
+    sessionStorage.setItem(viewKey,JSON.stringify({account:me,tab,viewAs,tournament:tournamentContext()}));
   } catch {}
 };
 
@@ -584,7 +589,7 @@ const gameDay=createGameDay({
   viewTitle:()=>md()==='im'?'Tournament game day':'Game day',
   refreshGames:()=>store.refresh('games'),
   gameRoute,
-  publishedGame:id=>store.containsSeed('games',id),
+  publishedGame:game=>store.hasPublishedMatchup(game),
   usingSavedSchedule:showingSavedSchedule,
   visible:game=>ctx.showSample!==false||!hidSample('games',game),
   esc, formatDate:fmtWhen, draw:render, patchChildren:updateLiveChildren, openForm:form, openDialog:modal, closeDialog:closeM, resumeDialog:resumeModal, confirm:confirmM,
@@ -647,6 +652,7 @@ function changeAccount(next){
   }
   closeM();
   render();
+  saveCurrentView();
   scrollTo(0,0);
   const heading=$('#main h1');
   if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true})}
@@ -1068,13 +1074,13 @@ const A={
     const game=S.games[id];
     if(!game||!gameDay.canOpen(game))return;
     const pickingGame=modalFocus?.dataset.act==='gdFixtures'&&!$('#modal').hidden;
-    const previous={tab,game:tab==='gameDay'?gameDay.selectedId():''};
+    const previous=currentView();
     const navigating=previous.tab!=='gameDay'||previous.game!==id;
-    if(navigating)gameRoute(new URL(location.href).searchParams.get('game'),{view:previous});
+    if(navigating)saveCurrentView();
     gameDay.open(id);
     gameDay.dismissLinkNotice();
     tab='gameDay';
-    gameRoute(gameDay.canShare(game)?id:'',{push:navigating,view:{tab,game:id}});
+    gameRoute(gameDay.canShare(game)?id:'',{push:navigating,view:currentView()});
     closeM();
     render();
     if(pickingGame)[...document.querySelectorAll('button[data-act="gdFixtures"]')]
@@ -1094,10 +1100,13 @@ const A={
     setTimeout(()=>URL.revokeObjectURL(url),60000);
   }),
   tab:d=>{
+    const navigating=tab!==d.id;
+    if(navigating)saveCurrentView();
     tab=d.id;
     const routed=tab==='gameDay'?new URL(location.href).searchParams.get('game'):'';
-    gameRoute(routed,{view:{tab,game:tab==='gameDay'?gameDay.selectedId():''}});
-    render();scrollTo(0,0);
+    render();
+    gameRoute(routed,{push:navigating,view:currentView()});
+    scrollTo(0,0);
   },
   openTeam:d=>{ctx.team=d.id;tab='team';render()},
   manageL:d=>{ctx.lp=d.id;ctx.lv='';tab='manage';render();scrollTo(0,0)},
@@ -2175,7 +2184,7 @@ function tourPage(T){
   return `<header class="tour-heading${ctx.tt==='door'?' tour-door-heading':''}">
     <button class="back" data-act="tOpen" data-id="">← Tournaments</button>
     <div class="tour-heading-row">
-      <div><h1>${esc(T.name)}</h1><p>${[tRange(T),venueSummary].filter(Boolean).map(esc).join(' · ')}</p>${status}${saved}</div>
+      <div><h1 tabindex="-1">${esc(T.name)}</h1><p>${[tRange(T),venueSummary].filter(Boolean).map(esc).join(' · ')}</p>${status}${saved}</div>
       ${actions.length?`<div class="row tour-head-actions">${actions.join('')}</div>`:''}
     </div>
     <label class="tour-picker"><span>Tournament view</span><select id="tour-view" data-ctl="tourView">
@@ -2833,9 +2842,12 @@ function genModal(T,redraw){const divs=tDivs(T.id),ts=tTeams(T.id),old=tGames(T.
         };
       });
       if(sh.isConnected){
-        closeM();ctx.tt='board';ctx.tday=days.find(day=>day!=='TBD')||'';publishedSchedule=T.id;render();scrollTo(0,0);
+        const navigating=ctx.tt!=='board';
+        if(navigating)saveCurrentView();
+        closeM();ctx.tt='board';ctx.tday=days.find(day=>day!=='TBD')||'';publishedSchedule=T.id;render();
+        gameRoute('',{push:navigating,view:currentView()});scrollTo(0,0);
         const heading=$('.tour-heading h1');
-        if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
+        heading?.focus({preventScroll:true});
         announce('Schedule saved. Team registration closed.');
       }else toast('Schedule saved. Team registration closed.');
     }catch(problem){
@@ -2923,10 +2935,18 @@ function moveGame(id){
 
 Object.assign(A,{
   tGame:d=>tGameModal(d.id),
-  tOpen:d=>{ctx.tp=d.id;ctx.tt='';ctx.tdiv='';ctx.tday='';ctx.tCourt='';ctx.tTeamQuery='';ctx.tScheduleQuery='';publishedSchedule='';tab='tours';render();scrollTo(0,0)},
+  tOpen:d=>{
+    const navigating=tab!=='tours'||(ctx.tp||'')!==d.id;
+    if(navigating)saveCurrentView();
+    ctx.tp=d.id;ctx.tt='';ctx.tdiv='';ctx.tday='';ctx.tCourt='';ctx.tTeamQuery='';ctx.tScheduleQuery='';publishedSchedule='';tab='tours';
+    render();gameRoute('',{push:navigating,view:currentView()});scrollTo(0,0);
+  },
   ttab:d=>{
+    const navigating=tab!=='tours'||ctx.tt!==d.tab||Boolean(d.id&&S.tours[d.id]&&d.id!==ctx.tp);
+    if(navigating)saveCurrentView();
     if(d.id&&S.tours[d.id]&&d.id!==ctx.tp){ctx.tp=d.id;ctx.tCourt='';ctx.tTeamQuery='';ctx.tScheduleQuery='';}
     ctx.tt=d.tab;tab='tours';render();
+    gameRoute('',{push:navigating,view:currentView()});
     const selected=document.getElementById('tour-tab-'+d.tab);
     if(d.focus!==false){
       selected?.focus({preventScroll:true});
@@ -3051,7 +3071,7 @@ const normCode=value=>{
   const code=String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   return code.length===10&&code.startsWith('FH')?code.slice(2):code;
 };
-const qrSVG=code=>{try{const q=window.qrcode(0,'M');q.addData('FH-'+code);q.make();return q.createSvgTag({cellSize:5,margin:2,scalable:true})}catch(e){return ''}};
+const qrSVG=code=>{try{const q=window.qrcode(0,'M'),cellSize=5;q.addData('FH-'+code);q.make();return q.createSvgTag({cellSize,margin:4*cellSize,scalable:true})}catch(e){return ''}};
 function focusTicket(ticket,align=false){
   ticket.focus({preventScroll:true});
   const headerBottom=$('.top').getBoundingClientRect().bottom,frame=ticket.getBoundingClientRect();
@@ -3113,7 +3133,10 @@ function buyModal(T){if(!canPurchase()||!T)return;if(!tixOn(T))return toast('Tic
         }));
       },['tours']);
       if(sh.isConnected){
-        closeM();ctx.tp=T.id;ctx.tt='mytix';tab='tours';render();scrollTo(0,0);
+        const navigating=tab!=='tours'||ctx.tp!==T.id||ctx.tt!=='mytix';
+        if(navigating)saveCurrentView();
+        closeM();ctx.tp=T.id;ctx.tt='mytix';tab='tours';render();
+        gameRoute('',{push:navigating,view:currentView()});scrollTo(0,0);
         const ticket=$(`.tix[data-order="${CSS.escape(order)}"]`);
         const heading=$('#tour-panel h2');
         const narrow=matchMedia('(max-width: 680px)').matches;
@@ -3365,9 +3388,12 @@ addEventListener('popstate',event=>{
   const view=event.state?.fieldhouseView;
   if(!store||!view)return;
   closeM();
-  tab=view.tab;
-  const game=S.games[view.game];
-  if(tab==='gameDay'&&game&&gameDay.canOpen(game))gameDay.open(view.game);
+  if(view.account===undefined||view.account===me){
+    tab=view.tab;
+    if(view.tournament)Object.assign(ctx,view.tournament);
+    const game=S.games[view.game];
+    if(tab==='gameDay'&&game&&gameDay.canOpen(game))gameDay.open(view.game);
+  }else tab='gameDay';
   gameDay.dismissLinkNotice();
   render();
   scrollTo(0,0);
@@ -3403,6 +3429,7 @@ async function start(){
       gameDay.followLink(linkedGame);
     }
     render();
+    saveCurrentView();
   }catch(error){
     console.warn('Fieldhouse data could not load',error);
     const message=navigator.onLine===false?'Reconnect to load the games.':'Game data is temporarily unavailable.';
