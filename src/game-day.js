@@ -202,7 +202,7 @@ export function createGameDay({ records, account, refreshGames, gameRoute, publi
     const periods = Array.from({ length: Math.min(20, Math.max(5, period + 1)) }, (_, i) => [i + 1, periodLabel(i + 1)]);
     return `<section class="gd-panel gd-controls" aria-labelledby="gd-control-title">
       <div class="gd-panel-head"><div class="gd-control-heading"><h2 id="gd-control-title">Scorekeeper</h2>
-        ${isLive && last ? `<button type="button" class="gd-compact-latest" data-act="gdPlayLog" aria-haspopup="dialog" title="Open play log"><span>Play ${playNumber} · ${esc(compactPlayer)}</span><b>${esc(lastResult)}</b></button>` : ''}</div>
+        ${isLive && last ? `<button type="button" class="gd-compact-latest" data-act="gdPlayLog" aria-haspopup="dialog"><span class="gd-play-log-label">Play log</span><span>Play ${playNumber} · ${esc(compactPlayer)}</span><b>${esc(lastResult)}</b></button>` : ''}</div>
         <div class="gd-control-actions">
           ${isLive && last ? `<button type="button" class="btn sm gd-compact-edit" data-act="gdEdit" data-id="${esc(last.id)}" aria-label="${lastEditLabel}">${last.type === 'shot' ? 'Edit' : 'Remove'}</button>` : ''}
           <button type="button" class="btn sm" data-act="gdStatus"${pendingState}>${isLive ? 'Finish game' : statusButton}</button>

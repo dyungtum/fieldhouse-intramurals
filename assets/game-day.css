@@ -564,7 +564,8 @@ main:has(.gd-short-scorekeeper) { padding-top: 8px; }
   white-space: nowrap;
 }
 .gd-short-scorekeeper .gd-compact-latest b { color: var(--gd-text); }
-.gd-short-scorekeeper .gd-compact-latest > span { text-decoration: underline; text-underline-offset: 2px; }
+.gd-short-scorekeeper .gd-compact-latest { line-height: 1.15; }
+.gd-short-scorekeeper .gd-play-log-label { color: var(--gd-text); text-decoration: underline; text-underline-offset: 2px; }
 .gd-play-log .gd-field { margin: 8px 0; }
 .gd-play-log .gd-play-list { max-height: 49dvh; }
 .gd-play-log .gd-edit { min-height: 44px; }
