@@ -164,10 +164,18 @@
         "regDeadline": "@today-8",
         "seasonStart": "@today-7",
         "seasonEnd": "@today+14",
+        "playoffStart": "@today+15",
+        "playoffEnd": "@today+28",
         "status": "season",
         "allowTeams": false,
         "requireCheckin": true,
-        "noPlayoffs": true,
+        "brackets": [
+          {
+            "id": "demo-recreation-playoffs",
+            "name": "Playoffs",
+            "teams": 2
+          }
+        ],
         "waiver": "I agree to follow league rules and check in before each game. This waiver is for the Fieldhouse demo.",
         "quiz": {
           "questions": [

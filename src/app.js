@@ -412,44 +412,60 @@ function bracketCard(lid,b,multi,st,withSetup){
     if(r===1){v.hSeed=o[2*i];v.aSeed=o[2*i+1];v.bye=sh.bye(i)}
     if(r===2){if(sh.bye(2*i))v.hSeed=o[4*i];if(sh.bye(2*i+1))v.aSeed=o[4*i+2]}
     return v});
-  const avail=Math.max(300,($('#main')?.clientWidth||900)-66),W=Math.max(158,Math.min(320,Math.floor(avail/(R+1))));
+  const main=$('#main'),mainStyle=main&&getComputedStyle(main);
+  const available=(main?.clientWidth||900)-(parseFloat(mainStyle?.paddingLeft)||0)-(parseFloat(mainStyle?.paddingRight)||0)-44;
+  const gap=28,step=Math.max(180,Math.min(344,Math.floor((available+gap)/(R+1)))),cardWidth=step-gap;
   const labelSize=document.createElement('canvas').getContext('2d');
   if(labelSize)labelSize.font=`600 14px ${getComputedStyle(document.body).fontFamily}`;
-  const roundList=ps.some(game=>['home','away'].some(side=>{
+  const measure=label=>labelSize?.measureText(label).width??label.length*8;
+  const roundList=ps.some(game=>(game.location&&measure(game.location)>cardWidth-24)||['home','away'].some(side=>{
     if(!game[side])return false;
     const seed=game[side==='home'?'hSeed':'aSeed'];
     const label=`${seed?seed+' ':''}${tName(game[side])}`;
-    return (labelSize?.measureText(label).width??label.length*8)>W-(done(game)?46:16);
+    return measure(label)>cardWidth-(done(game)||game.status==='live'?58:28);
   }));
-  const P=80,G=44,TOP=50,X=r=>(r-1)*W,top=[],bot=[];
-  top[1]=by[1].map((g,i)=>TOP+i*(P+G));bot[1]=top[1].map(y=>y+P);
-  for(let r=2;r<=R;r++){top[r]=by[r].map((g,i)=>(top[r-1][2*i]+bot[r-1][2*i])/2);bot[r]=by[r].map((g,i)=>(top[r-1][2*i+1]+bot[r-1][2*i+1])/2)}
-  const H=TOP+by[1].length*(P+G),width=(R+1)*W+4;
+  const cardHeight=116,rowHeight=cardHeight+16,top=34;
+  const X=round=>(round-1)*step;
+  const Y=(round,slot)=>top+((slot+.5)*2**(round-1)-.5)*rowHeight;
+  const H=Y(1,by[1].length-1)+cardHeight+4,width=X(R+1)+cardWidth;
   const short=w=>{if(!w)return 'Time TBD';const[d,t]=w.split('T'),[y,m,da]=d.split('-').map(Number);return `${DAYS[new Date(y,m-1,da).getDay()]} ${m}/${da} · ${t12(t)} ${+t.split(':')[0]<12?'AM':'PM'}`};
-  const matchButton=(game,number,label)=>{
-    if(!game.home||!game.away)return '';
-    const action=game.tour?tournamentGameAction(game):role()!=='player'?'sheet':'';
+  const matchAction=game=>game.home&&game.away?(game.tour?tournamentGameAction(game):role()!=='player'?'sheet':''):'';
+  const matchButton=(game,number)=>{
+    const action=matchAction(game);
     if(!action)return '';
-    const caption=label||(action==='sheet'?'Game sheet':'Game details');
-    const description=`${caption}, ${label?'':`Game ${number}, `}${tName(game.home)} vs ${tName(game.away)}`;
+    const caption=action==='sheet'?'Game sheet':'Game details';
+    const description=`${caption}, Game ${number}, ${tName(game.home)} vs ${tName(game.away)}`;
     return `<button type="button" class="bracket-fixture" data-act="${action}" data-id="${esc(game.id)}" aria-label="${esc(description)}">${esc(caption)}</button>`;
   };
   let ln='',tx='';
-  const name=(x,y,label,cls,seed,score)=>{if(!label&&!seed&&score==='')return;tx+=`<div class="bk-n ${cls}" style="left:${x+4}px;top:${y-20}px;width:${W-(score!==''?40:10)}px">${seed?`<i>${esc(seed)}</i>`:''}${esc(label)}</div>${score!==''?`<div class="bk-s" style="left:${x+W-36}px;top:${y-21}px">${esc(score)}</div>`:''}`};
+  const position=(x,y)=>`left:${x}px;top:${y}px;width:${cardWidth}px`;
+  const matchRow=(game,side,winner)=>{
+    const id=game[side],seed=game[side==='home'?'hSeed':'aSeed'];
+    const score=game.status==='forfeit'&&game.forfeit===id?'FF':game.status==='final'||game.status==='live'?(side==='home'?game.hs:game.as):null;
+    return `<span class="bk-t${id&&winner===id?' w':''}${id&&mine.has(id)?' me':''}">
+      <span>${id&&seed?`<i aria-hidden="true">${esc(seed)}</i>`:''}${esc(teamLabel(game,side,b))}</span>${score!=null?`<strong>${esc(score)}</strong>`:''}</span>`;
+  };
   for(let r=1;r<=R;r++){
-    tx+=`<div class="bk-h" style="left:${X(r)}px;width:${W}px">${roundName(r,R)}</div>`;
-    by[r].forEach((g,i)=>{if(g.bye)return;const y1=top[r][i],y2=bot[r][i],x=X(r),w=result(g)?.winner;
-      ln+=`<path d="M${x} ${y1}H${x+W}V${y2}H${x}M${x+W} ${(y1+y2)/2}H${x+2*W}"/>`;
-      [['home',y1],['away',y2]].forEach(([side,y])=>{const id=g[side],sd=g[side==='home'?'hSeed':'aSeed'];
-        const sc=g.status==='final'?String((side==='home'?g.hs:g.as)??''):(g.status==='forfeit'&&g.forfeit===id?'FF':'');
-        name(x,y,id?tName(id):sd?'':teamLabel(g,side),`${w&&w===id?'w':''}${id&&mine.has(id)?' me':''}`,sd||'',sc)});
-      const number=sh.num[r+'_'+i],label=`Game ${number}${g.status==='forfeit'?' · Forfeit':''}`;
-      tx+=`<div class="bk-i" style="left:${x+4}px;top:${y1+5}px;width:${W-10}px">${matchButton(g,number,label)||`<b>${esc(label)}</b>`}${g.location?' · '+esc(g.location):''}<br>${esc(short(g.when))}${g.status==='forfeit'?`<span class="vh">${esc(forfeitSummary(g))}</span>`:''}</div>`;
+    tx+=`<h4 class="bk-h" style="${position(X(r),0)}">${roundName(r,R)}</h4>`;
+    by[r].forEach((game,slot)=>{
+      if(game.bye)return;
+      const x=X(r),y=Y(r,slot),center=y+cardHeight/2,winner=result(game)?.winner;
+      const next=by[r+1]?.[Math.floor(slot/2)];
+      const nextCenter=next?Y(r+1,Math.floor(slot/2))+cardHeight/2:center;
+      const advanced=winner&&(next?[next.home,next.away].includes(winner):champ===winner);
+      ln+=`<path${advanced?' class="bk-advanced"':''} d="M${x+cardWidth} ${center}H${x+cardWidth+gap/2}V${nextCenter}H${X(r+1)}"/>`;
+      const action=matchAction(game),tag=action?'button':'div';
+      const status=game.status==='forfeit'?'Forfeit':game.status==='live'?liveScheduleLabel():game.status==='final'?'Final':'';
+      tx+=`<${tag} class="bk-m" style="${position(x,y)};height:${cardHeight}px"${action?` type="button" data-act="${action}" data-id="${esc(game.id)}"`:''}>
+        <span class="bk-w"><b>Game ${sh.num[r+'_'+slot]}</b>${status?`<span>${esc(status)}</span>`:''}${action?'<span class="bk-open" aria-hidden="true">→</span>':''}</span>
+        ${matchRow(game,'home',winner)}${matchRow(game,'away',winner)}
+        <small class="bk-meta"><span>${esc(short(game.when))}</span>${game.location?`<span title="${esc(game.location)}">${esc(game.location)}</span>`:''}</small>
+        ${game.status==='forfeit'?`<span class="vh">${esc(forfeitSummary(game))}</span>`:''}</${tag}>`;
     });
   }
-  const fy=(top[R][0]+bot[R][0])/2;
-  tx+=`<div class="bk-h" style="left:${X(R+1)}px;width:${W}px">Champion</div>`;
-  name(X(R+1),fy,champ?tName(champ):'TBD',`w${champ&&mine.has(champ)?' me':''}`,'','');
+  const champion=tName(champ),winnerTooLong=champ&&measure(champion)>cardWidth-26;
+  tx+=`<h4 class="bk-h" style="${position(X(R+1),0)}">Champion</h4>
+    <div class="bk-c${champ?' w':''}" style="${position(X(R+1),Y(R,0)+(cardHeight-64)/2)}">${champ?`<b>${esc(champion)}</b>`:`<span>Winner of Game ${sh.num[R+'_0']}</span>`}</div>`;
   const byes=B-sh.n;
   const pending=!ps.some(g=>g.home||g.away);
   const seeding=leagueSeedOrder(S.leagues[lid],lgTeams(lid),lgGames(lid));
@@ -478,7 +494,7 @@ function bracketCard(lid,b,multi,st,withSetup){
   const closed=league.tour?S.tours[league.tour]?.status==='complete':league.status==='complete';
   const started=ps.some(withGameRecords(S.incidents));
   const canArrange=ps.length&&(!started||needsEntrant(ps))&&!seeding.problem&&!closed&&(league.tour||bracketTimesReady(lid,b));
-  return `<div class="card${roundList?' bracket-list-only':''}"><div class="row sp"><h3 data-bracket-title="${esc(lid)}" tabindex="-1" style="margin:0">${esc(multi?b.name:'Playoff bracket')}</h3>${role()==='admin'&&!withSetup?`<span class="row">${canArrange?`<button class="btn sm" data-act="arrange" data-id="${lid}" data-b="${esc(b.id)}">${started?'Complete lineup':'Arrange teams'}</button>`:''}<button class="btn sm" data-act="schedBracket" data-id="${lid}" data-b="${esc(b.id)}">${closed?'View':'Edit'} game times</button></span>`:''}${champ?`<span class="bracket-champ-summary"><span class="pill hot">Champion</span> <b>${esc(tName(champ))}</b></span>`:''}</div>
+  return `<div class="card${roundList||winnerTooLong?' bracket-list-only':''}"><div class="row sp"><h3 data-bracket-title="${esc(lid)}" tabindex="-1" style="margin:0">${esc(multi?b.name:'Playoff bracket')}</h3>${role()==='admin'&&!withSetup?`<span class="row">${canArrange?`<button class="btn sm" data-act="arrange" data-id="${lid}" data-b="${esc(b.id)}">${started?'Complete lineup':'Arrange teams'}</button>`:''}<button class="btn sm" data-act="schedBracket" data-id="${lid}" data-b="${esc(b.id)}">${closed?'View':'Edit'} game times</button></span>`:''}${champ&&R>2?`<span class="bracket-champ-summary"><span class="pill hot">Champion</span> <b>${esc(champion)}</b></span>`:''}</div>
     <p class="muted">${bracketMeta.map(esc).join(' · ')}${pending&&seeding.problem&&!withSetup?` · ${esc(seeding.problem)}`:''}</p>
     <div class="scroll bracket-diagram"><div class="bk" style="width:${width}px;height:${H}px"><svg width="${width}" height="${H}" aria-hidden="true">${ln}</svg>${tx}</div></div>
     <div class="bracket-rounds">${rounds}<section><h4>Champion</h4><p class="${champ?'bracket-winner':'muted'}">${champ?esc(tName(champ)):'TBD'}</p></section></div></div>`;
@@ -759,6 +775,7 @@ function settingsCard(L){const sp=S.sports[L.sport]||{},row=(k,v)=>`<div class="
 function leaguePage(L){const n=nextStep(L),ts=lgTeams(L.id),reg=lgGames(L.id).filter(g=>g.stage!=='playoff'),bs=bracketsOf(L.id);
   const tabs=[['teams',`Teams (${ts.length})`],['sched','Schedule'],['post',L.noSeason?'Bracket':'Postseason'],['slots','Time slots'],['settings','Settings']].filter(([k])=>!(L.noSeason&&(k==='sched'||k==='slots')));if(!tabs.find(t=>t[0]===ctx.lt))ctx.lt='teams';
   const closed=L.status==='complete';
+  const champion=ctx.lt==='post'&&bs.length===1?champOf(L.id,bs[0].id):null;
   const seeded=bs.length>0&&bs.every(b=>bGames(L.id,b.id).some(g=>g.home||g.away));
   const scheduleLock=regularScheduleLock(L.id,lgGames(L.id),S.incidents);
   const nextTab=n.tab||({toggleReg:'teams',genRR:'sched',schedBracket:'post',seedAll:'post'})[n.a];
@@ -774,7 +791,7 @@ function leaguePage(L){const n=nextStep(L),ts=lgTeams(L.id),reg=lgGames(L.id).fi
     <div class="row sp"><div><h1 id="league-title" tabindex="-1">${esc(L.name)}</h1><p class="muted">${[S.sports[L.sport]?.name,seasonLabel(L),L.division].filter(Boolean).map(esc).join(' · ')}</p></div>${mainAction}</div>
   </header>
   <details class="league-progress" data-keep-open>
-    <summary><span>Season progress</span><span class="muted">${esc(ctx.lt==='post'?STAT[stage(L)]:n.t)}</span></summary>
+    <summary><span>Season progress</span>${champion?`<span class="league-champion">Champion · <b>${esc(tName(champion))}</b></span>`:`<span class="muted">${esc(ctx.lt==='post'?STAT[stage(L)]:n.t)}</span>`}</summary>
     <div>${stepsHTML(L)}${timeline(L)}${n.s?`<p class="muted">${esc(n.s)}</p>`:''}</div>
   </details>
   <label class="league-picker"><span>League view</span><select id="league-view" data-ctl="leagueView">
@@ -2538,7 +2555,7 @@ async function fileToDoc(file){
   return {kind:'word',name,text,at:nowS()};
 }
 async function dropAsset(file){if(file?.kind==='pdf'&&file.id)await store.removeFile(file.id).catch(error=>console.warn('Could not remove a local PDF',error))}
-const pdfButton=(file,kind)=>`<button class="btn sm" data-act="downloadPdf" data-id="${esc(file.id)}" data-name="${esc(file.name)}">Download ${esc(kind)} (PDF)</button>`;
+const pdfButton=(file,kind)=>`<button class="btn sm" type="button" data-act="downloadPdf" data-id="${esc(file.id)}" data-name="${esc(file.name)}">Download ${esc(kind)} (PDF)</button>`;
 async function saveRules(sportId,file){
   toast('Uploading…');
   const document=await fileToDoc(file);
@@ -2561,10 +2578,10 @@ function needWaiver(lid,then){
   if(signed(lid,me))return then();
   const version=wKey(league),player=me;
   const stale='The waiver changed. Review the latest version before signing.';
-  const sh=modal(`<h3>Waiver · ${esc(lgName(lid))}</h3><p class="muted">You need to sign this before joining a team in this league.</p>${league.waiverFile?docView(league.waiverFile,'waiver'):`<div class="rulestext" style="max-height:42vh">${esc(league.waiver)}</div>`}
+  const sh=modal(`<h3>Waiver · ${esc(lgName(lid))}</h3><p class="muted">You need to sign this before joining a team in this league.</p>${league.waiverFile?docView(league.waiverFile,'waiver'):`<div class="rulestext" style="max-height:42vh">${esc(league.waiver)}</div>`}<form>
     <label class="chk" style="margin-top:14px"><input type="checkbox" id="wa"> I have read and agree to this waiver</label>
     <label>Type your full name to sign<input id="wn" autocomplete="name"></label><p class="err" id="ferr" role="alert"></p>
-    <div class="row end"><button class="ghost" data-act="close">Cancel</button><button class="btn" id="review-waiver" hidden>Review latest waiver</button><button class="pri" id="ws">Sign and continue</button></div>`);
+    <div class="row end"><button class="ghost" type="button" data-act="close">Cancel</button><button class="btn" type="button" id="review-waiver" hidden>Review latest waiver</button><button class="pri" type="submit" id="ws">Sign and continue</button></div></form>`);
   const submit=sh.querySelector('#ws'),review=sh.querySelector('#review-waiver'),err=sh.querySelector('#ferr');
   const agreement=sh.querySelector('#wa'),signature=sh.querySelector('#wn');
   const invalid=(control,message)=>{
@@ -2580,7 +2597,10 @@ function needWaiver(lid,then){
     if(!S.leagues[lid])return toast('This league is no longer available.');
     needWaiver(lid,then);
   });
-  submit.onclick=async()=>{
+  onDraftEscape(sh,closeM);
+  sh.querySelector('form').onsubmit=async event=>{
+    event.preventDefault();
+    if(submit.disabled)return;
     for(const control of [agreement,signature]){
       control.removeAttribute('aria-invalid');
       control.removeAttribute('aria-describedby');
@@ -3647,7 +3667,7 @@ function tTeamsAdmin(T){
         `<button class="btn" data-act="tRegToggle" data-id="${esc(T.id)}" data-state="${open?'closed':'open'}">${registrationAction}</button>`}</div>`}
     </div>
   ${capacity?.over?`<p class="muted tournament-capacity-note"><b>${esc(courtCapacitySummary(capacity))}</b><br>Add court time or lower the team limits to open registration.</p>`:''}
-  ${hasFees?`<div class="tour-fees"><div><h3>Entry fees</h3><span class="muted">${fee?`${money(fee)} for new teams`:'New teams register free'}</span></div>
+  ${hasFees?`<div class="tour-fees"><div><h3>Entry fees</h3><span class="muted">Demo payments · ${fee?`${money(fee)} for new teams`:'New teams register free'}</span></div>
     <dl><div><dt>Collected</dt><dd>${money(collected)}</dd></div><div><dt>Outstanding</dt><dd>${money(due)}</dd></div></dl>
   </div>`:''}</section>`;
   return `${foldRegistration?`<details class="card tour-registration" data-keep-open><summary><span>${hasFees?'Registration & fees':'Registration'}</span><span class="muted">${esc(status)}</span></summary>
@@ -3678,7 +3698,7 @@ function tTeamsAdmin(T){
         <td data-col="division"><span>${esc(division?.name||'—')}</span>${t.pool?`<small>Pool ${esc(t.pool)}</small>`:''}</td>
         <td data-col="coach">${coach}</td>
         <td data-col="roster" class="n">${(t.roster||[]).length}</td>
-        ${hasFees?`<td data-col="payment"><span class="pill ${t.paid?'ok':amount?'bad':''}">${t.paid==='cash'?'Paid · cash/check':t.paid?'Paid online':amount?'Unpaid':'Free'}</span>${amount?`<small>${money(amount)}</small>`:''}</td>`:''}
+        ${hasFees?`<td data-col="payment"><span class="pill ${t.paid?'ok':amount?'bad':''}">${t.paid==='cash'?'Paid · cash/check':t.paid?'Paid online (demo)':amount?'Unpaid':'Free'}</span>${amount?`<small>${money(amount)}</small>`:''}</td>`:''}
         <td data-col="actions"><div class="tour-team-wide-actions">${actions}</div>
           <details class="tour-team-details" data-keep-open><summary aria-label="Manage ${name}">Manage</summary>
             <div class="tour-team-coach">${coach}</div>${actions}
@@ -3865,7 +3885,12 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
       ${w.days.length>1?`<div class="fl">When brackets start</div>${[['last','On the last day','Pool play fills the first day(s); every bracket game is on the final day.'],['asap','Right after pool play','A division’s bracket starts as soon as its pool games and rest time are done.']].map(([v,t,s])=>`<label class="opt"><input type="radio" name="bs" data-k="bracketStart" value="${v}"${(w.bracketStart||'last')===v?' checked':''}><span><b>${t}</b><small>${s}</small></span></label>`).join('')}`:''}${capBox()}`;
     if(k==='reg')return `<div class="two">${inp('fee','Entry fee per team ($, blank = free)','number',' min="0" step="0.01" placeholder="395"')}${inp('regClose','Registration closes','date')}</div><p class="hint">Fee changes apply to new registrations. You can record cash and check payments from Teams.</p><p class="proto">Payments are simulated.</p>`;
     const F=fake(),dl=(a,b)=>`<dt>${a}</dt><dd>${b}</dd>`;
-    return `<dl class="rv">${dl('Tournament',esc(w.name)+(w.city?' · '+esc(w.city):''))}${dl('Dates',esc(tRange(w)))}${dl('Divisions',w.divs.map(d=>`${esc(d.name)} <span class="muted">(${esc(d.maxTeams||'no limit')}, pools of ${esc(d.poolSize)})</span>`).join('<br>'))}${dl('Courts',F.venues.map(v=>`${esc(v.name)}: ${v.courts.length}`).join(' · '))}${dl('Hours',w.days.map(d=>`${esc(dayName(d.date))} ${esc(hm(d.start))}–${esc(hm(d.end))}`).join('<br>'))}${dl('Games',`${esc(w.gameLen)} min + ${esc(w.buffer)} min turnover · ${esc(w.guarantee)}-game guarantee · ${esc(w.minRest)} min rest · max ${esc(w.maxPerDay)}/day`)}${dl('Format',esc(BFMT[w.bracket][0]))}${dl('Entry fee',+w.fee?money(w.fee):'Free')}${dl('Registration',w.regClose?'Closes '+esc(fmtDate(w.regClose)):'Open until you close it')}</dl>${capBox()}`};
+    const divisions=w.divs.map(d=>{
+      const limit=d.maxTeams?`Up to ${d.maxTeams} teams`:'No team limit';
+      const pools=d.maxTeams&&+d.maxTeams<=+d.poolSize?'1 pool':`Target ${d.poolSize} teams per pool`;
+      return `${esc(d.name)} <span class="muted">${esc(limit)} · ${esc(pools)}</span>`;
+    }).join('<br>');
+    return `<dl class="rv">${dl('Tournament',esc(w.name)+(w.city?' · '+esc(w.city):''))}${dl('Dates',esc(tRange(w)))}${dl('Divisions',divisions)}${dl('Courts',F.venues.map(v=>`${esc(v.name)}: ${v.courts.length}`).join(' · '))}${dl('Hours',w.days.map(d=>`${esc(dayName(d.date))} ${esc(hm(d.start))}–${esc(hm(d.end))}`).join('<br>'))}${dl('Games',`${esc(w.gameLen)} min + ${esc(w.buffer)} min turnover · ${esc(w.guarantee)}-game guarantee · ${esc(w.minRest)} min rest · max ${esc(w.maxPerDay)}/day`)}${dl('Format',esc(BFMT[w.bracket][0]))}${dl('Entry fee',+w.fee?money(w.fee):'Free')}${dl('Registration',w.regClose?'Closes '+esc(fmtDate(w.regClose)):'Open until you close it')}</dl>${capBox()}`};
   const read=sh=>{sh.querySelectorAll('[data-k]').forEach(el=>{if(el.type==='radio'){if(el.checked)w[el.dataset.k]=el.value}else w[el.dataset.k]=el.value.trim()});
     sh.querySelectorAll('[data-dv]').forEach(el=>{const[i,f]=el.dataset.dv.split(':');w.divs[i][f]=el.value.trim()});
     sh.querySelectorAll('[data-vn]').forEach(el=>{const[i,f]=el.dataset.vn.split(':');w.venues[i][f]=el.value.trim()});
@@ -4720,9 +4745,9 @@ function tTixAdmin(T){const t=T.tix||{},ts=tTix(T.id),used=ts.filter(x=>x.status
   const left=tixLeft(T,ts.length),onSale=tixOn(T)&&left>0;
   const sale=!canSell?'Sales closed':onSale?'On sale':left===0?'Sold out':'Not on sale';
   const actions=canSell?`<span class="row"><button class="btn sm" data-act="tTixSet" data-id="${T.id}">Ticket settings</button><button class="${t.on?'btn':'pri'} sm" data-act="tTixToggle" data-id="${T.id}" data-state="${t.on?'paused':'on'}">${t.on?'Pause sales':'Start selling'}</button></span>`:'';
-  return `<div class="card"><div class="row sp"><div><h2 style="margin:0">Tickets</h2><p class="muted" style="margin:4px 0 0">Admission ${money(t.price)}${canSell&&t.cap&&left>0?` · ${left} remaining`:''} · <b class="ticket-sale" style="color:var(${onSale?'--ok':'--bad'})">${sale}</b></p></div>${actions}</div>
-  <div class="tstats"><div><b>${ts.length}${t.cap?`<small class="muted" style="font-size:18px">/${esc(t.cap)}</small>`:''}</b><span>Tickets sold</span></div><div><b>${money(face)}</b><span>Ticket sales, paid to you</span></div><div><b>${used}</b><span>Checked in at the door${ts.length?` · ${Math.round(used/ts.length*100)}%`:''}</span></div><div><b>${money(fees)}</b><span>Service fees paid by fans</span></div></div>
-  ${t.cap?`<div class="prog" style="margin-top:12px"><i style="width:${Math.min(100,Math.round(ts.length/t.cap*100))}%"></i></div>`:''}<p class="proto">Demo purchases are simulated.</p></div>
+  return `<div class="card"><div class="row sp"><div><h2 style="margin:0">Tickets</h2><p class="muted" style="margin:4px 0 0">Demo payments · ${money(t.price)} admission${canSell&&t.cap&&left>0?` · ${left} remaining`:''} · <b class="ticket-sale" style="color:var(${onSale?'--ok':'--bad'})">${sale}</b></p></div>${actions}</div>
+  <div class="tstats"><div><b>${ts.length}${t.cap?`<small class="muted" style="font-size:18px">/${esc(t.cap)}</small>`:''}</b><span>Tickets sold</span></div><div><b>${money(face)}</b><span>Tournament revenue</span></div><div><b>${used}</b><span>Checked in at the door${ts.length?` · ${Math.round(used/ts.length*100)}%`:''}</span></div><div><b>${money(fees)}</b><span>Service fees</span></div></div>
+  ${t.cap?`<div class="prog" style="margin-top:12px"><i style="width:${Math.min(100,Math.round(ts.length/t.cap*100))}%"></i></div>`:''}</div>
   <div class="card"><div class="row sp"><h3 style="margin:0">Orders · ${ol.length}</h3></div>${ol.length?`<div class="scroll" style="margin-top:8px"><table class="stack"><thead><tr><th>Name</th><th class="n">Tickets</th><th class="n">Paid</th><th>Bought</th><th class="n">Checked in</th></tr></thead><tbody>${ol.slice(0,200).map(o=>`<tr><td><b>${esc(o[0].holder)}</b></td><td class="n">${o.length}</td><td class="n">${money(o.reduce((n,x)=>n+(+x.price||0)+(+x.fee||0),0))}</td><td>${esc(fmtWhen(o[0].created))}</td><td class="n">${o.filter(x=>x.status==='used').length}/${o.length}</td></tr>`).join('')}</tbody></table></div>`:`<p class="muted">No tickets sold yet. Fans see a <b>Buy tickets</b> button on this tournament${t.on?'':' once sales are on'}.</p>`}</div>`}
 
 let doorRes=null,doorDraft=null,doorFromName=false,doorMatchLimit=12;
@@ -4875,16 +4900,11 @@ A.setMode=({id})=>{
   const [modeName]=MODES[id];
   confirmM(`Switch this workspace to ${modeName.toLowerCase()}?`,async()=>{
     await put('settings','org',{mode:id});
-    viewAs='';tab='gameDay';
+    viewAs='';tab=id==='im'?'overview':'tours';
     Object.assign(ctx,{tp:'',tt:'',tCourt:'',tTeamQuery:'',tScheduleQuery:''});
     closeM();
     gameRoute('',{view:currentView()});
-    render();
-    scrollTo(0,0);
-    requestAnimationFrame(()=>{
-      const heading=$('#main h1');
-      if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
-    });
+    renderWorkspacePage();
   },{summary:'This changes the organizer workspace in this browser.',submitLabel:'Switch workspace'});
 };
 const sampleL=()=>isSample('leagues').filter(l=>!l.tour);

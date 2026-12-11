@@ -696,24 +696,47 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
           control.value = value;
           continue;
         }
-        const mine = [...control.options].find(option => option.value === value);
-        if (mine) mine.textContent = `${mine.textContent} (your edit)`;
         const theirs = control.selectedOptions[0];
-        theirs.textContent = `${theirs.textContent} (current)`;
-        control.prepend(new Option('Choose a value', ''));
+        const mine = [...control.options].find(option => option.value === value);
+        if (!mine || !theirs) continue;
+        const original = control.closest('label');
+        const field = original.firstChild.textContent.trim();
+        const describe = option => name === 'person'
+          ? `${option.textContent} · ${teamName(game[people[Number(option.value)].side])}` : option.textContent;
+        const choices = document.createElement('fieldset');
+        choices.className = 'gd-conflict-choice';
+        choices.innerHTML = `<legend>${esc(field)}</legend><div>
+          ${[ ['Current', theirs], ['Your edit', mine] ].map(([label, option]) => `<label>
+            <input type="radio" name="gd-conflict-${name}" value="${esc(option.value)}" required>
+            <span><small>${label}</small><strong>${esc(describe(option))}</strong></span></label>`).join('')}
+          </div>${control.options.length>2?'<button type="button" class="gd-text-button">Choose another value</button>':''}`;
+        original.parentElement.append(choices);
+        original.hidden = true;
+        control.prepend(new Option('Choose', ''));
         control.value = '';
-        control.required = true;
-        firstConflict ??= control;
+        choices.addEventListener('change', event => {
+          control.value = event.target.value;
+          control.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        const alternative = choices.querySelector('button');
+        if (alternative) alternative.onclick = () => {
+          choices.remove();
+          original.hidden = false;
+          control.required = true;
+          control.focus();
+        };
+        firstConflict ??= choices.querySelector('input');
       }
       const feedback = document.createElement('p');
       feedback.className = 'muted';
       feedback.setAttribute('role', 'status');
-      feedback.textContent = firstConflict ? 'Both tabs changed a field. Choose the value you want to save.' : 'Latest play loaded. Review your edits before saving.';
+      feedback.textContent = firstConflict ? 'This play changed in another tab. Choose what to save.' : 'Latest play loaded. Review your edits before saving.';
       sheet.querySelector('form').before(feedback);
       firstConflict?.focus();
     }
     updateTeam();
     const removeButton = sheet.querySelector('#gdRemoveShot');
+    if (reviewDraft) removeButton.hidden = true;
     removeButton.parentElement.append(removeButton);
     removeButton.onclick = () => confirm('Remove this shot?',
       () => submit(game, { type: 'void', eventId: event.id, version: event.version }),

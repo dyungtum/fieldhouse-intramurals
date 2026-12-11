@@ -442,6 +442,29 @@
 }
 .gd-correct-shot .two { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .gd-correct-shot label:has([name="person"]) { grid-column: 1 / -1; }
+.gd-correct-shot label[hidden] { display: none; }
+.gd-conflict-choice { grid-column: 1 / -1; min-inline-size: 0; padding: 0; margin: 2px 0; border: 0; }
+.gd-conflict-choice legend { padding: 0; margin-bottom: 4px; font-size: 14px; font-weight: 600; }
+.gd-conflict-choice > div { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.gd-conflict-choice label {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  align-items: start;
+  gap: 6px;
+  min-height: 52px;
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--gd-field-edge);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.gd-conflict-choice label:has(:checked) { border-color: var(--hotink); background: var(--gd-soft); }
+.gd-conflict-choice label:has(:focus-visible) { outline: 2px solid var(--gd-focus); outline-offset: 2px; }
+.sheet .gd-conflict-choice input[type="radio"] { width: 16px; height: 16px; min-height: 0; padding: 0; margin: 3px 0 0; accent-color: var(--hotink); }
+.gd-conflict-choice input:focus-visible { outline: none; }
+.gd-conflict-choice small, .gd-conflict-choice strong { display: block; overflow-wrap: anywhere; line-height: 1.2; }
+.gd-conflict-choice small { font-size: 13px; color: var(--gd-subtle); font-weight: 500; }
+.gd-conflict-choice > button { min-height: 44px; padding: 0; }
 .gd-correct-shot > p[role="status"] { margin-block: 0 4px; }
 
 @media (max-width: 680px) {
