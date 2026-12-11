@@ -2,8 +2,10 @@ export const sides = ['home', 'away'];
 export const shotValues = [1, 2, 3];
 
 export class ScoreConflictError extends Error {
-  constructor() {
-    super('This play changed. Review the latest version before saving.');
+  constructor(action) {
+    super(action === 'void'
+      ? 'This play changed. Cancel and reopen the play before removing it.'
+      : 'This play changed. Review the latest version before saving.');
     this.name = 'ScoreConflictError';
   }
 }
@@ -114,7 +116,7 @@ export function changeScore(game, command, allowTies = false) {
     case 'void': {
       const index = scoring.events.findIndex(event => event.id === command.eventId && !event.voided);
       before = scoring.events[index];
-      if (!before || before.version !== command.version) throw new ScoreConflictError();
+      if (!before || before.version !== command.version) throw new ScoreConflictError(command.type);
       if (command.type === 'correct' && before.type !== 'shot') throw new Error('Only shots can be edited.');
       const patch = command.type === 'void' ? { voided: true } : shotFrom(command);
       after = { ...before, ...patch, version: before.version + 1 };

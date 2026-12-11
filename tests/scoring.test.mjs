@@ -48,6 +48,8 @@ test('changing the team or voiding a shot recalculates the affected scores', () 
     side: 'away', playerId: 'robin', playerName: 'Robin Chen',
   });
   assert.deepEqual([moved.hs, moved.as], [18, 16]);
+  assert.throws(() => changeScore(moved, { id: 'stale-void', type: 'void', eventId: firstShot.id, version: 0, actor, at }),
+    /Cancel and reopen the play before removing it/);
   const removed = changeScore(moved, { id: 'void-1', type: 'void', eventId: firstShot.id, version: 1, actor, at });
   assert.deepEqual([removed.hs, removed.as], [18, 13]);
   assert.equal(scoringEvents(removed).length, 0);
