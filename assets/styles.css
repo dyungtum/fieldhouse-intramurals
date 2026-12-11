@@ -207,6 +207,7 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .tix-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .tix-actions .tix-st{flex:1}
 .tix.used{background:light-dark(#43516a,#2a3346)}.tix.used .tix-qr{opacity:.35}.tix.used .tix-st{background:rgba(0,0,0,.25)}
+.tix.unavailable .tix-st{background:rgba(0,0,0,.25)}
 .dform label{display:block;font-weight:600;margin:14px 0 6px}.dform input{flex:1;font-family:"Barlow Condensed";font-size:28px;letter-spacing:2px;text-transform:uppercase;padding:8px 14px;min-height:56px;border:2px solid var(--line);border-radius:12px;background:var(--bg)}.dform .pri{min-height:56px;padding:0 22px;font-size:18px}
 .dres{margin-top:14px;border-radius:14px;padding:16px 18px;display:grid;gap:2px}.dres b{font-family:"Barlow Condensed";font-size:34px;line-height:1.05}
 .dres.ok{background:var(--ok);color:light-dark(#fff,#04170d)}.dres.bad{background:var(--bad);color:light-dark(#fff,#1a0505)}
@@ -246,6 +247,22 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .game-result-fields label{display:flex;flex-direction:column;justify-content:flex-end;min-width:0;overflow-wrap:anywhere;margin:6px 0}
 .game-result-fields label[hidden]{display:none}
 .game-result-status{grid-column:1/-1}
+.game-result-record { margin: 0 0 16px; }
+.game-result-record h4, .game-result-record p { margin-block: 8px; }
+.game-result-record dl { margin: 0; border-block: 1px solid var(--line); }
+.game-result-record dl > div, .game-roster-record {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 0;
+}
+.game-result-record dl > div + div, .game-roster-record + .game-roster-record { border-block-start: 1px solid var(--line); }
+.game-result-record dd { margin: 0; text-align: end; font-weight: 600; font-variant-numeric: tabular-nums; }
+.game-roster-records { list-style: none; margin: 0; padding: 0; }
+.game-roster-record small { color: var(--mut); text-align: end; }
+.game-notes-record { white-space: pre-wrap; overflow-wrap: anywhere; }
+.game-result-record > button { margin-top: 8px; }
 .game-sheet-body h3[tabindex]:focus-visible{outline:2px solid var(--gd-focus);outline-offset:-2px;border-radius:4px}
 .game-sheet-actions,.schedule-builder-actions{border-block-start:1px solid var(--line);padding-top:8px}
 :is(.game-sheet-actions,.schedule-builder-actions) .err:empty{min-height:0;margin:0}

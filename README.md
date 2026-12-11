@@ -22,7 +22,7 @@ Both modes share one engine: the scheduler, brackets, game sheets and standings.
 
 Open two tabs in the same browser and choose different demo accounts to see scoring updates across views. Each tab keeps its own sign-in. Game records and edits are shared within that browser. The demo uses fictional accounts and rosters. The role checks illustrate the product’s access rules in the UI. Production access control and updates across devices require a backend.
 
-Use **Share** when both teams match the published fixture. The link opens the published matchup. Locally assigned bracket matchups and score edits stay in the browser where they were made.
+Use **Share** when both teams match the published fixture. Use **Share event** under **Event info** to link directly to a published tournament. Locally created events, assigned bracket matchups, and score edits stay in the browser where they were made.
 
 A game keeps its opening score, tracked shots, team adjustments, and correction history together. The scorekeeper can record a shot for the team and assign the shooter later without changing the team total. Changing the outcome or removing the shot recalculates the totals. Historical profiles show games with recorded shots for the linked player, including plays recorded before a forfeit. Each player’s ID stays attached to the shot, so their detail remains available across tournaments. Scores from older games can include points without individual shot records.
 
@@ -56,6 +56,7 @@ Roles: **Admin**, **Official** and **Player**.
 
 **Scheduling and playoffs.**
 - Round-robin schedule generation, including per-slot scheduling.
+- Game length defaults to 60 minutes and can be changed under **League settings**. The scheduler checks for team and court overlaps and keeps fixtures with recorded check-ins, results, or incidents during rebuilds.
 - Multiple postseason brackets per league (for example, upper and lower), with automatic byes.
 - Brackets drawn in classic printed style. Admins set a court and time for each game before seeding from the final standings or arranging eligible teams by hand. Winners advance automatically.
 

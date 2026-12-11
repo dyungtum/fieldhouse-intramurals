@@ -852,6 +852,37 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     };
   }
 
+  function shareLink(title, name, fieldLabel, url, description) {
+    const sheet = openDialog(`<div class="gd-sign-head"><h2>${esc(title)}</h2>
+      <button class="ghost" type="button" data-act="close">Close</button></div>
+      <p><strong>${esc(name)}</strong></p>
+      <p class="muted">${esc(description)}</p>
+      <label>${esc(fieldLabel)}<input type="url" value="${esc(url.href)}" readonly></label>
+      <div class="row"><button class="pri" type="button" data-copy-game>Copy link</button>
+        ${typeof navigator.share==='function'?'<button class="btn" type="button" data-share-native>Share…</button>':''}
+        <span role="status"></span></div>`);
+    const input = sheet.querySelector('input');
+    const feedback = sheet.querySelector('[role="status"]');
+    const manualCopy = () => {
+      input.focus();
+      input.select();
+      feedback.textContent = 'Select and copy the link.';
+    };
+    sheet.querySelector('[data-copy-game]').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(url.href);
+        feedback.textContent = 'Link copied.';
+      } catch {
+        manualCopy();
+      }
+    };
+    const native = sheet.querySelector('[data-share-native]');
+    if (native) native.onclick = async () => {
+      try { await navigator.share({title: name, url: url.href}); }
+      catch(error) { if(error.name!=='AbortError')manualCopy(); }
+    };
+  }
+
   const actions = {
     gdPlayLog: () => {
       const game = currentGame();
@@ -888,25 +919,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
       if (!game || !canShare(game)) return;
       const url = new URL(location.pathname, location.origin);
       url.searchParams.set('game', game.id);
-      const sheet = openDialog(`<div class="gd-sign-head"><h2>Share game</h2>
-        <button class="ghost" type="button" data-act="close">Close</button></div>
-        <p><strong>${esc(gameName(game))}</strong></p>
-        <p class="muted">Anyone with the link can open the published matchup. Changes made in this browser stay here.</p>
-        <label>Game link<input type="url" value="${esc(url.href)}" readonly></label>
-        <div class="row"><button class="pri" type="button" data-copy-game>Copy link</button>
-          <span role="status"></span></div>`);
-      const input = sheet.querySelector('input');
-      const feedback = sheet.querySelector('[role="status"]');
-      sheet.querySelector('[data-copy-game]').onclick = async () => {
-        try {
-          await navigator.clipboard.writeText(url.href);
-          feedback.textContent = 'Link copied.';
-        } catch {
-          input.focus();
-          input.select();
-          feedback.textContent = 'Select and copy the link.';
-        }
-      };
+      shareLink('Share game',gameName(game),'Game link',url,'Anyone with the link can open the published matchup. Changes made in this browser stay here.');
     },
     gdLedger: () => {
       const game = currentGame();
@@ -1017,5 +1030,5 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
   }
 
   return { view, history, open, followLink, refreshOpenDialog, selectedId: () => currentGame()?.id || '',
-    actions, change, canOpen, canShare, isBasketball, searchFixtures, gameAnnouncement, spokenScore };
+    actions, change, canOpen, canShare, isBasketball, searchFixtures, shareLink, gameAnnouncement, spokenScore };
 }
