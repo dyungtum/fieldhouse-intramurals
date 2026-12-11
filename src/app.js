@@ -1849,7 +1849,11 @@ Object.assign(A,{
     {intro:`One admission ticket, good every day of the tournament. Fans pay your price plus a Fieldhouse service fee (${money(SVC(+t.price||10))} on a ${money(+t.price||10)} ticket).`})},
   tTixToggle:d=>run(async()=>{const T=S.tours[d.id];await upd('tours',T.id,{tix:{...T.tix,on:!T.tix?.on}});toast(T.tix?.on?'Ticket sales paused.':'Tickets are on sale.')}),
   tAdmit:d=>{const x=S.tix[d.id];run(async()=>{
-    await admit(S.tours[x.tour],x);ctx.dq='';render();$('#dq')?.focus();announce(`${doorRes.t}. ${doorRes.s}`,!doorRes.ok);
+    await admit(S.tours[x.tour],x);
+    ctx.dq='';render();
+    const search=$('#dq');
+    if(search){search.value='';search.focus();}
+    announce(`${doorRes.t}. ${doorRes.s}`,!doorRes.ok);
   })}
 });
 document.addEventListener('submit',e=>{if(e.target.id!=='dform')return;e.preventDefault();const T=S.tours[ctx.tp],c=normCode(e.target.querySelector('#dcode').value);if(!T||!c)return;
