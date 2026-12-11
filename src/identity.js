@@ -1,0 +1,30 @@
+// Small, stroke-based controls. The text or the parent button provides the name.
+const paths = {
+  ticket: '<path d="M3 5h18v4a3 3 0 0 0 0 6v4H3v-4a3 3 0 0 0 0-6V5Zm12 0v2m0 4v2m0 4v2"/>',
+  family: '<circle cx="9" cy="7" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 7m2 4q4 1 4 6"/>',
+  whistle: '<circle cx="9" cy="14" r="3"/><path d="M9 7a7 7 0 1 0 7 7l6-2V7h-6v2h-2V7Z"/>',
+  user: '<circle cx="12" cy="7.5" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/>',
+  games: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 11h18m-14 5h2m4 0h4"/>',
+  trophy: '<path d="M7 3h10v6a5 5 0 0 1-10 0V3Zm0 2H2q0 7 6 7m9-7h5q0 7-6 7m-4 2v6m-5 1h10"/>',
+  court: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M12 5v14M2 9h3v6H2m20-6h-3v6h3"/><circle cx="12" cy="12" r="2.8"/>',
+  share: '<path d="M12 15V3m-5 5 5-5 5 5M6 11H4v10h16V11h-2"/>',
+  right: '<path d="m9 6 6 6-6 6"/>',
+  pin: '<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/>',
+  lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v1"/>',
+};
+
+export const icon = key => `<svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[key]}</svg>`;
+
+// Keep the same club identity on the board, in results and in the schedule.
+const clubs = new Map([
+  ['demo-lightning', 'bolt'], ['demo-archive-lightning', 'bolt'],
+  ['demo-select', 'summit'], ['demo-storm', 'storm'],
+  ['demo-rush', 'rush'], ['demo-archive-rush', 'rush'],
+]);
+export function crest(id, name) {
+  const club = clubs.get(id);
+  if (club) return `<img class="club" alt="" src="./assets/${club}.svg" width="24" height="24">`;
+  if (!name) return '';
+  const initials = name.match(/\b[A-Za-z0-9]/g)?.slice(0, 2).join('').toUpperCase() || '•';
+  return `<span class="club monogram" aria-hidden="true">${initials}</span>`;
+}

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { authenticateDemo, canScore, canSeeTournamentStats } from '../src/demo-auth.js';
-import { changeScore, periodScores, playerLines, rosterFor, scoreFor, scoreSnapshot, scoringEvents, scoringState, shootingStats } from '../src/scoring.js';
+import { changeScore, periodScores, playerLines, rosterFor, scoreFor, scoreProgression, scoreSnapshot, scoringEvents, scoringState, shootingStats } from '../src/scoring.js';
 
 const actor = 'demo-scorekeeper';
 const at = '2026-12-11T12:00';
@@ -213,4 +213,17 @@ test('team total corrections keep quarter points separate from adjustments', () 
   assert.equal(corrected.hs, 0);
   assert.deepEqual(line.periods, periodScores(scored).periods);
   assert.deepEqual(line.adjustments, { home: -21, away: 0 });
+});
+
+test('public game flow includes only recorded score changes and no player data', () => {
+  const scored = changeScore(game, firstShot);
+  const latest = changeScore(scored, { ...firstShot, id: 'play-2', made: false });
+  const adjusted = { ...latest, scoring: { ...latest.scoring, events: [
+    ...latest.scoring.events, { ...firstShot, voided: true }, { type: 'adjustment', side: 'away', period: 2, delta: -1 },
+  ] } };
+  assert.deepEqual(scoreProgression(adjusted), [
+    { home: 18, away: 13, period: 0 },
+    { home: 21, away: 13, period: 2 },
+    { home: 21, away: 12, period: 2 },
+  ]);
 });

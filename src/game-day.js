@@ -1,5 +1,6 @@
+import { crest, icon } from './identity.js';
 import { canScore, canSeeTournamentStats } from './demo-auth.js';
-import { ScoreConflictError, ScoreMatchupError, periodLabel, periodScores, playerLines, rosterFor, scoreSnapshot, scoringEvents, scoringState, shootingStats, shotValues, sides } from './scoring.js';
+import { ScoreConflictError, ScoreMatchupError, periodLabel, periodScores, playerLines, rosterFor, scoreProgression, scoreSnapshot, scoringEvents, scoringState, shootingStats, shotValues, sides } from './scoring.js';
 
 const showcase = 'demo-hoops-classic';
 const unassignedId = '__unassigned';
@@ -140,12 +141,14 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
           ${showOpening ? '<th scope="col" title="Points before tracking started">Opening</th>' : ''}
           ${periods.map(({ period }) => `<th scope="col"${period === active ? ' class="is-current" aria-current="true"' : ''}>${periodLabel(period)}</th>`).join('')}
           ${showAdjustments ? '<th scope="col" aria-label="Score adjustments">Adj.</th>' : ''}
+          <th scope="col" class="gd-total">Total</th>
         </tr></thead>
         <tbody>${sides.map(teamSide => `<tr>
-          <th scope="row">${esc(teamName(game[teamSide]))}</th>
+          <th scope="row"><span class="team-cell">${crest(game[teamSide],teamName(game[teamSide]))}${esc(teamName(game[teamSide]))}</span></th>
           ${showOpening ? `<td>${opening[teamSide]}</td>` : ''}
           ${periods.map(line => `<td${line.period === active ? ' class="is-current"' : ''}>${line[teamSide] ?? '—'}</td>`).join('')}
           ${showAdjustments ? `<td>${signedPoints(adjustments[teamSide])}</td>` : ''}
+          <td class="gd-total">${esc((teamSide==='home'?game.hs:game.as) ?? '—')}</td>
         </tr>`).join('')}</tbody>
       </table>
     </div>`;
@@ -184,17 +187,20 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
         <span>${esc(prefix)}</span><b>${esc(variant)}</b></span>`
         : `<span class="gd-team-name" aria-hidden="true"${isShort ? ` title="${esc(name)}"` : ''}>${esc(name)}</span>`;
       return `<div class="gd-score-team ${teamSide}" role="group" aria-label="${esc(name)} score">
+        ${isShort ? '' : crest(game[teamSide], name)}
         <strong data-score="${teamSide}">${esc(score ?? '—')}</strong>
         ${label}
       </div>`;
     };
     const ledger = lineScore(game);
     const previousSchedule = previousScheduleText(game);
-    const collapseLedger = isShort || (canScore(account()) && matchMedia('(max-width: 350px)').matches);
+    const collapseLedger = isShort || (canScore(account()) && matchMedia('(max-width: 540px)').matches);
     const period = game.status === 'live' ? periodLabel(scoringState(game).period) : '–';
     const periodControl = ledger && isShort
       ? `<button type="button" class="gd-score-period gd-ledger-trigger gd-compact-ledger" data-act="gdLedger" aria-haspopup="dialog" aria-label="Quarter scores · ${esc(period)}" title="Quarter scores"><b>${esc(period)}</b><span aria-hidden="true">+</span></button>`
       : `<span class="gd-score-period">${period}</span>`;
+    const badge = stateBadge(game, isShort);
+    const middle = isShort ? periodControl : `<div class="gd-center">${badge}${game.status==='live'?periodControl:''}</div>`;
     const location = game.location || 'Court TBD';
     const locationParts = location.split(' · ');
     const court = isShort && locationParts.length > 1 ? [locationParts.pop(), ...locationParts].join(' · ') : location;
@@ -204,22 +210,24 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     let eventHeading = eventName;
     if(!canScore(account())&&visibleTournament(event.id)){
       eventHeading=publishedTournament(event.id)
-        ? `<a href="?${new URLSearchParams({ event: event.id })}" ${eventScheduleAction}>${eventName}</a>`
-        : `<button type="button" ${eventScheduleAction}>${eventName}</button>`;
+        ? `<a href="?${new URLSearchParams({ event: event.id })}" ${eventScheduleAction}>${eventName}${icon('right')}</a>`
+        : `<button type="button" ${eventScheduleAction}>${eventName}${icon('right')}</button>`;
     }
     const scheduled=game.status==='scheduled';
     const [day,time]=scheduled?formatDate(game.when).split(' · ',2):[];
     const matchup=scheduled?`<div class="gd-scheduled-match"><p class="gd-board-foot gd-tipoff"><strong>${esc(time||day)}</strong>${time?`<span>${esc(day)}</span>`:''}</p>
-      <div class="gd-scheduled-teams"><b>${esc(labels.home.name)}</b><span>vs</span><b>${esc(labels.away.name)}</b></div>
+      <div class="gd-scheduled-teams"><b>${crest(game.home,labels.home.name)}${esc(labels.home.name)}</b><span>vs</span><b>${crest(game.away,labels.away.name)}${esc(labels.away.name)}</b></div>
       ${previousSchedule?`<p class="gd-previous-schedule">${esc(previousSchedule)}</p>`:''}</div>`
-      : `<div class="gd-scoreline">${renderSide('home')}${periodControl}${renderSide('away')}</div>`;
+      : `<div class="gd-scoreline">${renderSide('home')}${middle}${renderSide('away')}</div>`;
     const freshness=isShort&&usingSavedSchedule()?savedScheduleFreshness():'';
     return `<section id="game-scoreboard" class="gd-board" aria-label="Scoreboard" tabindex="-1">
+      <div class="gd-arena">
       <div class="gd-board-top">
-        <div class="gd-board-location">${eventHeading}<span><span class="gd-board-division">${division} · </span>${esc(court)}</span>${freshness?`<small class="gd-board-saved-time">${esc(freshness)}</small>`:''}</div>
-        ${stateBadge(game, isShort)}
+        <div class="gd-board-location">${eventHeading}<span>${isShort?'':icon('pin')}<span class="gd-board-division">${division} · </span>${esc(court)}</span>${freshness?`<small class="gd-board-saved-time">${esc(freshness)}</small>`:''}</div>
+        ${isShort || scheduled ? badge : ''}
       </div>
       ${matchup}
+      </div>
       ${canScore(account()) ? '' : `<p class="vh" aria-live="polite" aria-atomic="true">${esc(gameAnnouncement(game))}</p>`}
       ${ledger && collapseLedger && !isShort ? `<button type="button" class="gd-ledger-trigger" data-act="gdLedger" aria-expanded="${ledgerExpanded}">
         ${ledgerExpanded ? 'Hide quarter scores' : 'Quarter scores'} <span aria-hidden="true">${ledgerExpanded ? '−' : '+'}</span>
@@ -335,7 +343,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
         records.tours[game.tour]?.name, records.leagues[game.league]?.name, date, status(game), statusLabel[game.status]].join(' '));
       const match = matchesSearch(search, terms);
       if (match) shown++;
-      const teamRow = (key, points) => `<span class="gd-fixture-team"><b>${esc(teamName(game[key]))}</b> ${
+      const teamRow = (key, points) => `<span class="gd-fixture-team">${crest(game[key],teamName(game[key]))}<b>${esc(teamName(game[key]))}</b> ${
         game.status === 'scheduled' ? '' : game.status === 'forfeit' ? `<span>${game[key] === game.forfeit ? 'Forfeited' : 'Win'}</span>` :
           `<span class="gd-fixture-score">${esc(points ?? 0)}</span>`}</span>`;
       return `<li${searchable ? ` data-game-search="${esc(search)}"${match ? '' : ' hidden'}` : ''}>
@@ -343,8 +351,8 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
         ${game.id === current.id ? ' aria-current="true"' : ''}>
         <span class="gd-fixture-teams">${teamRow('home', game.hs)} <span class="vh">versus</span> ${teamRow('away', game.as)}</span>
         <span class="gd-fixture-context"><span class="gd-fixture-state${game.status === 'live' && !usingSavedSchedule() ? ' live' : ''}">${esc(status(game))}</span>
-          <span>${esc(game.location || 'Court TBD')}</span>
           <span>${esc(date)}</span></span>
+        <span class="gd-fixture-location">${esc(game.location || 'Court TBD')}</span>
       </button></li>`;
     }).join('');
     return `<div class="gd-fixture-picker${searchable ? ' gd-fixture-picker-dense' : ''}">
@@ -375,7 +383,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
 
   function fixtures(available, current) {
     return `<aside class="gd-panel gd-fixtures" aria-labelledby="gd-games-title">
-      <h2 id="gd-games-title">Games</h2>${fixtureRows(available, current)}
+      <h2 id="gd-games-title">Games ${icon('games')}</h2>${fixtureRows(available, current)}
     </aside>`;
   }
 
@@ -384,7 +392,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
       const name = teamName(game[teamSide]);
       const players = playerLines(game, teamSide, roster(game, teamSide));
       return `<section class="gd-team-stats">
-        <h3>${esc(name)}</h3>
+        <h3 class="team-cell">${crest(game[teamSide],name)}${esc(name)}</h3>
         ${players.length ? `<table aria-label="${esc(name)} box score"><thead><tr>
           <th scope="col">Player</th><th scope="col" class="n" aria-label="Points">PTS</th>
           <th scope="col" class="n" aria-label="Field goals made and attempted">FG</th>
@@ -517,7 +525,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     if(game.status==='scheduled'&&!scoringEvents(game).length)return '';
     if (!canSeeTournamentStats(account(), game.tour)) {
       return account() ? '<section class="gd-panel gd-access"><p>Player stats are available to tournament participants.</p></section>'
-        : '<section class="gd-panel gd-access"><p>Sign in to see player stats and play-by-play.</p><button type="button" class="pri" data-act="signIn">Sign in</button></section>';
+        : `<section class="gd-panel gd-access gd-unlock"><h2>${icon('lock')}Player stats</h2><p>Sign in with a tournament account to see the box score and play-by-play.</p><button type="button" class="pri" data-act="signIn">Sign in ${icon('right')}</button></section>`;
     }
     return `<section class="gd-panel gd-details">
       <div class="gd-tabs" role="group" aria-label="Game stats">
@@ -526,6 +534,44 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
       </div>
       ${game.status === 'forfeit' && scoringEvents(game).length ? '<p class="gd-note">Plays recorded before the forfeit.</p>' : ''}
       ${section === 'box' ? boxScore(game) : plays(game)}
+    </section>`;
+  }
+
+  function gameFlow(game) {
+    if (!['live', 'final'].includes(game.status)) return '';
+    const points = scoreProgression(game);
+    const last = points.length - 1;
+    if (last < 2) return '';
+    const values = points.flatMap(({ home, away }) => [home, away]);
+    const low = Math.min(...values);
+    const high = Math.max(...values);
+    const step = Math.max(1, Math.ceil((high - low) / 12)) * 3;
+    const base = Math.floor(low / step) * step;
+    const ticks = Math.ceil((high - base) / step);
+    const x = index => 100 * index / last;
+    const y = score => 100 - 100 * (score - base) / (ticks * step);
+    const labels = points.map(({ home, away, period }, i) =>
+      `${i === 0 ? 'Start' : periodLabel(period)} · ${home}–${away}`);
+    const periods = points.flatMap(({period}, i) =>
+      i && period !== points[i-1].period ? [{period, start: i-1}] : []);
+    const total = points.at(-1);
+    return `<section class="gd-panel game-flow" aria-labelledby="flow-title">
+      <div class="flow-heading"><h2 id="flow-title">Game flow</h2>
+        <div class="flow-key">${sides.map(key => `<span class="${key}">${esc(teamName(game[key]))}</span>`).join('')}</div>
+      </div>
+      <div class="plot" data-labels="${esc(JSON.stringify(labels))}" role="slider" aria-label="Score by scoring play, ${esc(teamName(game.home))} then ${esc(teamName(game.away))}" tabindex="0"
+        aria-valuemin="0" aria-valuemax="${last}" aria-valuenow="${last}" aria-valuetext="${labels[last]}">
+        ${Array.from({length:ticks+1}, (_, i) => `<span class="rule" style="bottom:${100*i/ticks}%"><span>${base+i*step}</span></span>`).join('')}
+        ${periods.map(({period,start},i) => {
+          const width=x((periods[i+1]?.start ?? last)-start);
+          return `<span class="interval" style="left:${x(start)}%;width:${width}%"><b>${periodLabel(period)}</b></span>`;
+        }).join('')}
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          ${sides.map(key => `<polyline class="${key}" vector-effect="non-scaling-stroke" points="${points.map((point, i) => `${x(i)},${y(point[key])}`).join(' ')}"/>`).join('')}
+        </svg>
+        ${sides.map(key=>`<span class="endpoint ${key}" style="top:${y(total[key])}%"></span>`).join('')}
+        <span class="crosshair" aria-hidden="true"><b>${labels[last]}</b></span>
+      </div>
     </section>`;
   }
 
@@ -546,7 +592,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
       <span>Saved schedule</span>${freshness?`<small>${esc(freshness)}</small>`:''}<span data-retry-label>Check updates</span></button>` : '';
     const picker = game ? '<button class="btn gd-game-picker" type="button" data-act="gdFixtures">Games</button>' : '';
     const share = game && canShare(game) && !usesShortScorekeeper(game) ?
-      '<button class="btn" type="button" data-act="gdShare" aria-haspopup="dialog" aria-label="Share game">Share</button>' : '';
+      `<button class="btn" type="button" data-act="gdShare" aria-haspopup="dialog" aria-label="Share game">${icon('share')}Share</button>` : '';
     const heading = `<div class="gd-heading"><h1 tabindex="-1">${esc(viewTitle())}</h1>${saved || picker || share ? `<div class="gd-heading-actions">${saved}${share}${picker}</div>` : ''}</div>`;
     if (!game) return `<div class="gd-page">${heading}
       <section class="gd-panel gd-access"><p>No basketball games are scheduled.</p>
@@ -558,8 +604,13 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     return `<div class="gd-page${isShort ? ' gd-short-scorekeeper' : ''}" data-game-day-view="${esc(game.id)}" data-view-account="${esc(account()?.id || '')}">
       ${heading}
       <div class="gd-layout">
-        <div class="gd-game">${scoreboard(game, isShort, labels)}${controls(game, isShort, labels)}${details(game)}</div>
-        ${fixtures(available, game)}
+        <div class="gd-game">
+          ${scoreboard(game, isShort, labels)}
+          ${controls(game, isShort, labels)}
+          ${account() ? details(game) : ''}
+          ${gameFlow(game)}
+        </div>
+        <div class="gd-rail">${fixtures(available, game)}${account() ? '' : details(game)}</div>
       </div>
     </div>`;
   }
@@ -593,9 +644,15 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     const child = records.people[childId];
     const matches = historyMatches(childId);
     const game = matches.find(g => g.id === historicalGame) || matches[0];
+    const side = game && sides.find(key => roster(game, key).some(player => player.id === childId));
+    const jersey = side && roster(game, side).find(player => player.id === childId).number;
     return `<div class="gd-page gd-history">
       <div class="gd-heading"><h1>Player history</h1>${game ? '<button class="btn gd-game-picker" type="button" data-act="gdHistoryPicker">Games</button>' : ''}</div>
-      <section class="gd-profile" aria-label="Linked player"><h2>${esc(child.name)}</h2><span>Linked player</span></section>
+      <section class="gd-profile" aria-label="Linked player">
+        ${side ? crest(game[side],teamName(game[side])) : ''}
+        <h2>${esc(child.name)}</h2>
+        <span>${side ? esc(teamName(game[side])) : 'Linked player'}${jersey != null && jersey !== '' ? ` · #${esc(jersey)}` : ''}</span>
+      </section>
       ${game ? `<div class="gd-layout gd-history-layout">
         <aside class="gd-panel gd-history-games" aria-labelledby="gd-history-title"><h2 id="gd-history-title">Games</h2>
           ${historyRows(matches, game, childId)}

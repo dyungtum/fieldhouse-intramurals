@@ -223,3 +223,16 @@ export function playerLines(game, side, roster) {
     ...shootingStats(events.filter(event => event.playerId === player.id)),
   })).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
 }
+
+// Score changes in recording order. Never send player details to the public chart.
+export function scoreProgression(game) {
+  const score = { ...scoringState(game).opening };
+  const points = [{ ...score, period: 0 }];
+  for (const event of scoringEvents(game)) {
+    const delta = pointsFor(event);
+    if (!delta) continue;
+    score[event.side] += delta;
+    points.push({ ...score, period: event.period });
+  }
+  return points;
+}

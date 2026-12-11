@@ -23,6 +23,8 @@ Both modes share scheduling, brackets, game sheets and standings. The basketball
 | `sam` | `sam1` | Register or join a campus team as Sam Rivera |
 | `official` | `official1` | Pick up campus games and record check-ins and results for your assignments as Casey Referee |
 
+**Game flow** plots each change to the team score in recording order. Point to the chart, tap it, or focus it and use the arrow keys to review the score after a play. The chart starts at the opening score and excludes voided plays. The horizontal axis counts scoring changes, so the spacing does not represent elapsed time.
+
 Open two tabs in the same browser and choose different demo accounts to see scoring updates across views. Each tab keeps its own sign-in. In campus recreation, Morgan can invite Sam to fill the sixth spot on Net Results. Sam completes the waiver and rules quiz, then Casey can open the match in My games to check in players and post the result. Game records and edits are shared within that browser. The demo uses fictional accounts and rosters. The role checks illustrate the product’s access rules in the UI. Production access control and updates across devices require a backend.
 
 Use **Share** when both teams match the published fixture. Use **Share event** under **Event info** to link directly to a published tournament. Locally created events, assigned bracket matchups, and score edits stay in the browser where they were made. Use **Open guest tab** to follow a local score, register a team, or buy a ticket in another tab of the same browser. A team registration or a ticket unlocks box scores and play-by-play for that demo guest.
@@ -89,6 +91,8 @@ python3 -m http.server 3000
 | --- | --- |
 | `index.html` | Page shell |
 | `assets/styles.css` | Styles for both workspaces |
+| `assets/game-day.css` | Navigation, scoreboard, game flow and player history |
+| `src/identity.js` | Shared icons, demo club crests and team initials |
 | `src/app.js` | Workspace navigation, tournament and league management |
 | `src/game-day.js` | Scoreboard, scorekeeper, game stats, and player history |
 | `src/scoring.js` | Scoring commands, correction records, and stat calculations |

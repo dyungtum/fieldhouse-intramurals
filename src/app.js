@@ -1,3 +1,4 @@
+import { crest, icon } from './identity.js';
 import { collections, openPrototypeStore } from './prototype-store.js';
 import { authenticateDemo, canScore, canSeeTournamentStats, demoAccounts, readDemoSession, writeDemoSession } from './demo-auth.js';
 import * as gameDayModule from './game-day.js';
@@ -613,7 +614,8 @@ function campusNextGame(game,teamIds){
   const league=S.leagues[game.league],live=game.status==='live';
   const checkin=league?.requireCheckin?(game.checkins?.includes(me)?'You’re checked in.':'Check in with the official before you play.'):'';
   const title=live?(showingSavedSchedule()?'In progress when last saved':'In progress'):'Next game';
-  return `<section class="campus-next-game" aria-labelledby="next-campus-game">
+  const basketball = S.sports[league?.sport]?.name?.toLowerCase() === 'basketball';
+  return `<section class="campus-next-game${basketball?' campus-hoops':''}" aria-labelledby="next-campus-game">
     <h2 id="next-campus-game">${title}</h2>
     <div class="campus-fixture">
       <p>${esc(fmtWhen(game.when))} · <b>${esc(game.location||'Court TBD')}</b></p>
@@ -1001,8 +1003,9 @@ function signIn({id,intent,guestOnly=false}={}){
   const choices=guestEvent?demoAccounts.filter(demo=>demo.role==='guest'):
     pending?demoAccounts.filter(demo=>canBuyAs(demo,id)):demoAccounts;
   const campus=choices.filter(demo=>demo.workspace==='im');
+  const roleIcons={scorekeeper:'court', guest:'ticket', organizer:'trophy', parent:'family', player:'user', official:'whistle'};
   const quickChoices=accounts=>`<div class="gd-demo-account-list">${accounts.map(demo=>
-    `<button class="btn" type="button" data-demo-account="${esc(demo.id)}">${esc(demo.label)}</button>`).join('')}</div>`;
+    `<button class="btn" type="button" data-demo-account="${esc(demo.id)}">${icon(roleIcons[demo.role])}${esc(demo.label)}</button>`).join('')}</div>`;
   const resume=next=>{
     if((pending||guestEvent)&&!choices.includes(next)){
       reject(`Choose ${choices.map(demo=>demo.label).join(' or ')} to continue.`);
@@ -1026,7 +1029,7 @@ function signIn({id,intent,guestOnly=false}={}){
   const sheet=modal(`<div class="gd-sign-head"><h2 id="gd-sign-title">Sign in</h2><button type="button" class="ghost sm" data-act="close">Close</button></div>
     ${pending?`<p class="muted gd-sign-context">${intent==='ticket'?'Buy tickets':'Register a team'} · ${esc(pending.name)}</p>`:
       guestEvent?`<p class="muted gd-sign-context">${esc(guestEvent.name)}</p>`:''}
-    <div class="gd-demo-accounts"><h3>Demo accounts</h3><p>Changes save in this browser.</p>
+    <div class="gd-demo-accounts"><p>Choose a demo account. Changes stay in this browser.</p><h4>Tournaments</h4>
       ${quickChoices(choices.filter(demo=>demo.workspace!=='im'))}
       ${campus.length?`<h4>Campus leagues</h4>${quickChoices(campus)}`:''}
     </div>
@@ -1094,7 +1097,13 @@ function updateLiveMarkup(current,next){
   for(const {name,value} of next.attributes){
     if(current.getAttribute(name)!==value)current.setAttribute(name,value);
   }
+  // Only the number that changed on an already open scoreboard moves.
+  const scoreChanged = current.matches('[data-score]') && current.textContent !== next.textContent;
   updateLiveChildren(current,next);
+  if (scoreChanged && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    current.animate?.([{ transform:'translateY(4px)', opacity:.72 }, { transform:'translateY(0)', opacity:1 }],
+      { duration:210, easing:'ease-out' });
+  }
   if(current.tagName==='SELECT'&&current.value!==next.value)current.value=next.value;
 }
 
@@ -1126,6 +1135,7 @@ function render(){
   if(tab==='tours'&&!tabs.some(([key])=>key==='tours'))tabs.push(['tours','Tournaments']);
   if(!tabs.some(([key])=>key===tab))tab='gameDay';
 
+  document.title = (tabs.find(([key])=>key===tab)?.[1] || 'Game day') + ' | Fieldhouse';
   const ae=document.activeElement;
   const main=$('#main');
   const nav=$('#nav');
@@ -1155,8 +1165,9 @@ function render(){
   const headerMenu=organizer?'<button class="gd-header-button gd-header-menu" type="button" data-act="gdMenu" aria-haspopup="dialog">Menu</button>':'';
   const whoHtml=account?`${legacy||viewAs?`<button class="gd-account-button" type="button" data-act="legacyRole" aria-haspopup="dialog">${previewName}<span class="role-caret" aria-hidden="true"></span></button>`
     :`<span class="gd-account">${esc(account.label)}</span>${headerGames}${headerMenu}`}<button type="button" class="gd-header-button" data-act="signOut">Sign out</button>`
-    :`<button type="button" class="gd-header-button gd-public-nav" data-act="tab" data-id="${tab==='tours'?'gameDay':'tours'}">${tab==='tours'?'Game day':'Tournaments'}</button>
-      <button type="button" class="gd-header-button" data-act="signIn">Sign in</button>`;
+    :`<nav class="public-links" aria-label="Main">${tabs.map(([id,label])=>
+        `<button type="button" class="gd-public-nav" data-act="tab" data-id="${id}"${tab===id?' aria-current="page"':''}>${icon(id==='tours'?'trophy':'court')}${label}</button>`).join('')}</nav>
+      <button type="button" class="gd-header-button" data-act="signIn">${icon('user')}Sign in</button>`;
   if(who.innerHTML!==whoHtml)who.innerHTML=whoHtml;
 
   try{
@@ -3567,8 +3578,10 @@ function saveSeedPreview(sheet,plan,afterSave){
       const heading=$(`[data-bracket-title="${CSS.escape(plan[0].L.id)}"]`);
       if(heading){
         heading.focus({preventScroll:true});
-        const bounds=heading.getBoundingClientRect();
-        if(bounds.top<$('.top').getBoundingClientRect().bottom||bounds.bottom>innerHeight)heading.scrollIntoView({block:'start'});
+        // The heading alone may be at the fold while the first matchup is still out of view.
+        const card=heading.closest('.card').getBoundingClientRect();
+        const inset=$('.top').getBoundingClientRect().bottom+12;
+        if(card.top<inset||card.bottom>innerHeight)scrollBy(0,card.top-inset);
         announce('Brackets seeded.');
       }else toast('Brackets seeded.');
     }catch(error){
@@ -3663,9 +3676,13 @@ function tourCard(T){const ts=tTeams(T.id),n=tNext(T),A=role()==='admin',reg=tou
   const phase=tStage(T),status=reg==='open'?'Registration open':reg==='full'?'Registration full':phase==='complete'&&T.status!=='complete'?'Results final':phase==='registration'?'Registration closed':TST[phase];
   const next=n.t===status?'':n.t.startsWith(status+' · ')?n.t.slice(status.length+3):n.t;
   const detail=A?esc(next):mine.length?`Your team${mine.length>1?'s':''} <b>${mine.map(team=>esc(team.name)).join(', ')}</b>`:registration||admissions;
+  const artwork=T.id==='demo-hoops-classic'?'rim':T.id==='demo-river-city'?'ball':'';
   return `<article class="card tcard" aria-labelledby="${title}">
-    <div class="event-date"><strong>${esc(tRange(T))}</strong>${T.sample?'<small>Sample event</small>':''}</div>
-    <div class="event-entry"><div class="event-name"><h3 id="${title}">${esc(T.name)}</h3><span class="pill${reg==='open'?' ok':''}">${status}</span></div>
+    <div class="event-cover ${artwork}">
+      <div class="event-date">${icon('games')}<strong>${esc(tRange(T))}</strong></div>
+      <h3 id="${title}">${esc(T.name)}</h3>
+    </div>
+    <div class="event-entry"><div class="event-name"><span class="pill${reg==='open'?' ok':''}">${status}</span>${T.sample?'<small class="muted">Sample event</small>':''}</div>
       <p class="muted">${T.city?esc(T.city)+' · ':''}${divisions} division${divisions===1?'':'s'} · ${ts.length} team${ts.length===1?'':'s'}</p></div>
     <div class="event-details">${detail?`<p>${detail}</p>`:''}</div>
     <div class="row event-actions"><button class="${A?'btn':'pri'} sm" data-act="tOpen" data-id="${esc(T.id)}" aria-describedby="${title}">${viewLabel}</button>${available?purchaseButton(T,'ticket','Buy tickets',title):''}${canStart&&reg==='open'?purchaseButton(T,'entry','Register a team',title):''}</div></article>`}
@@ -3786,8 +3803,8 @@ function courtAgenda(games,emptyMessage,previewBrackets,previewTime){
     return `<li><${tag} class="court-agenda-game"${action?` type="button" data-act="${action}" data-id="${esc(game.id)}" data-schedule-version="${esc(scheduleVersion(game))}"`:''}>
     <span class="court-agenda-time">${game.when?esc(hm(game.when.slice(11))):'Time TBD'}</span>
       <span class="court-agenda-teams">
-        <span><b>${esc(teamLabel(game,'home',bracket))}</b>${score?`<strong>${esc(game.hs??0)}</strong>`:''}</span>
-        <span><b>${esc(teamLabel(game,'away',bracket))}</b>${score?`<strong>${esc(game.as??0)}</strong>`:''}</span>
+        <span><b>${crest(game.home)}${esc(teamLabel(game,'home',bracket))}</b>${score?`<strong>${esc(game.hs??0)}</strong>`:''}</span>
+        <span><b>${crest(game.away)}${esc(teamLabel(game,'away',bracket))}</b>${score?`<strong>${esc(game.as??0)}</strong>`:''}</span>
         <small>${meta.join(' · ')}</small>
         ${previewBrackets&&game.when?`<small class="fixture-change" data-preview-start="${esc(game.when)}"${game.when<previewTime?'':' hidden'}>Start time passed</small>`:''}
         ${change?`<small class="fixture-change">${esc(change)}</small>`:''}
@@ -3912,7 +3929,7 @@ function revealFirstCourtGame(board=$('#court-board')){
   else if(game.left<railEnd)board.scrollLeft+=game.left-railEnd;
 }
 
-function poolCard(L,p,rows){return `<div class="pool"><h4>Pool ${esc(p)}</h4><table><thead><tr><th>Team</th><th class="n">W</th><th class="n">L</th><th class="n">Diff</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td><b>${i+1}.</b> ${esc(r.t.name)}${mineT(r.t)?' <span class="pill">Your team</span>':''}</td><td class="n">${r.w}</td><td class="n">${r.l}</td><td class="n">${r.diff>0?'+':''}${r.diff}</td></tr>`).join('')}</tbody></table></div>`}
+function poolCard(L,p,rows){return `<div class="pool"><h4>Pool ${esc(p)}</h4><table><thead><tr><th>Team</th><th class="n">W</th><th class="n">L</th><th class="n">Diff</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td><b>${i+1}.</b> ${crest(r.t.id)}${esc(r.t.name)}${mineT(r.t)?' <span class="pill">Your team</span>':''}</td><td class="n">${r.w}</td><td class="n">${r.l}</td><td class="n">${r.diff>0?'+':''}${r.diff}</td></tr>`).join('')}</tbody></table></div>`}
 function tDivView(T){const filters=divChips(T),ds=tDivs(T.id).filter(l=>!ctx.tdiv||l.id===ctx.tdiv),A=role()==='admin';
   return `${filters}${ds.map(L=>{const ts=lgTeams(L.id),gs=lgGames(L.id),rows=rankTeams(ts,gs),pools=[...new Set(ts.map(t=>t.pool).filter(Boolean))].sort(),cr=gs.filter(g=>g.cross).length,pd=poolsDone(L.id);
     return `<div class="card"><div class="row sp"><div class="dhead"><i style="background:${dColor(L.id)}"></i><h2 style="margin:0">${esc(L.name)}</h2></div><span class="muted">${ts.length}${L.maxTeams?'/'+esc(L.maxTeams):''} teams${pools.length?` · ${pools.length} pool${pools.length>1?'s':''}`:''}</span></div>
@@ -5675,4 +5692,35 @@ async function start(){
 start().then(()=>{
   // The shell can reopen offline. IndexedDB still owns the saved schedule and demo changes.
   navigator.serviceWorker?.register('./sw.js').catch(()=>{});
+});
+
+// The chart is replaced on game changes, so keep its interactions delegated.
+function inspectScore(plot, index) {
+  const labels = JSON.parse(plot.dataset.labels);
+  const selected = Math.max(0, Math.min(index, labels.length - 1));
+  plot.setAttribute('aria-valuenow', selected);
+  plot.setAttribute('aria-valuetext', labels[selected]);
+  const line = plot.querySelector('.crosshair');
+  const ratio = selected / (labels.length - 1);
+  line.style.left = ratio * 100 + '%';
+  const label = line.querySelector('b');
+  label.style.transform = `translateX(-${ratio * 100}%)`;
+  label.textContent = labels[selected];
+}
+function pointAtScore(event) {
+  const plot = event.target.closest('.plot');
+  if (!plot) return;
+  const rect = plot.getBoundingClientRect();
+  inspectScore(plot, Math.round((event.clientX - rect.left) / rect.width * plot.getAttribute('aria-valuemax')));
+}
+document.addEventListener('pointermove', pointAtScore);
+document.addEventListener('pointerdown', pointAtScore);
+document.addEventListener('keydown', event => {
+  const plot = event.target.closest('.plot');
+  if (!plot) return;
+  const i = Number(plot.getAttribute('aria-valuenow'));
+  const next = { ArrowLeft:i-1, ArrowDown:i-1, ArrowRight:i+1, ArrowUp:i+1, Home:0, End:Number(plot.getAttribute('aria-valuemax')) };
+  if (!Object.hasOwn(next,event.key)) return;
+  event.preventDefault();
+  inspectScore(plot,next[event.key]);
 });
