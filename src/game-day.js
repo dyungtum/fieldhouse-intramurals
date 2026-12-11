@@ -98,7 +98,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
 
   function stateBadge(game, canRefresh = false) {
     if (usingSavedSchedule() && game.status === 'live') {
-      return canRefresh ? '<button type="button" class="gd-state gd-state-saved gd-compact-refresh" data-act="retryLoad" aria-label="Saved schedule. Check for updates">Saved schedule <span aria-hidden="true">↻</span></button>'
+      return canRefresh ? '<button type="button" class="gd-state gd-state-saved gd-compact-refresh" data-act="retryLoad" aria-label="Saved schedule. Check for updates"><span data-retry-label>Saved schedule</span><span aria-hidden="true">↻</span></button>'
         : '<span class="gd-state gd-state-saved">Saved schedule</span>';
     }
     if (game.status === 'live') {
@@ -158,7 +158,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
       const teamWords = words[index];
       const variant = lastWordMatches ? teamWords[sharedWords] || teamWords.at(-1) : teamWords.at(-1);
       const prefix = differentNames ? teamWords.slice(0, Math.min(sharedWords, teamWords.length - 1)).join(' ') : '';
-      return [side, { name: names[side], prefix, variant }];
+      return [side, { name: names[side], prefix, variant, shortName: prefix ? variant : teamWords[0] }];
     }));
   }
 
@@ -217,7 +217,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     const other = player && otherShooter(people, player.side, scoring.events);
     const switchLabel = other && (other.id===unassignedId?'team':other.number === '' || other.number == null ? other.name.split(/\s+/).at(-1) : '#'+other.number);
     const opposing = other && labels[other.side];
-    const switchTeam = opposing && (isShort ? opposing.variant===activeTeam.variant ? other.side==='home'?'Home':'Away' : opposing.variant : opposing.name);
+    const switchTeam = opposing && (isShort ? opposing.shortName===activeTeam.shortName ? other.side==='home'?'Home':'Away' : opposing.shortName : opposing.name);
     const lastIndex = scoring.events.findLastIndex(event => !event.voided);
     const last = scoring.events[lastIndex];
     const playNumber = lastIndex + 1;
@@ -504,7 +504,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     const available = games();
     const game = currentGame(available);
     const saved = usingSavedSchedule() ? `<button class="gd-saved-schedule" type="button" data-act="retryLoad">
-      <span>Saved schedule</span><span>Check updates</span></button>` : '';
+      <span>Saved schedule</span><span data-retry-label>Check updates</span></button>` : '';
     const picker = game ? '<button class="btn gd-game-picker" type="button" data-act="gdFixtures">Games</button>' : '';
     const share = game && canShare(game) && !usesShortScorekeeper(game) ?
       '<button class="btn" type="button" data-act="gdShare" aria-haspopup="dialog" aria-label="Share game">Share</button>' : '';
