@@ -304,9 +304,8 @@
 .gd-history-layout { grid-template-columns: minmax(222px, 1fr) minmax(0, 2.1fr); }
 .gd-history-game { gap: 4px; }
 .gd-history-game span, .gd-history-game small { color: var(--gd-subtle); }
-.gd-player-game-head { display: flex; justify-content: space-between; align-items: start; gap: 8px; }
 .gd-player-game-head p { display: flex; flex-wrap: wrap; gap: 2px 10px; color: var(--gd-subtle); margin: 5px 0 0; }
-.gd-player-game-head p span { white-space: nowrap; }
+.gd-player-game-head p span { overflow-wrap: anywhere; }
 .gd-metrics { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; margin: 16px 0; }
 .gd-metrics div { background: var(--gd-soft); border-radius: 10px; padding: 10px; }
 .gd-metrics strong { display: block; font: 700 clamp(29px,5vw,43px)/1.08 "Barlow Condensed", Barlow, sans-serif; font-variant-numeric: tabular-nums; }

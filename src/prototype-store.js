@@ -5,6 +5,12 @@ export const collections = [
 
 const databaseName = 'fieldhouse-prototype-v1';
 const seedUrl = new URL('../data/prototype.json', import.meta.url);
+const sampleReset = 'published-samples-reset';
+
+function todayParts() {
+  const now = new Date();
+  return [now.getFullYear(), now.getMonth(), now.getDate()];
+}
 
 function requestResult(request) {
   return new Promise((resolve, reject) => {
@@ -36,8 +42,7 @@ async function getSampleDate(database) {
   const metadata = transaction.objectStore('metadata');
   const getDate = requestResult(metadata.get('sampleDate')).then(date => {
     if (date) return date;
-    const now = new Date();
-    const dateParts = [now.getFullYear(), now.getMonth(), now.getDate()];
+    const dateParts = todayParts();
     metadata.put(dateParts, 'sampleDate');
     return dateParts;
   });
@@ -69,30 +74,37 @@ async function fetchSeed(dateParts, timeout) {
   return seed.collections;
 }
 
-async function loadSeed(database, dateParts) {
-  const cached = await requestResult(database.transaction('metadata').objectStore('metadata').get('seed-v1'));
+async function loadSeed(database) {
+  const cachedSeed = () => requestResult(database.transaction('metadata').objectStore('metadata').get('seed-v1'));
+  const dateParts = await getSampleDate(database);
+  const cached = await cachedSeed();
   let seed;
   try {
     seed = await fetchSeed(dateParts, cached ? 4000 : 15000);
   } catch (error) {
     if (!cached) throw error;
-    return { seed: cached, usingSavedSchedule: true };
+    return { seed: await cachedSeed().catch(() => cached) || cached, usingSavedSchedule: true };
   }
 
   const transaction = database.transaction('metadata', 'readwrite');
   const complete = transactionComplete(transaction);
-  transaction.objectStore('metadata').put(seed, 'seed-v1');
+  const metadata = transaction.objectStore('metadata');
+  const update = requestResult(metadata.get('sampleDate')).then(current => {
+    // A reset may have occurred while the published file was loading.
+    if (current?.join() !== dateParts.join()) return requestResult(metadata.get('seed-v1'));
+    metadata.put(seed, 'seed-v1');
+    return seed;
+  });
   // A failed cache write should not prevent the current schedule from opening.
-  await complete.catch(() => {});
-  return { seed, usingSavedSchedule: false };
+  const [latest] = await Promise.all([update, complete]).catch(() => [seed]);
+  return { seed: latest || seed, usingSavedSchedule: false };
 }
 
 export async function openPrototypeStore(onChange, onError) {
   const database = await openDatabase();
-  let seed, usingSavedSchedule, dateParts;
+  let seed, usingSavedSchedule;
   try {
-    dateParts = await getSampleDate(database);
-    ({ seed, usingSavedSchedule } = await loadSeed(database, dateParts));
+    ({ seed, usingSavedSchedule } = await loadSeed(database));
   } catch (error) {
     database.close();
     throw error;
@@ -113,9 +125,15 @@ export async function openPrototypeStore(onChange, onError) {
   }
 
   async function refreshMany(names, nextSeed) {
-    const changes = database.transaction('changes').objectStore('changes');
-    const snapshots = await Promise.all(names.map(name => requestResult(changes.get(name))));
-    if (nextSeed) ({ seed, usingSavedSchedule } = nextSeed);
+    const fromReset = nextSeed === sampleReset;
+    const transaction = database.transaction(fromReset ? ['changes', 'metadata'] : 'changes');
+    const changes = transaction.objectStore('changes');
+    const [snapshots, replacement] = await Promise.all([
+      Promise.all(names.map(name => requestResult(changes.get(name)))),
+      fromReset ? requestResult(transaction.objectStore('metadata').get('seed-v1')) : nextSeed?.seed,
+    ]);
+    if (replacement) seed = replacement;
+    if (nextSeed && !fromReset) usingSavedSchedule = nextSeed.usingSavedSchedule;
     names.forEach((name, index) => publish(name, snapshots[index] || {}));
   }
 
@@ -125,6 +143,10 @@ export async function openPrototypeStore(onChange, onError) {
 
   const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(databaseName) : null;
   if (channel) channel.onmessage = ({ data }) => {
+    if (data === sampleReset) {
+      refreshMany(collections, sampleReset).catch(onError);
+      return;
+    }
     const names = Array.isArray(data) ? data : [data];
     if (names.length && names.every(name => collections.includes(name))) refreshMany(names).catch(onError);
   };
@@ -136,27 +158,35 @@ export async function openPrototypeStore(onChange, onError) {
     throw error;
   }
 
-  async function writeChanges(names, transform) {
-    const transaction = database.transaction('changes', 'readwrite');
+  async function writeChanges(names, transform, reset) {
+    const transaction = database.transaction(reset ? ['changes', 'metadata'] : 'changes', 'readwrite');
     const complete = transactionComplete(transaction);
     const store = transaction.objectStore('changes');
     const reads = names.map(name => requestResult(store.get(name)));
     const update = Promise.all(reads).then(previous => {
       try {
         const current = Object.fromEntries(names.map((name, index) => [name, previous[index] || {}]));
-        const changes = Object.entries(transform(current));
-        for (const [name, next] of changes) store.put(next, name);
-        return changes;
+        const changes = transform(current);
+        for (const [name, next] of Object.entries(changes)) store.put(next, name);
+        if (!reset) return Object.entries(changes);
+        const metadata = transaction.objectStore('metadata');
+        metadata.put(reset.seed, 'seed-v1');
+        metadata.put(reset.date, 'sampleDate');
+        return Object.entries({ ...current, ...changes });
       } catch (error) {
         transaction.abort();
         throw error;
       }
     });
     const [changes] = await Promise.all([update, complete]);
+    if (reset) {
+      seed = reset.seed;
+      usingSavedSchedule = false;
+    }
     for (const [name, next] of changes) publish(name, next);
     if (changes.length) {
       const updated = changes.map(([name]) => name);
-      channel?.postMessage(updated.length === 1 ? updated[0] : updated);
+      channel?.postMessage(reset ? sampleReset : updated.length === 1 ? updated[0] : updated);
     }
   }
 
@@ -187,12 +217,37 @@ export async function openPrototypeStore(onChange, onError) {
     });
   }
 
+  async function resetSamples(sampleRemovals) {
+    const date = todayParts();
+    let latest;
+    try {
+      latest = await fetchSeed(date, 5000);
+    } catch {
+      throw new Error('Couldn’t load the published samples. Check your connection and try again.');
+    }
+    return writeChanges(collections, snapshots => {
+      const records = Object.fromEntries(collections.map(name => [name, recordsFor(name, snapshots[name])]));
+      const removed = sampleRemovals(records);
+      const changes = {};
+      for (const [name, previous] of Object.entries(snapshots)) {
+        const removals = removed[name] || {};
+        const next = { ...previous, ...removals };
+        for (const id of Object.keys(next)) {
+          if (next[id] === null && latest[name]?.[id]?.sample) delete next[id];
+        }
+        if (Object.keys(removals).length || Object.keys(next).length !== Object.keys(previous).length) changes[name] = next;
+      }
+      return changes;
+    }, { seed: latest, date });
+  }
+
   return {
     get usingSavedSchedule() { return usingSavedSchedule; },
-    retrySeed: async () => refreshMany(collections, await loadSeed(database, dateParts)),
+    retrySeed: async () => refreshMany(collections, await loadSeed(database)),
     refresh,
     refreshMany,
     restoreSamples,
+    resetSamples,
     hasPublishedTournament: id => Object.hasOwn(seed.tours, id),
     hasPublishedMatchup(game) {
       const published = seed.games[game.id];

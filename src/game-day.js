@@ -45,7 +45,8 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
   const teamName = id => records.teams[id]?.name || 'TBD';
   const roster = (game, teamSide) => rosterFor(records.teams[game[teamSide]]);
   const gameRoster = game => sides.flatMap(key => [...roster(game, key).map(player => ({ ...player, side: key })), unassignedPlayer(key)]);
-  const chosenPlayer = players => players.find(player => player.side === side && player.id === playerId) || players[0];
+  const chosenPlayer = players => players.find(player => player.side === side && player.id === playerId) ||
+    players.find(player => player.side === side && player.id === unassignedId);
   const isBasketball = game => {
     const sport = records.leagues[game.league]?.sport || records.tours[game.tour]?.sport;
     return game.tour && game.home && game.away && /^basketball$/i.test(records.sports[sport]?.name?.trim());
@@ -382,7 +383,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     const result = shot ? (event.made ? `+${event.value}` : 'Miss') : `${event.delta > 0 ? '+' : '−'}${Math.abs(event.delta)}`;
     return `<li class="gd-play" data-play-id="${esc(event.id)}"><span class="gd-period">${periodLabel(event.period)}</span>
       <span><b>${esc(personal ? detail : name)}</b>
-        ${personal ? '' : `<span class="gd-play-detail">${playNumber ? `Play ${playNumber} · ` : ''}${esc(detail)}${shot&&!event.playerId?' · Unassigned shooter':''}${event.version ? ' · Corrected' : ''}</span>`}
+        ${personal ? (event.version?'<span class="gd-play-detail">Corrected</span>':'') : `<span class="gd-play-detail">${playNumber ? `Play ${playNumber} · ` : ''}${esc(detail)}${shot&&!event.playerId?' · Unassigned shooter':''}${event.version ? ' · Corrected' : ''}</span>`}
         ${editable && !shot ? `<span class="gd-play-detail">${esc(event.reason)}</span>` : ''}
       </span>
       <span class="gd-play-result${shot && event.made ? ' made' : ''}">${result}</span>
@@ -568,10 +569,11 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     const fieldGoals = key => stats.byValue[2][key] + stats.byValue[3][key];
     const forfeited = game.status === 'forfeit';
     return `<section class="gd-panel gd-player-game">
-      <div class="gd-player-game-head"><div><h2>${esc(gameName(game))}</h2>
-        <p><span>${esc(records.tours[game.tour]?.name || 'Tournament')}</span><span>${esc(formatDate(game.when))}</span></p></div>${stateBadge(game)}</div>
+      <div class="gd-player-game-head"><h2>${esc(gameName(game))}</h2>
+        <p><span>${esc(records.tours[game.tour]?.name || 'Tournament')}</span><span>${esc(formatDate(game.when))}</span></p></div>
       <div class="gd-history-score">
         <span class="vh">${esc(spokenScore(game))}</span><strong aria-hidden="true">${forfeited ? `${esc(teamName(forfeitWinner(game)))} won` : `${game.hs ?? 0}–${game.as ?? 0}`}</strong>
+        ${stateBadge(game)}
         ${canOpen(game) && !records.tours[game.tour].archive ?
           `<button class="gd-text-button" type="button" data-act="gdOpen" data-id="${esc(game.id)}">Game details</button>` : ''}
       </div>

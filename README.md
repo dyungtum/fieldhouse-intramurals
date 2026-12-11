@@ -104,7 +104,7 @@ node --test tests/scoring.test.mjs
 
 ## Update the sample data
 
-Edit `data/prototype.json` in a pull request. Once it merges and GitHub Pages redeploys, visitors load the updated file the next time they open the app. Records are keyed by ID within each collection. Keep IDs stable and use matching IDs for references such as a team's `league` or a game's `home` and `away`. Dates can use ISO format or relative values such as `@today+3T18:00`. Relative dates use the date the browser first opened the prototype, so fixtures stay stable across reloads.
+Edit `data/prototype.json` in a pull request. Once it merges and GitHub Pages redeploys, visitors load the updated file the next time they open the app. Records are keyed by ID within each collection. Keep IDs stable and use matching IDs for references such as a team's `league` or a game's `home` and `away`. Dates can use ISO format or relative values such as `@today+3T18:00`. The app anchors relative dates on the browser’s first visit and keeps them stable across reloads. **Reset sample data** in Organizer Settings refreshes that date and restores the published samples.
 
 Scores, registrations, tickets and other demo edits are stored in IndexedDB in the browser. Edited or deleted records take precedence over the published sample. To start over completely, clear this site's data in the browser. Test PDFs also live in the browser. Use fictional data for the demo, including roster names, contact information and uploaded documents.
 
