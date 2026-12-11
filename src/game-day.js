@@ -128,11 +128,12 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
     const isLive = game.status === 'live';
     const last = scoringEvents(game).at(-1);
     const statusButton = (game.status === 'final') ? 'Reopen game' : 'Start game';
+    const pendingState = pending ? ' aria-disabled="true"' : '';
     const period = scoringState(game).period;
     const periods = Array.from({ length: Math.min(20, Math.max(5, period + 1)) }, (_, i) => [i + 1, periodLabel(i + 1)]);
     return `<section class="gd-panel gd-controls" aria-labelledby="gd-control-title">
       <div class="gd-panel-head"><h2 id="gd-control-title">Scorekeeper</h2>
-        <button type="button" class="btn sm" data-act="gdStatus"${pending ? ' disabled' : ''}>${isLive ? 'Finish game' : statusButton}</button>
+        <button type="button" class="btn sm" data-act="gdStatus"${pendingState}>${isLive ? 'Finish game' : statusButton}</button>
       </div>
       ${isLive ? `<div class="gd-fields">
         <label class="gd-field"><span>Shooter</span>
@@ -152,8 +153,8 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
           ${shotValues.map(n => `<button type="button" data-act="gdValue" data-id="${n}" aria-pressed="${n === value}">${n === 1 ? 'FT' : `${n} PT`}</button>`).join('')}
         </div>
         <div class="gd-shot-actions">
-          <button type="button" data-act="gdRecord" data-id="made" class="gd-make" title="${esc(player ? `${shotLabel[value]} by ${player.name}` : '')}"${pending || !player ? ' disabled' : ''}>Make</button>
-          <button type="button" data-act="gdRecord" data-id="missed" class="btn" title="${esc(player ? `${shotLabel[value]} by ${player.name}` : '')}"${pending || !player ? ' disabled' : ''}>Miss</button>
+          <button type="button" data-act="gdRecord" data-id="made" class="gd-make" title="${esc(player ? `${shotLabel[value]} by ${player.name}` : '')}"${!player ? ' disabled' : pendingState}>Make</button>
+          <button type="button" data-act="gdRecord" data-id="missed" class="btn" title="${esc(player ? `${shotLabel[value]} by ${player.name}` : '')}"${!player ? ' disabled' : pendingState}>Miss</button>
         </div>
       </div>` : ''}
       <div class="gd-control-foot">
@@ -174,7 +175,7 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
 
   function fixtureRows(available, current, inDialog = false) {
     const searchable = available.length > 8;
-    const query = searchable && !inDialog ? fixtureQuery : '';
+    const query = searchable ? fixtureQuery : '';
     const terms = searchTerms(query);
     const inputId = inDialog ? 'gd-dialog-game-search' : 'gd-game-search';
     let shown = 0;
@@ -184,11 +185,12 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
         records.tours[game.tour]?.name, records.leagues[game.league]?.name, date, status(game)].join(' '));
       const match = matchesSearch(search, terms);
       if (match) shown++;
+      const teamRow = (key, points) => `<span class="gd-fixture-team"><b>${esc(teamName(game[key]))}</b>${
+        game.status === 'scheduled' ? '' : `<span class="gd-fixture-score">${esc(points ?? 0)}</span>`}</span>`;
       return `<li${searchable ? ` data-game-search="${esc(search)}"${match ? '' : ' hidden'}` : ''}>
       <button type="button" class="gd-fixture" data-act="gdOpen" data-id="${esc(game.id)}"
         ${game.id === current.id ? ' aria-current="true"' : ''}>
-        <span class="gd-fixture-teams"><b>${esc(teamName(game.home))}</b><b>${esc(teamName(game.away))}</b></span>
-        <span class="gd-fixture-score">${game.status === 'scheduled' ? '—' : `${esc(game.hs ?? 0)}<br>${esc(game.as ?? 0)}`}</span>
+        <span class="gd-fixture-teams">${teamRow('home', game.hs)}${teamRow('away', game.as)}</span>
         <span class="gd-fixture-context"><span class="gd-fixture-state${game.status === 'live' ? ' live' : ''}">${esc(status(game))}</span>
           <span>${esc(game.location?.split(' · ').at(-1) || 'Court TBD')}</span>
           <span>${esc(date)}</span></span>
@@ -204,7 +206,7 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
   }
 
   function searchFixtures(input) {
-    if (input.id === 'gd-game-search') fixtureQuery = input.value;
+    fixtureQuery = input.value;
     const picker = input.closest('.gd-fixture-picker');
     const terms = searchTerms(input.value);
     const rows = [...picker.querySelectorAll('[data-game-search]')];
@@ -287,16 +289,20 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
     </section>`;
   }
 
-  function view() {
+  function view(usingSavedSchedule) {
     const available = games();
     const game = currentGame(available);
-    if (!game) return `<div class="gd-page"><div class="gd-heading"><h1>Game day</h1></div>
+    const saved = usingSavedSchedule ? `<button class="gd-saved-schedule" type="button" data-act="retryLoad">
+      <span>Saved schedule</span><span>Check updates</span></button>` : '';
+    const picker = game ? '<button class="btn gd-game-picker" type="button" data-act="gdFixtures">Games</button>' : '';
+    const heading = `<div class="gd-heading"><h1>Game day</h1>${saved ? `<div class="gd-heading-actions">${saved}${picker}</div>` : picker}</div>`;
+    if (!game) return `<div class="gd-page">${heading}
       <section class="gd-panel gd-access"><p>No basketball games are scheduled.</p>
         ${account()?.role === 'organizer' ? '<button type="button" class="btn" data-act="tOpen">Open tournaments</button>' : ''}
       </section></div>`;
     open(game.id);
     return `<div class="gd-page">
-      <div class="gd-heading"><h1>Game day</h1><button class="btn gd-game-picker" type="button" data-act="gdFixtures">Games</button></div>
+      ${heading}
       <div class="gd-layout">
         <div class="gd-game">${scoreboard(game)}${controls(game)}${details(game)}</div>
         ${fixtures(available, game)}
@@ -479,13 +485,13 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
     },
     gdStatus: () => {
       const game = currentGame();
-      if (!game || !canScore(account())) return;
+      if (pending || !game || !canScore(account())) return;
       if (game.status === 'live') confirm('Finish this game?', () => submit(game, { type: 'status', status: 'final' }));
       else submit(game, { type: 'status', status: 'live' }).catch(fail);
     },
     gdRecord: ({ id }) => {
       const game = currentGame();
-      if (!game || !canScore(account())) return;
+      if (pending || !game || !canScore(account())) return;
       const player = chosenPlayer(gameRoster(game));
       if (!player) return;
       submit(game, { type: 'shot', ...shotCommand(game, player.side, player, id === 'made', value) }).catch(fail);

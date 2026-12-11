@@ -65,6 +65,22 @@
 }
 .gd-heading h1 { font-size: clamp(32px, 4vw, 48px); letter-spacing: -.02em; }
 .gd-game-picker { display: none; }
+.gd-heading:has(.gd-heading-actions) { column-gap: 8px; }
+.gd-heading-actions { display: flex; gap: 4px; align-items: center; }
+.gd-saved-schedule {
+  display: grid;
+  align-content: center;
+  padding: 3px 2px;
+  border: 0;
+  min-height: 44px;
+  background: transparent;
+  color: var(--gd-subtle);
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: right;
+  cursor: pointer;
+}
+.gd-saved-schedule span + span { color: var(--gd-text); text-decoration: underline; text-underline-offset: 2px; }
 
 .gd-layout { display: grid; grid-template-columns: minmax(0, 2.15fr) minmax(232px, 1fr); gap: 24px; align-items: start; }
 .gd-game { display: grid; gap: 16px; }
@@ -137,6 +153,7 @@
 .gd-board-foot { color: #c9d4e2; text-align: center; font-weight: 600; font-size: 14px; margin: 0; }
 
 .gd-fields { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 8px; }
+.gd-controls button[aria-disabled="true"] { cursor: progress; }
 .gd-field { display: grid; gap: 5px; font-size: 14px; font-weight: 700; color: var(--gd-subtle); }
 .gd-field select {
   background: var(--card);
@@ -230,14 +247,15 @@
   cursor: pointer;
 }
 .gd-fixture-list li:not([hidden]) ~ li:not([hidden]), .gd-history-games li + li { border-top: 1px solid var(--gd-outline); }
-.gd-fixture { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
+.gd-fixture { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .gd-fixture[aria-current], .gd-history-game[aria-current] {
   background: var(--gd-soft);
   box-shadow: inset 3px 0 0 var(--gd-action);
 }
 .gd-fixture-teams { display: grid; gap: 2px; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+.gd-fixture-team { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; }
 .gd-fixture-teams b { font-weight: 600; }
-.gd-fixture-score { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; font-size: 15px; line-height: 1.48; }
+.gd-fixture-score { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 .gd-fixture-context { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 8px; }
 .gd-fixture-context span { color: var(--gd-subtle); font-size: 13px; }
 .gd-fixture-state.live { color: light-dark(#90331f, #ffb093); font-weight: 600; }
