@@ -193,13 +193,18 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .qty{display:inline-flex;align-items:center;gap:12px}.qty b{font-family:"Barlow Condensed";font-size:26px;min-width:22px;text-align:center}.qty .mini{min-width:44px;min-height:44px;font-size:20px}
 .tixgrid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));margin-top:14px}
 .tix{border-radius:16px;background:var(--turf);color:#fff;padding:14px;display:grid;gap:8px;position:relative;box-shadow:0 2px 8px rgba(0,0,0,.12)}
-.tix::after{content:"";position:absolute;left:12px;right:12px;top:58px;border-top:2px dashed rgba(255,255,255,.25)}
+.tix-top{padding-block-end:8px;border-block-end:2px dashed rgba(255,255,255,.25);overflow-wrap:anywhere}
 .tix-top b{display:block;font-family:"Barlow Condensed";font-size:22px;line-height:1.05}.tix-top span{font-size:13px;opacity:.85}
-.tix-qr{background:#fff;border-radius:12px;padding:8px;margin-top:12px;aspect-ratio:1;display:grid;place-items:center}.tix-qr svg{width:100%;height:100%;display:block}
+.tix-qr{background:#fff;border-radius:12px;padding:8px;margin-top:6px;aspect-ratio:1;display:grid;place-items:center}.tix-qr svg{width:100%;height:100%;display:block}
+@media(max-width:680px) and (max-height:620px){
+  .tix{gap:6px;padding:12px}
+  .tix-top{padding-block-end:4px}
+  .tix-qr{inline-size:min(100%,220px,33svh);justify-self:center;margin-top:2px}
+}
 .tix-code{font-family:"Barlow Condensed";font-size:32px;font-weight:700;letter-spacing:2px;text-align:center;line-height:1}
 .tix-meta{display:flex;justify-content:space-between;gap:8px;font-size:13px;opacity:.9}.tix-meta span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tix-st{background:var(--hot);border-radius:8px;text-align:center;font-weight:700;font-size:14px;padding:6px}
-.tix.used{background:light-dark(#8a94a6,#2a3346)}.tix.used .tix-qr{opacity:.35}.tix.used .tix-st{background:rgba(0,0,0,.25)}
+.tix.used{background:light-dark(#43516a,#2a3346)}.tix.used .tix-qr{opacity:.35}.tix.used .tix-st{background:rgba(0,0,0,.25)}
 .dform label{display:block;font-weight:600;margin:14px 0 6px}.dform input{flex:1;font-family:"Barlow Condensed";font-size:28px;letter-spacing:2px;text-transform:uppercase;padding:8px 14px;min-height:56px;border:2px solid var(--line);border-radius:12px;background:var(--bg)}.dform .pri{min-height:56px;padding:0 22px;font-size:18px}
 .dres{margin-top:14px;border-radius:14px;padding:16px 18px;display:grid;gap:2px}.dres b{font-family:"Barlow Condensed";font-size:34px;line-height:1.05}
 .dres.ok{background:var(--ok);color:light-dark(#fff,#04170d)}.dres.bad{background:var(--bad);color:light-dark(#fff,#1a0505)}

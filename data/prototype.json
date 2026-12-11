@@ -1026,7 +1026,9 @@
         "tour": "demo-hoops-classic",
         "bracket": "demo-tournament-playoffs",
         "round": 1,
-        "slot": 0
+        "slot": 0,
+        "hSeed": 1,
+        "aSeed": 4
       },
       "demo-semifinal-2": {
         "league": "demo-hoops-open",
@@ -1044,7 +1046,9 @@
         "tour": "demo-hoops-classic",
         "bracket": "demo-tournament-playoffs",
         "round": 1,
-        "slot": 1
+        "slot": 1,
+        "hSeed": 2,
+        "aSeed": 3
       },
       "demo-championship": {
         "league": "demo-hoops-open",

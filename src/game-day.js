@@ -7,7 +7,7 @@ const unassignedPlayer = side => ({ id: unassignedId, side, name: 'Unassigned sh
 const statusLabel = { scheduled: 'Scheduled', live: 'Demo live', final: 'Final', forfeit: 'Forfeit' };
 const shotLabel = { 1: 'Free throw', 2: '2-pointer', 3: '3-pointer' };
 const typeNames = { 1: 'Free throws', 2: 'Two-pointers', 3: 'Three-pointers' };
-const shortScorekeeper = '(max-width: 540px) and (max-height: 735px)';
+const shortScorekeeper = '(max-width: 540px) and (max-height: 780px)';
 export const searchText = value => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const searchTerms = value => searchText(value).match(/\bcourt (?:\d+[a-z]?|[a-z])\b|\S+/g) || [];
 const matchesSearch = (text, terms) => terms.every(term => term.includes(' ')
@@ -310,8 +310,10 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     }
     picker.querySelector('.gd-fixture-empty').hidden = shown > 0;
     picker.querySelector('.gd-fixture-list').scrollTop = 0;
-    picker.querySelector('[role="status"]').textContent = shown ? `${shown} matching ${shown === 1 ? 'game' : 'games'}.` : 'No matching games.';
+    picker.querySelector('[role="status"]').textContent = matchingGames(shown);
   }
+
+  const matchingGames = count => count ? `${count} matching ${count === 1 ? 'game' : 'games'}.` : 'No matching games.';
 
   function fixtures(available, current) {
     return `<aside class="gd-panel gd-fixtures" aria-labelledby="gd-games-title">
@@ -418,6 +420,35 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
 
   function refreshOpenDialog(sheet) {
     liveDialogs.get(sheet)?.();
+  }
+
+  function openGamePicker(renderRows, history = false) {
+    const heading = `<div class="gd-sign-head"><h2 id="gd-picker-title">Games</h2><button class="ghost" type="button" data-act="close">Close</button></div>`;
+    const sheet = openDialog(heading + renderRows());
+    const setLayout = () => sheet.classList.toggle('gd-fixture-dialog', Boolean(sheet.querySelector('[data-fixture-search]')));
+    sheet.classList.toggle('gd-history-games', history);
+    setLayout();
+    liveDialogs.set(sheet, () => {
+      const focused = document.activeElement;
+      const hadFocus = sheet.contains(focused);
+      const scrollTop = sheet.querySelector('.gd-fixture-list')?.scrollTop || 0;
+      const nextMarkup = markup(heading + renderRows());
+      const results = nextMarkup.querySelector('[role="status"]');
+      if (results && sheet.querySelector('[role="status"]')?.textContent) {
+        results.textContent = matchingGames(nextMarkup.querySelectorAll('.gd-fixture-list > li:not([hidden])').length);
+      }
+      patchChildren(sheet, nextMarkup);
+      setLayout();
+      const list = sheet.querySelector('.gd-fixture-list');
+      if (list && scrollTop) list.scrollTop = scrollTop;
+      if (hadFocus && (!focused.isConnected || focused.closest('[hidden]'))) {
+        const id = focused.dataset.id;
+        const sameGame = id && sheet.querySelector(`button[data-id="${CSS.escape(id)}"]`);
+        const next = sameGame && !sameGame.closest('[hidden]') ? sameGame
+          : sheet.querySelector('[data-fixture-search]') || sheet.querySelector('[data-act="close"]');
+        next?.focus({ preventScroll: true });
+      }
+    });
   }
 
   function details(game) {
@@ -779,11 +810,12 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
       draw();
     },
     gdFixtures: () => {
-      const available = games();
-      const game = currentGame(available);
-      if (!game) return;
-      const sheet = openDialog(`<div class="gd-sign-head"><h2>Games</h2><button class="ghost" type="button" data-act="close">Close</button></div>${fixtureRows(available, game, true)}`);
-      if (sheet.querySelector('[data-fixture-search]')) sheet.classList.add('gd-fixture-dialog');
+      if (!currentGame()) return;
+      openGamePicker(() => {
+        const available = games();
+        const game = currentGame(available);
+        return game ? fixtureRows(available, game, true) : '<p class="gd-note">No scheduled games.</p>';
+      });
     },
     gdValue: ({ id }) => { value = Number(id); draw(); },
     gdSwitchShooter: () => {
@@ -804,12 +836,11 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     gdHistoryPicker: () => {
       const childId = account()?.children?.[0];
       if (!childId) return;
-      const matches = historyMatches(childId);
-      const game = matches.find(match => match.id === historicalGame) || matches[0];
-      if (!game) return;
-      const sheet = openDialog(`<div class="gd-sign-head"><h2>Games</h2><button class="ghost" type="button" data-act="close">Close</button></div>
-        ${historyRows(matches, game, childId)}`);
-      sheet.classList.add('gd-history-games');
+      openGamePicker(() => {
+        const matches = historyMatches(childId);
+        const game = matches.find(match => match.id === historicalGame) || matches[0];
+        return game ? historyRows(matches, game, childId) : '<p class="gd-note">No games recorded for this player.</p>';
+      }, true);
     },
     gdHistory: ({ id }) => {
       historicalGame = id;
