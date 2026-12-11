@@ -16,7 +16,7 @@ function percentage(makes, attempts) {
   return attempts ? `${Math.round(100 * makes / attempts)}%` : '—';
 }
 
-export function createGameDay({ records, account, refreshGames, gameRoute, publishedGame, visible, usingSavedSchedule, esc, formatDate, save, draw, openForm, openDialog, closeDialog, confirm, fail }) {
+export function createGameDay({ records, account, refreshGames, gameRoute, publishedGame, visible, usingSavedSchedule, esc, formatDate, save, draw, openForm, openDialog, closeDialog, resumeDialog, confirm, fail }) {
   let gameId = '';
   let historicalGame = '';
   try {
@@ -553,7 +553,8 @@ export function createGameDay({ records, account, refreshGames, gameRoute, publi
     const removeButton = sheet.querySelector('#gdRemoveShot');
     removeButton.parentElement.append(removeButton);
     removeButton.onclick = () => confirm('Remove this shot?',
-      () => submit(game, { type: 'void', eventId: event.id, version: event.version }));
+      () => submit(game, { type: 'void', eventId: event.id, version: event.version }),
+      { onCancel: () => resumeDialog(sheet, removeButton) });
     const review = sheet.querySelector('#gdReviewShot');
     review.parentElement.append(review);
     review.onclick = async () => {
@@ -733,5 +734,6 @@ export function createGameDay({ records, account, refreshGames, gameRoute, publi
     }
   }
 
-  return { view, history, open, followLink, dismissLinkNotice, actions, change, canOpen, canShare, isBasketball, searchFixtures, gameAnnouncement, spokenScore };
+  return { view, history, open, followLink, dismissLinkNotice, selectedId: () => currentGame()?.id || '',
+    actions, change, canOpen, canShare, isBasketball, searchFixtures, gameAnnouncement, spokenScore };
 }
