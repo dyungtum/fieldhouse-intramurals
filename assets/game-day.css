@@ -29,7 +29,7 @@
 .top .bar { min-height: 64px; }
 
 .top .bar { padding-block: 8px; }
-.top .brand { font: 700 32px/1.2 "Barlow Condensed", Barlow, sans-serif; letter-spacing: -.02em; }
+.top .brand { min-height: 44px; font: 700 32px/1.2 "Barlow Condensed", Barlow, sans-serif; letter-spacing: -.02em; }
 .top .brand span { color: var(--gd-coral); }
 .top nav { gap: 14px; padding-top: 4px; }
 .top nav button {
@@ -320,6 +320,7 @@
 
 .gd-sign-in { max-width: 440px; padding: 24px; }
 .gd-sign-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.gd-sign-head button { min-height: 44px; }
 .gd-sign-head h2 { margin: 0; font-size: 36px; }
 .gd-sign-in form > button { width: 100%; }
 .gd-demo-accounts { margin-top: 12px; }

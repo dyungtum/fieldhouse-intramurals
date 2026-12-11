@@ -132,7 +132,7 @@ th{font-size:13px;color:var(--mut);font-weight:600}td.n,th.n{text-align:right;fo
 .sgfoot{display:grid;gap:10px;margin-top:14px}.lbl2{font-size:14px;min-width:104px}
 .sumbox{margin-top:12px;padding:10px 14px;border-radius:12px;background:light-dark(#edf2fa,#13233a);border:1px solid light-dark(#cddbf0,#22385a)}
 #modal .sheet #capn{display:inline-block}
-.back{background:none;border:0;color:var(--hotink);font-weight:600;cursor:pointer;padding:6px 0;min-height:40px;justify-self:start}
+.back{background:none;border:0;color:var(--hotink);font-weight:600;cursor:pointer;padding:6px 0;min-height:44px;justify-self:start}
 .presets{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
 .preset{display:grid;gap:4px;text-align:left;padding:14px 16px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;min-height:44px}
 .preset b{font-family:"Barlow Condensed";font-size:21px}.preset span{color:var(--mut);font-size:14px;line-height:1.35}.preset:hover{border-color:var(--hot)}
@@ -161,7 +161,9 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 .chips button{border:1.5px solid var(--line);background:var(--card);border-radius:99px;padding:5px 12px;min-height:38px;font-weight:600;cursor:pointer;display:inline-flex;gap:7px;align-items:center;color:var(--ink)}
 .chips button[aria-pressed=true]{border-color:var(--ink);background:light-dark(#edf1f7,#1b2a40)}
 .chips i{width:11px;height:11px;border-radius:3px;flex:none}
-.cbwrap{overflow-x:auto;padding-bottom:4px}
+.cbwrap{overflow-x:auto;margin-top:12px;padding-bottom:4px}
+.cbwrap:focus-visible{outline-offset:3px}
+#court-board-hint[hidden]{display:none}
 .cb{display:grid;column-gap:6px;position:relative}
 .cb-h{padding:4px 4px 8px;border-bottom:2px solid var(--line);min-width:0}
 .cb-h small{display:block;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cb-h b{font-family:"Barlow Condensed";font-size:20px;line-height:1.1}
@@ -225,12 +227,14 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .sheet .chk{display:flex;gap:10px;align-items:center}.sheet .chk input{width:22px;height:22px}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 14px}
 .err{color:var(--bad);min-height:1em;margin:6px 0}
-.sheet:is(.game-sheet,.schedule-builder,.tour-setup-sheet){display:flex;flex-direction:column;overflow:hidden;max-height:calc(100dvh - 28px)}
+.sheet:is(.game-sheet,.schedule-builder,.tour-setup-sheet,.pinned-form){display:flex;flex-direction:column;overflow:hidden;max-height:calc(100dvh - 28px)}
 .game-sheet-heading p{margin:4px 0 8px;font-size:14px}
 .game-sheet-jumps{display:flex;flex-wrap:wrap;gap:4px;border-block-end:1px solid var(--line);padding-bottom:4px}
 .game-sheet-jumps button{padding-inline:10px}
-.game-sheet-body,.schedule-builder-body,.tour-setup-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding-block:8px;scroll-padding-block:8px}
-.tour-setup-body{margin-inline:-4px;padding-inline:4px}
+.game-sheet-body,.schedule-builder-body,.tour-setup-body,.form-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;padding-block:8px;scroll-padding-block:8px}
+.tour-setup-body,.form-scroll{margin-inline:-4px;padding-inline:4px}
+.pinned-form form{display:flex;flex-direction:column;min-height:0}
+.pinned-form > p{margin:0 0 4px}
 .schedule-builder-heading{padding-bottom:8px;border-block-end:1px solid var(--line)}
 .schedule-builder-body > p:first-child{margin-top:4px}
 .game-roster{min-width:0;margin-bottom:10px}
@@ -266,7 +270,7 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .game-sheet-body h3[tabindex]:focus-visible{outline:2px solid var(--gd-focus);outline-offset:-2px;border-radius:4px}
 .game-sheet-actions,.schedule-builder-actions{border-block-start:1px solid var(--line);padding-top:8px}
 :is(.game-sheet-actions,.schedule-builder-actions) .err:empty{min-height:0;margin:0}
-@media(max-width:480px){.sheet:is(.game-sheet,.schedule-builder,.tour-setup-sheet){padding:14px}}
+@media(max-width:480px){.sheet:is(.game-sheet,.schedule-builder,.tour-setup-sheet,.pinned-form){padding:14px}}
 .pick{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:12px 4px;min-height:44px;cursor:pointer}
 .ci{display:flex;gap:10px;align-items:center;padding:6px 0;font-weight:500}.ci input{width:22px;height:22px}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#141d2b;color:#fff;padding:10px 16px;border-radius:10px;z-index:30;width:max-content;max-width:min(32rem,calc(100vw - 28px));overflow-wrap:anywhere;pointer-events:none}
@@ -406,7 +410,7 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
   .tour-team-table td[data-col="actions"] .row { flex-wrap: wrap; }
 }
 
-.tour-picker, .bracket-rounds { display: none; }
+.tour-picker, .league-picker, .bracket-rounds { display: none; }
 .bracket-list-only :is(.bracket-diagram,.bracket-champ-summary) { display: none; }
 .bracket-list-only .bracket-rounds { display: grid; gap: 12px; }
 .bracket-rounds h4 { margin: 0; font: 600 20px/1.2 "Barlow Condensed", Barlow, sans-serif; }
@@ -421,8 +425,8 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .bracket-rounds .bracket-fixture{min-height:44px;flex:none}
 
 @media (max-width: 680px) {
-  .tour-tabs { display: none; }
-  .tour-picker {
+  .tour-tabs, .league-tabs { display: none; }
+  :is(.tour-picker,.league-picker) {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
     gap: 8px;
@@ -431,7 +435,8 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
     font-size: 14px;
     font-weight: 600;
   }
-  .tour-picker select {
+  .league-picker { margin-top: 0; }
+  :is(.tour-picker,.league-picker) select {
     min-width: 0;
     min-height: 44px;
     border: 1px solid #8391a4;
@@ -486,6 +491,8 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .official-work .gd-panel > p { margin: 6px 0 0; }
 .official-work .game:first-child { border-block-start: 0; }
 .official-work .game .acts button { min-height: 44px; }
+.league-invite-notice { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+.league-invite-notice p { margin: 4px 0 0; }
 @media (max-width: 600px) {
   .official-work .game:has(.score:empty) .teams { grid-column: 1 / -1; }
 }
