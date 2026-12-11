@@ -349,7 +349,7 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
     const selected = people.findIndex(p => p.side === event.side && p.id === event.playerId);
     const periodOptions = Array.from({ length: Math.max(5, event.period, scoringState(game).period) }, (_, i) => [i + 1, periodLabel(i + 1)]);
     const sheet = openForm('Correct shot', [
-      { k: 'person', label: 'Shooter', type: 'select', value: selected, options: people.map((p, i) => [i, `${playerOption(p)} · ${teamName(game[p.side])}`]) },
+      { k: 'person', label: 'Shooter', type: 'select', value: selected, options: people.map((p, i) => [i, playerOption(p)]) },
       { k: 'result', label: 'Outcome', type: 'select', value: event.made ? 'made' : 'missed', options: [['made', 'Make'], ['missed', 'Miss']] },
       { k: 'value', label: 'Shot type', type: 'select', value: event.value, options: shotValues.map(n => [n, shotLabel[n]]) },
       { k: 'period', label: 'Period', type: 'select', value: event.period, options: periodOptions },
@@ -359,6 +359,24 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
         ...shotCommand(game, player.side, player, data.result === 'made', Number(data.value), Number(data.period)) });
     }, { sub: 'Save correction', left: '<button type="button" class="ghost dan" id="gdRemoveShot">Remove shot</button>' });
     sheet.classList.add('gd-correct-shot');
+    const shooter = sheet.querySelector('[name="person"]');
+    const options = [...shooter.options];
+    const groups = sides.map(side => {
+      const group = document.createElement('optgroup');
+      group.label = teamName(game[side]);
+      group.append(...options.filter(option => people[Number(option.value)].side === side));
+      return group;
+    });
+    shooter.replaceChildren(...groups);
+    shooter.value = String(selected);
+    const team = document.createElement('small');
+    team.id = 'gd-shooter-team';
+    team.className = 'gd-shooter-team';
+    shooter.setAttribute('aria-describedby', team.id);
+    shooter.after(team);
+    const updateTeam = () => { team.textContent = teamName(game[people[Number(shooter.value)].side]); };
+    shooter.addEventListener('change', updateTeam);
+    updateTeam();
     const removeButton = sheet.querySelector('#gdRemoveShot');
     removeButton.parentElement.append(removeButton);
     removeButton.onclick = () => confirm('Remove this shot?',

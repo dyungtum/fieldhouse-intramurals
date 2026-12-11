@@ -331,7 +331,13 @@
 .gd-correct-shot .row.end {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  align-items: stretch;
   gap: 8px;
+}
+
+.gd-correct-shot .row.end button {
+  font-size: 14px;
+  padding-inline: 8px;
 }
 
 .gd-correct-shot #gdRemoveShot {
@@ -366,3 +372,5 @@
 }
 .gd-load-error { display: grid; align-content: center; justify-items: start; gap: 12px; }
 .gd-load-error p { margin: 0; }
+
+.gd-shooter-team { display: block; margin-top: 4px; color: var(--gd-subtle); font-size: 13px; font-weight: 400; }

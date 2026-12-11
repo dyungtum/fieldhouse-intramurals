@@ -245,6 +245,7 @@ function bracketCard(lid,b,multi,st){
   const bracketMeta=[`${sh.n} teams`,multi?`seeds ${st}–${st+sh.n-1}`:'',byes?`${byes} first-round ${byes===1?'bye':'byes'}`:'',!ps.some(g=>g.home||g.away)?'Awaiting seeding':''].filter(Boolean);
   const rounds=by.slice(1).map((round,index)=>`<section><h4>${roundName(index+1,R)}</h4><ul>
     ${round.filter(g=>!g.bye).map(g=>`<li>
+      <span class="bracket-match-no">Game ${esc(sh.num[(index+1)+'_'+g.slot])}</span>
       <div><b>${esc(teamLabel(g,'home'))}</b>${g.hs!=null?`<span>${esc(g.hs)}</span>`:''}</div>
       <div><b>${esc(teamLabel(g,'away'))}</b>${g.as!=null?`<span>${esc(g.as)}</span>`:''}</div>
       <small>${[g.when?short(g.when):'Time TBD',g.location].filter(Boolean).map(esc).join(' · ')}</small>
@@ -252,7 +253,7 @@ function bracketCard(lid,b,multi,st){
   return `<div class="card"><div class="row sp"><h3 style="margin:0">${esc(multi?b.name:'Playoff bracket')}</h3>${role()==='admin'?`<span class="row">${ps.length&&!ps.some(done)?`<button class="btn sm" data-act="arrange" data-id="${lid}" data-b="${esc(b.id)}">Arrange teams</button>`:''}<button class="btn sm" data-act="schedBracket" data-id="${lid}" data-b="${esc(b.id)}">Edit game times</button></span>`:''}${champ?`<span><span class="pill hot">Champion</span> <b>${esc(tName(champ))}</b></span>`:''}</div>
     <p class="muted">${bracketMeta.map(esc).join(' · ')}</p>
     <div class="scroll bracket-diagram"><div class="bk" style="width:${width}px;height:${H}px"><svg width="${width}" height="${H}" aria-hidden="true">${ln}</svg>${tx}</div></div>
-    <div class="bracket-rounds">${rounds}</div></div>`;
+    <div class="bracket-rounds">${rounds}${champ?'':'<section><h4>Champion</h4><p class="muted">TBD</p></section>'}</div></div>`;
 }
 
 /* ---------- views ---------- */
@@ -390,8 +391,7 @@ function nextStep(L){const ts=lgTeams(L.id),N=ts.length,reg=lgGames(L.id).filter
 const stepBtn=(n,id,cls='pri')=>n.a?`<button class="${cls}" data-act="${n.a}" data-id="${id}"${n.b!=null?` data-b="${esc(n.b)}"`:''}${n.tab?` data-tab="${n.tab}"`:''}>${esc(n.l)}</button>`:'';
 function leagueCard(l){const gs=lgGames(l.id).filter(g=>g.stage!=='playoff'),d=gs.filter(done).length,n=nextStep(l);
   return `<div class="card lcard"><div class="row sp" style="align-items:flex-start"><div><b class="cond" style="font-size:24px">${esc(l.name)}</b><div class="muted" style="font-size:14px">${esc(S.sports[l.sport]?.name||'')}${seasonLabel(l)?' · '+esc(seasonLabel(l)):''} · ${lgTeams(l.id).length} teams</div></div><span class="row" style="gap:6px">${l.sample?'<span class="pill">Sample</span>':''}<span class="pill">${STAT[stage(l)]}</span></span></div>
-  ${stepsHTML(l,true)}
-  <div style="margin:14px 0"><div class="muted" style="font-size:12px;font-weight:700">NEXT STEP</div><div style="font-weight:600">${esc(n.t)}</div></div><button class="btn sm" data-act="openL" data-id="${l.id}">Open league</button></div>`}
+  <p class="league-next">${esc(n.t)}</p><button class="btn sm" data-act="openL" data-id="${l.id}">Open league</button></div>`}
 const SAMPLE_BAR=()=>`<section class="card row sp"><b>Sample data</b><div class="row">
   ${!sampleL().length?'<button class="btn" data-act="demo">Load sample season</button>'
     :`<button class="btn" data-act="toggleSamples">${ctx.showSample===false?'Show sample data':'Hide sample data'}</button>
@@ -1288,9 +1288,11 @@ function tourPage(T){
   if(!tabs.some(([key])=>key===ctx.tt))ctx.tt=games.length?'board':admin?'teams':'info';
   const current=tabs.find(([key])=>key===ctx.tt);
   const actions=[];
-  if(live)actions.push(`<button class="pri" data-act="gdOpen" data-id="${esc(live.id)}">Open live game</button>`);
+  if(admin&&ctx.tt==='tickets'){
+    actions.push(`<button class="pri" data-act="ttab" data-tab="door" data-id="${esc(T.id)}">Door check-in</button>`);
+  }else if(live)actions.push(`<button class="pri" data-act="gdOpen" data-id="${esc(live.id)}">Open live game</button>`);
   else if(admin&&next.a&&next.a!=='tLate')actions.push(stepBtn(next,T.id));
-  if(admin&&games.some(game=>!done(game)))actions.push(`<button class="btn" data-act="tLate" data-id="${esc(T.id)}">Running late</button>`);
+  if(admin&&ctx.tt==='board'&&games.some(game=>!done(game)))actions.push(`<button class="btn" data-act="tLate" data-id="${esc(T.id)}">Running late</button>`);
   if(!admin&&registration==='open')actions.push(`<button class="btn" data-act="tRegister" data-id="${esc(T.id)}">Register a team</button>`);
   if(!admin&&tixOn(T)&&tixLeft(T)>0)actions.push(`<button class="btn" data-act="tBuy" data-id="${esc(T.id)}">${tickets.length?'Buy more tickets':'Buy tickets'}</button>`);
   const warnings=admin&&ctx.tt==='info'?tWarn(T):[];
@@ -1675,7 +1677,7 @@ function tTixAdmin(T){const t=T.tix||{},ts=tTix(T.id),used=ts.filter(x=>x.status
   return `<div class="card"><div class="row sp"><div><h2 style="margin:0">Tickets</h2><p class="muted" style="margin:4px 0 0">Admission ${money(t.price)} · good all days${t.cap?` · ${tixLeft(T)} remaining`:''} · ${tixOn(T)?'<b style="color:var(--ok)">On sale</b>':'<b style="color:var(--bad)">Not on sale</b>'}</p></div><span class="row"><button class="btn sm" data-act="tTixSet" data-id="${T.id}">Ticket settings</button><button class="${t.on?'btn':'pri'} sm" data-act="tTixToggle" data-id="${T.id}">${t.on?'Pause sales':'Start selling'}</button></span></div>
   <div class="tstats"><div><b>${ts.length}${t.cap?`<small class="muted" style="font-size:18px">/${esc(t.cap)}</small>`:''}</b><span>Tickets sold</span></div><div><b>${money(face)}</b><span>Ticket sales, paid to you</span></div><div><b>${used}</b><span>Checked in at the door${ts.length?` · ${Math.round(used/ts.length*100)}%`:''}</span></div><div><b>${money(fees)}</b><span>Service fees paid by fans</span></div></div>
   ${t.cap?`<div class="prog" style="margin-top:12px"><i style="width:${Math.min(100,Math.round(ts.length/t.cap*100))}%"></i></div>`:''}<p class="proto">Demo purchases are simulated.</p></div>
-  <div class="card"><div class="row sp"><h3 style="margin:0">Orders · ${ol.length}</h3><button class="btn sm" data-act="ttab" data-id="${T.id}" data-tab="door">Open door check-in</button></div>${ol.length?`<div class="scroll" style="margin-top:8px"><table class="stack"><thead><tr><th>Name</th><th class="n">Tickets</th><th class="n">Paid</th><th>Bought</th><th class="n">Checked in</th></tr></thead><tbody>${ol.slice(0,200).map(o=>`<tr><td><b>${esc(o[0].holder)}</b></td><td class="n">${o.length}</td><td class="n">${money(o.reduce((n,x)=>n+(+x.price||0)+(+x.fee||0),0))}</td><td>${esc(fmtWhen(o[0].created))}</td><td class="n">${o.filter(x=>x.status==='used').length}/${o.length}</td></tr>`).join('')}</tbody></table></div>`:`<p class="muted">No tickets sold yet. Fans see a <b>Buy tickets</b> button on this tournament${t.on?'':' once sales are on'}.</p>`}</div>`}
+  <div class="card"><div class="row sp"><h3 style="margin:0">Orders · ${ol.length}</h3></div>${ol.length?`<div class="scroll" style="margin-top:8px"><table class="stack"><thead><tr><th>Name</th><th class="n">Tickets</th><th class="n">Paid</th><th>Bought</th><th class="n">Checked in</th></tr></thead><tbody>${ol.slice(0,200).map(o=>`<tr><td><b>${esc(o[0].holder)}</b></td><td class="n">${o.length}</td><td class="n">${money(o.reduce((n,x)=>n+(+x.price||0)+(+x.fee||0),0))}</td><td>${esc(fmtWhen(o[0].created))}</td><td class="n">${o.filter(x=>x.status==='used').length}/${o.length}</td></tr>`).join('')}</tbody></table></div>`:`<p class="muted">No tickets sold yet. Fans see a <b>Buy tickets</b> button on this tournament${t.on?'':' once sales are on'}.</p>`}</div>`}
 
 let doorRes=null;
 function tDoor(T){const ts=tTix(T.id),used=ts.filter(x=>x.status==='used'),q=(ctx.dq||'').toLowerCase(),hits=q.length>1?ts.filter(x=>x.holder.toLowerCase().includes(q)||normCode(x.code).includes(normCode(q))).slice(0,12):[];
@@ -1714,7 +1716,7 @@ V.wset=()=>{const M=md();return `<div class="card"><h2>What this workspace runs<
   <div class="card row sp"><b>Sample data</b><span class="row">${(M==='tour'?isSample('tours'):sampleL()).length?
     `<button class="btn sm" data-act="toggleSamples">${ctx.showSample===false?'Show sample data':'Hide sample data'}</button><button class="ghost sm dan" data-act="clearSample">Delete sample data</button>`
     :`<button class="btn sm" data-act="${M==='tour'?'demoTour':'demo'}">Load sample data</button>`}</span></div>`};
-A.setMode=d=>{const M=md();if(M===d.id)return;const go=()=>run(async()=>{await put('settings','org',{mode:d.id});viewAs='';tab='';ctx.tp='';toast(d.id==='tour'?'Fieldhouse is set up for tournaments.':'Fieldhouse is set up for intramural leagues.')});
+A.setMode=d=>{const M=md();if(M===d.id)return;const go=()=>run(async()=>{await put('settings','org',{mode:d.id});viewAs='';tab='';ctx.tp=''});
   confirmM(`Switch this workspace to ${MODES[d.id][0].toLowerCase()}? This changes the menus in this browser.`,go)};
 const sampleL=()=>isSample('leagues').filter(l=>!l.tour);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const f=A[b.dataset.act];if(f){e.preventDefault();f(b.dataset)}});

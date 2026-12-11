@@ -404,3 +404,14 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
   .league-standings small { padding-left: 12px; }
   .stack td:not([data-l]) { padding-inline-start: 0; }
 }
+
+.league-next { color: var(--mut); font-weight: 600; margin: 12px 0; }
+
+@media (max-width: 680px) {
+  .bracket-rounds .bracket-match-no { display: block; color: var(--mut); font-size: 13px; margin-bottom: 2px; }
+  .bracket-rounds section > p { margin: 2px 0 0; }
+}
+
+@media (max-width: 350px) {
+  .steps:not(.sm) { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 8px; }
+}
