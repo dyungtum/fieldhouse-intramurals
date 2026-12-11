@@ -3,9 +3,12 @@ export const shotValues = [1, 2, 3];
 
 export class ScoreConflictError extends Error {
   constructor(action) {
-    super(action === 'void'
-      ? 'This play changed. Cancel and reopen the play before removing it.'
-      : 'This play changed. Review the latest version before saving.');
+    const messages = {
+      void: 'This play changed. Cancel and reopen the play before removing it.',
+      adjustment: 'The score changed. Review the current score before saving this adjustment.',
+      status: 'The score or game status changed. Review the current game before continuing.',
+    };
+    super(messages[action] || 'This play changed. Review the latest version before saving.');
     this.name = 'ScoreConflictError';
   }
 }
@@ -37,6 +40,11 @@ export function scoreFor(scoring) {
   return score;
 }
 
+export function scoreSnapshot(game) {
+  const scoring = scoringState(game);
+  return { ...scoreFor(scoring), period: scoring.period, status: game.status || 'scheduled' };
+}
+
 export function scoringEvents(game) {
   return scoringState(game).events.filter(event => !event.voided);
 }
@@ -62,13 +70,15 @@ export function rosterFor(team) {
 }
 
 function shotFrom(command) {
+  const attributed = Boolean(command.playerId && command.playerName);
+  const unassigned = command.playerId === null && !command.playerName;
   if (!sides.includes(command.side) || !shotValues.includes(command.value) ||
       typeof command.made !== 'boolean' || !Number.isInteger(command.period) ||
-      command.period < 1 || command.period > 20 || !command.playerId || !command.playerName) {
-    throw new Error('Choose a team, player, shot type, and period.');
+      command.period < 1 || command.period > 20 || (!attributed && !unassigned)) {
+    throw new Error('Choose a team, shooter or unassigned shot, shot type, and period.');
   }
   const { side, playerId, playerName, jersey, value, made, period } = command;
-  return { side, playerId, playerName, jersey, value, made, period };
+  return { side, playerId, playerName: attributed ? playerName : '', jersey: attributed ? jersey : '', value, made, period };
 }
 
 function finish(game, scoring, status, allowTies) {
@@ -88,6 +98,12 @@ export function changeScore(game, command, allowTies = false) {
   const previous = scoringState(game);
   if (previous.audit.some(entry => entry.commandId === command.id)) return game;
   if (!command.id || !command.actor || !command.at) throw new Error('The scoring action is missing its ID, author, or time.');
+  if (command.expected) {
+    const current = scoreSnapshot(game);
+    if (Object.entries(command.expected).some(([key, value]) => current[key] !== value)) {
+      throw new ScoreConflictError(command.type);
+    }
+  }
 
   const scoring = { ...previous, events: [...previous.events] };
   let status = game.status || 'scheduled';
@@ -164,7 +180,7 @@ export function shootingStats(events) {
 }
 
 export function playerLines(game, side, roster) {
-  const events = scoringEvents(game).filter(event => event.type === 'shot' && event.side === side);
+  const events = scoringEvents(game).filter(event => event.type === 'shot' && event.side === side && event.playerId);
   const players = new Map(roster.map(player => [player.id, player]));
   for (const event of events) {
     if (!players.has(event.playerId)) {

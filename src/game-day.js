@@ -1,7 +1,9 @@
 import { canScore, canSeeTournamentStats } from './demo-auth.js';
-import { ScoreConflictError, periodLabel, periodScores, playerLines, rosterFor, scoringEvents, scoringState, shootingStats, shotValues, sides } from './scoring.js';
+import { ScoreConflictError, periodLabel, periodScores, playerLines, rosterFor, scoreSnapshot, scoringEvents, scoringState, shootingStats, shotValues, sides } from './scoring.js';
 
 const showcase = 'demo-hoops-classic';
+const unassignedId = '__unassigned';
+const unassignedPlayer = side => ({ id: unassignedId, side, name: 'Unassigned shooter', number: '' });
 const statusLabel = { scheduled: 'Scheduled', live: 'Demo live', final: 'Final', forfeit: 'Forfeit' };
 const shotLabel = { 1: 'Free throw', 2: '2-pointer', 3: '3-pointer' };
 const typeNames = { 1: 'Free throws', 2: 'Two-pointers', 3: 'Three-pointers' };
@@ -16,7 +18,7 @@ function percentage(makes, attempts) {
   return attempts ? `${Math.round(100 * makes / attempts)}%` : '—';
 }
 
-export function createGameDay({ records, account, refreshGames, gameRoute, publishedGame, visible, usingSavedSchedule, esc, formatDate, save, draw, openForm, openDialog, closeDialog, resumeDialog, confirm, fail }) {
+export function createGameDay({ records, account, viewTitle, refreshGames, gameRoute, publishedGame, visible, usingSavedSchedule, esc, formatDate, save, draw, openForm, openDialog, closeDialog, resumeDialog, confirm, fail }) {
   let gameId = '';
   let historicalGame = '';
   try {
@@ -35,7 +37,7 @@ export function createGameDay({ records, account, refreshGames, gameRoute, publi
 
   const teamName = id => records.teams[id]?.name || 'TBD';
   const roster = (game, teamSide) => rosterFor(records.teams[game[teamSide]]);
-  const gameRoster = game => sides.flatMap(key => roster(game, key).map(player => ({ ...player, side: key })));
+  const gameRoster = game => sides.flatMap(key => [...roster(game, key).map(player => ({ ...player, side: key })), unassignedPlayer(key)]);
   const chosenPlayer = players => players.find(player => player.side === side && player.id === playerId) || players[0];
   const isBasketball = game => {
     const sport = records.leagues[game.league]?.sport || records.tours[game.tour]?.sport;
@@ -187,11 +189,11 @@ export function createGameDay({ records, account, refreshGames, gameRoute, publi
     const isLive = game.status === 'live';
     const scoring = scoringState(game);
     const other = player && otherShooter(people, player.side, scoring.events);
-    const switchLabel = other && (other.number === '' || other.number == null ? other.name.split(/\s+/).at(-1) : '#'+other.number);
+    const switchLabel = other && (other.id===unassignedId?'team':other.number === '' || other.number == null ? other.name.split(/\s+/).at(-1) : '#'+other.number);
     const lastIndex = scoring.events.findLastIndex(event => !event.voided);
     const last = scoring.events[lastIndex];
     const playNumber = lastIndex + 1;
-    const lastPlayer = last?.type === 'shot' ? last.playerName : last ? teamName(game[last.side]) : '';
+    const lastPlayer = last?.type === 'shot' ? last.playerName || 'Unassigned' : last ? teamName(game[last.side]) : '';
     const lastResult = last?.type === 'shot' ? describeShot(last) : 'Score adjusted';
     const lastEditLabel = last?.type === 'shot' ? 'Edit latest shot' : 'Remove latest adjustment';
     const compactPlayer = last?.type === 'shot' ? [last.jersey == null || last.jersey === '' ? '' : `#${last.jersey}`,
@@ -254,7 +256,7 @@ export function createGameDay({ records, account, refreshGames, gameRoute, publi
     const candidates = people.filter(player => player.side === otherSide);
     const recent = events.findLast(event => event.type === 'shot' && !event.voided && event.side === otherSide);
     return candidates.find(player => player.id === lastShooter[otherSide]) ||
-      candidates.find(player => player.id === recent?.playerId) || candidates[0];
+      candidates.find(player => recent && player.id === (recent.playerId ?? unassignedId)) || candidates[0];
   }
 
   function fixtureRows(available, current, inDialog = false) {
@@ -327,8 +329,11 @@ export function createGameDay({ records, account, refreshGames, gameRoute, publi
       </section>`;
     };
     const opening = scoringState(game).opening;
-    const unassigned = opening.home || opening.away || scoringEvents(game).some(event => event.type === 'adjustment');
-    return `${unassigned ? '<p class="gd-note">Box score reflects tracked shots. The scoreboard includes team adjustments and opening points.</p>' : ''}
+    const events=scoringEvents(game);
+    const teamPoints = opening.home || opening.away || events.some(event => event.type === 'adjustment');
+    const unassigned = events.some(event => event.type === 'shot' && !event.playerId);
+    return `${teamPoints ? '<p class="gd-note">The scoreboard also includes team adjustments and opening points.</p>' : ''}
+      ${unassigned ? '<p class="gd-note">Shots without a shooter count toward the team score.</p>' : ''}
       <div class="gd-box">${sides.map(table).join('')}</div>`;
   }
 
@@ -339,17 +344,17 @@ export function createGameDay({ records, account, refreshGames, gameRoute, publi
 
   function shotRow(event, game, editable, personal = false, playNumber) {
     const shot = event.type === 'shot';
-    const name = shot ? event.playerName : teamName(game[event.side]);
+    const name = shot && event.playerId ? event.playerName : teamName(game[event.side]);
     const detail = shot ? describeShot(event) : 'Score adjustment';
     const result = shot ? (event.made ? `+${event.value}` : 'Miss') : `${event.delta > 0 ? '+' : '−'}${Math.abs(event.delta)}`;
     return `<li class="gd-play"><span class="gd-period">${periodLabel(event.period)}</span>
       <span><b>${esc(personal ? detail : name)}</b>
-        ${personal ? '' : `<span class="gd-play-detail">${playNumber ? `Play ${playNumber} · ` : ''}${esc(detail)}${event.version ? ' · Corrected' : ''}</span>`}
+        ${personal ? '' : `<span class="gd-play-detail">${playNumber ? `Play ${playNumber} · ` : ''}${esc(detail)}${shot&&!event.playerId?' · Unassigned shooter':''}${event.version ? ' · Corrected' : ''}</span>`}
         ${editable && !shot ? `<span class="gd-play-detail">${esc(event.reason)}</span>` : ''}
       </span>
       <span class="gd-play-result${shot && event.made ? ' made' : ''}">${result}</span>
       ${editable ? `<button class="btn sm gd-edit" type="button" data-act="gdEdit" data-id="${esc(event.id)}"
-        aria-label="${shot ? 'Edit shot by' : 'Remove adjustment for'} ${esc(name)}">${shot ? 'Edit' : 'Remove'}</button>` : ''}
+        aria-label="${shot ? (event.playerId?'Edit shot by':'Edit unassigned shot for') : 'Remove adjustment for'} ${esc(name)}">${shot ? 'Edit' : 'Remove'}</button>` : ''}
     </li>`;
   }
 
@@ -387,7 +392,7 @@ export function createGameDay({ records, account, refreshGames, gameRoute, publi
     const picker = game ? '<button class="btn gd-game-picker" type="button" data-act="gdFixtures">Games</button>' : '';
     const share = game && canShare(game) && !usesShortScorekeeper(game) ?
       '<button class="btn" type="button" data-act="gdShare" aria-haspopup="dialog" aria-label="Share game">Share</button>' : '';
-    const heading = `<div class="gd-heading"><h1>Game day</h1>${saved || picker || share ? `<div class="gd-heading-actions">${saved}${share}${picker}</div>` : ''}</div>`;
+    const heading = `<div class="gd-heading"><h1>${esc(viewTitle())}</h1>${saved || picker || share ? `<div class="gd-heading-actions">${saved}${share}${picker}</div>` : ''}</div>`;
     const notice = unavailableLink ? `<div class="gd-schedule-notice"><span role="status">The game in this link isn’t available.</span>
       <button class="ghost sm" type="button" data-act="gdDismissLink">Dismiss</button></div>` : '';
     if (!game) return `<div class="gd-page">${heading}
@@ -481,8 +486,9 @@ export function createGameDay({ records, account, refreshGames, gameRoute, publi
   }
 
   function shotCommand(game, teamSide, player, made, points, period) {
-    if (!player) throw new Error('Choose a player first.');
-    return { side: teamSide, playerId: player.id, playerName: player.name, jersey: player.number,
+    if (!player) throw new Error('Choose a shooter or an unassigned shot first.');
+    const known = player.id!==unassignedId;
+    return { side: teamSide, playerId: known?player.id:null, playerName: known?player.name:'', jersey: known?player.number:'',
       made, value: points, period: period || scoringState(game).period };
   }
 
@@ -504,12 +510,12 @@ export function createGameDay({ records, account, refreshGames, gameRoute, publi
     }
     const people = sides.flatMap(key => {
       const players = roster(game, key);
-      if (event.side === key && !players.some(player => player.id === event.playerId)) {
+      if (event.side === key && event.playerId && !players.some(player => player.id === event.playerId)) {
         players.push({ id: event.playerId, name: event.playerName, number: event.jersey });
       }
-      return players.map(player => ({ ...player, side: key }));
+      return [...players.map(player => ({ ...player, side: key })), unassignedPlayer(key)];
     });
-    const selected = people.findIndex(p => p.side === event.side && p.id === event.playerId);
+    const selected = people.findIndex(p => p.side === event.side && p.id === (event.playerId??unassignedId));
     const periodOptions = Array.from({ length: Math.max(5, event.period, scoringState(game).period) }, (_, i) => [i + 1, periodLabel(i + 1)]);
     const sheet = openForm('Correct shot', [
       { k: 'person', label: 'Shooter', type: 'select', value: selected, options: people.map((p, i) => [i, playerOption(p)]) },
@@ -570,15 +576,76 @@ export function createGameDay({ records, account, refreshGames, gameRoute, publi
     };
   }
 
+  function reviewScore(sheet, gameId, review) {
+    const submit = sheet.querySelector('.pri');
+    submit.disabled = true;
+    const button = document.createElement('button');
+    button.className = 'btn';
+    button.type = 'button';
+    button.textContent = 'Review current score';
+    submit.before(button);
+    button.focus();
+    button.onclick = async () => {
+      button.disabled = true;
+      try {
+        await refreshGames();
+        if (!sheet.isConnected) return;
+        const latest = records.games[gameId];
+        if (!latest) throw new Error('This game is no longer scheduled.');
+        button.remove();
+        review(latest, submit);
+      } catch (error) {
+        if (sheet.isConnected) {
+          sheet.querySelector('#ferr').textContent = error.message;
+          button.disabled = false;
+          button.focus();
+        }
+      }
+    };
+  }
+
+  function confirmFinish(game) {
+    const expected = scoreSnapshot(game);
+    const summary = `${teamName(game.home)} ${expected.home}–${expected.away} ${teamName(game.away)} · ${periodLabel(expected.period)}`;
+    confirm('Finish this game?', () => submit(game, { type: 'status', status: 'final', expected }), {
+      summary,
+      submitLabel: 'Finish game',
+      onError(error, sheet) {
+        if (!(error instanceof ScoreConflictError)) return;
+        reviewScore(sheet, game.id, latest => {
+          if (latest.status === 'live') confirmFinish(latest);
+          else {
+            sheet.querySelector('#ferr').textContent = latest.status === 'final'
+              ? 'This game is already final.' : 'This game is no longer in progress.';
+            sheet.querySelector('[data-act="close"]').focus();
+          }
+        });
+      },
+    });
+  }
+
   function adjust(game) {
+    let baseline = scoreSnapshot(game);
     const sheet = openForm('Adjust team score', [
       { k: 'side', label: 'Team', type: 'select', value: side, options: sides.map(key => [key, teamName(game[key])]) },
-      { k: 'target', label: 'New score', type: 'number', min: 0, value: side === 'home' ? (game.hs ?? 0) : (game.as ?? 0), req: true },
+      { k: 'target', label: 'New score', type: 'number', min: 0, value: baseline[side], req: true },
       { k: 'reason', label: 'Reason', req: true },
-    ], data => submit(game, { type: 'adjustment', side: data.side, target: Number(data.target), reason: data.reason }),
-    { sub: 'Save adjustment' });
+    ], data => submit(game, { type: 'adjustment', side: data.side, target: Number(data.target), reason: data.reason,
+      expected: { [data.side]: baseline[data.side], status: baseline.status } }), {
+      sub: 'Save adjustment',
+      onError(error, dialog) {
+        if (!(error instanceof ScoreConflictError)) return;
+        reviewScore(dialog, game.id, (latest, submit) => {
+          baseline = scoreSnapshot(latest);
+          const selected = dialog.querySelector('[name="side"]').value;
+          dialog.querySelector('#ferr').textContent = `Current score for ${teamName(latest[selected])} is ${baseline[selected]}. Review the new score before saving.`;
+          submit.disabled = false;
+          dialog.querySelector('[name="target"]').focus();
+        });
+      },
+    });
     sheet.querySelector('[name="side"]').onchange = event => {
-      sheet.querySelector('[name="target"]').value = (event.target.value === 'home' ? game.hs : game.as) ?? 0;
+      sheet.querySelector('[name="target"]').value = baseline[event.target.value];
     };
   }
 
@@ -691,11 +758,10 @@ export function createGameDay({ records, account, refreshGames, gameRoute, publi
       const game = currentGame();
       if (pending || !game || !canScore(account())) return;
       if (game.status === 'live') {
-        const summary = `${teamName(game.home)} ${game.hs ?? 0}–${game.as ?? 0} ${teamName(game.away)} · ${periodLabel(scoringState(game).period)}`;
-        confirm('Finish this game?', () => submit(game, { type: 'status', status: 'final' }), { summary, submitLabel: 'Finish game' });
+        confirmFinish(game);
       } else {
         const fromStatus = document.activeElement?.dataset.act === 'gdStatus';
-        submit(game, { type: 'status', status: 'live' }).then(() => {
+        submit(game, { type: 'status', status: 'live', expected: { status: game.status || 'scheduled' } }).then(() => {
           if (fromStatus && currentGame()?.id === game.id && document.activeElement?.dataset.act === 'gdStatus') {
             document.getElementById('gdPlayer')?.focus();
           }

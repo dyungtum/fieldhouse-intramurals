@@ -24,7 +24,7 @@ Open two tabs in the same browser and choose different demo accounts to see scor
 
 Use **Share** on a published demo game to copy its direct link. The link opens the same matchup for anyone. Score edits stay in the browser where they were made.
 
-A game keeps its opening score, tracked shots, team adjustments, and correction history together. The scorekeeper can reassign a make without changing the team total. Changing the outcome or removing the shot recalculates the totals. Historical profiles show games with recorded shots for the linked player. Each player’s ID stays attached to the shot, so their detail remains available across tournaments. Scores from older games can include points without individual shot records.
+A game keeps its opening score, tracked shots, team adjustments, and correction history together. The scorekeeper can record a shot for the team and assign the shooter later without changing the team total. Changing the outcome or removing the shot recalculates the totals. Historical profiles show games with recorded shots for the linked player. Each player’s ID stays attached to the shot, so their detail remains available across tournaments. Scores from older games can include points without individual shot records.
 
 ## Tournament mode
 

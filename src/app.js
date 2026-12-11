@@ -503,6 +503,7 @@ V.people=()=>{if(role()!=='admin')return V.history();const pv=['players','susp',
 const gameDay=createGameDay({
   records:S,
   account:gameDayAccount,
+  viewTitle:()=>md()==='im'?'Tournament game day':'Game day',
   refreshGames:()=>store.refresh('games'),
   gameRoute,
   publishedGame:id=>store.containsSeed('games',id),
@@ -523,7 +524,7 @@ const gameDay=createGameDay({
       return tournamentGameChanges(games,game,updated);
     });
     const updateNote={
-      shot:`Play ${updated.scoring.events.length}. ${command.made?'Make':'Miss'} recorded for ${command.playerName}.`,
+      shot:`Play ${updated.scoring.events.length}. ${command.made?'Make':'Miss'} recorded for ${command.playerName||tName(updated[command.side])}.`,
       correct:'Shot corrected.', void:'Play removed.', adjustment:'Team score adjusted.',
       status:updated.status==='final'?'Game finished.':'Game opened for scoring.',
     }[command.type];
@@ -1307,11 +1308,18 @@ const waitWaiver=L=>!!L?.waiverPending&&!hasWaiver(L);
 const gate=(lid,then)=>needWaiver(lid,()=>needQuiz(lid,then));
 function clearSusp(xid,after){const x=S.incidents[xid],left=suspLeft(x);
   confirmM(left?`${nm(x.player)} still has ${left} game${left>1?'s':''} left on this suspension. Clear them anyway?`:`Clear ${nm(x.player)} to play again?`,async()=>{await upd('incidents',xid,{cleared:true,clearedBy:me,clearedAt:nowS()});after&&after()})}
-function confirmM(msg,fn,{summary='',submitLabel='Confirm',onCancel}={}){
+function confirmM(msg,fn,{summary='',submitLabel='Confirm',onCancel,onError}={}){
   const sh=modal(`<h3>${esc(msg)}</h3>${summary?`<p class="muted">${esc(summary)}</p>`:''}<p class="err" id="ferr" role="alert"></p>
     <div class="row end"><button class="ghost" type="button" ${onCancel?'data-confirm-cancel':'data-act="close"'}>Cancel</button><button class="pri" id="ok">${esc(submitLabel)}</button></div>`);
   if(onCancel)sh.querySelector('[data-confirm-cancel]').onclick=onCancel;
-  sh.querySelector('#ok').onclick=async()=>{try{await fn();closeM()}catch(e){sh.querySelector('#ferr').textContent=errMsg(e)}};
+  const submit=sh.querySelector('#ok');
+  submit.onclick=async()=>{
+    submit.disabled=true;
+    try{await fn();if(sh.isConnected)closeM();}
+    catch(error){
+      if(sh.isConnected){sh.querySelector('#ferr').textContent=errMsg(error);submit.disabled=false;onError?.(error,sh);}
+    }
+  };
 }
 function gameForm(lid,g){let ts=lgTeams(lid).map(t=>[t.id,t.name]);if(ts.length<2)return toast('Need at least two teams.');if(g?.stage==='playoff')ts=[['','TBD'],...ts];
   form(g?'Edit game':'Add a game',[{k:'home',label:'Home',type:'select',value:g?.home,options:ts},{k:'away',label:'Away',type:'select',value:g?g.away||'':ts[1][0],options:ts},{k:'when',label:'Date and time',type:'datetime-local',value:g?.when||`${addDays(today(),7)}T18:00`,req:1},{k:'location',label:'Location',value:g?.location,ph:'Court 1'}],async x=>{

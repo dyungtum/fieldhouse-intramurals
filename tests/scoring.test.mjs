@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { authenticateDemo, canScore, canSeeTournamentStats } from '../src/demo-auth.js';
-import { changeScore, periodScores, playerLines, rosterFor, scoreFor, scoringEvents, scoringState, shootingStats } from '../src/scoring.js';
+import { changeScore, periodScores, playerLines, rosterFor, scoreFor, scoreSnapshot, scoringEvents, scoringState, shootingStats } from '../src/scoring.js';
 
 const actor = 'demo-scorekeeper';
 const at = '2026-12-11T12:00';
@@ -41,6 +41,19 @@ test('reattribution changes the two player lines and keeps the same team score',
   }), /play changed/);
 });
 
+test('team shots count immediately and can be attributed later', () => {
+  const teamShot = { ...firstShot, playerId: null, playerName: '', jersey: '' };
+  const scored = changeScore(game, teamShot);
+  assert.equal(scored.hs, 21);
+  assert.equal(scoringEvents(scored).length, 1);
+  assert.deepEqual(playerLines(scored, 'home', []), []);
+  const attributed = changeScore(scored, {
+    ...firstShot, id: 'attribute-play', type: 'correct', eventId: teamShot.id, version: 0,
+  });
+  assert.equal(attributed.hs, 21);
+  assert.equal(playerLines(attributed, 'home', [])[0].points, 3);
+});
+
 test('changing the team or voiding a shot recalculates the affected scores', () => {
   const scored = changeScore(game, firstShot);
   const moved = changeScore(scored, {
@@ -67,6 +80,23 @@ test('score adjustments preserve player points and require a reason', () => {
   assert.throws(() => changeScore(scored, { ...command, target: -1 }), /valid team score/);
 });
 
+test('stale adjustments and final confirmations require review after a score changes', () => {
+  const baseline = scoreSnapshot(game);
+  const scored = changeScore(game, firstShot);
+  const adjustment = {
+    id: 'adjust-after-play', type: 'adjustment', side: 'home', target: 17, expected: { home: baseline.home },
+    reason: 'Remove one opening point', actor, at,
+  };
+  const finish = { id: 'finish-after-play', type: 'status', status: 'final', expected: baseline, actor, at };
+  assert.throws(() => changeScore(scored, adjustment), /The score changed/);
+  assert.throws(() => changeScore(scored, finish), /score or game status changed/);
+  assert.equal(scored.status, 'live');
+  assert.equal(scored.hs, 21);
+  const reviewed = changeScore(scored, { ...adjustment, target: 20, expected: { home: 21 } });
+  assert.equal(reviewed.scoring.events.at(-1).delta, -1);
+  assert.equal(changeScore(reviewed, { ...finish, expected: scoreSnapshot(reviewed) }).status, 'final');
+});
+
 test('replayed commands do not count twice and a final game can be reopened', () => {
   const scored = changeScore(game, firstShot);
   assert.equal(changeScore(scored, firstShot), scored);
@@ -82,6 +112,11 @@ test('the public fixtures have matching scores and preserve a linked player acro
   for (const current of Object.values(collections.games).filter(row => row.scoring)) {
     assert.deepEqual(scoreFor(scoringState(current)), { home: current.hs, away: current.as });
     for (const event of scoringEvents(current)) {
+      if (event.type !== 'shot') continue;
+      if (event.playerId === null) {
+        assert.equal(event.playerName, '');
+        continue;
+      }
       const teamId = current[event.side];
       assert(rosterFor({ ...collections.teams[teamId], id: teamId }).some(player => player.id === event.playerId));
     }
