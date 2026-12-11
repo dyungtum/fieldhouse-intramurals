@@ -223,18 +223,23 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .sheet .chk{display:flex;gap:10px;align-items:center}.sheet .chk input{width:22px;height:22px}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 14px}
 .err{color:var(--bad);min-height:1em;margin:6px 0}
-.sheet.game-sheet{display:flex;flex-direction:column;overflow:hidden;max-height:calc(100dvh - 28px)}
+.sheet:is(.game-sheet,.schedule-builder){display:flex;flex-direction:column;overflow:hidden;max-height:calc(100dvh - 28px)}
 .game-sheet-heading p{margin:4px 0 8px;font-size:14px}
 .game-sheet-jumps{display:flex;flex-wrap:wrap;gap:4px;border-block-end:1px solid var(--line);padding-bottom:4px}
 .game-sheet-jumps button{padding-inline:10px}
-.game-sheet-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding-block:8px;scroll-padding-block:8px}
+.game-sheet-body,.schedule-builder-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding-block:8px;scroll-padding-block:8px}
+.schedule-builder-heading{padding-bottom:8px;border-block-end:1px solid var(--line)}
+.schedule-builder-body > p:first-child{margin-top:4px}
 .game-roster-entry{flex-wrap:wrap}
 .game-roster-entry .pill{white-space:normal}
 .game-roster-entry label.ci{padding:0}
+.game-result-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.game-result-fields label{display:flex;flex-direction:column;justify-content:flex-end;min-width:0;overflow-wrap:anywhere;margin:6px 0}
+.game-result-status{grid-column:1/-1}
 .game-sheet-body h3[tabindex]:focus-visible{outline:2px solid var(--gd-focus);outline-offset:-2px;border-radius:4px}
-.game-sheet-actions{border-block-start:1px solid var(--line);padding-top:8px}
-.game-sheet-actions .err:empty{min-height:0;margin:0}
-@media(max-width:480px){.sheet.game-sheet{padding:14px}}
+.game-sheet-actions,.schedule-builder-actions{border-block-start:1px solid var(--line);padding-top:8px}
+:is(.game-sheet-actions,.schedule-builder-actions) .err:empty{min-height:0;margin:0}
+@media(max-width:480px){.sheet:is(.game-sheet,.schedule-builder){padding:14px}}
 .pick{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:12px 4px;min-height:44px;cursor:pointer}
 .ci{display:flex;gap:10px;align-items:center;padding:6px 0;font-weight:500}.ci input{width:22px;height:22px}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#141d2b;color:#fff;padding:10px 16px;border-radius:10px;z-index:30;max-width:90vw}
@@ -243,10 +248,12 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 /* Tournament header and tabs share their leading edge with the schedule. */
 .brand { border: 0; padding: 0; background: transparent; color: #fff; text-align: left; cursor: pointer; }
 .tour-heading { min-width: 0; }
+.tcard h3 { margin: 0; font-size: 24px; }
 .tour-heading > .back { margin-bottom: 4px; }
 .tour-heading-row { display: flex; align-items: end; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
 .tour-heading h1 { font-size: clamp(32px, 4vw, 48px); letter-spacing: -.02em; }
 .tour-heading-row p { margin: 4px 0 0; color: var(--mut); }
+.tour-heading-row .tour-schedule-saved { color: var(--gd-green); font-size: 14px; font-weight: 600; }
 .tour-head-actions { padding-bottom: 2px; }
 .tour-tabs {
   display: flex;
@@ -598,6 +605,25 @@ button.court-agenda-game { cursor: pointer; }
 }
 .tour-schedule-search { flex: 1 1 12rem; }
 .bk-e select { width: 100%; min-width: 0; }
+.bracket-fill summary { min-height: 44px; padding-block: 10px; font-weight: 600; cursor: pointer; }
+.bracket-editor-title { margin: 0; font-size: 14px; }
+.bracket-time-fields { margin-top: 12px; }
+.bracket-time-fields .bk-h { margin: 0; }
+.bracket-editor-round, .bracket-edit-matchup { display: none; }
+@media (max-width: 880px) {
+  .bracket-editor-round { display: flex; gap: 12px; align-items: center; }
+  .bracket-editor-round select { margin: 0; }
+  .bracket-time-fields { overflow: visible; }
+  .bracket-time-fields .bk { width: auto !important; height: auto !important; }
+  .bracket-scroll-hint, .bracket-time-fields svg, .bracket-time-fields .bk-n, .bracket-round-fields { display: none; }
+  .bracket-round-fields.current-round { display: grid; gap: 10px; }
+  .bracket-time-fields .bk-h { display: none; }
+  .bracket-time-fields .bk-e { position: static; width: auto !important; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+  .bracket-time-fields .ge-h { height: auto; margin-bottom: 3px; color: var(--mut); font-size: 14px; }
+  .bracket-edit-matchup { display: grid; gap: 2px; margin-bottom: 6px; overflow-wrap: anywhere; }
+  .bracket-time-fields .ge-r { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+  #modal .sheet .bracket-time-fields .bk-e input { min-width: 0; padding-inline: 4px; height: auto; min-height: 44px; font-size: 16px; }
+}
 .tour-active-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin-block-start: 4px; }
 .tour-active-filters ul { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 0; padding: 0; list-style: none; }
 .tour-active-filters li { padding: 2px 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; overflow-wrap: anywhere; }
