@@ -502,6 +502,7 @@ main:has(.gd-short-scorekeeper) { padding-top: 8px; }
 .gd-short-scorekeeper .gd-board { padding-block: 10px 4px; }
 .gd-short-scorekeeper .gd-board-division { display: none; }
 .gd-short-scorekeeper .gd-board-location { min-width: 0; }
+.gd-short-scorekeeper .gd-board-location > b { font-size: 13px; }
 .gd-short-scorekeeper .gd-board-location > :is(b, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gd-short-scorekeeper .gd-score-team strong { font-size: 50px; }
 .gd-short-scorekeeper .gd-team-name {

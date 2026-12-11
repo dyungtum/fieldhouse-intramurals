@@ -195,7 +195,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     const division = esc(records.leagues[game.league]?.name || 'Basketball');
     return `<section class="gd-board" aria-label="Scoreboard">
       <div class="gd-board-top">
-        <div class="gd-board-location"><b>${esc(event.name)}</b><span><span class="gd-board-division">${division} · </span>${esc(court)}</span></div>
+        <div class="gd-board-location"><b${isShort ? ` title="${esc(event.name)}"` : ''}>${esc(event.name)}</b><span><span class="gd-board-division">${division} · </span>${esc(court)}</span></div>
         ${stateBadge(game, isShort)}
       </div>
       <div class="gd-scoreline">${renderSide('home')}<span class="gd-score-period">${game.status === 'live' ? periodLabel(scoringState(game).period) : '–'}</span>${renderSide('away')}</div>

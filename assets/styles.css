@@ -378,6 +378,10 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .bracket-rounds li div { display: flex; justify-content: space-between; gap: 8px; }
 .bracket-rounds li b { font-weight: 600; overflow-wrap: anywhere; }
 .bracket-rounds li small { color: var(--mut); }
+.bracket-fixture{border:0;background:none;color:var(--hotink);padding:0 4px;min-height:26px;font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:2px;text-align:left;cursor:pointer}
+.bracket-fixture:focus-visible{outline-offset:-2px}
+.bracket-rounds .bracket-match-meta{align-items:center;flex-wrap:wrap;gap:0 8px}
+.bracket-rounds .bracket-fixture{min-height:44px;flex:none}
 
 @media (max-width: 680px) {
   .tour-tabs { display: none; }
