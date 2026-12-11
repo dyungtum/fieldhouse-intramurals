@@ -113,13 +113,12 @@
 .gd-board-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
 .gd-board-top b { display: block; font-size: clamp(16px, 2.2vw, 20px); font-weight: 600; }
 .gd-board-location > span { color: #bfccdd; display: block; font-size: 14px; margin-top: 2px; }
-.gd-board-event { display: flex; align-items: center; min-height: 28px; color: inherit; text-decoration: none; }
+.gd-board-event { display: flex; align-items: center; min-height: 44px; color: inherit; text-decoration: none; }
 button.gd-board-event { width: 100%; padding: 0; border: 0; background: none; text-align: start; cursor: pointer; }
 .gd-board-event b { text-decoration: underline; text-decoration-color: #8ba3c1; text-underline-offset: 3px; }
 .gd-board-event:hover b { text-decoration-color: currentColor; }
 .gd-board-event:focus-visible { outline: 2px solid #afc6e4; outline-offset: 4px; border-radius: 2px; }
 .gd-previous-schedule { display: block; margin-block-start: 2px; color: #ffb79f; font-size: 14px; }
-@media(max-width: 680px){.gd-board-event{min-height:44px}}
 .gd-state {
   min-width: max-content;
   flex: none;
@@ -405,8 +404,8 @@ button.gd-board-event { width: 100%; padding: 0; border: 0; background: none; te
   .top .who { min-width: 0; flex-wrap: nowrap; }
   .top .who :is(.gd-account,.gd-account-button) { min-width: 0; line-height: 1.2; }
   .top .gd-header-button { padding-inline: 9px; white-space: nowrap; }
-  .top nav { gap: 15px; padding-inline: 14px; }
-  .top nav button { font-size: 17px; min-height: 40px; }
+  .top nav { gap: 12px; padding-inline: 14px; }
+  .top nav button { font-size: 17px; min-height: 44px; min-inline-size: 44px; }
   .gd-heading { margin-top: 0; margin-bottom: 10px; }
   .gd-layout { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .gd-game { gap: 12px; }
@@ -505,6 +504,8 @@ button.gd-board-event { width: 100%; padding: 0; border: 0; background: none; te
 }
 .gd-load-error { display: grid; align-content: center; justify-items: start; gap: 12px; }
 .gd-load-error p { margin: 0; }
+.gd-retry-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--gd-action-text); background: var(--gd-action); text-decoration: none; }
+.gd-retry-link:focus-visible { outline: 2px solid var(--gd-focus); outline-offset: 2px; }
 .gd-schedule-notice {
   display: flex;
   flex-wrap: wrap;
@@ -634,7 +635,6 @@ main:has(.gd-short-scorekeeper) { padding-top: 8px; }
 .gd-short-scorekeeper .gd-control-actions { display: flex; gap: 6px; }
 .gd-short-scorekeeper .gd-control-actions .btn { min-height: 44px; }
 .gd-short-scorekeeper .gd-compact-edit { display: inline-block; min-width: 44px; }
-.gd-short-scorekeeper .gd-last-edit { display: none; }
 .gd-short-scorekeeper .gd-shot-row { margin-top: 4px; }
 .gd-short-scorekeeper .gd-fields { row-gap: 4px; }
 .gd-short-scorekeeper .gd-board .gd-ledger-trigger { min-height: 44px; }

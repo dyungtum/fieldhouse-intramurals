@@ -27,9 +27,25 @@
   </div>
 </main>
 
+<template id="startup-failure">
+  <section class="gd-panel gd-load-error" aria-labelledby="startup-error-title">
+    <h2 id="startup-error-title" tabindex="-1">Fieldhouse didn’t load</h2>
+    <a class="pri gd-retry-link" href="">Try again</a>
+  </section>
+</template>
+
 <div id="modal" hidden></div><div id="toast" hidden role="status"></div><div id="gd-feedback" class="vh" aria-live="polite" aria-atomic="true"></div><div id="gd-alert" class="vh" aria-live="assertive" aria-atomic="true"></div>
 
 <script defer src="./assets/vendor/qrcode-generator.js"></script>
-<script type="module" src="./src/app.js"></script>
+<script>
+  document.addEventListener('error', event => {
+    if (!event.target.matches?.('[data-fieldhouse-app]')) return;
+    const loading = document.querySelector('#main .gd-loading');
+    if (!loading) return;
+    loading.replaceWith(document.getElementById('startup-failure').content.cloneNode(true));
+    document.getElementById('startup-error-title').focus({ preventScroll: true });
+  }, true);
+</script>
+<script type="module" src="./src/app.js" data-fieldhouse-app></script>
 </body>
 </html>

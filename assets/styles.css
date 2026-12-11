@@ -374,7 +374,7 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 
 @media (max-width: 680px) {
   main:has(.tour-heading) { padding-top: 8px; gap: 12px; }
-  .tour-heading > .back { min-height: 40px; margin: 0; }
+  .tour-heading > .back { min-height: 44px; margin: 0; }
   .tour-head-actions > button { padding-inline: 10px; }
   .tour-tabs { margin-top: 8px; gap: 12px; }
   .tour-tabs button { font-size: 15px; }

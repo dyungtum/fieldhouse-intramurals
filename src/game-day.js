@@ -19,7 +19,7 @@ function percentage(makes, attempts) {
   return attempts ? `${Math.round(100 * makes / attempts)}%` : '—';
 }
 
-export function createGameDay({ records, account, viewTitle, refreshGames, gameRoute, publishedGame, publishedTournament = () => false, visibleTournament = publishedTournament, previousScheduleText = () => '', visible, usingSavedSchedule, savedScheduleFreshness = () => '', esc, formatDate, save, draw, patchChildren, openForm, openDialog, closeDialog, resumeDialog, confirm, fail }) {
+export function createGameDay({ records, account, viewTitle, refreshGames, gameRoute, publishedGame, publishedTournament = () => false, visibleTournament = publishedTournament, previousScheduleText = () => '', visible, usingSavedSchedule, savedScheduleFreshness = () => '', startsLater = () => false, esc, formatDate, save, draw, patchChildren, openForm, openDialog, closeDialog, resumeDialog, confirm, fail }) {
   let gameId = '';
   let historicalGame = '';
   try {
@@ -251,7 +251,11 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     const periods = Array.from({ length: Math.min(20, Math.max(5, period + 1)) }, (_, i) => [i + 1, periodLabel(i + 1)]);
     return `<section class="gd-panel gd-controls" aria-labelledby="gd-control-title">
       <div class="gd-panel-head"><div class="gd-control-heading"><h2 id="gd-control-title">Scorekeeper</h2>
-        ${isLive && last ? `<button type="button" class="gd-compact-latest" data-act="gdPlayLog" aria-haspopup="dialog"><span class="gd-play-log-label">Play log</span><span>Play ${playNumber} · ${esc(compactPlayer)}</span><b>${esc(lastResult)}</b></button>` : ''}</div>
+        ${isLive && last ? `<button type="button" class="gd-compact-latest" data-act="gdPlayLog" aria-haspopup="dialog">
+          <span class="gd-play-log-label">Play log</span>
+          <span>Play ${playNumber} · ${esc(compactPlayer)}</span>
+          <b>${esc(lastResult)}</b>
+        </button>` : ''}</div>
         <div class="gd-control-actions">
           ${isLive && last ? `<button type="button" class="btn sm gd-compact-edit" data-act="gdEdit" data-id="${esc(last.id)}" aria-label="${lastEditLabel}">${last.type === 'shot' ? 'Edit' : 'Remove'}</button>` : ''}
           <button type="button" class="btn sm" data-act="gdStatus"${pendingState}>${isLive ? 'Finish game' : statusButton}</button>
@@ -285,7 +289,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
         </div>
       </div>` : ''}
       <div class="gd-control-foot">
-        ${last ? `<div class="gd-last-play">
+        ${last && !isShort ? `<div class="gd-last-play">
           <span><span class="gd-latest-label">Play ${playNumber} · ${periodLabel(last.period)} · ${esc(teamName(game[last.side]))}</span><b>${esc(lastPlayer)}</b>
             · ${esc(lastResult)}</span>
           <button type="button" class="btn sm gd-last-edit" data-act="gdEdit" data-id="${esc(last.id)}"
@@ -321,13 +325,13 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
         records.tours[game.tour]?.name, records.leagues[game.league]?.name, date, status(game), statusLabel[game.status]].join(' '));
       const match = matchesSearch(search, terms);
       if (match) shown++;
-      const teamRow = (key, points) => `<span class="gd-fixture-team"><b>${esc(teamName(game[key]))}</b>${
+      const teamRow = (key, points) => `<span class="gd-fixture-team"><b>${esc(teamName(game[key]))}</b> ${
         game.status === 'scheduled' ? '' : game.status === 'forfeit' ? `<span>${game[key] === game.forfeit ? 'Forfeited' : 'Win'}</span>` :
           `<span class="gd-fixture-score">${esc(points ?? 0)}</span>`}</span>`;
       return `<li${searchable ? ` data-game-search="${esc(search)}"${match ? '' : ' hidden'}` : ''}>
       <button type="button" class="gd-fixture" data-act="gdOpen" data-id="${esc(game.id)}"
         ${game.id === current.id ? ' aria-current="true"' : ''}>
-        <span class="gd-fixture-teams">${teamRow('home', game.hs)}${teamRow('away', game.as)}</span>
+        <span class="gd-fixture-teams">${teamRow('home', game.hs)} <span class="vh">versus</span> ${teamRow('away', game.as)}</span>
         <span class="gd-fixture-context"><span class="gd-fixture-state${game.status === 'live' && !usingSavedSchedule() ? ' live' : ''}">${esc(status(game))}</span>
           <span>${esc(game.location || 'Court TBD')}</span>
           <span>${esc(date)}</span></span>
@@ -871,12 +875,14 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
 
   function recordForfeit(game) {
     let expected = scoreSnapshot(game);
+    const scheduledWhen=game.status==='scheduled'?game.when||'':undefined;
+    const scheduledLocation=game.location||'';
     openForm('Record a forfeit', [
       { k: 'side', label: 'Forfeiting team', type: 'select', value: '', req: true, options: [['', 'Choose a team'], ...sides.map(key => [key, teamName(game[key])])] },
       { k: 'reason', label: 'Reason', type: 'area', req: true },
-    ], data => submit(game, { type: 'forfeit', side: data.side, reason: data.reason, expected }), {
+    ], data => submit(game, { type: 'forfeit', side: data.side, reason: data.reason, expected, scheduledWhen, scheduledLocation }), {
       sub: 'Save forfeit',
-      intro: 'This records a win for the other team and logs your reason.',
+      intro: `${scheduledWhen&&startsLater(game)?`Scheduled for ${esc(formatDate(scheduledWhen))} · ${esc(scheduledLocation||'Court TBD')}. `:''}This records a win for the other team and logs your reason.`,
       onError(error, sheet) {
         if (rejectChangedMatchup(error, sheet) || !(error instanceof ScoreConflictError)) return;
         reviewScore(sheet, game, (latest, saveButton) => {
@@ -1052,11 +1058,22 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
       if (game.status === 'live') {
         confirmFinish(game);
       } else {
+        const status=game.status||'scheduled';
+        const scheduledWhen=status==='scheduled'?game.when||'':undefined;
+        const scheduledLocation=game.location||'';
+        const start=()=>submit(game,{type:'status',status:'live',expected:{status},scheduledWhen,scheduledLocation});
+        const focusShooter=()=>{if(currentGame()?.id===game.id)document.getElementById('gdPlayer')?.focus();};
+        if(status==='scheduled'&&startsLater(game)){
+          confirm('Start this game early?',async()=>{
+            await start();
+            closeDialog();
+            focusShooter();
+          },{summary:`${gameName(game)} is scheduled for ${formatDate(scheduledWhen)} · ${scheduledLocation||'Court TBD'}.`,submitLabel:'Start game'});
+          return;
+        }
         const fromStatus = document.activeElement?.dataset.act === 'gdStatus';
-        submit(game, { type: 'status', status: 'live', expected: { status: game.status || 'scheduled' } }).then(() => {
-          if (fromStatus && currentGame()?.id === game.id && document.activeElement?.dataset.act === 'gdStatus') {
-            document.getElementById('gdPlayer')?.focus();
-          }
+        start().then(() => {
+          if(fromStatus&&document.activeElement?.dataset.act==='gdStatus')focusShooter();
         }).catch(fail);
       }
     },
