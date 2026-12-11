@@ -13,6 +13,22 @@
       "demo-player": {
         "name": "Morgan Player",
         "joined": "@today-10T12:00"
+      },
+      "demo-scorekeeper": {
+        "name": "Casey Morgan",
+        "joined": "@today-3T09:00"
+      },
+      "demo-guest": {
+        "name": "Taylor Brooks",
+        "joined": "@today-3T09:00"
+      },
+      "demo-parent": {
+        "name": "Jamie Ellis",
+        "joined": "@today-3T09:00"
+      },
+      "demo-athlete-alex": {
+        "name": "Alex Ellis",
+        "joined": "@today-35T09:00"
       }
     },
     "roles": {
@@ -112,6 +128,13 @@
           }
         ],
         "sample": true
+      },
+      "demo-invitational-open": {
+        "name": "Open division",
+        "tour": "demo-autumn-invitational",
+        "sport": "demo-basketball",
+        "status": "complete",
+        "sample": true
       }
     },
     "teams": {
@@ -177,9 +200,26 @@
         "roster": [
           {
             "num": "12",
-            "name": "Alex Example"
+            "name": "Alex Ellis",
+            "playerId": "demo-athlete-alex"
+          },
+          {
+            "num": "4",
+            "name": "Jordan Vale",
+            "playerId": "demo-athlete-jordan"
+          },
+          {
+            "num": "21",
+            "name": "Cameron Reed",
+            "playerId": "demo-athlete-cameron"
+          },
+          {
+            "num": "33",
+            "name": "Devin Park",
+            "playerId": "demo-athlete-devin"
           }
-        ]
+        ],
+        "email": "coach@lightning.example"
       },
       "demo-rush": {
         "name": "Riverbend Rush",
@@ -199,9 +239,16 @@
         "roster": [
           {
             "num": "5",
-            "name": "Sam Example"
+            "name": "Sam Hart",
+            "playerId": "demo-athlete-sam"
+          },
+          {
+            "num": "22",
+            "name": "Parker Bell",
+            "playerId": "demo-athlete-parker"
           }
-        ]
+        ],
+        "email": "coach@rush.example"
       },
       "demo-storm": {
         "name": "Prairie Storm",
@@ -221,9 +268,16 @@
         "roster": [
           {
             "num": "23",
-            "name": "Riley Example"
+            "name": "Reese Miller",
+            "playerId": "demo-athlete-reese"
+          },
+          {
+            "num": "4",
+            "name": "Charlie Shaw",
+            "playerId": "demo-athlete-charlie"
           }
-        ]
+        ],
+        "email": "coach@storm.example"
       },
       "demo-select": {
         "name": "Summit Select",
@@ -243,9 +297,94 @@
         "roster": [
           {
             "num": "8",
-            "name": "Robin Example"
+            "name": "Robin Chen",
+            "playerId": "demo-athlete-robin"
+          },
+          {
+            "num": "11",
+            "name": "Drew Grant",
+            "playerId": "demo-athlete-drew"
+          },
+          {
+            "num": "24",
+            "name": "Riley Hayes",
+            "playerId": "demo-athlete-riley"
+          },
+          {
+            "num": "35",
+            "name": "Casey Lane",
+            "playerId": "demo-athlete-casey"
           }
-        ]
+        ],
+        "email": "coach@select.example"
+      },
+      "demo-archive-lightning": {
+        "name": "Lakeside Lightning",
+        "league": "demo-invitational-open",
+        "visibility": "public",
+        "members": [],
+        "invites": [],
+        "requests": [],
+        "created": "@today-35T09:00",
+        "sample": true,
+        "tour": "demo-autumn-invitational",
+        "club": "Lakeside",
+        "coach": "demo-user",
+        "coachName": "Demo Organizer",
+        "pool": "A",
+        "paid": "card",
+        "roster": [
+          {
+            "num": "12",
+            "name": "Alex Ellis",
+            "playerId": "demo-athlete-alex"
+          },
+          {
+            "num": "4",
+            "name": "Jordan Vale",
+            "playerId": "demo-athlete-jordan"
+          },
+          {
+            "num": "21",
+            "name": "Cameron Reed",
+            "playerId": "demo-athlete-cameron"
+          },
+          {
+            "num": "33",
+            "name": "Devin Park",
+            "playerId": "demo-athlete-devin"
+          }
+        ],
+        "email": "coach@lightning.example"
+      },
+      "demo-archive-rush": {
+        "name": "Riverbend Rush",
+        "league": "demo-invitational-open",
+        "visibility": "public",
+        "members": [],
+        "invites": [],
+        "requests": [],
+        "created": "@today-35T09:00",
+        "sample": true,
+        "tour": "demo-autumn-invitational",
+        "club": "Riverbend",
+        "coach": null,
+        "coachName": "Taylor Example",
+        "pool": "A",
+        "paid": "card",
+        "roster": [
+          {
+            "num": "5",
+            "name": "Sam Hart",
+            "playerId": "demo-athlete-sam"
+          },
+          {
+            "num": "22",
+            "name": "Parker Bell",
+            "playerId": "demo-athlete-parker"
+          }
+        ],
+        "email": "coach@rush.example"
       }
     },
     "games": {
@@ -311,7 +450,157 @@
         "tour": "demo-hoops-classic",
         "pool": "A",
         "hs": 62,
-        "as": 55
+        "as": 55,
+        "scoring": {
+          "opening": {
+            "home": 48,
+            "away": 53
+          },
+          "period": 4,
+          "events": [
+            {
+              "id": "pool-shot-1",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-alex",
+              "playerName": "Alex Ellis",
+              "jersey": "12",
+              "value": 3,
+              "made": true,
+              "period": 1,
+              "at": "@today+0T09:10",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "pool-shot-2",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-alex",
+              "playerName": "Alex Ellis",
+              "jersey": "12",
+              "value": 2,
+              "made": false,
+              "period": 1,
+              "at": "@today+0T09:11",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "pool-shot-3",
+              "type": "shot",
+              "side": "away",
+              "playerId": "demo-athlete-sam",
+              "playerName": "Sam Hart",
+              "jersey": "5",
+              "value": 2,
+              "made": true,
+              "period": 2,
+              "at": "@today+0T09:12",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "pool-shot-4",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-alex",
+              "playerName": "Alex Ellis",
+              "jersey": "12",
+              "value": 2,
+              "made": true,
+              "period": 2,
+              "at": "@today+0T09:13",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "pool-shot-5",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-jordan",
+              "playerName": "Jordan Vale",
+              "jersey": "4",
+              "value": 3,
+              "made": true,
+              "period": 2,
+              "at": "@today+0T09:14",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "pool-shot-6",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-alex",
+              "playerName": "Alex Ellis",
+              "jersey": "12",
+              "value": 3,
+              "made": true,
+              "period": 3,
+              "at": "@today+0T09:15",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "pool-shot-7",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-alex",
+              "playerName": "Alex Ellis",
+              "jersey": "12",
+              "value": 2,
+              "made": true,
+              "period": 4,
+              "at": "@today+0T09:16",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "pool-shot-8",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-alex",
+              "playerName": "Alex Ellis",
+              "jersey": "12",
+              "value": 1,
+              "made": true,
+              "period": 4,
+              "at": "@today+0T09:17",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "pool-shot-9",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-alex",
+              "playerName": "Alex Ellis",
+              "jersey": "12",
+              "value": 1,
+              "made": false,
+              "period": 4,
+              "at": "@today+0T09:18",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "pool-shot-10",
+              "type": "shot",
+              "side": "away",
+              "playerId": "demo-athlete-parker",
+              "playerName": "Parker Bell",
+              "jersey": "22",
+              "value": 3,
+              "made": false,
+              "period": 4,
+              "at": "@today+0T09:19",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            }
+          ],
+          "audit": []
+        }
       },
       "demo-pool-next": {
         "league": "demo-hoops-open",
@@ -336,14 +625,390 @@
         "when": "@today+1T12:00",
         "location": "North Fieldhouse · Court 1",
         "stage": "pool",
-        "status": "scheduled",
+        "status": "live",
         "officials": [
           "demo-user"
         ],
         "checkins": [],
         "sample": true,
         "tour": "demo-hoops-classic",
-        "pool": "A"
+        "pool": "A",
+        "hs": 22,
+        "as": 20,
+        "scoring": {
+          "opening": {
+            "home": 0,
+            "away": 0
+          },
+          "period": 2,
+          "events": [
+            {
+              "id": "live-shot-1",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-alex",
+              "playerName": "Alex Ellis",
+              "jersey": "12",
+              "value": 2,
+              "made": true,
+              "period": 1,
+              "at": "@today+1T12:10",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "live-shot-2",
+              "type": "shot",
+              "side": "away",
+              "playerId": "demo-athlete-robin",
+              "playerName": "Robin Chen",
+              "jersey": "8",
+              "value": 2,
+              "made": true,
+              "period": 1,
+              "at": "@today+1T12:11",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "live-shot-3",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-jordan",
+              "playerName": "Jordan Vale",
+              "jersey": "4",
+              "value": 2,
+              "made": true,
+              "period": 1,
+              "at": "@today+1T12:12",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "live-shot-4",
+              "type": "shot",
+              "side": "away",
+              "playerId": "demo-athlete-drew",
+              "playerName": "Drew Grant",
+              "jersey": "11",
+              "value": 3,
+              "made": false,
+              "period": 1,
+              "at": "@today+1T12:13",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "live-shot-5",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-alex",
+              "playerName": "Alex Ellis",
+              "jersey": "12",
+              "value": 3,
+              "made": false,
+              "period": 1,
+              "at": "@today+1T12:14",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "live-shot-6",
+              "type": "shot",
+              "side": "away",
+              "playerId": "demo-athlete-casey",
+              "playerName": "Casey Lane",
+              "jersey": "35",
+              "value": 2,
+              "made": true,
+              "period": 1,
+              "at": "@today+1T12:15",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "live-shot-7",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-jordan",
+              "playerName": "Jordan Vale",
+              "jersey": "4",
+              "value": 3,
+              "made": true,
+              "period": 1,
+              "at": "@today+1T12:16",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "live-shot-8",
+              "type": "shot",
+              "side": "away",
+              "playerId": "demo-athlete-robin",
+              "playerName": "Robin Chen",
+              "jersey": "8",
+              "value": 3,
+              "made": true,
+              "period": 1,
+              "at": "@today+1T12:17",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "live-shot-9",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-alex",
+              "playerName": "Alex Ellis",
+              "jersey": "12",
+              "value": 1,
+              "made": true,
+              "period": 1,
+              "at": "@today+1T12:18",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "live-shot-10",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-alex",
+              "playerName": "Alex Ellis",
+              "jersey": "12",
+              "value": 1,
+              "made": false,
+              "period": 1,
+              "at": "@today+1T12:19",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "live-shot-11",
+              "type": "shot",
+              "side": "away",
+              "playerId": "demo-athlete-drew",
+              "playerName": "Drew Grant",
+              "jersey": "11",
+              "value": 2,
+              "made": true,
+              "period": 1,
+              "at": "@today+1T12:20",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "live-shot-12",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-cameron",
+              "playerName": "Cameron Reed",
+              "jersey": "21",
+              "value": 2,
+              "made": true,
+              "period": 1,
+              "at": "@today+1T12:21",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "live-shot-13",
+              "type": "shot",
+              "side": "away",
+              "playerId": "demo-athlete-riley",
+              "playerName": "Riley Hayes",
+              "jersey": "24",
+              "value": 3,
+              "made": false,
+              "period": 2,
+              "at": "@today+1T12:22",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "live-shot-14",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-alex",
+              "playerName": "Alex Ellis",
+              "jersey": "12",
+              "value": 3,
+              "made": true,
+              "period": 2,
+              "at": "@today+1T12:23",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "live-shot-15",
+              "type": "shot",
+              "side": "away",
+              "playerId": "demo-athlete-robin",
+              "playerName": "Robin Chen",
+              "jersey": "8",
+              "value": 2,
+              "made": true,
+              "period": 2,
+              "at": "@today+1T12:24",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "live-shot-16",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-cameron",
+              "playerName": "Cameron Reed",
+              "jersey": "21",
+              "value": 2,
+              "made": false,
+              "period": 2,
+              "at": "@today+1T12:25",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "live-shot-17",
+              "type": "shot",
+              "side": "away",
+              "playerId": "demo-athlete-drew",
+              "playerName": "Drew Grant",
+              "jersey": "11",
+              "value": 1,
+              "made": true,
+              "period": 2,
+              "at": "@today+1T12:26",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "live-shot-18",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-jordan",
+              "playerName": "Jordan Vale",
+              "jersey": "4",
+              "value": 3,
+              "made": true,
+              "period": 2,
+              "at": "@today+1T12:27",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "live-shot-19",
+              "type": "shot",
+              "side": "away",
+              "playerId": "demo-athlete-riley",
+              "playerName": "Riley Hayes",
+              "jersey": "24",
+              "value": 3,
+              "made": true,
+              "period": 2,
+              "at": "@today+1T12:28",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "live-shot-20",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-devin",
+              "playerName": "Devin Park",
+              "jersey": "33",
+              "value": 2,
+              "made": true,
+              "period": 2,
+              "at": "@today+1T12:29",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "live-shot-21",
+              "type": "shot",
+              "side": "away",
+              "playerId": "demo-athlete-riley",
+              "playerName": "Riley Hayes",
+              "jersey": "24",
+              "value": 2,
+              "made": true,
+              "period": 2,
+              "at": "@today+1T12:30",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "live-shot-22",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-jordan",
+              "playerName": "Jordan Vale",
+              "jersey": "4",
+              "value": 2,
+              "made": true,
+              "period": 2,
+              "at": "@today+1T12:31",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "live-shot-23",
+              "type": "shot",
+              "side": "away",
+              "playerId": "demo-athlete-drew",
+              "playerName": "Drew Grant",
+              "jersey": "11",
+              "value": 2,
+              "made": false,
+              "period": 2,
+              "at": "@today+1T12:32",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "live-shot-24",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-alex",
+              "playerName": "Alex Ellis",
+              "jersey": "12",
+              "value": 2,
+              "made": true,
+              "period": 2,
+              "at": "@today+1T12:33",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "live-shot-25",
+              "type": "shot",
+              "side": "away",
+              "playerId": "demo-athlete-robin",
+              "playerName": "Robin Chen",
+              "jersey": "8",
+              "value": 3,
+              "made": true,
+              "period": 2,
+              "at": "@today+1T12:34",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "live-shot-26",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-jordan",
+              "playerName": "Jordan Vale",
+              "jersey": "4",
+              "value": 3,
+              "made": false,
+              "period": 2,
+              "at": "@today+1T12:35",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            }
+          ],
+          "audit": []
+        }
       },
       "demo-semifinal-1": {
         "league": "demo-hoops-open",
@@ -398,6 +1063,160 @@
         "bracket": "demo-tournament-playoffs",
         "round": 2,
         "slot": 0
+      },
+      "demo-invitational-final": {
+        "league": "demo-invitational-open",
+        "home": "demo-archive-lightning",
+        "away": "demo-archive-rush",
+        "when": "@today-28T10:00",
+        "location": "East Gym · Court 1",
+        "stage": "pool",
+        "status": "final",
+        "officials": [
+          "demo-user"
+        ],
+        "checkins": [],
+        "sample": true,
+        "tour": "demo-autumn-invitational",
+        "pool": "A",
+        "hs": 48,
+        "as": 42,
+        "scoring": {
+          "opening": {
+            "home": 37,
+            "away": 40
+          },
+          "period": 4,
+          "events": [
+            {
+              "id": "archive-shot-1",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-alex",
+              "playerName": "Alex Ellis",
+              "jersey": "12",
+              "value": 2,
+              "made": true,
+              "period": 1,
+              "at": "@today-28T10:10",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "archive-shot-2",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-alex",
+              "playerName": "Alex Ellis",
+              "jersey": "12",
+              "value": 2,
+              "made": false,
+              "period": 1,
+              "at": "@today-28T10:11",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "archive-shot-3",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-jordan",
+              "playerName": "Jordan Vale",
+              "jersey": "4",
+              "value": 2,
+              "made": true,
+              "period": 2,
+              "at": "@today-28T10:12",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "archive-shot-4",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-alex",
+              "playerName": "Alex Ellis",
+              "jersey": "12",
+              "value": 3,
+              "made": true,
+              "period": 2,
+              "at": "@today-28T10:13",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "archive-shot-5",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-alex",
+              "playerName": "Alex Ellis",
+              "jersey": "12",
+              "value": 1,
+              "made": true,
+              "period": 3,
+              "at": "@today-28T10:14",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "archive-shot-6",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-alex",
+              "playerName": "Alex Ellis",
+              "jersey": "12",
+              "value": 1,
+              "made": true,
+              "period": 3,
+              "at": "@today-28T10:15",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "archive-shot-7",
+              "type": "shot",
+              "side": "away",
+              "playerId": "demo-athlete-sam",
+              "playerName": "Sam Hart",
+              "jersey": "5",
+              "value": 2,
+              "made": true,
+              "period": 3,
+              "at": "@today-28T10:16",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "archive-shot-8",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-alex",
+              "playerName": "Alex Ellis",
+              "jersey": "12",
+              "value": 3,
+              "made": false,
+              "period": 4,
+              "at": "@today-28T10:17",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            },
+            {
+              "id": "archive-shot-9",
+              "type": "shot",
+              "side": "home",
+              "playerId": "demo-athlete-alex",
+              "playerName": "Alex Ellis",
+              "jersey": "12",
+              "value": 2,
+              "made": true,
+              "period": 4,
+              "at": "@today-28T10:18",
+              "actor": "demo-scorekeeper",
+              "version": 0
+            }
+          ],
+          "audit": []
+        }
       }
     },
     "tours": {
@@ -447,6 +1266,17 @@
           "cap": 100
         },
         "sample": true
+      },
+      "demo-autumn-invitational": {
+        "name": "Autumn Invitational",
+        "sport": "demo-basketball",
+        "start": "@today-28",
+        "end": "@today-28",
+        "status": "complete",
+        "sample": true,
+        "archive": true,
+        "allowReg": false,
+        "city": "Sample City"
       }
     },
     "tix": {

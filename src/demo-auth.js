@@ -1,0 +1,38 @@
+export const demoAccounts = [
+  { id: 'demo-scorekeeper', username: 'scorekeeper', password: 'scorekeeper1', role: 'scorekeeper', label: 'Scorekeeper' },
+  { id: 'demo-guest', username: 'guest', password: 'guest1', role: 'guest', label: 'Tournament guest', tournaments: ['demo-hoops-classic'] },
+  { id: 'demo-parent', username: 'parent', password: 'parent1', role: 'parent', label: 'Parent', tournaments: ['demo-hoops-classic'], children: ['demo-athlete-alex'] },
+  { id: 'demo-user', username: 'organizer', password: 'organizer1', role: 'organizer', label: 'Organizer' },
+];
+
+const sessionKey = 'fieldhouse-demo-session';
+
+// These accounts exercise the UI with fictional data served by GitHub Pages.
+export function readDemoSession() {
+  try {
+    return demoAccounts.find(account => account.id === sessionStorage.getItem(sessionKey)) || null;
+  } catch {
+    return null;
+  }
+}
+
+export function authenticateDemo(username, password) {
+  return demoAccounts.find(account => account.username === username.trim().toLowerCase() && account.password === password) || null;
+}
+
+export function writeDemoSession(account) {
+  try {
+    if (account) sessionStorage.setItem(sessionKey, account.id);
+    else sessionStorage.removeItem(sessionKey);
+  } catch {
+    // The active tab can still run the demo if session storage is disabled.
+  }
+}
+
+export function canScore(account) {
+  return account?.role === 'organizer' || account?.role === 'scorekeeper';
+}
+
+export function canSeeTournamentStats(account, tournamentId) {
+  return canScore(account) || Boolean(account?.tournaments?.includes(tournamentId));
+}

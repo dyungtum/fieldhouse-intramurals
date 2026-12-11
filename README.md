@@ -5,9 +5,24 @@ An ad-free platform for running basketball competitions, in two modes:
 - **Tournaments**, for tournament directors running weekend events. Coaches register and pay for whole teams, fans buy tickets in the browser, and staff check them in at the door.
 - **Intramural leagues**, for campus rec and season-long leagues. Players sign up individually, build their own teams, sign waivers and check in before games.
 
-Choose a workspace on first launch. Switch between the two modes in **Settings** and use **Preview as** to try each role.
+Sign in as the organizer to switch between tournament and intramural modes in **Settings**.
 
 Both modes share one engine: the scheduler, brackets, game sheets and standings. A live stats layer (court cameras feeding a stat engine, then game sheets) is planned and can be switched on in either mode.
+
+## Try game day
+
+[Open Fieldhouse](https://dyungtum.github.io/fieldhouse-intramurals/), choose **Sign in**, and select a demo account. The sign-in form also accepts these credentials.
+
+| Username | Password | Access |
+| --- | --- | --- |
+| `scorekeeper` | `scorekeeper1` | Record makes and misses, edit the shooter or outcome, adjust team scores, and finish or reopen games |
+| `guest` | `guest1` | Follow scores, the box score, and play-by-play for the demo tournament |
+| `parent` | `parent1` | Follow the demo tournament and see Alex Ellis’s detailed history by game |
+| `organizer` | `organizer1` | Manage tournaments and intramural leagues, rosters, schedules, tickets, and scores |
+
+Open two tabs in the same browser and choose different demo accounts to see scoring updates across views. Each tab keeps its own sign-in. Game records and edits are shared within that browser. The demo uses fictional accounts and rosters. The role checks illustrate the product’s access rules in the UI. Production access control and updates across devices require a backend.
+
+A game keeps its opening score, tracked shots, team adjustments, and correction history together. The scorekeeper can reassign a make without changing the team total. Changing the outcome or removing the shot recalculates the totals. Historical profiles show games with recorded shots for the linked player. Each player’s ID stays attached to the shot, so their detail remains available across tournaments. Scores from older games can include points without individual shot records.
 
 ## Tournament mode
 
@@ -66,9 +81,18 @@ python3 -m http.server 3000
 | --- | --- |
 | `index.html` | Page shell |
 | `assets/styles.css` | Styles for both workspaces |
-| `src/app.js` | Views, game rules, scheduling and actions |
+| `src/app.js` | Workspace navigation, tournament and league management |
+| `src/game-day.js` | Scoreboard, scorekeeper, game stats, and player history |
+| `src/scoring.js` | Scoring commands, correction records, and stat calculations |
+| `src/demo-auth.js` | Fictional sign-in accounts and demo access rules |
 | `src/prototype-store.js` | Loads sample records and saves browser edits and PDFs |
 | `data/prototype.json` | Versioned, fictional sample data |
+
+Run the scoring and access checks with Node.js 22 or later.
+
+```sh
+node --test tests/scoring.test.mjs
+```
 
 ## Update the sample data
 

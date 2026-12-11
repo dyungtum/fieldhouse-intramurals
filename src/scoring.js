@@ -1,0 +1,156 @@
+export const sides = ['home', 'away'];
+export const shotValues = [1, 2, 3];
+
+export function periodLabel(period) {
+  if (period <= 4) return `Q${period}`;
+  return period === 5 ? 'OT' : `OT ${period - 4}`;
+}
+
+export function scoringState(game) {
+  return game.scoring || {
+    opening: { home: Number(game.hs) || 0, away: Number(game.as) || 0 },
+    period: 1,
+    events: [],
+    audit: [],
+  };
+}
+
+function pointsFor(event) {
+  if (event.type === 'adjustment') return event.delta;
+  return event.made ? event.value : 0;
+}
+
+export function scoreFor(scoring) {
+  const score = { ...scoring.opening };
+  for (const event of scoring.events) {
+    if (!event.voided) score[event.side] += pointsFor(event);
+  }
+  return score;
+}
+
+export function scoringEvents(game) {
+  return scoringState(game).events.filter(event => !event.voided);
+}
+
+export function rosterFor(team) {
+  return (team?.roster || []).map((player, index) => ({
+    id: player.playerId || `${team.id}:${player.num}:${player.name.toLowerCase()}:${index}`,
+    name: player.name,
+    number: player.num,
+  }));
+}
+
+function shotFrom(command) {
+  if (!sides.includes(command.side) || !shotValues.includes(command.value) ||
+      typeof command.made !== 'boolean' || !Number.isInteger(command.period) ||
+      command.period < 1 || command.period > 20 || !command.playerId || !command.playerName) {
+    throw new Error('Choose a team, player, shot type, and period.');
+  }
+  const { side, playerId, playerName, jersey, value, made, period } = command;
+  return { side, playerId, playerName, jersey, value, made, period };
+}
+
+function finish(game, scoring, status, allowTies) {
+  const score = scoreFor(scoring);
+  if (sides.some(side => !Number.isSafeInteger(score[side]) || score[side] < 0)) {
+    throw new Error('Scores must be non-negative whole numbers.');
+  }
+  if (status === 'final' && !allowTies && score.home === score.away) {
+    throw new Error('A tied game can’t be final. Reopen the game to correct the score.');
+  }
+  return { ...game, status, hs: score.home, as: score.away, scoring };
+}
+
+export function changeScore(game, command, allowTies = false) {
+  if (!game.home || !game.away || game.status === 'forfeit') throw new Error('This game is unavailable for scoring.');
+  const previous = scoringState(game);
+  if (previous.audit.some(entry => entry.commandId === command.id)) return game;
+  if (!command.id || !command.actor || !command.at) throw new Error('The scoring action is missing its ID, author, or time.');
+
+  const scoring = { ...previous, events: [...previous.events] };
+  let status = game.status || 'scheduled';
+  let before = null;
+  let after = null;
+
+  switch (command.type) {
+    case 'shot':
+      if (status !== 'live') throw new Error('Open the game for scoring before recording a shot.');
+      after = { ...shotFrom(command), id: command.id, type: 'shot', at: command.at, actor: command.actor, version: 0 };
+      scoring.events.push(after);
+      break;
+    case 'adjustment': {
+      const { side, target, reason } = command;
+      if (!sides.includes(side) || !Number.isSafeInteger(target) || target < 0 || !reason?.trim()) {
+        throw new Error('Enter a valid team score and a reason.');
+      }
+      const delta = target - scoreFor(previous)[side];
+      if (!delta) return game;
+      after = { id: command.id, type: 'adjustment', side, delta, reason: reason.trim(),
+        period: previous.period, at: command.at, actor: command.actor, version: 0 };
+      scoring.events.push(after);
+      break;
+    }
+    case 'correct':
+    case 'void': {
+      const index = scoring.events.findIndex(event => event.id === command.eventId && !event.voided);
+      before = scoring.events[index];
+      if (!before || before.version !== command.version) throw new Error('This play changed. Close the form and try again.');
+      if (command.type === 'correct' && before.type !== 'shot') throw new Error('Only shots can be edited.');
+      const patch = command.type === 'void' ? { voided: true } : shotFrom(command);
+      after = { ...before, ...patch, version: before.version + 1 };
+      scoring.events[index] = after;
+      break;
+    }
+    case 'period':
+      if (status !== 'live' || !Number.isInteger(command.period) || command.period < 1 || command.period > 20) {
+        throw new Error('Choose a valid period for a live game.');
+      }
+      before = previous.period;
+      after = command.period;
+      scoring.period = after;
+      break;
+    case 'status':
+      if (command.status !== 'live' && command.status !== 'final') throw new Error('Choose a valid game status.');
+      before = status;
+      after = command.status;
+      status = after;
+      break;
+    default:
+      throw new Error('Unknown scoring action.');
+  }
+
+  scoring.audit = [...previous.audit, { commandId: command.id, type: command.type, before, after, at: command.at, actor: command.actor }];
+  return finish(game, scoring, status, allowTies);
+}
+
+export function shootingStats(events) {
+  const byValue = Object.fromEntries(shotValues.map(value => [value, { makes: 0, attempts: 0 }]));
+  let points = 0;
+  let makes = 0;
+  let attempts = 0;
+  for (const event of events) {
+    if (event.type !== 'shot' || event.voided) continue;
+    attempts++;
+    byValue[event.value].attempts++;
+    if (event.made) {
+      points += event.value;
+      makes++;
+      byValue[event.value].makes++;
+    }
+  }
+  return { points, makes, attempts, byValue };
+}
+
+export function playerLines(game, side, roster) {
+  const events = scoringEvents(game).filter(event => event.type === 'shot' && event.side === side);
+  const players = new Map(roster.map(player => [player.id, player]));
+  for (const event of events) {
+    if (!players.has(event.playerId)) {
+      players.set(event.playerId, { id: event.playerId, name: event.playerName, number: event.jersey });
+    }
+  }
+  return [...players.values()].map(player => ({
+    ...player,
+    ...shootingStats(events.filter(event => event.playerId === player.id)),
+  })).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+}

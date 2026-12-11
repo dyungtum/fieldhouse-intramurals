@@ -127,6 +127,10 @@ export async function openPrototypeStore(onChange, onError) {
 
   return {
     set: (collection, id, record) => change(collection, id, () => record),
+    edit: (collection, id, transform) => change(collection, id, record => {
+      if (!record) throw new Error('This record was removed. Reload the view and try again.');
+      return transform(record);
+    }),
     update: (collection, id, patch) => change(collection, id, record => {
       if (!record) throw new Error('This record was removed. Reload the view and try again.');
       return { ...record, ...patch };
