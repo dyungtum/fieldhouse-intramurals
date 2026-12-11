@@ -89,9 +89,10 @@ async function loadSeed(database, dateParts) {
 
 export async function openPrototypeStore(onChange, onError) {
   const database = await openDatabase();
-  let seed, usingSavedSchedule;
+  let seed, usingSavedSchedule, dateParts;
   try {
-    ({ seed, usingSavedSchedule } = await loadSeed(database, await getSampleDate(database)));
+    dateParts = await getSampleDate(database);
+    ({ seed, usingSavedSchedule } = await loadSeed(database, dateParts));
   } catch (error) {
     database.close();
     throw error;
@@ -111,9 +112,10 @@ export async function openPrototypeStore(onChange, onError) {
     onChange(collection, recordsFor(collection, changes));
   }
 
-  async function refreshMany(names) {
+  async function refreshMany(names, nextSeed) {
     const changes = database.transaction('changes').objectStore('changes');
     const snapshots = await Promise.all(names.map(name => requestResult(changes.get(name))));
+    if (nextSeed) ({ seed, usingSavedSchedule } = nextSeed);
     names.forEach((name, index) => publish(name, snapshots[index] || {}));
   }
 
@@ -172,7 +174,8 @@ export async function openPrototypeStore(onChange, onError) {
   }
 
   return {
-    usingSavedSchedule,
+    get usingSavedSchedule() { return usingSavedSchedule; },
+    retrySeed: async () => refreshMany(collections, await loadSeed(database, dateParts)),
     refresh,
     refreshMany,
     hasPublishedTournament: id => Object.hasOwn(seed.tours, id),

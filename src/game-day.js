@@ -493,7 +493,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
   function view() {
     const linkedId = new URL(location.href).searchParams.get('game');
     if (linkedId !== null && !canOpenLink(records.games[linkedId])) {
-      return `<div class="gd-page"><div class="gd-heading"><h1>${esc(viewTitle())}</h1></div>
+      return `<div class="gd-page"><div class="gd-heading"><h1 tabindex="-1">${esc(viewTitle())}</h1></div>
         <div class="gd-layout"><section class="gd-panel gd-load-error" aria-labelledby="gd-unavailable-game">
           <h2 id="gd-unavailable-game">The game in this link isn’t available.</h2>
           <p>The link may be out of date or point to a matchup saved in another browser.</p>
@@ -507,7 +507,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     const picker = game ? '<button class="btn gd-game-picker" type="button" data-act="gdFixtures">Games</button>' : '';
     const share = game && canShare(game) && !usesShortScorekeeper(game) ?
       '<button class="btn" type="button" data-act="gdShare" aria-haspopup="dialog" aria-label="Share game">Share</button>' : '';
-    const heading = `<div class="gd-heading"><h1>${esc(viewTitle())}</h1>${saved || picker || share ? `<div class="gd-heading-actions">${saved}${share}${picker}</div>` : ''}</div>`;
+    const heading = `<div class="gd-heading"><h1 tabindex="-1">${esc(viewTitle())}</h1>${saved || picker || share ? `<div class="gd-heading-actions">${saved}${share}${picker}</div>` : ''}</div>`;
     if (!game) return `<div class="gd-page">${heading}
       <section class="gd-panel gd-access"><p>No basketball games are scheduled.</p>
         ${account()?.role === 'organizer' ? '<button type="button" class="btn" data-act="tOpen">Open tournaments</button>' : ''}
