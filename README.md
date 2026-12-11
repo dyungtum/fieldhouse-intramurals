@@ -21,11 +21,11 @@ Both modes share one engine: the scheduler, brackets, game sheets and standings.
 | `organizer` | `organizer1` | Manage tournaments and intramural leagues, rosters, schedules, tickets, and scores |
 | `morgan` | `morgan1` | Register or join a campus team as Morgan Player |
 | `sam` | `sam1` | Register or join a campus team as Sam Rivera |
-| `official` | `official1` | Open campus assignments, check in rosters, and record results as Casey Referee |
+| `official` | `official1` | Pick up campus games and record check-ins and results for your assignments as Casey Referee |
 
 Open two tabs in the same browser and choose different demo accounts to see scoring updates across views. Each tab keeps its own sign-in. Use the Morgan, Sam, and Casey accounts in separate tabs to try campus registration, invites, and officiating. Game records and edits are shared within that browser. The demo uses fictional accounts and rosters. The role checks illustrate the product’s access rules in the UI. Production access control and updates across devices require a backend.
 
-Use **Share** when both teams match the published fixture. Use **Share event** under **Event info** to link directly to a published tournament. Locally created events, assigned bracket matchups, and score edits stay in the browser where they were made. A tournament guest in another tab of that browser can register a team or buy tickets for a local event.
+Use **Share** when both teams match the published fixture. Use **Share event** under **Event info** to link directly to a published tournament. Locally created events, assigned bracket matchups, and score edits stay in the browser where they were made. Use **Open guest tab** to try team registration or ticket checkout for a local event in another tab of the same browser.
 
 A game keeps its opening score, tracked shots, team adjustments, and correction history together. The scorekeeper can record a shot for the team and assign the shooter later without changing the team total. Changing the outcome or removing the shot recalculates the totals. Historical profiles show games with recorded shots for the linked player, including plays recorded before a forfeit. Each player’s ID stays attached to the shot, so their detail remains available across tournaments. Scores from older games can include points without individual shot records.
 

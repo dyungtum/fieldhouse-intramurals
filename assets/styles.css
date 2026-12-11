@@ -236,7 +236,7 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .game-roster{min-width:0;margin-bottom:10px}
 .game-roster-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px;min-height:32px;border-block-end:1px solid var(--line)}
 .game-roster-head h4{margin:0;font-size:19px;overflow-wrap:anywhere}
-.game-roster-head span{color:var(--muted);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.game-roster-head span{color:var(--muted);font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
 .game-roster-head span.ready{color:var(--ok)}
 .ci.game-roster-entry{min-height:44px;flex-wrap:wrap;padding:0;column-gap:6px;border-block-end:1px solid var(--line)}
 .game-roster-entry:has(input:checked){background:color-mix(in srgb,var(--ok) 8%,var(--card))}
@@ -279,6 +279,8 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .tcard > .row + .row { margin-block-start: 12px; }
 .tour-heading > .back { margin-bottom: 4px; }
 .tour-heading-row { display: flex; align-items: end; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.tour-heading-row > :first-child { min-inline-size: 0; max-inline-size: 100%; }
+.tour-heading-row, .league-heading, .rv, .game-sheet-heading { overflow-wrap: anywhere; }
 .tour-heading h1 { font-size: clamp(32px, 4vw, 48px); letter-spacing: -.02em; }
 .tour-heading-row p { margin: 4px 0 0; color: var(--mut); }
 .tour-heading-row .tour-schedule-saved { color: var(--gd-green); font-size: 14px; font-weight: 600; }
@@ -313,6 +315,7 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 @media (max-width: 680px) {
   main:has(.tour-heading) { padding-top: 8px; gap: 12px; }
   .tour-heading > .back { min-height: 40px; margin: 0; }
+  .tour-head-actions > button { padding-inline: 10px; }
   .tour-tabs { margin-top: 8px; gap: 12px; }
   .tour-tabs button { font-size: 15px; }
   .tour-panel { gap: 12px; }
@@ -366,6 +369,9 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .gd-role-choices [aria-pressed="true"] { background: var(--bg); border-color: var(--hotink); }
 .tour-fees { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 12px 24px; }
 .tour-fees h3 { margin: 0; }
+.tour-guest-handoff p { margin: 0; }
+.tour-guest-handoff a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+.tour-guest-handoff a:focus-visible { outline: 3px solid var(--hot); outline-offset: 2px; }
 .tournament-capacity-note { margin: 12px 0 0; }
 .tour-registration-overview .tour-fees { border-block-start: 1px solid var(--line); margin-block-start: 14px; padding-block-start: 14px; }
 .tour-fees dl { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
@@ -575,6 +581,7 @@ button.court-agenda-game { cursor: pointer; }
 .court-agenda-teams b { font-weight: 600; text-wrap: pretty; }
 .court-agenda-teams strong { font-variant-numeric: tabular-nums; }
 .ticket-sale { white-space: nowrap; }
+.ticket-sold-out { white-space: normal; }
 
 @media (max-width: 680px) {
   .court-agenda-game { grid-template-columns: 64px minmax(0,1fr); }
