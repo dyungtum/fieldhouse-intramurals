@@ -462,3 +462,23 @@ button.court-agenda-game { cursor: pointer; }
   .league-standings .league-detail { display: none; }
   .league-standings .league-mobile-detail { display: block; }
 }
+
+.schedule-list { width: min(100%, 820px); }
+.schedule-list .court-agenda-teams { max-width: 480px; }
+.schedule-list .court-agenda-teams > span { border-bottom: 1px solid var(--line); padding-block: 2px; }
+
+@media (max-width: 680px) {
+  .bracket-rounds li { scroll-margin-top: 140px; }
+  .bracket-rounds li:focus-visible { outline: 2px solid var(--hotink); outline-offset: 3px; }
+  .bracket-next {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: max-content;
+    min-height: 44px;
+    color: var(--hotink);
+    font-size: 14px;
+    font-weight: 600;
+    text-underline-offset: 3px;
+  }
+}

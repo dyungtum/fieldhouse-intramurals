@@ -244,16 +244,24 @@ function bracketCard(lid,b,multi,st){
   name(X(R+1),fy,champ?tName(champ):'TBD',`w${champ&&mine.has(champ)?' me':''}`,'','');
   const byes=B-sh.n;
   const bracketMeta=[`${sh.n} teams`,multi?`seeds ${st}–${st+sh.n-1}`:'',byes?`${byes} first-round ${byes===1?'bye':'byes'}`:'',!ps.some(g=>g.home||g.away)?'Awaiting seeding':''].filter(Boolean);
+  const bracketAnchor=n=>`bracket-${lid}-${b.id}-${n}`;
   const rounds=by.slice(1).map((round,index)=>`<section><h4>${roundName(index+1,R)}</h4><ul>
-    ${round.filter(g=>!g.bye).map(g=>`<li>
-      <span class="bracket-match-no">Game ${esc(sh.num[(index+1)+'_'+g.slot])}</span>
-      ${['home','away'].map(side=>{
-        const score=side==='home'?g.hs:g.as;
-        const winner=result(g)?.winner;
-        return `<div${winner&&winner===g[side]?' class="bracket-winner"':''}><b>${esc(teamLabel(g,side))}</b>${score!=null?`<span>${esc(score)}</span>`:''}</div>`;
-      }).join('')}
-      <small>${[g.when?short(g.when):'Time TBD',g.location].filter(Boolean).map(esc).join(' · ')}</small>
-    </li>`).join('')}</ul></section>`).join('');
+    ${round.filter(g=>!g.bye).map(g=>{
+      const number=sh.num[(index+1)+'_'+g.slot];
+      const next=sh.num[(index+2)+'_'+Math.floor(g.slot/2)];
+      return `<li id="${esc(bracketAnchor(number))}" tabindex="-1">
+        <span class="bracket-match-no">Game ${esc(number)}</span>
+        ${['home','away'].map(side=>{
+          const score=side==='home'?g.hs:g.as;
+          const winner=result(g)?.winner;
+          return `<div${winner&&winner===g[side]?' class="bracket-winner"':''}><b>${esc(teamLabel(g,side))}</b>${score!=null?`<span>${esc(score)}</span>`:''}</div>`;
+        }).join('')}
+        <small>${[g.when?short(g.when):'Time TBD',g.location].filter(Boolean).map(esc).join(' · ')}</small>
+        ${next?`<a class="bracket-next" href="#${esc(bracketAnchor(next))}" data-act="bracketJump" data-id="${esc(bracketAnchor(next))}">
+          ${roundName(index+2,R)} · Game ${esc(next)} <span aria-hidden="true">→</span>
+        </a>`:''}
+      </li>`;
+    }).join('')}</ul></section>`).join('');
   return `<div class="card"><div class="row sp"><h3 style="margin:0">${esc(multi?b.name:'Playoff bracket')}</h3>${role()==='admin'?`<span class="row">${ps.length&&!ps.some(done)?`<button class="btn sm" data-act="arrange" data-id="${lid}" data-b="${esc(b.id)}">Arrange teams</button>`:''}<button class="btn sm" data-act="schedBracket" data-id="${lid}" data-b="${esc(b.id)}">Edit game times</button></span>`:''}${champ?`<span class="bracket-champ-summary"><span class="pill hot">Champion</span> <b>${esc(tName(champ))}</b></span>`:''}</div>
     <p class="muted">${bracketMeta.map(esc).join(' · ')}</p>
     <div class="scroll bracket-diagram"><div class="bk" style="width:${width}px;height:${H}px"><svg width="${width}" height="${H}" aria-hidden="true">${ln}</svg>${tx}</div></div>
@@ -769,6 +777,12 @@ const blankGame=(lid,h,a,s)=>({league:lid,home:h,away:a,when:s.when,location:s.l
 const A={
   ...gameDay.actions,
   toggleSamples:()=>{ctx.showSample=ctx.showSample===false;render()},
+  bracketJump:({id})=>{
+    const game=document.getElementById(id);
+    if(!game)return;
+    game.scrollIntoView({block:'start'});
+    game.focus({preventScroll:true});
+  },
   close:closeM,
   signIn,
   signOut:()=>changeAccount(null),

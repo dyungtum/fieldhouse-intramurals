@@ -153,7 +153,7 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
       </div>` : ''}
       <div class="gd-control-foot">
         ${last ? `<div class="gd-last-play">
-          <span><span class="gd-latest-label">Latest play</span><b>${esc(last.type === 'shot' ? last.playerName : teamName(game[last.side]))}</b>
+          <span><span class="gd-latest-label">Latest play · ${periodLabel(last.period)} · ${esc(teamName(game[last.side]))}</span><b>${esc(last.type === 'shot' ? last.playerName : teamName(game[last.side]))}</b>
             · ${esc(last.type === 'shot' ? describeShot(last) : 'Score adjusted')}</span>
           <button type="button" class="btn sm gd-last-edit" data-act="gdEdit" data-id="${esc(last.id)}"
             aria-label="${last.type === 'shot' ? 'Edit latest shot' : 'Remove latest adjustment'}">${last.type === 'shot' ? 'Edit' : 'Remove'}</button>
