@@ -3,6 +3,12 @@
    PICTURE: the live schedule, scoreboard and bracket themselves
    COLOUR/TYPE: navy #0f2a4a, chalk white, scoreboard orange #ff5a36; Barlow Condensed + Barlow
    LAYOUT: sticky turf band with role tabs, one 1100px column of sheets */
+@font-face{font-family:Barlow;src:url("fonts/barlow-400.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Barlow;src:url("fonts/barlow-500.woff2") format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:Barlow;src:url("fonts/barlow-600.woff2") format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:Barlow;src:url("fonts/barlow-700.woff2") format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Barlow Condensed";src:url("fonts/barlow-condensed-600.woff2") format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Barlow Condensed";src:url("fonts/barlow-condensed-700.woff2") format("woff2");font-weight:700;font-display:swap}
 :root{color-scheme:light dark;--bg:light-dark(#f2f4f7,#121924);--card:light-dark(#fff,#192231);--ink:light-dark(#182335,#edf2f8);--mut:light-dark(#526172,#aab8c9);--line:light-dark(#d6dee9,#354156);--turf:#142033;--turf2:light-dark(#26364c,#344660);--hot:#bd442b;--hotink:light-dark(#9f331e,#ff9b7b);--ok:light-dark(#226049,#a6d9c7);--bad:light-dark(#9f3230,#ffa09d)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}

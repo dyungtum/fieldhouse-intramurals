@@ -550,7 +550,7 @@ main:has(.gd-short-scorekeeper) { padding-top: 8px; }
 .gd-short-scorekeeper .gd-board-division { display: none; }
 .gd-short-scorekeeper .gd-board-location { min-width: 0; }
 .gd-short-scorekeeper .gd-board-location > b { font-size: 13px; }
-.gd-short-scorekeeper .gd-board-location > :is(b, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gd-short-scorekeeper .gd-board-location > :is(b, span) { overflow-wrap: anywhere; }
 .gd-short-scorekeeper .gd-score-team strong { font-size: 50px; }
 .gd-short-scorekeeper .gd-team-name {
   display: -webkit-box;
@@ -599,7 +599,7 @@ main:has(.gd-short-scorekeeper) { padding-top: 8px; }
 .gd-short-scorekeeper .gd-shot-row { margin-top: 4px; }
 .gd-short-scorekeeper .gd-fields { row-gap: 4px; }
 .gd-short-scorekeeper .gd-board .gd-ledger-trigger { min-height: 44px; }
-.gd-short-scorekeeper .gd-active-team small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gd-short-scorekeeper .gd-active-team small { overflow-wrap: anywhere; line-height: 1.15; }
 .gd-short-scorekeeper .gd-switch-shooter { padding-inline: 8px; max-inline-size: 61%; }
 .gd-short-scorekeeper .gd-compact-latest {
   display: grid;

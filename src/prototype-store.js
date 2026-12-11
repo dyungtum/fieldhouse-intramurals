@@ -173,11 +173,26 @@ export async function openPrototypeStore(onChange, onError) {
     await Promise.all([requestResult(operation(transaction.objectStore('files'))), transactionComplete(transaction)]);
   }
 
+  function restoreSamples() {
+    return writeChanges(collections, snapshots => {
+      const restored = {};
+      for (const [name, previous] of Object.entries(snapshots)) {
+        const missing = Object.keys(previous).filter(id => previous[id] === null && seed[name]?.[id]?.sample);
+        if (!missing.length) continue;
+        const next = { ...previous };
+        for (const id of missing) delete next[id];
+        restored[name] = next;
+      }
+      return restored;
+    });
+  }
+
   return {
     get usingSavedSchedule() { return usingSavedSchedule; },
     retrySeed: async () => refreshMany(collections, await loadSeed(database, dateParts)),
     refresh,
     refreshMany,
+    restoreSamples,
     hasPublishedTournament: id => Object.hasOwn(seed.tours, id),
     hasPublishedMatchup(game) {
       const published = seed.games[game.id];

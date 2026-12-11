@@ -1803,9 +1803,21 @@ const A={
     await dropAsset(previous);
   }),
   addOfficial:()=>pickPerson('Make someone an official',p=>run(async()=>{await put('roles',p,{role:'official'});if(!S.people[p])toast('Saved. They’ll appear in the list after they open Fieldhouse.');closeM()})),
-  demo:()=>{if(sampleL().length){ctx.showSample=true;tab='overview';render();return toast('Sample data is showing again.')}ctx.showSample=true;run(demo)},
-  reloadSample:()=>confirmM('Remove the sample leagues and tournaments from this browser and create a fresh sample season?',async()=>{await clearSample();await demo()}),
-  clearSample:()=>confirmM('Remove the sample leagues, tournaments and their records from this browser?',async()=>{await clearSample();toast('Sample data removed.')}),
+  demo:()=>run(showSampleSeason),
+  reloadSample:()=>confirmM('Reset the sample leagues and tournaments?',async()=>{await clearSample();await showSampleSeason()},{
+    summary:'Local changes to sample teams, schedules and results will be removed. The published samples will be loaded again.',
+    submitLabel:'Reset sample data',
+  }),
+  clearSample:()=>confirmM('Delete sample data?',async()=>{
+    await clearSample();
+    closeM();
+    render();
+    $('#main :is([data-act="demoTour"],[data-act="demo"])')?.focus();
+    toast('Sample data deleted. You can load the original samples again.');
+  },{
+    summary:'Removes sample leagues, tournaments and their records from this browser. Local sample edits will be lost.',
+    submitLabel:'Delete sample data',
+  }),
   newTeam:d=>gate(d.id,()=>{const L=S.leagues[d.id];form(`New team · ${lgName(d.id)}`,[{k:'name',label:'Team name',req:1},{k:'visibility',label:'Who can join',type:'select',value:'private',options:[['private','Private — invite or approve requests'],['public','Public — anyone can join']]},...slotField(L)],async x=>{
     const id=rid(),player=me,freeAgent=d.id+'_'+player;
     await store.editCollections(['leagues','teams','waivers','quizzes','fa'],records=>{
@@ -3109,59 +3121,43 @@ function gameSheet(id,section){
   };
 }
 
-async function demo(){
-  const put=(c,id,d)=>store.set(c,id,{...d,sample:true});
-  const b=rid(),v=rid();
-  await put('sports',b,{name:'Basketball',minRoster:5,maxRoster:12,minToPlay:4,ejectionGames:1,allowTies:false,rules:'Two 20-minute halves, running clock until the final 2 minutes.\nMercy rule: 30 points in the second half.\nStudent ID required at check-in.'});
-  await put('sports',v,{name:'Volleyball',minRoster:6,maxRoster:12,minToPlay:4,ejectionGames:1,allowTies:false,rules:'Best 2 of 3 sets to 25, rally scoring. Co-Rec: at least 2 of each gender on court.'});
-  const L=rid(),L2=rid();
-  await put('leagues',L,{name:'Open 5v5',sport:b,season:'Spring 2027',division:'Open',maxTeams:12,regOpen:addDays(today(),-70),regDeadline:addDays(today(),-45),seasonStart:addDays(today(),-42),seasonEnd:addDays(today(),35),playoffStart:addDays(today(),35),playoffEnd:addDays(today(),50),status:'season',brackets:[{id:'b1',name:'Upper bracket',teams:8},{id:'b2',name:'Lower bracket',teams:4}],minSport:3,allowTeams:false,requireCheckin:true,created:nowS()});
-  await put('leagues',L2,{name:'Co-Rec 6s',sport:v,season:'Spring 2027',division:'Co-Rec',maxTeams:12,regOpen:addDays(today(),-3),regDeadline:addDays(today(),14),seasonStart:addDays(today(),21),seasonEnd:addDays(today(),63),playoffStart:addDays(today(),70),playoffEnd:addDays(today(),77),status:'registration',playoffTeams:4,minSport:3,allowTeams:true,requireCheckin:true,quiz:{pass:2,questions:[{q:'How many sets does a match have?',opts:['One set to 25','Best 2 of 3 sets','Best 3 of 5 sets',''],a:1},{q:'What scoring system is used?',opts:['Side-out scoring','Rally scoring','',''],a:1},{q:'How many players of each gender must be on court in Co-Rec?',opts:['At least 1','At least 2','At least 3',''],a:1}]},slots:[1,2,3,4].flatMap(day=>[['16:00','17:00'],['18:00','19:00'],['20:00','21:00']].map(times=>({id:rid(),day,times,locs:['Court 1'],cap:4}))),waiver:'SAMPLE WAIVER: replace with your school\u2019s approved language.\n\nI understand that participating in intramural sports involves risk of injury. I voluntarily assume these risks and release the University, its staff and student officials from liability for injuries arising from my participation, except where caused by gross negligence. I confirm I am a currently enrolled student or eligible member and will follow all intramural rules and official decisions.',created:nowS()});
-  const names=['Free Throw Fanatics','Brick City','The Alley-Oops','Nothing But Net','Sixth Men','Full Court Press','Swish Kebabs','Ball Street Journal','Dunder Mifflin','Hoop Dreams','Air Ballers','The Bench Mob'];const ids=names.map(()=>rid());
-  const first=['Sam','Quinn','Devon','Drew','Jamie','Cam','Rory','Sky','Taylor','Kai','Jules','Rowan'];
-  const last=['Rivera','Miles','Lee','Brooks','Santos','Patel','Wallace','Monroe','Cho','Morgan','Carter','Park'];
-  const rosters={};
-  await batch(names.map((name,index)=>async()=>{
-    const members=index===0?[me]:[];
-    while(members.length<5){
-      const row=members.length,player=rid();
-      await put('people',player,{name:`${first[(index+2*row)%first.length]} ${last[(index+row)%last.length]}`,league:L,joined:nowS()});
-      members.push(player);
-    }
-    const id=ids[index];
-    rosters[id]=members;
-    await put('teams',id,{league:L,name,visibility:index%2?'public':'private',captain:members[0],members,invites:[],requests:[],created:nowS()});
-  }));
-  const rounds=rr(ids),s={times:['18:00','19:00','20:00'],locs:['Court 1','Court 2'],per:6},start=addDays(today(),-42),ws=[];
-  rounds.forEach((p,r)=>p.forEach(([h,a],i)=>{const g=blankGame(L,h,a,slotAt(s,addDays(start,7*r),i));if(g.when<nowS()){const x=40+Math.floor(Math.random()*30);let y=40+Math.floor(Math.random()*30);if(x===y)y++;Object.assign(g,{status:'final',hs:x,as:y,spH:String(3+Math.floor(Math.random()*3)),spA:String(3+Math.floor(Math.random()*3)),officials:[me],checkins:[...rosters[h],...rosters[a]]})}else if(g.when<addDays(today(),8))g.officials=[me];ws.push(()=>put('games',rid(),g))}));
-  await batch(ws);
-  const ps={times:['18:00','19:00','20:00'],locs:['Court 1','Court 2'],per:6},pe=addDays(start,7*rounds.length);
-  await batch([{id:'b1',teams:8},{id:'b2',teams:4}].flatMap(bb=>bracketDocs(L,bb,(r,k)=>slotAt(ps,addDays(pe,7*(r-1)+(bb.id==='b2'?1:0)),k))).map(g=>()=>put('games',rid(),g)));
-  ctx.league=L;ctx.lp='';tab='overview';toast('Sample season loaded. Choose Organizer in the header to preview the official and player views.');
+async function showSampleSeason(){
+  if(!sampleL().length)await store.restoreSamples();
+  closeM();
+  ctx.showSample=true;
+  ctx.league=sampleL()[0]?.id||'';
+  ctx.lp='';
+  tab='overview';
+  renderWorkspacePage();
+  toast('Sample season is showing.');
 }
 const isSample=c=>Object.values(S[c]).filter(x=>x.sample);
 async function clearSample(){
-  const tours=new Set(isSample('tours').map(t=>t.id));
-  const leagues=Object.values(S.leagues).filter(l=>l.sample||tours.has(l.tour));
-  const leagueIds=new Set(leagues.map(l=>l.id));
-  const attached=record=>record.sample||leagueIds.has(record.league)||tours.has(record.tour);
-  const games=Object.values(S.games).filter(attached);
-  const gameIds=new Set(games.map(g=>g.id));
-  const retainedPlayers=new Set(Object.values(S.teams).filter(team=>!attached(team)).flatMap(team=>team.members||[]));
-  const usedSports=new Set([
-    ...Object.values(S.leagues).filter(l=>!leagueIds.has(l.id)).map(l=>l.sport),
-    ...Object.values(S.tours).filter(t=>!tours.has(t.id)).map(t=>t.sport),
-  ]);
-  const records={
-    games,leagues,tours:isSample('tours'),
-    teams:Object.values(S.teams).filter(attached),
-    people:isSample('people').filter(player=>leagueIds.has(player.league)&&!retainedPlayers.has(player.id)),
-    tix:Object.values(S.tix).filter(attached),
-    sports:isSample('sports').filter(s=>!usedSports.has(s.id)),
-    incidents:Object.values(S.incidents).filter(i=>gameIds.has(i.game)),
-    fa:Object.values(S.fa).filter(f=>leagueIds.has(f.league)),
-  };
-  await batch(Object.entries(records).flatMap(([collection,items])=>items.map(x=>()=>del(collection,x.id))));
+  await store.editCollections(['games','leagues','tours','teams','people','tix','sports','incidents','fa'],current=>{
+    const sample=name=>Object.values(current[name]).filter(record=>record.sample);
+    const tours=sample('tours'),tourIds=new Set(tours.map(tour=>tour.id));
+    const leagues=Object.values(current.leagues).filter(league=>league.sample||tourIds.has(league.tour));
+    const leagueIds=new Set(leagues.map(league=>league.id));
+    const attached=record=>record.sample||leagueIds.has(record.league)||tourIds.has(record.tour);
+    const games=Object.values(current.games).filter(attached);
+    const gameIds=new Set(games.map(game=>game.id));
+    const retainedPlayers=new Set(Object.values(current.teams).filter(team=>!attached(team)).flatMap(team=>team.members||[]));
+    const usedSports=new Set([
+      ...Object.values(current.leagues).filter(league=>!leagueIds.has(league.id)).map(league=>league.sport),
+      ...Object.values(current.tours).filter(tour=>!tourIds.has(tour.id)).map(tour=>tour.sport),
+    ]);
+    const removals={
+      games,leagues,tours,
+      teams:Object.values(current.teams).filter(attached),
+      people:sample('people').filter(player=>leagueIds.has(player.league)&&!retainedPlayers.has(player.id)),
+      tix:Object.values(current.tix).filter(attached),
+      sports:sample('sports').filter(sport=>!usedSports.has(sport.id)),
+      incidents:Object.values(current.incidents).filter(incident=>gameIds.has(incident.game)),
+      fa:Object.values(current.fa).filter(agent=>leagueIds.has(agent.league)),
+    };
+    return Object.fromEntries(Object.entries(removals).filter(([,items])=>items.length)
+      .map(([name,items])=>[name,Object.fromEntries(items.map(record=>[record.id,null]))]));
+  });
 }
 
 /* ---------- tournaments ----------
@@ -4585,43 +4581,14 @@ Object.assign(A,{
   tDel:d=>confirmM('Delete this tournament with its divisions, teams, schedule and results? This can’t be undone.',async()=>{const ls=tDivs(d.id).map(l=>l.id);
     await batch([...arr('tix').filter(x=>x.tour===d.id).map(x=>()=>del('tix',x.id)),...arr('games').filter(g=>g.tour===d.id||ls.includes(g.league)).map(g=>()=>del('games',g.id)),...arr('teams').filter(t=>t.tour===d.id).map(t=>()=>del('teams',t.id))]);
     await batch(ls.map(id=>()=>del('leagues',id)));await del('tours',d.id);ctx.tp=''}),
-  demoTour:()=>run(async()=>{const T=S.tours[isSample('tours')[0]?.id];if(T){ctx.showSample=true;A.tOpen({id:T.id});return}toast('Building the sample tournament…');await demoTour()})
+  demoTour:()=>run(async()=>{
+    if(!isSample('tours').length)await store.restoreSamples();
+    const event=isSample('tours')[0];
+    ctx.showSample=true;
+    A.tOpen({id:event?.id||''});
+  })
 });
 
-/* ----- sample tournament: built with the real scheduler, then results simulated up to the current time ----- */
-async function demoTour(){
-  const put=(c,id,d)=>store.set(c,id,{...d,sample:true});
-  let sp=Object.values(S.sports).find(s=>/basket/i.test(s.name))?.id;if(!sp){sp=rid();await put('sports',sp,{name:'Basketball',minRoster:5,maxRoster:15,minToPlay:5,ejectionGames:1,allowTies:false})}
-  const tid=rid(),d0=today(),d1=addDays(d0,1);
-  const T={id:tid,name:'Winter Hoops Classic',city:'Sample City',start:d0,end:d1,venues:[{id:'v1',name:'North Fieldhouse',courts:['Court 1','Court 2','Court 3']},{id:'v2',name:'Westside Rec',courts:['Court 1','Court 2']}],
-    days:[{date:d0,start:'08:00',end:'20:00'},{date:d1,start:'08:00',end:'17:00'}],gameLen:50,buffer:10,minRest:60,maxPerDay:3,guarantee:3,bracket:'gold',bracketStart:'last',fee:395,regClose:addDays(d0,-3),allowReg:false,status:'',sport:sp,created:nowS(),tix:{on:true,price:10,cap:600}};
-  const DV=[['14U Boys',['Lakeside Lightning','Northside Hawks','Prairie Storm','Riverbend Rush','Summit Select','Eastgate Eagles','Iron City Ballers','Westfield Wolves']],['16U Boys',['Summit Select 16','Harbor Heat','Canyon Kings','Delta Dawgs','Maple Grove Magic','Ridgeline Rebels','Bayside Blaze','Cedar Park Comets']],['15U Girls',['Lady Lightning','Valley Vipers','Skyline Stars','Pinewood Panthers','Granite Grizzlies','Sunset Surge']]];
-  const FN=['Jordan','Marcus','Eli','Andre','Tyler','Isaiah','Caleb','Devin','Noah','Malik','Jalen','Owen','Ava','Maya','Zoe','Kayla','Jada','Riley','Sofia','Nia','Bri','Tess'],LN=['Ellis','Reed','Ortiz','Carter','Brooks','Hayes','Price','Bennett','Ward','Foster','Grant','Hughes','Lane','Moss','Perry','Quinn'];
-  const pick=a=>a[Math.floor(Math.random()*a.length)];
-  const divs=DV.map(([name],i)=>({id:rid(),name,tour:tid,sport:sp,maxTeams:8,poolSize:[4,4,3][i],order:i,status:'registration',allowTeams:false,requireCheckin:false,noPlayoffs:false,created:nowS()}));
-  const teams=[];DV.forEach(([,names],i)=>names.forEach((n,j)=>{const girls=i===2,shared=n.startsWith('Summit Select');
-    teams.push({id:rid(),league:divs[i].id,tour:tid,name:n,club:pick(['Lakeside','Northbrook','Fairview','Oak Hill','Riverside','Hillcrest']),coach:i===0&&j===0?me:null,coachName:shared?'Dana Whitfield':`${pick(['Chris','Pat','Sam','Alex','Jamie','Morgan','Terry','Robin','Kelly','Drew'])} ${pick(LN)}`,email:shared?'dana@summitselect.example':`coach${i}${j}@example.com`,phone:'',notBefore:i===1&&j===3?'10:00':'',
-      roster:i===0&&j===0||Math.random()<.85?Array.from({length:9+Math.floor(Math.random()*3)},(_,k)=>({num:String([0,1,2,3,4,5,10,11,12,13,14,15,20,21,22,23,24,25,30,32,33,34][(k*3+j)%22]),name:`${pick(girls?FN.slice(12):FN.slice(0,12))} ${pick(LN)}`})).filter((p,k,a)=>a.findIndex(q=>q.num===p.num)===k):[],
-      paid:(i===1&&j===6)||(i===2&&j===5)?'':j===2?'cash':'card',pool:'',members:[],invites:[],requests:[],visibility:'private',created:nowS()})}));
-  const P=planTour(T,divs,teams,{redraw:true});teams.forEach(t=>t.pool=P.pools[t.id]);divs.forEach(L=>{L.brackets=P.brk[L.id];L.status='season'});
-  const gl=T.gameLen,now=nowS(),endOf=g=>{const m=toMin(g.when.slice(11))+gl;return g.when.slice(0,11)+fromMin(Math.min(1439,m))},sc=()=>44+Math.floor(Math.random()*26);
-  const games=P.games.map(g=>({...g,id:rid()})),play=g=>{if(!g.home||!g.away||!g.when||g.when>now)return;let h=sc(),a=sc();if(h===a)h++;
-    if(endOf(g)<=now)Object.assign(g,{status:'final',hs:h,as:a});else{const f=(toMin(now.slice(11))-toMin(g.when.slice(11)))/gl;Object.assign(g,{status:'live',hs:Math.round(h*f),as:Math.round(a*f)})}};
-  games.filter(g=>g.stage==='pool').forEach(play);
-  divs.forEach(L=>{const pg=games.filter(g=>g.league===L.id&&g.stage==='pool');if(!pg.length||!pg.every(done))return;L.status='playoffs';
-    const bg=games.filter(g=>g.league===L.id&&g.stage==='playoff');seedFill(bg,L.brackets,seedOrder2(teams.filter(t=>t.league===L.id),pg)).forEach((u,g)=>Object.assign(g,u));
-    bg.sort((a,b)=>a.round-b.round||(a.when||'').localeCompare(b.when||'')).forEach(g=>{play(g);const r=result(g);if(!r||r.tie)return;const nx=bg.find(x=>x.bracket===g.bracket&&+x.round===+g.round+1&&+x.slot===Math.floor(g.slot/2));if(nx)nx[g.slot%2?'away':'home']=r.winner})});
-  await put('tours',tid,(({id,...x})=>x)(T));
-  await batch([...divs.map(({id,...x})=>()=>put('leagues',id,x)),...teams.map(({id,...x})=>()=>put('teams',id,x))]);
-  await batch(games.map(({id,...x})=>()=>put('games',id,x)));
-  const tx=[];let used=Math.max(0,Math.min(1,(toMin(now.slice(11))-450)/420));let k=0;
-  for(let o=0;o<70;o++){const order=rid(),q=1+Math.floor(Math.random()*4),name=`${pick(FN)} ${pick(LN)}`,at=`${addDays(d0,-1-Math.floor(Math.random()*6))}T${pad(8+Math.floor(Math.random()*13))}:${pad(Math.floor(Math.random()*60))}`;
-    for(let i=0;i<q;i++){const u=Math.random()<used*.9;tx.push({tour:tid,order,code:newCode(),holder:name,buyer:'sample',price:10,fee:SVC(10),status:u?'used':'valid',created:at,...(u?{usedAt:`${d0}T${fromMin(480+Math.floor(Math.random()*Math.max(1,toMin(now.slice(11))-480)))}`,usedBy:me}:{})})}}
-  if(me)['',''].forEach(()=>tx.push({tour:tid,order:'mine',code:newCode(),holder:nm(me)||'You',buyer:me,price:10,fee:SVC(10),status:'valid',created:`${addDays(d0,-2)}T19:12`}));
-  const seen=new Set();tx.forEach(x=>{while(seen.has(x.code))x.code=newCode();seen.add(x.code)});
-  await batch(tx.map(x=>()=>put('tix',rid(),x)));
-  ctx.showSample=true;ctx.tp=tid;ctx.tt='board';ctx.tday='';ctx.tdiv='';tab='tours';render();toast('Sample tournament loaded. Choose Organizer in the header to preview the coach or staff view.');
-}
 /* ---------- tickets ----------
    One ticket type per tournament: T.tix = {on, price, cap}. Each ticket admits its holder once, on any event day.
    Each ticket is its own doc in "tix" so the door can mark it used: {tour, order, code, holder, buyer, price, fee, status:'valid'|'used', usedAt, usedBy, created}.
