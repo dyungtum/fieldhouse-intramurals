@@ -23,7 +23,7 @@ Both modes share one engine: the scheduler, brackets, game sheets and standings.
 | `sam` | `sam1` | Register or join a campus team as Sam Rivera |
 | `official` | `official1` | Pick up campus games and record check-ins and results for your assignments as Casey Referee |
 
-Open two tabs in the same browser and choose different demo accounts to see scoring updates across views. Each tab keeps its own sign-in. Use the Morgan, Sam, and Casey accounts in separate tabs to try campus registration, invites, and officiating. Game records and edits are shared within that browser. The demo uses fictional accounts and rosters. The role checks illustrate the product’s access rules in the UI. Production access control and updates across devices require a backend.
+Open two tabs in the same browser and choose different demo accounts to see scoring updates across views. Each tab keeps its own sign-in. In campus recreation, Morgan can invite Sam to fill the sixth spot on Net Results. Sam completes the waiver and rules quiz, then Casey can open the match in My games to check in players and post the result. Game records and edits are shared within that browser. The demo uses fictional accounts and rosters. The role checks illustrate the product’s access rules in the UI. Production access control and updates across devices require a backend.
 
 Use **Share** when both teams match the published fixture. Use **Share event** under **Event info** to link directly to a published tournament. Locally created events, assigned bracket matchups, and score edits stay in the browser where they were made. Use **Open guest tab** to try team registration or ticket checkout for a local event in another tab of the same browser.
 

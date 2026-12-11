@@ -277,7 +277,7 @@
 }
 
 .gd-tabs { display: flex; gap: 4px; align-items: center; background: var(--gd-soft); border-radius: 11px; padding: 3px; width: max-content; margin-bottom: 14px; }
-.gd-tabs button { min-height: 36px; padding-inline: 12px; font-size: 15px; }
+.gd-tabs button { min-height: 44px; padding-inline: 12px; font-size: 15px; }
 .gd-box { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .gd-team-stats h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
 .gd-team-stats table th, .gd-team-stats table td { padding: 8px 4px; }
@@ -331,6 +331,9 @@
 .gd-demo-account-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .gd-demo-account-list .btn { padding-inline: 8px; }
 .gd-credentials { margin-top: 16px; padding-top: 6px; border-top: 1px solid var(--gd-outline); }
+.gd-sign-in:has(.gd-credentials[open]) .gd-demo-accounts,
+.gd-credentials:not([open]) .gd-back-to-accounts,
+.gd-credentials[open] .gd-use-credentials { display: none; }
 .gd-credentials summary {
   display: flex;
   align-items: center;
@@ -350,8 +353,9 @@
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(-45deg);
 }
-.gd-credentials[open] summary::after { transform: rotate(45deg); }
+.gd-credentials[open] summary::after { transform: rotate(135deg); }
 .gd-credentials summary:focus-visible { outline: 2px solid var(--gd-action); outline-offset: 3px; border-radius: 3px; }
+.gd-sign-in input[aria-invalid="true"] { border-color: var(--bad); }
 
 .gd-sign-in .pri, .gd-access .pri { background: var(--gd-action); border-color: transparent; color: var(--gd-action-text); }
 

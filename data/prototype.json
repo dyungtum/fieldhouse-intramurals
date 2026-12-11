@@ -54,6 +54,32 @@
         "role": "official"
       }
     },
+    "waivers": {
+      "demo-player": {"leagues":{"demo-recreation-volleyball":{"name":"Morgan Player","v":"1913563548","at":"@today-9T12:00"}}},
+      "league-jamie": {"leagues":{"demo-recreation-volleyball":{"name":"Jamie Santos","v":"1913563548","at":"@today-9T12:00"}}},
+      "league-cam": {"leagues":{"demo-recreation-volleyball":{"name":"Cam Patel","v":"1913563548","at":"@today-9T12:00"}}},
+      "league-rory": {"leagues":{"demo-recreation-volleyball":{"name":"Rory Wallace","v":"1913563548","at":"@today-9T12:00"}}},
+      "league-sky": {"leagues":{"demo-recreation-volleyball":{"name":"Sky Monroe","v":"1913563548","at":"@today-9T12:00"}}},
+      "league-taylor": {"leagues":{"demo-recreation-volleyball":{"name":"Taylor Cho","v":"1913563548","at":"@today-9T12:00"}}},
+      "league-kai": {"leagues":{"demo-recreation-volleyball":{"name":"Kai Morgan","v":"1913563548","at":"@today-9T12:00"}}},
+      "league-jules": {"leagues":{"demo-recreation-volleyball":{"name":"Jules Carter","v":"1913563548","at":"@today-9T12:00"}}},
+      "league-rowan": {"leagues":{"demo-recreation-volleyball":{"name":"Rowan Park","v":"1913563548","at":"@today-9T12:00"}}},
+      "league-jordan": {"leagues":{"demo-recreation-volleyball":{"name":"Jordan Singh","v":"1913563548","at":"@today-9T12:00"}}},
+      "league-ren": {"leagues":{"demo-recreation-volleyball":{"name":"Ren Alvarez","v":"1913563548","at":"@today-9T12:00"}}}
+    },
+    "quizzes": {
+      "demo-player": {"leagues":{"demo-recreation-volleyball":{"score":1,"of":1,"passed":true,"v":"2077071396","at":"@today-9T12:00"}}},
+      "league-jamie": {"leagues":{"demo-recreation-volleyball":{"score":1,"of":1,"passed":true,"v":"2077071396","at":"@today-9T12:00"}}},
+      "league-cam": {"leagues":{"demo-recreation-volleyball":{"score":1,"of":1,"passed":true,"v":"2077071396","at":"@today-9T12:00"}}},
+      "league-rory": {"leagues":{"demo-recreation-volleyball":{"score":1,"of":1,"passed":true,"v":"2077071396","at":"@today-9T12:00"}}},
+      "league-sky": {"leagues":{"demo-recreation-volleyball":{"score":1,"of":1,"passed":true,"v":"2077071396","at":"@today-9T12:00"}}},
+      "league-taylor": {"leagues":{"demo-recreation-volleyball":{"score":1,"of":1,"passed":true,"v":"2077071396","at":"@today-9T12:00"}}},
+      "league-kai": {"leagues":{"demo-recreation-volleyball":{"score":1,"of":1,"passed":true,"v":"2077071396","at":"@today-9T12:00"}}},
+      "league-jules": {"leagues":{"demo-recreation-volleyball":{"score":1,"of":1,"passed":true,"v":"2077071396","at":"@today-9T12:00"}}},
+      "league-rowan": {"leagues":{"demo-recreation-volleyball":{"score":1,"of":1,"passed":true,"v":"2077071396","at":"@today-9T12:00"}}},
+      "league-jordan": {"leagues":{"demo-recreation-volleyball":{"score":1,"of":1,"passed":true,"v":"2077071396","at":"@today-9T12:00"}}},
+      "league-ren": {"leagues":{"demo-recreation-volleyball":{"score":1,"of":1,"passed":true,"v":"2077071396","at":"@today-9T12:00"}}}
+    },
     "sports": {
       "demo-basketball": {
         "name": "Basketball",
@@ -128,6 +154,36 @@
         },
         "sample": true
       },
+      "demo-recreation-volleyball": {
+        "name": "Recreation 6s",
+        "sport": "demo-volleyball",
+        "season": "Sample season",
+        "division": "Recreational",
+        "maxTeams": 8,
+        "regOpen": "@today-28",
+        "regDeadline": "@today-8",
+        "seasonStart": "@today-7",
+        "seasonEnd": "@today+14",
+        "status": "season",
+        "allowTeams": false,
+        "requireCheckin": true,
+        "noPlayoffs": true,
+        "waiver": "I agree to follow league rules and check in before each game. This waiver is for the Fieldhouse demo.",
+        "quiz": {
+          "questions": [
+            {
+              "q": "Which scoring system is used?",
+              "opts": [
+                "Rally scoring",
+                "Side-out scoring"
+              ],
+              "a": 0
+            }
+          ],
+          "pass": 1
+        },
+        "sample": true
+      },
       "demo-hoops-open": {
         "name": "Open division",
         "tour": "demo-hoops-classic",
@@ -187,6 +243,41 @@
         "requests": [],
         "visibility": "private",
         "created": "@today-3T12:00",
+        "sample": true
+      },
+      "demo-net-results": {
+        "name": "Net Results",
+        "league": "demo-recreation-volleyball",
+        "visibility": "private",
+        "captain": "demo-player",
+        "members": [
+          "demo-player",
+          "league-jamie",
+          "league-cam",
+          "league-rory",
+          "league-sky"
+        ],
+        "invites": [],
+        "requests": [],
+        "created": "@today-14T12:00",
+        "sample": true
+      },
+      "demo-side-out": {
+        "name": "Side Out",
+        "league": "demo-recreation-volleyball",
+        "visibility": "private",
+        "captain": "league-taylor",
+        "members": [
+          "league-taylor",
+          "league-kai",
+          "league-jules",
+          "league-rowan",
+          "league-jordan",
+          "league-ren"
+        ],
+        "invites": [],
+        "requests": [],
+        "created": "@today-14T12:00",
         "sample": true
       },
       "demo-falcons": {
@@ -463,6 +554,20 @@
         "spH": "5",
         "spA": "4"
       },
+      "demo-recreation-volleyball-game": {
+        "league": "demo-recreation-volleyball",
+        "home": "demo-net-results",
+        "away": "demo-side-out",
+        "when": "@today+5T18:00",
+        "location": "West Rec · Court 1",
+        "stage": "regular",
+        "status": "scheduled",
+        "officials": [
+          "demo-official"
+        ],
+        "checkins": [],
+        "sample": true
+      },
       "demo-league-next": {
         "league": "demo-open-basketball",
         "home": "demo-falcons",
@@ -472,7 +577,7 @@
         "stage": "regular",
         "status": "scheduled",
         "officials": [
-          "demo-user"
+          "demo-official"
         ],
         "checkins": [],
         "sample": true
@@ -485,9 +590,7 @@
         "location": "Court 1",
         "stage": "regular",
         "status": "scheduled",
-        "officials": [
-          "demo-user"
-        ],
+        "officials": [],
         "checkins": [],
         "sample": true
       },

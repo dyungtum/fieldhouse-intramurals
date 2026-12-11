@@ -503,6 +503,9 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .league-heading { margin-bottom: 12px; }
 .league-heading h1 { margin: 0; font-size: clamp(30px, 5vw, 44px); }
 .league-heading p { margin: 4px 0 0; }
+.postseason-heading:empty { display: none; }
+.postseason-heading h3 { margin: 0; }
+.postseason-tools { margin-block: 8px 12px; }
 .official-work .gd-panel > p { margin: 6px 0 0; }
 .official-work .game:first-child { border-block-start: 0; }
 .official-work .game .acts button { min-height: 44px; }
