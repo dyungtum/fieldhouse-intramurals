@@ -27,12 +27,16 @@ const ctx={league:'',team:'',q:'',mine:true,showSample:true};
 try {
   if(account?.role==='organizer') Object.assign(ctx, JSON.parse(localStorage.getItem(preferenceKey)||'{}').ctx || {});
   const view=JSON.parse(sessionStorage.getItem(viewKey)||'{}');
-  if(view.account===me){tab=view.tab||'gameDay';viewAs=view.viewAs||''}
+  if(view.account===me){
+    tab=view.tab||'gameDay';viewAs=view.viewAs||'';
+    if(view.tournament)Object.assign(ctx,view.tournament);
+  }
 } catch {}
 const remember=()=>{
   try {
     if(account?.role==='organizer')localStorage.setItem(preferenceKey,JSON.stringify({ctx}));
-    sessionStorage.setItem(viewKey,JSON.stringify({account:me,tab,viewAs}));
+    const {tp,tt,tday,tdiv,tLayout}=ctx;
+    sessionStorage.setItem(viewKey,JSON.stringify({account:me,tab,viewAs,tournament:{tp,tt,tday,tdiv,tLayout}}));
   } catch {}
 };
 
