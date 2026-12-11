@@ -225,11 +225,12 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .sheet .chk{display:flex;gap:10px;align-items:center}.sheet .chk input{width:22px;height:22px}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 14px}
 .err{color:var(--bad);min-height:1em;margin:6px 0}
-.sheet:is(.game-sheet,.schedule-builder){display:flex;flex-direction:column;overflow:hidden;max-height:calc(100dvh - 28px)}
+.sheet:is(.game-sheet,.schedule-builder,.tour-setup-sheet){display:flex;flex-direction:column;overflow:hidden;max-height:calc(100dvh - 28px)}
 .game-sheet-heading p{margin:4px 0 8px;font-size:14px}
 .game-sheet-jumps{display:flex;flex-wrap:wrap;gap:4px;border-block-end:1px solid var(--line);padding-bottom:4px}
 .game-sheet-jumps button{padding-inline:10px}
-.game-sheet-body,.schedule-builder-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding-block:8px;scroll-padding-block:8px}
+.game-sheet-body,.schedule-builder-body,.tour-setup-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding-block:8px;scroll-padding-block:8px}
+.tour-setup-body{margin-inline:-4px;padding-inline:4px}
 .schedule-builder-heading{padding-bottom:8px;border-block-end:1px solid var(--line)}
 .schedule-builder-body > p:first-child{margin-top:4px}
 .game-roster{min-width:0;margin-bottom:10px}
@@ -265,10 +266,10 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .game-sheet-body h3[tabindex]:focus-visible{outline:2px solid var(--gd-focus);outline-offset:-2px;border-radius:4px}
 .game-sheet-actions,.schedule-builder-actions{border-block-start:1px solid var(--line);padding-top:8px}
 :is(.game-sheet-actions,.schedule-builder-actions) .err:empty{min-height:0;margin:0}
-@media(max-width:480px){.sheet:is(.game-sheet,.schedule-builder){padding:14px}}
+@media(max-width:480px){.sheet:is(.game-sheet,.schedule-builder,.tour-setup-sheet){padding:14px}}
 .pick{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:12px 4px;min-height:44px;cursor:pointer}
 .ci{display:flex;gap:10px;align-items:center;padding:6px 0;font-weight:500}.ci input{width:22px;height:22px}
-#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#141d2b;color:#fff;padding:10px 16px;border-radius:10px;z-index:30;max-width:90vw;pointer-events:none}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#141d2b;color:#fff;padding:10px 16px;border-radius:10px;z-index:30;width:max-content;max-width:min(32rem,calc(100vw - 28px));overflow-wrap:anywhere;pointer-events:none}
 #toast[hidden]{display:none}
 
 /* Tournament header and tabs share their leading edge with the schedule. */
@@ -365,6 +366,7 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .gd-role-choices [aria-pressed="true"] { background: var(--bg); border-color: var(--hotink); }
 .tour-fees { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 12px 24px; }
 .tour-fees h3 { margin: 0; }
+.tournament-capacity-note { margin: 12px 0 0; }
 .tour-registration-overview .tour-fees { border-block-start: 1px solid var(--line); margin-block-start: 14px; padding-block-start: 14px; }
 .tour-fees dl { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
 .tour-fees dt { font-size: 14px; color: var(--mut); }
