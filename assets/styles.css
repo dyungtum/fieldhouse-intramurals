@@ -470,6 +470,7 @@ button.court-agenda-game { cursor: pointer; }
 @media (max-width: 680px) {
   .bracket-rounds li { scroll-margin-top: 140px; }
   .bracket-rounds li:focus-visible { outline: 2px solid var(--hotink); outline-offset: 3px; }
+
   .bracket-next {
     display: flex;
     align-items: center;
@@ -497,4 +498,50 @@ button.court-agenda-game { cursor: pointer; }
     cursor: pointer;
   }
   .tour-team-coach { margin-bottom: 8px; }
+}
+
+.tour-filter {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  color: var(--mut);
+  font-size: 14px;
+  font-weight: 600;
+}
+.tour-filter :is(input, select) {
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 16px;
+}
+.tour-schedule-filters, .tour-team-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+  gap: 8px;
+  align-items: end;
+  margin-top: 12px;
+}
+.tour-panel > .tour-filter { max-width: 320px; }
+.tour-team-count, .tour-team-empty { margin: 8px 0; }
+.tour-team-table[hidden], .tour-team-table tr[hidden] { display: none; }
+.tour-registration { padding-block: 10px; }
+.tour-registration summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 600; }
+.tour-registration summary .muted { margin-left: 8px; font-weight: 400; }
+.tour-registration-body { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+.tour-registration-body .card { padding: 0; border: 0; }
+.schedule-options:has(> .tour-filter) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+.schedule-options > .tour-filter { max-width: 240px; }
+.tour-schedule-filters + .schedule-meta { margin-top: 8px; }
+@media (max-width: 520px) {
+  .tour-team-filters:has(> .tour-filter + .tour-filter) {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  }
 }

@@ -97,14 +97,18 @@ export async function openPrototypeStore(onChange, onError) {
     throw error;
   }
 
-  function publish(collection, changes) {
+  function recordsFor(collection, changes) {
     const records = { ...seed[collection] };
     for (const [id, data] of Object.entries(changes)) {
       if (data === null) delete records[id];
       else records[id] = data;
     }
     const entries = Object.entries(records).map(([id, data]) => [id, { ...structuredClone(data), id }]);
-    onChange(collection, Object.fromEntries(entries));
+    return Object.fromEntries(entries);
+  }
+
+  function publish(collection, changes) {
+    onChange(collection, recordsFor(collection, changes));
   }
 
   async function refresh(collection) {
@@ -124,21 +128,26 @@ export async function openPrototypeStore(onChange, onError) {
     throw error;
   }
 
-  async function change(collection, id, transform) {
+  async function writeChanges(collection, transform) {
     const transaction = database.transaction('changes', 'readwrite');
     const complete = transactionComplete(transaction);
     const store = transaction.objectStore('changes');
     // Read and write in the same transaction so edits in another tab cannot be lost between those steps.
     const update = requestResult(store.get(collection)).then(previous => {
-      const changes = previous || {};
-      const record = Object.hasOwn(changes, id) ? changes[id] : seed[collection]?.[id];
-      const next = { ...changes, [id]: transform(record) };
+      const next = transform(previous || {});
       store.put(next, collection);
       return next;
     });
     const [changes] = await Promise.all([update, complete]);
     publish(collection, changes);
     channel?.postMessage(collection);
+  }
+
+  function change(collection, id, transform) {
+    return writeChanges(collection, changes => {
+      const record = Object.hasOwn(changes, id) ? changes[id] : seed[collection]?.[id];
+      return { ...changes, [id]: transform(record) };
+    });
   }
 
   async function writeFile(operation) {
@@ -149,6 +158,9 @@ export async function openPrototypeStore(onChange, onError) {
   return {
     usingSavedSchedule,
     refresh,
+    editMany: (collection, transform) => writeChanges(collection, changes => ({
+      ...changes, ...transform(recordsFor(collection, changes)),
+    })),
     set: (collection, id, record) => change(collection, id, () => record),
     edit: (collection, id, transform) => change(collection, id, record => {
       if (!record) throw new Error('This record was removed. Reload the view and try again.');

@@ -1,6 +1,6 @@
 import { collections, openPrototypeStore } from './prototype-store.js';
 import { authenticateDemo, canScore, canSeeTournamentStats, demoAccounts, readDemoSession, writeDemoSession } from './demo-auth.js';
-import { createGameDay } from './game-day.js';
+import { createGameDay, searchText } from './game-day.js';
 import { changeScore, rosterFor } from './scoring.js';
 
 const $=s=>document.querySelector(s);
@@ -38,8 +38,8 @@ try {
 const remember=()=>{
   try {
     if(account?.role==='organizer')localStorage.setItem(preferenceKey,JSON.stringify({ctx}));
-    const {tp,tt,tday,tdiv,tLayout}=ctx;
-    sessionStorage.setItem(viewKey,JSON.stringify({account:me,tab,viewAs,tournament:{tp,tt,tday,tdiv,tLayout}}));
+    const {tp,tt,tday,tdiv,tLayout,tCourt,tTeamQuery}=ctx;
+    sessionStorage.setItem(viewKey,JSON.stringify({account:me,tab,viewAs,tournament:{tp,tt,tday,tdiv,tLayout,tCourt,tTeamQuery}}));
   } catch {}
 };
 
@@ -517,6 +517,8 @@ function changeAccount(next){
   viewAs='';
   ctx.tp='';
   ctx.tt='';
+  ctx.tCourt='';
+  ctx.tTeamQuery='';
   ctx.showSample=true;
   if(next?.role==='organizer'){
     try{Object.assign(ctx,JSON.parse(localStorage.getItem(preferenceKey)||'{}').ctx||{})}catch{}
@@ -1408,18 +1410,19 @@ function tourPage(T){
   if(admin&&ctx.tt==='tickets'){
     actions.push(`<button class="pri" data-act="ttab" data-tab="door" data-id="${esc(T.id)}">Door check-in</button>`);
   }else if(ctx.tt!=='door'){
-    if(live)actions.push(`<button class="pri" data-act="gdOpen" data-id="${esc(live.id)}">${showingSavedSchedule()?'Open game':'Open live game'}</button>`);
-    else if(admin&&next.a&&next.a!=='tLate')actions.push(stepBtn(next,T.id));
+    if(ctx.tt==='board'&&live)actions.push(`<button class="pri" data-act="gdOpen" data-id="${esc(live.id)}">${showingSavedSchedule()?'Open game':'Open live game'}</button>`);
+    else if(!live&&admin&&next.a&&next.a!=='tLate')actions.push(stepBtn(next,T.id));
   }
   if(admin&&ctx.tt==='board'&&games.some(game=>!done(game)))actions.push(`<button class="btn" data-act="tLate" data-id="${esc(T.id)}">Running late</button>`);
   if(!admin&&registration==='open')actions.push(`<button class="btn" data-act="tRegister" data-id="${esc(T.id)}">Register a team</button>`);
   if(!admin&&tixOn(T)&&tixLeft(T)>0)actions.push(`<button class="btn" data-act="tBuy" data-id="${esc(T.id)}">${tickets.length?'Buy more tickets':'Buy tickets'}</button>`);
   const warnings=admin&&ctx.tt==='info'?tWarn(T):[];
-  const venues=(T.venues||[]).map(v=>v.name).join(', ');
+  const venues=(T.venues||[]).map(v=>v.name);
+  const venueSummary=venues.length>1?`${venues.length} venues`:venues[0]||T.city;
   return `<header class="tour-heading">
     <button class="back" data-act="tOpen" data-id="">← Tournaments</button>
     <div class="tour-heading-row">
-      <div><h1>${esc(T.name)}</h1><p>${[tRange(T),venues||T.city].filter(Boolean).map(esc).join(' · ')}</p></div>
+      <div><h1>${esc(T.name)}</h1><p>${[tRange(T),venueSummary].filter(Boolean).map(esc).join(' · ')}</p></div>
       ${actions.length?`<div class="row tour-head-actions">${actions.join('')}</div>`:''}
     </div>
     <label class="tour-picker"><span>Tournament view</span><select id="tour-view" data-ctl="tourView">
@@ -1437,6 +1440,8 @@ function tourPage(T){
 }
 
 function divChips(T){const ds=tDivs(T.id);if(ds.length<2)return '';if(ctx.tdiv&&!ds.find(l=>l.id===ctx.tdiv))ctx.tdiv='';
+  if(ds.length>3)return `<label class="tour-filter"><span>Division</span><select id="tour-division" data-ctl="tourDivision">
+    <option value="">All divisions</option>${ds.map(l=>`<option value="${esc(l.id)}"${l.id===ctx.tdiv?' selected':''}>${esc(l.name)}</option>`).join('')}</select></label>`;
   return `<div class="chips" role="group" aria-label="Division">${[['','All divisions'],...ds.map(l=>[l.id,l.name])].map(([id,nmx])=>`<button data-act="tdiv" data-id="${id}" aria-pressed="${(ctx.tdiv||'')===id}">${id?`<i style="background:${dColor(id)}"></i>`:''}${esc(nmx)}</button>`).join('')}</div>`}
 function gTag(g){if(g.stage==='playoff'){const b=bdef(g),R=shape(b).R;return `${bracketsOf(g.league).length>1?b.name.replace(' bracket',''):'Bracket'} · ${roundName(+g.round,R).replace('Semifinals','Semi').replace('Quarterfinals','Quarter')}`}return g.cross?'Crossover':`Pool ${g.pool||''}`}
 function tournamentGameAction(game){
@@ -1445,7 +1450,7 @@ function tournamentGameAction(game){
   return role()==='official'&&game.home&&game.away?'sheet':'';
 }
 
-function courtAgenda(games){
+function courtAgenda(games,emptyMessage){
   return `<ol class="court-agenda">${games.map(game=>{
     const action=tournamentGameAction(game),tag=action?'button':'div';
     const score=game.status==='live'||game.status==='final';
@@ -1458,29 +1463,47 @@ function courtAgenda(games){
         <small>${meta.join(' · ')}</small>
       </span>
     </${tag}></li>`;
-  }).join('')||'<li><p class="muted">No games on this day.</p></li>'}</ol>`;
+  }).join('')||`<li><p class="muted">${esc(emptyMessage)}</p></li>`}</ol>`;
 }
 
 function tBoard(T){const dates=tDates(T.start,T.end);if(!dates.length)return '<div class="card"><p class="muted">Add tournament dates first.</p></div>';
   if(!dates.includes(ctx.tday))ctx.tday=dates.includes(today())?today():dates[0];
-  const gl=+T.gameLen||50,dy=(T.days||[]).find(x=>x.date===ctx.tday)||{start:'08:00',end:'20:00'},cts=courtsOf(T),R=role(),fl=g=>!ctx.tdiv||g.league===ctx.tdiv;
-  const all=tGames(T.id),gs=all.filter(g=>(g.when||'').startsWith(ctx.tday)&&fl(g)),tbd=all.filter(g=>!g.when&&fl(g));
-  const layout=ctx.tLayout || (gs.length>3&&!matchMedia('(max-width: 680px)').matches?'courts':'list');
+  const gl=+T.gameLen||50,dy=(T.days||[]).find(x=>x.date===ctx.tday)||{start:'08:00',end:'20:00'},R=role();
+  const all=tGames(T.id);
+  const configured=courtsOf(T),courtKeys=new Set(configured.map(court=>court.key));
+  const unassigned='__unassigned';
+  const courtKey=game=>game.location||unassigned;
+  const extras=[...new Set(all.map(courtKey).filter(key=>!courtKeys.has(key)))];
+  const courts=[...configured,...extras.map(key=>({key,v:'',c:key===unassigned?'Court TBD':key}))];
+  if(!courts.some(court=>court.key===ctx.tCourt))ctx.tCourt='';
+  const divisionFilter=divChips(T);
+  const matches=game=>(!ctx.tdiv||game.league===ctx.tdiv)&&(!ctx.tCourt||courtKey(game)===ctx.tCourt);
+  const dayGames=all.filter(game=>(game.when||'').startsWith(ctx.tday));
+  const gs=dayGames.filter(matches),tbd=all.filter(game=>!game.when&&matches(game));
+  const layout=ctx.tLayout||(dayGames.length>3&&!matchMedia('(max-width: 680px)').matches?'courts':'list');
+  const emptyMessage=ctx.tCourt||ctx.tdiv?'No games match these filters.':'No games on this day.';
   let s0=toMin(dy.start),s1=toMin(dy.end);gs.forEach(g=>{const m=toMin(g.when.slice(11));s0=Math.min(s0,m);s1=Math.max(s1,m+gl)});s0=Math.floor(s0/60)*60;s1=Math.ceil(s1/60)*60;
-  const PX=1.6,H=(s1-s0)*PX,keys=new Set(cts.map(c=>c.key)),extra=[...new Set(gs.map(g=>g.location).filter(l=>l&&!keys.has(l)))].map(k=>({v:'Other',c:k,key:k}));
-  const cols=[...cts,...extra],card=g=>{const m=toMin(g.when.slice(11)),r=result(g),w=r?.winner,me2=[g.home,g.away].some(id=>id&&mineT(S.teams[id]||{})),act=tournamentGameAction(g),tag=act?'button':'div';
+  const PX=1.6,H=(s1-s0)*PX;
+  const cols=courts.filter(court=>!ctx.tCourt||court.key===ctx.tCourt);
+  const card=g=>{const m=toMin(g.when.slice(11)),r=result(g),w=r?.winner,me2=[g.home,g.away].some(id=>id&&mineT(S.teams[id]||{})),act=tournamentGameAction(g),tag=act?'button':'div';
     const row=side=>{const id=g[side],sc=g.status==='final'||g.status==='live'?(side==='home'?g.hs:g.as)??0:g.status==='forfeit'&&g.forfeit===id?'FF':'';return `<div class="tm${w&&w===id?' w':''}${id?'':' tbd'}"><span>${esc(teamLabel(g,side))}</span><b>${esc(sc)}</b></div>`};
     return `<${tag} class="cb-g${me2?' me':''}${g.status==='live'?' live':''}"${act?` data-act="${act}" data-id="${g.id}" aria-label="${esc(teamLabel(g,'home'))} vs ${esc(teamLabel(g,'away'))}, ${esc(hm(g.when.slice(11)))}"`:''} style="top:${(m-s0)*PX+2}px;height:${gl*PX-4}px;--dc:${dColor(g.league)}"><div class="tg"><span>${esc(hm(g.when.slice(11)))} · ${esc(S.leagues[g.league]?.name||'')}</span><span>${g.status==='live'?showingSavedSchedule()?liveScheduleLabel():`<b style="color:var(--hotink)">${liveScheduleLabel()}</b>`:g.status==='final'||g.status==='forfeit'?'Final':esc(gTag(g))}</span></div>${row('home')}${row('away')}</${tag}>`};
   let ax='';for(let m=s0;m<s1;m+=60)ax+=`<span style="top:${(m-s0)*PX}px">${esc(hm(fromMin(m)).replace(':00',''))}</span>`;
   const nowM=toMin(nowS().slice(11)),nowOn=ctx.tday===today()&&nowM>=s0&&nowM<=s1,nowL=lb=>nowOn?`<div class="cb-now" style="top:${(nowM-s0)*PX}px">${lb?'<span>Now</span>':''}</div>`:'';
 
-  return `<div class="card schedule-${layout}"><div class="row sp schedule-options"><div class="seg" aria-label="Game day" role="group">${dates.map(d=>`<button data-act="tday" data-id="${d}" aria-pressed="${d===ctx.tday}">${esc(dayName(d))}</button>`).join('')}</div>
+  const courtFilter=courts.length>1?`<label class="tour-filter"><span>Court</span><select id="tour-court" data-ctl="tourCourt">
+    <option value="">All courts</option>${courts.map(court=>`<option value="${esc(court.key)}"${court.key===ctx.tCourt?' selected':''}>${esc(court.v?`${court.c} · ${court.v}`:court.c)}</option>`).join('')}
+  </select></label>`:'';
+  const dayControl=all.length>12||dates.length>3?`<label class="tour-filter"><span>Date</span><select id="tour-day" data-ctl="tourDay">
+    ${dates.map(d=>`<option value="${esc(d)}"${d===ctx.tday?' selected':''}>${esc(dayName(d))}</option>`).join('')}</select></label>`
+    :`<div class="seg" aria-label="Game day" role="group">${dates.map(d=>`<button data-act="tday" data-id="${d}" aria-pressed="${d===ctx.tday}">${esc(dayName(d))}</button>`).join('')}</div>`;
+  return `<div class="card schedule-${layout}"><div class="row sp schedule-options">${dayControl}
     ${all.length?`<div class="seg schedule-view" role="group" aria-label="Schedule layout">
       ${[['list','List'],['courts','Courts']].map(([id,label])=>`<button data-act="tLayout" data-id="${id}" aria-pressed="${layout===id}">${label}</button>`).join('')}
     </div>`:''}</div>
-    <p class="schedule-meta"><span>${gs.length} game${gs.length===1?'':'s'}</span><span>Court hours ${esc(hm(dy.start))}–${esc(hm(dy.end))}</span></p>${divChips(T)}
-  ${all.length?`${courtAgenda(gs)}<div class="cbwrap" style="margin-top:12px"><div class="cb" style="grid-template-columns:52px repeat(${cols.length},minmax(150px,1fr));--hr:${60*PX}px"><div></div>${cols.map(c=>`<div class="cb-h"><small>${esc(c.v)}</small><b>${esc(c.c)}</b></div>`).join('')}<div class="cb-ax" style="height:${H}px">${ax}${nowL(1)}</div>${cols.map(c=>`<div class="cb-col" style="height:${H}px">${gs.filter(g=>g.location===c.key).map(card).join('')}${nowL(0)}</div>`).join('')}</div></div>
-`
+    ${all.length&&(divisionFilter||courtFilter)?`<div class="tour-schedule-filters">${divisionFilter}${courtFilter}</div>`:''}
+    <p class="schedule-meta"><span id="schedule-game-count">${gs.length} game${gs.length===1?'':'s'}</span><span>Court hours ${esc(hm(dy.start))}–${esc(hm(dy.end))}</span></p>
+  ${all.length?(layout==='list'?courtAgenda(gs,emptyMessage):gs.length?`<div class="cbwrap" style="margin-top:12px"><div class="cb" style="grid-template-columns:52px repeat(${cols.length},minmax(150px,1fr));--hr:${60*PX}px"><div></div>${cols.map(c=>`<div class="cb-h">${c.v?`<small>${esc(c.v)}</small>`:''}<b>${esc(c.c)}</b></div>`).join('')}<div class="cb-ax" style="height:${H}px">${ax}${nowL(1)}</div>${cols.map(c=>`<div class="cb-col" style="height:${H}px">${gs.filter(g=>courtKey(g)===c.key).map(card).join('')}${nowL(0)}</div>`).join('')}</div></div>`:`<p class="muted">${esc(emptyMessage)}</p>`)
   :`<div class="empty"><h3>No schedule yet</h3><p class="muted">${R==='admin'?'Build the schedule once teams are registered. Every game lands on a court and time here.':'The schedule shows up here once the director builds it.'}</p>${R==='admin'&&tTeams(T.id).length>1?`<button class="pri" data-act="tGen" data-id="${T.id}">Build schedule</button>`:''}</div>`}</div>
   ${tbd.length?`<div class="card"><h3>Time TBD · ${tbd.length}</h3>${gameList(tbd,'')}</div>`:''}`}
 
@@ -1492,20 +1515,51 @@ function tDivView(T){const ds=tDivs(T.id).filter(l=>!ctx.tdiv||l.id===ctx.tdiv),
     :`<div class="list" style="margin-top:8px">${ts.map(t=>`<div class="row sp"><span><b>${esc(t.name)}</b>${t.club?` <span class="muted">· ${esc(t.club)}</span>`:''}</span>${A?`<span class="pill${t.paid?' ok':''}">${t.paid?'Paid':'Unpaid'}</span>`:''}</div>`).join('')||'<p class="muted">No teams registered yet.</p>'}</div>`}
     ${A&&pd&&bracketsOf(L.id).length&&!bSeeded(L.id)?`<div class="next"><div><span class="lbl">POOL PLAY FINISHED</span><b>Seed the ${esc(L.name)} bracket${bracketsOf(L.id).length>1?'s':''}</b></div><button class="pri" data-act="tSeed" data-id="${T.id}" data-b="${L.id}">Seed now</button></div>`:''}</div>${gs.length?bracket(L.id):''}`}).join('')||'<div class="card"><p class="muted">No divisions yet.</p></div>'}`}
 
+const teamSearchTerms=query=>searchText(query).split(' ').filter(Boolean);
+const teamSearchText=team=>[team.name,team.club,team.coachName,team.email].map(value=>searchText(value||'')).join('\n');
+const matchesTeamSearch=(text,terms)=>text.split('\n').some(field=>terms.every(term=>
+  /^\d+$/.test(term)?` ${field} `.includes(` ${term} `):field.includes(term)));
+const teamResultCount=(shown,total)=>shown===total?`${total} ${total===1?'team':'teams'}`:`${shown} of ${total} teams`;
+
+function filterTournamentTeams(input){
+  ctx.tTeamQuery=input.value;
+  const section=input.closest('.tour-team-list');
+  const terms=teamSearchTerms(input.value),rows=[...section.querySelectorAll('[data-team-search]')];
+  let shown=0;
+  for(const row of rows){
+    row.hidden=!matchesTeamSearch(row.dataset.teamSearch,terms);
+    if(!row.hidden)shown++;
+  }
+  section.querySelector('table').hidden=shown===0;
+  section.querySelector('.tour-team-empty').hidden=shown>0;
+  section.querySelector('.tour-team-count').textContent=teamResultCount(shown,rows.length);
+  remember();
+}
+
 function tTeamsAdmin(T){
-  const all=tTeams(T.id),teams=all.filter(t=>!ctx.tdiv||t.league===ctx.tdiv);
+  const all=tTeams(T.id),divisionFilter=divChips(T),teams=all.filter(t=>!ctx.tdiv||t.league===ctx.tdiv);
   const open=tReg(T)==='open',fee=+T.fee||0,paid=all.filter(t=>t.paid);
   const collected=paid.length*fee,due=(all.length-paid.length)*fee;
-  return `<section class="card row sp">
-    <div><h2 style="margin:0">Registration</h2><span class="muted">${open?`Open${T.regClose?' until '+esc(fmtDate(T.regClose)):''}`:'Closed'}</span></div>
-    <div class="row"><button class="pri" data-act="tAddTeam" data-id="${esc(T.id)}">Add team</button>
-      <button class="btn" data-act="tRegToggle" data-id="${esc(T.id)}">${T.allowReg?'Close registration':'Open registration'}</button></div>
+  const dense=all.length>8,query=dense?ctx.tTeamQuery||'':'';
+  const terms=teamSearchTerms(query),shown=teams.filter(t=>matchesTeamSearch(teamSearchText(t),terms)).length;
+  const registrationStatus=open?`Open${T.regClose?' until '+fmtDate(T.regClose):''}`:'Closed';
+  const addTeam=`<button class="pri" type="button" data-act="tAddTeam" data-id="${esc(T.id)}">Add team</button>`;
+  const registration=`<section class="card row sp">
+    ${dense?'':`<div><h2 style="margin:0">Registration</h2><span class="muted">${esc(registrationStatus)}</span></div>`}
+    <div class="row">${dense?'':addTeam}<button class="btn" data-act="tRegToggle" data-id="${esc(T.id)}">${T.allowReg?'Close registration':'Open registration'}</button></div>
   </section>
   ${fee?`<section class="card tour-fees"><div><h2>Entry fees</h2><span class="muted">${money(fee)} per team</span></div>
     <dl><div><dt>Collected</dt><dd>${money(collected)}</dd></div><div><dt>Outstanding</dt><dd>${money(due)}</dd></div></dl>
-  </section>`:''}
-  ${divChips(T)}
-  <section class="card"><h2>Teams</h2>${teams.length?`<table class="tour-team-table">
+  </section>`:''}`;
+  return `${dense?`<details class="card tour-registration"><summary><span>${fee?'Registration & fees':'Registration'}</span><span class="muted">${esc(registrationStatus)}</span></summary>
+    <div class="tour-registration-body">${registration}</div></details>`:registration}
+  ${dense?'':divisionFilter}
+  <section class="card tour-team-list"><div class="row sp"><h2>Teams</h2>${dense?addTeam:''}</div>
+  ${dense?`<div class="tour-team-filters"><label class="tour-filter"><span>Find a team</span>
+    <input id="tour-team-query" data-ctl="tourTeamQuery" type="search" autocomplete="off" placeholder="Team or coach" value="${esc(query)}" aria-controls="tour-team-results"></label>${divisionFilter}</div>
+    <p class="tour-team-count muted" aria-live="polite">${teamResultCount(shown,teams.length)}</p>
+    <p class="tour-team-empty muted"${shown?' hidden':''}>No teams match.</p>`:''}
+  ${dense||teams.length?`<table class="tour-team-table" id="tour-team-results"${dense&&!shown?' hidden':''}>
     <thead><tr><th scope="col">Team</th><th scope="col">Division</th><th scope="col">Coach</th><th scope="col" class="n">Players</th>
       ${fee?'<th scope="col">Entry fee</th>':''}<th scope="col"><span class="vh">Actions</span></th></tr></thead>
     <tbody>${teams.map(t=>{
@@ -1517,7 +1571,8 @@ function tTeamsAdmin(T){
         ${fee?`<button class="btn sm" data-act="tPaid" data-id="${id}" aria-label="${t.paid?'Undo payment for':'Mark paid for'} ${name}">${t.paid?'Undo payment':'Mark paid'}</button>`:''}
         <button class="ghost sm dan" data-act="tDelTeam" data-id="${id}" aria-label="Remove ${name}">Remove</button>
       </div>`;
-      return `<tr>
+      const search=dense?teamSearchText(t):'';
+      return `<tr${dense?` data-team-search="${esc(search)}"${matchesTeamSearch(search,terms)?'':' hidden'}`:''}>
         <th scope="row" data-col="team"><b>${name}</b>${t.club?`<small>${esc(t.club)}</small>`:''}</th>
         <td data-col="division"><span>${esc(division?.name||'—')}</span>${t.pool?`<small>Pool ${esc(t.pool)}</small>`:''}</td>
         <td data-col="coach">${coach}</td>
@@ -1639,18 +1694,81 @@ function payModal(id,fresh,n=0){const t=S.teams[id];if(!t){if(n<20)setTimeout(()
     <div class="row end"><button class="ghost" data-act="close">${fresh?'Pay later':'Cancel'}</button><button class="pri" id="pp">Pay ${money(fee)}</button></div>`);
   if(fresh)closeMsg='Registered. You can pay any time from My team.';
   sh.querySelector('#pp').onclick=()=>run(async()=>{closeMsg='';await upd('teams',id,{paid:'card',paidAt:nowS(),amount:fee});closeM();toast(`Paid ${money(fee)}. Your spot is confirmed.`)})}
-function lateModal(T){const dates=tDates(T.start,T.end),cts=courtsOf(T),nx=tGames(T.id).find(g=>g.when&&!done(g)&&g.status!=='live'&&g.when>=nowS())||tGames(T.id).find(g=>g.when&&!done(g)),dflt=nx?nx.when.slice(0,10):dates[0],nm2=nx?nx.when.slice(11):'08:00';
-  const sh=modal(`<h3>Running late</h3><p class="muted" style="margin-top:0">Push back every unfinished game from a set time. Teams, families and staff see the new times as soon as you save.</p>
+function planDelay(T,games,{day,court,from,minutes}){
+  const gameLength=+T.gameLen||50,rest=+T.minRest||0;
+  const selected=games.filter(game=>!done(game)&&game.status!=='live'&&(game.when||'').startsWith(day)&&game.when.slice(11)>=from&&(
+    court==='*'||(court.startsWith('v:')&&(game.location||'').startsWith(court.slice(2)+' · '))||(court.startsWith('c:')&&game.location===court.slice(2))));
+  const shifts=selected.map(game=>({game,start:toMin(game.when.slice(11))+minutes}));
+  const updates=new Map();
+  const latest=Math.max(0,...shifts.map(({start})=>start+gameLength));
+  if(latest>1440)return {updates,latest,error:'This delay would run past midnight. Choose a smaller delay or move the late games separately.'};
+  for(const {game,start} of shifts)updates.set(game.id,`${day}T${fromMin(start)}`);
+
+  // Compare proposed start times with the full schedule, including courts outside the delay.
+  const scheduled=games.filter(game=>game.when).map(game=>({game,at:Date.parse((updates.get(game.id)||game.when)+'Z')/60000}));
+  for(const {game,at} of scheduled){
+    if(!updates.has(game.id))continue;
+    for(const other of scheduled){
+      if(other.game.id===game.id)continue;
+      const gap=Math.abs(other.at-at);
+      if(gap<gameLength&&game.location&&game.location===other.game.location){
+        return {updates,latest,error:`${game.location} would have overlapping games.`};
+      }
+      const sharedTeam=[game.home,game.away].find(team=>team&&(team===other.game.home||team===other.game.away));
+      if(sharedTeam&&gap<gameLength+rest){
+        return {updates,latest,error:gap<gameLength?`${tName(sharedTeam)} would be scheduled for overlapping games.`:`${tName(sharedTeam)} would have less than ${rest} minutes of rest.`};
+      }
+    }
+  }
+  return {updates,latest,error:''};
+}
+
+function lateModal(T){const dates=tDates(T.start,T.end),nx=tGames(T.id).find(g=>g.when&&!done(g)&&g.status!=='live'&&g.when>=nowS())||tGames(T.id).find(g=>g.when&&!done(g)),dflt=nx?nx.when.slice(0,10):dates[0],nm2=nx?nx.when.slice(11):'08:00';
+  const sh=modal(`<h3>Running late</h3><p class="muted" style="margin-top:0">Move upcoming games on the selected courts. Games already underway keep their start times.</p>
     <div class="two"><label>Day<select id="ld">${dates.map(d=>`<option value="${d}"${d===dflt?' selected':''}>${esc(dayName(d))}</option>`).join('')}</select></label>
     <label>Which courts<select id="lw"><option value="*">Every court</option>${(T.venues||[]).map(v=>`<option value="v:${esc(v.name)}">All of ${esc(v.name)}</option>${v.courts.map(c=>`<option value="c:${esc(v.name+' · '+c)}">${esc(v.name)} · ${esc(c)}</option>`).join('')}`).join('')}</select></label>
     <label>Games starting at or after<input id="lf" type="time" value="${nm2}"></label><label>Push back by<select id="lm">${[5,10,15,20,30,45,60,90].map(n=>`<option value="${n}"${n===15?' selected':''}>${n} minutes</option>`).join('')}</select></label></div>
-    <p id="lp" style="font-weight:600"></p><p class="err" id="ferr"></p><div class="row end"><button class="ghost" data-act="close">Cancel</button><button class="pri" id="lok">Push back</button></div>`);
-  const hit=()=>{const d=sh.querySelector('#ld').value,wv=sh.querySelector('#lw').value,f=sh.querySelector('#lf').value||'00:00';
-    return tGames(T.id).filter(g=>!done(g)&&g.status!=='live'&&(g.when||'').startsWith(d)&&g.when.slice(11)>=f&&(wv==='*'||wv.startsWith('v:')&&(g.location||'').startsWith(wv.slice(2)+' · ')||wv.startsWith('c:')&&g.location===wv.slice(2)))};
-  const pv=()=>{const h=hit(),m=+sh.querySelector('#lm').value,lst=h.map(g=>toMin(g.when.slice(11))+m+(+T.gameLen||50)).sort((a,b)=>b-a)[0],dy=(T.days||[]).find(x=>x.date===sh.querySelector('#ld').value);
-    sh.querySelector('#lp').innerHTML=h.length?`Moves ${h.length} game${h.length>1?'s':''}. ${lst!=null&&dy&&lst>toMin(dy.end)?`<span style="color:var(--bad)">The last one would finish at ${esc(hm(fromMin(Math.min(lst,1439))))}, after your ${esc(hm(dy.end))} finish time.</span>`:''}`:'<span class="muted">No unfinished games match.</span>'};
-  sh.oninput=pv;sh.onchange=pv;pv();
-  sh.querySelector('#lok').onclick=()=>{const h=hit(),m=+sh.querySelector('#lm').value;if(!h.length)return;run(async()=>{await batch(h.map(g=>()=>{const t=Math.min(1439,toMin(g.when.slice(11))+m);return upd('games',g.id,{when:g.when.slice(0,11)+fromMin(t)})}));closeM();toast(`Pushed back ${h.length} game${h.length>1?'s':''} by ${m} minutes.`)})}}
+    <p id="lp" aria-live="polite"></p><p class="err" id="ferr" role="alert"></p><div class="row end"><button class="ghost" data-act="close">Cancel</button><button class="pri" id="lok">Push back</button></div>`);
+  const apply=sh.querySelector('#lok'),error=sh.querySelector('#ferr');
+  let selection,preview,applying=false;
+  const redraw=()=>{
+    selection={day:sh.querySelector('#ld').value,court:sh.querySelector('#lw').value,from:sh.querySelector('#lf').value||'00:00',minutes:+sh.querySelector('#lm').value};
+    preview=planDelay(T,tGames(T.id),selection);
+    const count=preview.updates.size,day=(T.days||[]).find(item=>item.date===selection.day);
+    const late=count&&!preview.error&&day&&preview.latest>toMin(day.end);
+    const timing=late?` Latest finish ${preview.latest===1440?'midnight':hm(fromMin(preview.latest))}. Court hours end at ${hm(day.end)}.`:'';
+    sh.querySelector('#lp').textContent=count?`Moves ${count} ${count===1?'game':'games'}.${timing}`:preview.error?'':'No unfinished games match.';
+    error.textContent=preview.error;
+    apply.disabled=applying||!count||Boolean(preview.error);
+  };
+  sh.oninput=redraw;
+  sh.onchange=redraw;
+  redraw();
+  apply.onclick=async()=>{
+    if(applying)return;
+    const expected=preview.updates,selected=selection;
+    applying=true;
+    apply.disabled=true;
+    try{
+      await store.editMany('games',records=>{
+        const games=Object.values(records).filter(game=>game.tour===T.id);
+        const current=planDelay(T,games,selected);
+        if(current.error)throw new Error(current.error);
+        if(current.updates.size!==expected.size||[...expected].some(([id,when])=>current.updates.get(id)!==when)){
+          throw new Error('The schedule changed. Review the updated preview before applying the delay.');
+        }
+        return Object.fromEntries([...current.updates].map(([id,when])=>[id,{...records[id],when}]));
+      });
+      if(sh.isConnected)closeM();
+      toast(`Pushed back ${expected.size} ${expected.size===1?'game':'games'} by ${selected.minutes} minutes.`);
+    }catch(problem){
+      await store.refresh('games').catch(()=>{});
+      applying=false;
+      if(sh.isConnected){redraw();error.textContent=errMsg(problem);}
+      else toast(errMsg(problem));
+    }
+  };
+}
 function genModal(T,redraw){const divs=tDivs(T.id),ts=tTeams(T.id),old=tGames(T.id);
   if(old.some(g=>done(g)||g.status==='live'))return toast('Games are underway, so the schedule can’t be rebuilt. Use Running late, or edit games one at a time.');
   const P=planTour(T,divs,ts,{redraw}),by={};P.games.forEach(g=>{const d=(g.when||'').slice(0,10)||'TBD';(by[d]=by[d]||[]).push(g)});
@@ -1698,9 +1816,9 @@ function moveGame(id){const g=S.games[id],T=S.tours[g.tour],cts=courtsOf(T),[d,t
 
 Object.assign(A,{
   tGame:d=>tGameModal(d.id),
-  tOpen:d=>{ctx.tp=d.id;ctx.tt='';ctx.tdiv='';ctx.tday='';tab='tours';render();scrollTo(0,0)},
+  tOpen:d=>{ctx.tp=d.id;ctx.tt='';ctx.tdiv='';ctx.tday='';ctx.tCourt='';ctx.tTeamQuery='';tab='tours';render();scrollTo(0,0)},
   ttab:d=>{
-    if(d.id&&S.tours[d.id])ctx.tp=d.id;
+    if(d.id&&S.tours[d.id]&&d.id!==ctx.tp){ctx.tp=d.id;ctx.tCourt='';ctx.tTeamQuery='';}
     ctx.tt=d.tab;tab='tours';render();
     const selected=document.getElementById('tour-tab-'+d.tab);
     if(d.focus!==false){
@@ -1921,6 +2039,15 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('change',e=>{const c=e.target.dataset?.ctl;if(!c)return;
   if(c==='workspaceView'){A.tab({id:e.target.value});$('#nav select')?.focus({preventScroll:true});return}
   if(c==='tourView'){A.ttab({tab:e.target.value,focus:false});return}
+  if(c==='tourCourt'||c==='tourDivision'||c==='tourDay'){
+    if(c==='tourCourt')ctx.tCourt=e.target.value;
+    else if(c==='tourDay')ctx.tday=e.target.value;
+    else ctx.tdiv=e.target.value;
+    render();
+    const result=$('#schedule-game-count')||$('.tour-team-count');
+    if(result)announce(result.textContent);
+    return;
+  }
   if(c.startsWith('gd')){gameDay.change(c,e.target.value);return}
   if(c==='league'){ctx.league=e.target.value;render()}
   if(c==='mine'){ctx.mine=e.target.checked;render()}
@@ -1930,6 +2057,7 @@ document.addEventListener('change',e=>{const c=e.target.dataset?.ctl;if(!c)retur
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(queue,250)});
 document.addEventListener('input',e=>{if(e.target.dataset?.ctl==='q'){ctx.q=e.target.value;queue()}});
 document.addEventListener('input',e=>{if(e.target.matches?.('[data-fixture-search]'))gameDay.searchFixtures(e.target)});
+document.addEventListener('input',e=>{if(e.target.dataset?.ctl==='tourTeamQuery')filterTournamentTeams(e.target)});
 
 async function start(){
   try{

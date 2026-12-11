@@ -556,3 +556,18 @@ main:has(.gd-short-scorekeeper) { padding-top: 8px; }
 .gd-quarter-dialog .gd-quarter-list :is(th, td) { padding-block: 6px; }
 .gd-quarter-dialog .gd-quarter-list .is-current > * { color: var(--gd-action); background: var(--gd-soft); }
 .gd-quarter-scroll { margin: 8px 0 0; color: var(--gd-subtle); font-size: 13px; }
+
+@media (forced-colors: active) {
+  :is(.gd-shot-types, .gd-tabs, .seg, .chips, .gd-role-choices) button[aria-pressed="true"],
+  :is(.tour-tabs, .top nav, .gd-role-choices) button:is([aria-current="page"], [aria-selected="true"]) {
+    forced-color-adjust: none;
+    color: HighlightText;
+    background: Highlight;
+    border-color: Highlight;
+  }
+  .gd-fixture[aria-current], .gd-history-game[aria-current] { border-inline-start: 4px solid Highlight; }
+  .gd-board { border: 1px solid CanvasText; }
+  .gd-make { border-width: 2px; }
+  .gd-line-score [aria-current="true"] { text-decoration: underline; }
+  :is(button, input, select, summary):focus-visible { outline-color: Highlight; }
+}

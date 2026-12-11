@@ -6,7 +6,7 @@ const statusLabel = { scheduled: 'Scheduled', live: 'Live', final: 'Final', forf
 const shotLabel = { 1: 'Free throw', 2: '2-pointer', 3: '3-pointer' };
 const typeNames = { 1: 'Free throws', 2: 'Two-pointers', 3: 'Three-pointers' };
 const shortScorekeeper = '(max-width: 420px) and (max-height: 650px)';
-const searchText = value => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+export const searchText = value => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const searchTerms = value => searchText(value).match(/\bcourt (?:\d+[a-z]?|[a-z])\b|\S+/g) || [];
 const matchesSearch = (text, terms) => terms.every(term => term.includes(' ')
   ? ` ${text} `.includes(` ${term} `)
