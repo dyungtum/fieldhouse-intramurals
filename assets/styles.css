@@ -191,6 +191,9 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .cb-g .tg{display:flex;justify-content:space-between;gap:6px;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden}.cb-g .tg span:first-child{overflow:hidden;text-overflow:ellipsis}.cb-g .tg span:last-child{flex:none}
 .cb-g .tm{display:flex;justify-content:space-between;gap:6px;font-weight:600;white-space:nowrap}.cb-g .tm span{overflow:hidden;text-overflow:ellipsis}
+.cb-g .tm .cb-team-name { display: flex; align-items: baseline; gap: .25em; min-width: 0; }
+.cb-team-name strong { flex: none; max-width: 55%; overflow: hidden; font-weight: inherit; text-overflow: ellipsis; }
+.cb-g .tm > b { flex: none; }
 .cb-g .tm b{font-family:"Barlow Condensed";font-size:16px}.cb-g .tm.w{color:var(--hotink)}.cb-g .tm.tbd{color:var(--mut);font-weight:400;font-style:italic}
 .cb-g.me{background:light-dark(#fff1ec,#2a1a14)}.cb-g.live{box-shadow:0 0 0 2px var(--hot)}
 .cb-now{position:absolute;left:0;right:0;height:2px;background:var(--hot);z-index:2;pointer-events:none}
@@ -787,6 +790,13 @@ button.court-agenda-game { cursor: pointer; }
 
 .schedule-builder-layout { display: grid; gap: 16px; }
 .schedule-builder-summary { margin-block: 4px 12px; font-weight: 600; }
+.schedule-preview-notice { align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; margin: 0 0 12px; padding: 6px 8px 6px 10px; }
+.schedule-preview-notice:not([hidden]) { display: flex; }
+.schedule-preview-notice > div { flex: 1 1 72px; }
+.schedule-preview-notice:has(#schedule-unplaced) > div { flex-basis: 180px; }
+.schedule-preview-notice p { margin: 0; font-size: 14px; }
+.schedule-preview-notice p + p { margin-top: 4px; }
+.schedule-preview-notice button { flex: none; white-space: nowrap; }
 .delay-preview h4 { margin: 6px 0; font-size: 16px; }
 .delay-games { list-style: none; margin: 0; padding: 0; }
 .delay-games li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; border-block-start: 1px solid var(--line); padding-block: 8px; overflow-wrap: anywhere; }

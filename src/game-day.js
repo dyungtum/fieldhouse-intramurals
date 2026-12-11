@@ -15,6 +15,27 @@ const matchesSearch = (text, terms) => terms.every(term => term.includes(' ')
   ? ` ${text} `.includes(` ${term} `)
   : text.includes(term));
 
+export function matchupTeamLabels(home, away) {
+  const names = [home, away];
+  const words = names.map(name => name.split(/\s+/));
+  const firstDifferentWord = words[0].findIndex((word, index) => word.toLowerCase() !== words[1][index]?.toLowerCase());
+  const sharedWords = firstDifferentWord < 0 ? Math.min(words[0].length, words[1].length) : firstDifferentWord;
+  const differentNames = home.toLowerCase() !== away.toLowerCase();
+  const sameLastWord = words[0].at(-1).toLowerCase() === words[1].at(-1).toLowerCase();
+  return Object.fromEntries(sides.map((side, index) => {
+    const teamWords = words[index];
+    const variantIndex = sameLastWord ? Math.min(sharedWords, teamWords.length - 1) : teamWords.length - 1;
+    const variant = teamWords[variantIndex];
+    const prefix = differentNames ? teamWords.slice(0, Math.min(sharedWords, teamWords.length - 1)).join(' ') : '';
+    return [side, {
+      name: names[index], prefix, variant,
+      leading: teamWords.slice(0, variantIndex).join(' '),
+      trailing: teamWords.slice(variantIndex + 1).join(' '),
+      shortName: prefix ? variant : teamWords[0],
+    }];
+  }));
+}
+
 function percentage(makes, attempts) {
   return attempts ? `${Math.round(100 * makes / attempts)}%` : '—';
 }
@@ -148,18 +169,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
   }
 
   function teamLabels(game) {
-    const names = Object.fromEntries(sides.map(key => [key, teamName(game[key])]));
-    const words = sides.map(key => names[key].split(/\s+/));
-    const firstDifferentWord = words[0].findIndex((word, i) => word.toLowerCase() !== words[1][i]?.toLowerCase());
-    const sharedWords = firstDifferentWord < 0 ? Math.min(words[0].length, words[1].length) : firstDifferentWord;
-    const differentNames = names.home.toLowerCase() !== names.away.toLowerCase();
-    const lastWordMatches = words[0].at(-1).toLowerCase() === words[1].at(-1).toLowerCase();
-    return Object.fromEntries(sides.map((side, index) => {
-      const teamWords = words[index];
-      const variant = lastWordMatches ? teamWords[sharedWords] || teamWords.at(-1) : teamWords.at(-1);
-      const prefix = differentNames ? teamWords.slice(0, Math.min(sharedWords, teamWords.length - 1)).join(' ') : '';
-      return [side, { name: names[side], prefix, variant, shortName: prefix ? variant : teamWords[0] }];
-    }));
+    return matchupTeamLabels(teamName(game.home), teamName(game.away));
   }
 
   function scoreboard(game, isShort, labels) {
@@ -376,10 +386,12 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
       return `<section class="gd-team-stats">
         <h3>${esc(name)}</h3>
         ${players.length ? `<table aria-label="${esc(name)} box score"><thead><tr>
-          <th scope="col">Player</th><th scope="col" class="n">PTS</th><th scope="col" class="n">FG</th><th scope="col" class="n">FT</th>
+          <th scope="col">Player</th><th scope="col" class="n" aria-label="Points">PTS</th>
+          <th scope="col" class="n" aria-label="Field goals made and attempted">FG</th>
+          <th scope="col" class="n" aria-label="Free throws made and attempted">FT</th>
           </tr></thead><tbody>${players.map(p => {
             const fieldGoals = key => p.byValue[2][key] + p.byValue[3][key];
-            return `<tr data-player="${esc(p.id)}"><th scope="row"><span class="gd-jersey">${esc(p.number || '—')}</span>${esc(p.name)}</th>
+            return `<tr data-player="${esc(p.id)}"><th scope="row"><span class="gd-jersey" aria-hidden="true">${esc(p.number || '—')}</span>${p.number?`<span class="vh">Number ${esc(p.number)}, </span>`:''}${esc(p.name)}</th>
               <td class="n gd-points">${p.points}</td><td class="n">${fieldGoals('makes')}/${fieldGoals('attempts')}</td>
               <td class="n">${p.byValue[1].makes}/${p.byValue[1].attempts}</td></tr>`;
           }).join('')}</tbody></table>` : '<p class="muted">No players on the roster.</p>'}
@@ -387,9 +399,11 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     };
     const opening = scoringState(game).opening;
     const events=scoringEvents(game);
-    const teamPoints = opening.home || opening.away || events.some(event => event.type === 'adjustment');
+    const openingPoints = opening.home || opening.away;
+    const adjustments = events.some(event => event.type === 'adjustment');
+    const extras = [openingPoints && 'opening points', adjustments && 'team adjustments'].filter(Boolean).join(' and ');
     const unassigned = events.some(event => event.type === 'shot' && !event.playerId);
-    return `${teamPoints ? '<p class="gd-note">The scoreboard also includes team adjustments and opening points.</p>' : ''}
+    return `${extras ? `<p class="gd-note">The scoreboard also includes ${extras}.</p>` : ''}
       ${unassigned ? '<p class="gd-note">Shots without a shooter count toward the team score.</p>' : ''}
       <div class="gd-box">${sides.map(table).join('')}</div>`;
   }
@@ -709,9 +723,14 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     });
     shooter.replaceChildren(...groups);
     shooter.value = String(selected);
+    const shooterLabel = document.createElement('span');
+    shooterLabel.id = 'gd-correction-shooter';
+    shooter.closest('label').firstChild.replaceWith(shooterLabel);
+    shooterLabel.textContent = 'Shooter';
     const team = document.createElement('small');
     team.id = 'gd-shooter-team';
     team.className = 'gd-shooter-team';
+    shooter.setAttribute('aria-labelledby', shooterLabel.id);
     shooter.setAttribute('aria-describedby', team.id);
     shooter.after(team);
     const updateTeam = () => { team.textContent = shooter.value === '' ? '' : teamName(game[people[Number(shooter.value)].side]); };

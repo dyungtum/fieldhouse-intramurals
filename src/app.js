@@ -1,8 +1,9 @@
 import { collections, openPrototypeStore } from './prototype-store.js';
 import { authenticateDemo, canScore, canSeeTournamentStats, demoAccounts, readDemoSession, writeDemoSession } from './demo-auth.js';
-import { createGameDay, searchText } from './game-day.js';
+import * as gameDayModule from './game-day.js';
 import { changeScore, checkScoreMatchup, rosterFor } from './scoring.js';
 
+const { createGameDay, searchText, matchupTeamLabels }=gameDayModule;
 const $=s=>document.querySelector(s);
 const announce=(message,urgent=false)=>{$(urgent?'#gd-alert':'#gd-feedback').textContent=message};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -278,13 +279,31 @@ function resumeModal(sheet,control){
   control.focus();
   sheetUpdates.get(sheet)?.();
 }
+function waitForDialogSave(sheet,submit,pendingLabel='Saving…'){
+  const focused=document.activeElement;
+  const controls=[...sheet.querySelectorAll('button:enabled,input:enabled,select:enabled,textarea:enabled')];
+  const label=submit.textContent;
+  sheet.dataset.saving='';
+  controls.forEach(control=>{control.disabled=true});
+  submit.textContent=pendingLabel;
+  if(controls.includes(focused))sheet.focus({preventScroll:true});
+  let restored=false;
+  return ()=>{
+    if(restored)return;
+    restored=true;
+    delete sheet.dataset.saving;
+    controls.forEach(control=>{control.disabled=false});
+    submit.textContent=label;
+    if(document.activeElement===sheet&&controls.includes(focused))focused.focus({preventScroll:true});
+  };
+}
 function onDraftEscape(sheet,close){
   sheet.addEventListener('keydown',event=>{
     if(event.key!=='Escape'||event.defaultPrevented)return;
     if(event.target.matches('select')&&CSS.supports('selector(:open)')&&event.target.matches(':open'))return;
     event.preventDefault();
     event.stopPropagation();
-    close(event.target);
+    if(!sheet.hasAttribute('data-saving'))close(event.target);
   });
 }
 function field(f){
@@ -319,26 +338,33 @@ function form(title,fields,submit,o={}){
   cancelButton.onclick=()=>o.confirmCancel?requestClose(cancelButton):cancel();
   onDraftEscape(sh,requestClose);
   content.onsubmit=async e=>{
-    e.preventDefault();const d={};fields.forEach(f=>{if(f.type==='heading')return;const el=sh.querySelector(`[name="${f.k}"]`);d[f.k]=f.type==='check'?el.checked:el.value.trim()});
+    e.preventDefault();
+    const b=sh.querySelector('.pri');
+    if(b.disabled)return;
+    const d={};fields.forEach(f=>{if(f.type==='heading')return;const el=sh.querySelector(`[name="${f.k}"]`);d[f.k]=f.type==='check'?el.checked:el.value.trim()});
     invalidField?.removeAttribute('aria-invalid');
     invalidField?.removeAttribute('aria-describedby');
     invalidField=null;
     feedback.textContent='';
-    const b=sh.querySelector('.pri');b.disabled=true;
+    const ready=waitForDialogSave(sh,b);
+    let problem;
     try{
-      const problem=await submit(d);
-      if(!problem){closeM();return;}
-      feedback.textContent=problem.message||String(problem);
-      if(problem.control){
-        invalidField=problem.control;
-        invalidField.setAttribute('aria-invalid','true');
-        invalidField.setAttribute('aria-describedby','ferr');
-        invalidField.focus({preventScroll:Boolean(o.pinnedActions)});
-        if(o.pinnedActions)invalidField.scrollIntoView({block:'center',inline:'nearest'});
-      }
-      b.disabled=false;
+      problem=await submit(d);
     }catch(err){
-      feedback.textContent=errMsg(err);b.disabled=false;o.onError?.(err,sh);
+      ready();
+      if(sh.isConnected){feedback.textContent=errMsg(err);o.onError?.(err,sh);}
+      return;
+    }
+    ready();
+    if(!sh.isConnected)return;
+    if(!problem){closeM();return;}
+    feedback.textContent=problem.message||String(problem);
+    if(problem.control){
+      invalidField=problem.control;
+      invalidField.setAttribute('aria-invalid','true');
+      invalidField.setAttribute('aria-describedby','ferr');
+      invalidField.focus({preventScroll:Boolean(o.pinnedActions)});
+      if(o.pinnedActions)invalidField.scrollIntoView({block:'center',inline:'nearest'});
     }
   };
   return sh;
@@ -2742,11 +2768,16 @@ function confirmM(msg,fn,{summary='',submitLabel='Confirm',onCancel,onError}={})
   if(onCancel)sh.querySelector('[data-confirm-cancel]').onclick=onCancel;
   const submit=sh.querySelector('#ok');
   submit.onclick=async()=>{
-    submit.disabled=true;
-    try{await fn();if(sh.isConnected)closeM();}
+    if(submit.disabled)return;
+    const ready=waitForDialogSave(sh,submit);
+    try{await fn();}
     catch(error){
-      if(sh.isConnected){sh.querySelector('#ferr').textContent=errMsg(error);submit.disabled=false;onError?.(error,sh);}
+      ready();
+      if(sh.isConnected){sh.querySelector('#ferr').textContent=errMsg(error);onError?.(error,sh);}
+      return;
     }
+    ready();
+    if(sh.isConnected)closeM();
   };
   return sh;
 }
@@ -2954,11 +2985,12 @@ function gameSheet(id,section){
       const key=CSS.escape(t.id),el=sh.querySelector(`[data-cnt="${key}"]`);
       const n=membersOf(t).filter(p=>ci.has(p)&&(done(current)||!checkInIssue(g.league,p))).length;
       const ready=minimum>0&&n>=minimum;
-      el.textContent=minimum?`${n} checked in · ${minimum} required`:`${n} checked in`;
+      const wording=ready?`${n} eligible · Ready`:minimum?`${n} of ${minimum} eligible`:`${n} checked in`;
+      el.textContent=wording;
       el.classList.toggle('ready',ready);
       const badge=readiness?.querySelector(`[data-readiness="${key}"]`);
       if(badge&&minimum){
-        const label=badge.querySelector('[role="status"]'),wording=`${n} checked in · ${minimum} needed`;
+        const label=badge.querySelector('[role="status"]');
         if(label.textContent!==wording)label.textContent=wording;
         badge.classList.toggle('ready',ready);
       }
@@ -3021,6 +3053,7 @@ function gameSheet(id,section){
   const checkInCollections=['incidents','leagues','teams','waivers','quizzes','tours','sports','roles'];
   let rosterKey=ppl.join('\n');
   const refreshRosters=()=>{
+    if(sh.hasAttribute('data-saving'))return;
     const current=S.games[id];
     if(!sameMatchup(current))return;
     const teams=currentTeams(),players=[...new Set(teams.flatMap(membersOf))];
@@ -3169,6 +3202,7 @@ function gameSheet(id,section){
     finally{review.disabled=false;}
   };
   const saveGame=async approvedPlacement=>{
+    if(save.disabled)return;
     const editsResult=!scoreManaged&&hasResultEdits();
     const {status:st,home:hs,away:as}=draftResult();
     const result={hs:hs===''?null:+hs,as:as===''?null:+as,status:st,forfeit:null};
@@ -3181,9 +3215,10 @@ function gameSheet(id,section){
       }
     }
     const details=changedDetails();
-    const before=new Set(initialCheckins);
+    const before=new Set(initialCheckins),attendance=new Set(ci);
     let rejected=[],needsCheckIn=false,reseed=false,missingRating='',earlyGame;
-    save.disabled=true;reviewCheckIn.hidden=true;error.textContent='';
+    reviewCheckIn.hidden=true;error.textContent='';
+    const ready=waitForDialogSave(sh,save);
     try{
       await store.editMany('games',(games,records)=>{
         const current=games[id];
@@ -3196,11 +3231,11 @@ function gameSheet(id,section){
         const home=records.teams[current.home],away=records.teams[current.away];
         const members=new Set([...membersOf(home),...membersOf(away)]);
         const issue=player=>members.has(player)?checkInIssue(g.league,player,latest):'No longer on the roster';
-        const additions=[...ci].filter(player=>!before.has(player));
+        const additions=[...attendance].filter(player=>!before.has(player));
         rejected=additions.filter(player=>issue(player));
         if(rejected.length)throw new Error(`${rejected.map(playerName).join(', ')} can’t check in. Review the roster before saving.`);
         if(!done(current))for(const player of checkins)if(issue(player))checkins.delete(player);
-        for(const player of before)if(!ci.has(player))checkins.delete(player);
+        for(const player of before)if(!attendance.has(player))checkins.delete(player);
         for(const player of additions)checkins.add(player);
         const league=records.leagues[current.league];
         if(editsResult&&league?.requireCheckin&&!gameStarted(current)&&['live','final'].includes(result.status)){
@@ -3218,8 +3253,11 @@ function gameSheet(id,section){
           })).filter(team=>team.count<minimum);
           if(short.length){
             needsCheckIn=true;
-            const needs=short.map(({name,count})=>`${name}: ${count} of ${minimum}`).join(' · ');
-            throw new Error(`Check-ins needed to start. ${needs}.`);
+            const needs=short.map(({name,count})=>{
+              const remaining=minimum-count;
+              return `${name} needs ${remaining} more eligible ${remaining===1?'player':'players'}.`;
+            }).join(' ');
+            throw new Error(`Check-ins needed to start. ${needs}`);
           }
         }
         const updatedAt=nowS(),finished=done(result);
@@ -3240,6 +3278,7 @@ function gameSheet(id,section){
         reseed=current.stage!=='playoff'&&Object.keys(changes).length>1;
         return changes;
       },checkInCollections);
+      ready();
       const message=reseed?'Game saved. Standings changed. Seed the bracket again.':'Game saved.';
       if(sh.isConnected){
         closeM();
@@ -3255,9 +3294,9 @@ function gameSheet(id,section){
       }
       toast(message);
     }catch(problem){
+      ready();
       if(!sh.isConnected){toast(errMsg(problem));return;}
       if(earlyGame){
-        save.disabled=false;
         confirmM(result.status==='live'?'Start this game early?':'Save this result early?',()=>{
           resumeModal(sh,save);
           return saveGame(scheduleVersion(earlyGame));
@@ -3276,7 +3315,7 @@ function gameSheet(id,section){
         await store.refreshMany([...checkInCollections,'games']).catch(()=>{});
         if(sh.isConnected)for(const player of rejected){ci.delete(player);updateRoster(player);}
       }
-    }finally{if(sh.isConnected&&review.hidden)save.disabled=false;}
+    }
   };
   save.onclick=()=>saveGame();
 }
@@ -3663,13 +3702,14 @@ function courtAgenda(games,emptyMessage,previewBrackets,previewTime){
     const score=game.status==='live'||game.status==='final';
     const status=game.status==='forfeit'?forfeitSummary(game):game.status==='live'?liveScheduleLabel():done(game)?'Final':gTag(game,brackets);
     const meta=[game.location||'Court TBD',status].map(esc);
-    const change=previewBrackets?(previewTime&&game.when&&game.when<previewTime?'Start time passed':''):previousScheduleText(game,true);
+    const change=previewBrackets?'':previousScheduleText(game,true);
     return `<li><${tag} class="court-agenda-game"${action?` type="button" data-act="${action}" data-id="${esc(game.id)}" data-schedule-version="${esc(scheduleVersion(game))}"`:''}>
     <span class="court-agenda-time">${game.when?esc(hm(game.when.slice(11))):'Time TBD'}</span>
       <span class="court-agenda-teams">
         <span><b>${esc(teamLabel(game,'home',bracket))}</b>${score?`<strong>${esc(game.hs??0)}</strong>`:''}</span>
         <span><b>${esc(teamLabel(game,'away',bracket))}</b>${score?`<strong>${esc(game.as??0)}</strong>`:''}</span>
         <small>${meta.join(' · ')}</small>
+        ${previewBrackets&&game.when?`<small class="fixture-change" data-preview-start="${esc(game.when)}"${game.when<previewTime?'':' hidden'}>Start time passed</small>`:''}
         ${change?`<small class="fixture-change">${esc(change)}</small>`:''}
       </span>
     </${tag}></li>`;
@@ -3722,7 +3762,15 @@ function tBoard(T,all,schedule){
   const PX=Math.max(1.6,74/gl),H=(s1-s0)*PX;
   const cols=courts.filter(court=>!ctx.tCourt||court.key===ctx.tCourt);
   const card=g=>{const m=toMin(g.when.slice(11)),r=result(g),w=r?.winner,me2=[g.home,g.away].some(id=>id&&mineT(S.teams[id]||{})),act=tournamentGameAction(g),tag=act?'button':'div';
-    const row=side=>{const id=g[side],sc=g.status==='final'||g.status==='live'?(side==='home'?g.hs:g.as)??0:g.status==='forfeit'&&g.forfeit===id?'FF':'';return `<div class="tm${w&&w===id?' w':''}${id?'':' tbd'}"><span>${esc(teamLabel(g,side))}</span><b>${esc(sc)}</b></div>`};
+    const home=teamLabel(g,'home'),away=teamLabel(g,'away');
+    const labels=matchupTeamLabels?.(home,away)||{home:{name:home},away:{name:away}};
+    const row=side=>{
+      const id=g[side],score=g.status==='final'||g.status==='live'?(side==='home'?g.hs:g.as)??0:g.status==='forfeit'&&g.forfeit===id?'FF':'';
+      const {name,prefix,leading,variant,trailing}=labels[side];
+      const team=prefix?`<span class="cb-team-name" title="${esc(name)}"><span>${esc(leading)} </span><strong>${esc(variant)}</strong>${trailing?`<span> ${esc(trailing)}</span>`:''}</span>`
+        :`<span title="${esc(name)}">${esc(name)}</span>`;
+      return `<div class="tm${w&&w===id?' w':''}${id?'':' tbd'}">${team}<b>${esc(score)}</b></div>`;
+    };
     const change=previousScheduleText(g,true);
     const changeLabel=g.previousSchedule?.when===g.when?'Court changed':'Time changed';
     const outcome=g.status==='forfeit'?'Forfeit':g.status==='final'?'Final':gTag(g);
@@ -4234,8 +4282,8 @@ function teamForm(T,t){if(guestPreview())return;const divs=tDivs(T.id),A=role()=
   if(isNew&&tournamentHasSchedule(T.id))return toast('Team registration closed when the schedule was set.');
   if(!open.length)return toast('Every division is full.');
   const draftKey=isNew&&!A?`fieldhouse-registration-draft:${me}:${T.id}`:'';
-  let readRoster;
-  const sheet=form(isNew?(A?'Add team':`Register a team · ${T.name}`):`Edit ${t.name}`,[
+  let readRoster,conflicts=[];
+  const fields=[
     {k:'league',label:'Division',type:'select',value:t.league||open[0].id,options:open.map(l=>[l.id,`${l.name}${l.maxTeams?` · ${spotsLeft(l)} spot${spotsLeft(l)===1?'':'s'} left`:''}`])},
     {k:'name',label:'Team name',value:t.name,req:1,ph:'Lakeside Lightning 14U'},{k:'club',label:'Club, school or city',value:t.club,ph:'Lakeside, IL'},
     {type:'heading',label:'Head coach',ph:'The director uses this to reach you about schedule changes.'},
@@ -4243,8 +4291,20 @@ function teamForm(T,t){if(guestPreview())return;const divs=tDivs(T.id),A=role()=
     {k:'notBefore',label:'Can’t play before (first day, optional)',type:'time',value:t.notBefore},
     ...(isNew?[{type:'heading',label:'Roster',ph:'One player per line, with their jersey number first.'},
       {k:'roster',label:'Players',type:'area',ph:'3 Jordan Ellis\n11 Marcus Reed\n24 Sam Ortiz'}]:[]),
-  ],
-  async d=>{if(!/^\S+@\S+\.\S+$/.test(d.email))return 'Enter a valid email so the director can reach you.';
+  ];
+  const labels={...Object.fromEntries(fields.filter(field=>field.k).map(field=>[field.k,field.label])),roster:'Roster'};
+  const normalValue=(team,key)=>key==='roster'
+    ?rosterFor(team).map(player=>({playerId:player.id,num:String(player.number??'').trim(),name:player.name.trim()}))
+    :String(team[key]??'').trim();
+  const sameValue=(first,second)=>JSON.stringify(first)===JSON.stringify(second);
+  const baseline=Object.fromEntries(Object.keys(labels).map(key=>[key,normalValue(t,key)]));
+  const conflictMessage='This team changed in another tab. Review the fields you both edited.';
+  const setRoster=players=>{
+    sheet.querySelector('.team-roster-editor')?.remove();
+    readRoster=rosterEditor(sheet,players);
+  };
+  const sheet=form(isNew?(A?'Add team':`Register a team · ${T.name}`):`Edit ${t.name}`,fields,async d=>{
+    if(!/^\S+@\S+\.\S+$/.test(d.email))return 'Enter a valid email so the director can reach you.';
     const ro=isNew?parseRoster(d.roster).map(player=>({...player,playerId:rid()})):readRoster();
     if(ro.some(player=>!player.name))return 'Enter a name for every player.';
     const numbers=new Set();
@@ -4258,16 +4318,26 @@ function teamForm(T,t){if(guestPreview())return;const divs=tDivs(T.id),A=role()=
       }
       numbers.add(number);
     }
-    const moved=!isNew&&t.league!==d.league;if(moved&&tGames(T.id).some(g=>g.home===t.id||g.away===t.id))return 'This team is already on the schedule, so it can’t change divisions. Rebuild the schedule first.';
-    const v={league:d.league,name:d.name,club:d.club,coachName:d.coachName,email:d.email,phone:d.phone,notBefore:d.notBefore,roster:ro,...(moved?{pool:''}:{})};
+    const values={...d,roster:ro};
+    const edits=Object.entries(values).filter(([key,value])=>!sameValue(value,baseline[key]));
     const id=isNew?rid():t.id,manager=me,fee=+T.fee||0;
     await store.editMany('teams',(teams,{tours,leagues,games})=>{
-      const event=tours[T.id],division=leagues[d.league],current=teams[id];
+      const event=tours[T.id],current=teams[id];
+      if(!isNew&&(!current||current.tour!==T.id||!A&&!mineT(current)))throw new Error('This team registration is no longer available.');
+      conflicts=isNew?[]:edits.flatMap(([key,draft])=>{
+        const saved=normalValue(current,key);
+        return sameValue(saved,baseline[key])||sameValue(saved,draft)?[]:[{key,saved}];
+      });
+      if(conflicts.length)throw new Error(conflictMessage);
+      const changes=Object.fromEntries(edits.filter(([key,value])=>isNew||!sameValue(value,normalValue(current,key))));
+      const updated=isNew?values:{...current,...changes};
+      const moved=!isNew&&current.league!==updated.league;
+      const division=leagues[updated.league];
       if(!event||!division||division.tour!==T.id)throw new Error('This division is no longer available.');
       if(isNew&&tournamentHasSchedule(event.id,games))throw new Error('Team registration closed when the schedule was set.');
       const end=(event.days||[]).find(day=>day.date===event.start)?.end||'20:00';
       const lastStart=toMin(end)-(+event.gameLen||50);
-      if((isNew||d.notBefore!==(current?.notBefore||''))&&d.notBefore&&event.start===event.end&&toMin(d.notBefore)>lastStart){
+      if(updated.notBefore&&(isNew||'notBefore' in changes)&&event.start===event.end&&toMin(updated.notBefore)>lastStart){
         throw new Error(`Choose ${hm(fromMin(lastStart))} or earlier. That’s the latest a game can start.`);
       }
       if(isNew&&!A){
@@ -4283,32 +4353,26 @@ function teamForm(T,t){if(guestPreview())return;const divs=tDivs(T.id),A=role()=
           }
         }
       }
-      if(!isNew&&(!current||current.league!==t.league||JSON.stringify(current.roster)!==JSON.stringify(t.roster)))throw new Error('This roster changed. Reopen the team to review it.');
-      const others=Object.values(teams).filter(team=>team.league===d.league&&team.id!==id);
+      const others=Object.values(teams).filter(team=>team.league===updated.league&&team.id!==id);
       if((isNew||moved)&&+division.maxTeams>0&&others.length>=+division.maxTeams)throw new Error(`${division.name} is full.`);
-      if(others.some(team=>team.name.toLowerCase()===d.name.toLowerCase()))throw new Error(`${division.name} already has a team called ${d.name}.`);
-      if(isNew)return {[id]:{...v,tour:T.id,coach:A?null:manager,entryFee:+event.fee||0,paid:'',pool:'',members:[],invites:[],requests:[],visibility:'private',created:nowS(),...(event.sample?{sample:true}:{})}};
-      const editsAvailability=v.notBefore!==(t.notBefore||'');
-      const editsEmail=v.email!==(t.email||'');
-      if(editsAvailability&&(current.notBefore||'')!==(t.notBefore||'')&&current.notBefore!==v.notBefore)throw new Error('Availability changed in another tab. Reopen the team to review it.');
-      if(editsEmail&&(current.email||'')!==(t.email||'')&&current.email!==v.email)throw new Error('The coach email changed in another tab. Reopen the team to review it.');
-      const updated={...current,...v,notBefore:editsAvailability?v.notBefore:current.notBefore||'',email:editsEmail?v.email:current.email||''};
+      if(others.some(team=>team.name.toLowerCase()===updated.name.toLowerCase()))throw new Error(`${division.name} already has a team called ${updated.name}.`);
+      if(isNew)return {[id]:{...updated,tour:T.id,coach:A?null:manager,entryFee:+event.fee||0,paid:'',pool:'',members:[],invites:[],requests:[],visibility:'private',created:nowS(),...(event.sample?{sample:true}:{})}};
       const scheduled=Object.values(games).filter(game=>game.tour===event.id);
       const assignments=scheduled.filter(game=>game.home===id||game.away===id);
       if(moved&&assignments.length)throw new Error('This team is on the schedule. Rebuild the schedule before changing divisions.');
-      if(editsAvailability&&updated.notBefore){
+      if('notBefore' in changes&&updated.notBefore){
         const earliest=assignments.filter(game=>game.when?.startsWith(event.start+'T')).sort(byWhen)[0];
         if(earliest&&earliest.when.slice(11)<updated.notBefore){
           const starts=hm(earliest.when.slice(11));
           throw new Error(`Your first-day game starts at ${starts}. Choose ${starts} or earlier, or ask the director to move it.`);
         }
       }
-      if(editsEmail&&coachKey(current)!==coachKey(updated)){
+      if('email' in changes&&coachKey(current)!==coachKey(updated)){
         const placements=new Map(assignments.filter(game=>game.when).map(game=>[game.id,game]));
         const problem=scheduleConflict(event,scheduled,placements,{...teams,[id]:updated});
         if(problem&&problem!==scheduleConflict(event,scheduled,placements,teams))throw new Error(problem);
       }
-      return {[id]:updated};
+      return Object.keys(changes).length?{[id]:moved?{...updated,pool:''}:updated}:{};
     },['tours','leagues','games']);
     if(!isNew)toast('Team saved.');
     else if(A)toast(`${d.name} added.`);
@@ -4317,9 +4381,60 @@ function teamForm(T,t){if(guestPreview())return;const divs=tDivs(T.id),A=role()=
       ctx.tp=T.id;ctx.tt='teams';tab='tours';
       setTimeout(()=>fee?payModal(id,true):toast('You’re registered.'),0);
     }
-  },{sub:isNew?(A?'Add team':'Register team'):'Save',intro:isNew&&!A?(+T.fee?`Registering holds your team’s spot. Pay the <b>${money(T.fee)} entry fee</b> now or later.`:'Entry is free.'):'',pinnedActions:true,confirmCancel:true,trackExtraFields:!isNew,onCancel:()=>clearTeamDraft(draftKey)});
+  },{
+    sub:isNew?(A?'Add team':'Register team'):'Save',
+    intro:isNew&&!A?(+T.fee?`Registering holds your team’s spot. Pay the <b>${money(T.fee)} entry fee</b> now or later.`:'Entry is free.'):'',
+    left:isNew?'':'<button type="button" class="btn" id="review-team-edits" hidden>Review changes</button>',
+    pinnedActions:true,confirmCancel:true,trackExtraFields:!isNew,onCancel:()=>clearTeamDraft(draftKey),
+    onError(error){
+      if(error.message!==conflictMessage)return;
+      sheet.querySelector('.pri').disabled=true;
+      const review=sheet.querySelector('#review-team-edits');
+      review.hidden=false;
+      review.focus();
+    },
+  });
   if(draftKey)unsubmittedTeamDraft(sheet,draftKey);
-  if(!isNew)readRoster=rosterEditor(sheet,rosterFor(t));
+  if(isNew)return;
+  setRoster(rosterFor(t));
+  const review=sheet.querySelector('#review-team-edits');
+  const save=sheet.querySelector('.pri');
+  review.onclick=()=>{
+    const describe=(key,value)=>{
+      if(key==='roster')return value.map(player=>[player.num&&`#${player.num}`,player.name].filter(Boolean).join(' ')).join('\n')||'No players';
+      if(key==='league')return S.leagues[value]?.name||'Division unavailable';
+      return value?(key==='notBefore'?hm(value):value):'None';
+    };
+    const choices=conflicts.map(({key,saved})=>({key,saved,draft:key==='roster'?readRoster():sheet.querySelector(`[name="${key}"]`).value.trim()}));
+    const options=choices.map(({key,saved,draft})=>`<fieldset class="game-detail-options"><legend>${esc(labels[key])}</legend>
+      ${[['saved','Use saved',saved],['draft','Keep my edit',draft]].map(([choice,label,value])=>`<label><input type="radio" name="team-edit-${key}" value="${choice}"${choice==='saved'?' checked':''}><span><b>${label}</b><span>${esc(describe(key,value))}</span></span></label>`).join('')}
+    </fieldset>`).join('');
+    const resolution=modal(`<header class="schedule-builder-heading"><h3>Review team changes</h3></header>
+      <div class="form-scroll"><p class="muted">Choose which values to keep. The rest of your draft stays as entered.</p>${options}</div>
+      <footer class="schedule-builder-actions"><div class="row end"><button class="ghost" type="button" id="cancel-team-review">Cancel</button><button class="pri" type="button" id="apply-team-review">Apply choices</button></div></footer>`);
+    resolution.classList.add('pinned-form');
+    const cancel=()=>resumeModal(sheet,review);
+    resolution.querySelector('#cancel-team-review').onclick=cancel;
+    onDraftEscape(resolution,cancel);
+    resolution.querySelector('#apply-team-review').onclick=()=>{
+      for(const {key,saved,draft} of choices){
+        baseline[key]=saved;
+        const value=resolution.querySelector(`[name="team-edit-${key}"]:checked`).value==='saved'?saved:draft;
+        if(key==='roster'){
+          setRoster(value.map(player=>({id:player.playerId,number:player.num,name:player.name})));
+          continue;
+        }
+        const control=sheet.querySelector(`[name="${key}"]`);
+        if(key==='league'&&![...control.options].some(option=>option.value===value))control.add(new Option(describe(key,value),value));
+        control.value=value;
+      }
+      review.hidden=true;
+      save.disabled=false;
+      sheet.querySelector('#ferr').textContent='';
+      resumeModal(sheet,save);
+      announce('Draft updated. Save to apply your changes.');
+    };
+  };
 }
 const entryPaidMessage=method=>method==='cash'?'Entry fee already recorded as paid by cash or check.':'Entry fee already paid online.';
 function payModal(id,fresh,n=0){if(!canPurchase())return;const t=S.teams[id];if(!t){if(n<20)setTimeout(()=>payModal(id,fresh,n+1),150);return}const T=S.tours[t.tour];
@@ -4530,15 +4645,19 @@ function genModal(T,redraw){const divs=tDivs(T.id),ts=tTeams(T.id),old=tGames(T.
   }).filter(group=>group.teams.length>=2);
   const canRedraw=divisions.some(group=>group.pools.length>1);
   const scheduled=P.games.filter(game=>game.when&&game.location).length,remaining=P.games.length-scheduled;
-  const now=nowS(),pastStarts=P.games.filter(game=>game.when&&game.when<now).length;
+  const startsBefore=time=>P.games.filter(game=>game.when&&game.when<time).length;
+  const now=nowS();
   const canPublish=scheduled>0&&remaining===0;
   const count=scheduled===1?'game':'games';
   const summary=scheduled?`${scheduled} ${count} scheduled · ${P.used} of ${P.slots} court slots used${remaining?` · ${remaining} still need${remaining===1?'s':''} a time`:''}`:'No games fit the current settings.';
   const sh=modal(`<header class="row sp schedule-builder-heading"><h3 style="margin:0">Build the schedule</h3><button class="ghost" data-act="close">Close</button></header>
     <div class="schedule-builder-body">
     <p class="schedule-builder-summary">${summary}</p>
-    ${pastStarts?`<p class="alert" id="schedule-elapsed">${pastStarts} ${pastStarts===1?'start time has':'start times have'} already passed. Review those times before saving.</p>`:''}
-    ${remaining?'<p class="muted" id="schedule-unplaced">Every game needs a time and court before you can save the schedule.</p>':''}
+    <div class="alert schedule-preview-notice" id="schedule-preview-notice" hidden>
+      <div><p id="schedule-elapsed" hidden></p>
+      ${remaining?'<p id="schedule-unplaced">Every game needs a time and court before you can save the schedule.</p>':''}</div>
+      <button class="btn" id="schedule-adjust">Edit court hours</button>
+    </div>
     ${days.length>1?`<div class="tstats">${days.map(d=>{const w=by[d].map(g=>g.when).filter(Boolean).sort();return `<div><b>${by[d].length}</b><span>${d==='TBD'?'Without a time':esc(dayName(d))+(w.length?` · ${esc(hm(w[0].slice(11)))} to ${esc(hm(fromMin(toMin(w.at(-1).slice(11))+(+T.gameLen||50))))}`:'')}</span></div>`}).join('')}</div>`:''}
     ${P.warn.map(warning=>`<p class="alert">${esc(warning)}</p>`).join('')}
     <div class="schedule-builder-layout">
@@ -4550,13 +4669,13 @@ function genModal(T,redraw){const divs=tDivs(T.id),ts=tTeams(T.id),old=tGames(T.
     </section>`).join('')}</div>`:''}
     </div>
     ${old.length&&canPublish?`<p class="alert" style="margin-top:14px">Saving replaces the ${old.length} games already on the schedule.</p>`:''}
-    </div><footer class="schedule-builder-actions"><p class="err" id="ferr" role="alert"></p><div class="schedule-builder-buttons"><button class="btn" id="rd"${canRedraw?'':' hidden'}>Redraw pools</button><button class="btn" id="review-schedule" hidden>Review changes</button><button class="btn" id="schedule-adjust"${remaining?' aria-describedby="schedule-unplaced"':pastStarts?' aria-describedby="schedule-elapsed"':' hidden'}>Edit court hours</button><div class="schedule-builder-publish">
+    </div><footer class="schedule-builder-actions"><p class="err" id="ferr" role="alert"></p><div class="schedule-builder-buttons"><button class="btn" id="rd"${canRedraw?'':' hidden'}>Redraw pools</button><button class="btn" id="review-schedule" hidden>Review changes</button><div class="schedule-builder-publish">
       <div class="schedule-publish-notes"><small id="schedule-fee-note" role="status" hidden></small>${T.allowReg&&canPublish?'<small id="schedule-close-note">Saving closes team registration.</small>':''}</div>
       <button class="pri" id="ok"${canPublish?'':' disabled'}>Save schedule</button>
     </div></div></footer>`);
   sh.classList.add('wide','schedule-builder');
   const save=sh.querySelector('#ok'),draw=sh.querySelector('#rd'),review=sh.querySelector('#review-schedule'),error=sh.querySelector('#ferr');
-  const adjust=sh.querySelector('#schedule-adjust');
+  const adjust=sh.querySelector('#schedule-adjust'),elapsedNote=sh.querySelector('#schedule-elapsed');
   const scheduledTeams=new Set(P.games.flatMap(game=>[game.home,game.away]));
   const feeNote=sh.querySelector('#schedule-fee-note'),closeNote=sh.querySelector('#schedule-close-note');
   const feeMarkers=sh.querySelectorAll('[data-schedule-fee-team]');
@@ -4570,15 +4689,26 @@ function genModal(T,redraw){const divs=tDivs(T.id),ts=tTeams(T.id),old=tGames(T.
     for(const marker of feeMarkers)marker.hidden=!unpaidIds.has(marker.dataset.scheduleFeeTeam);
     if(feeNote.textContent!==note)feeNote.textContent=note;
     feeNote.hidden=!note;
-    const description=[pastStarts?'schedule-elapsed':'',note&&feeNote.id,closeNote?.id].filter(Boolean).join(' ');
+    const description=[elapsedNote.hidden?'':elapsedNote.id,note&&feeNote.id,closeNote?.id].filter(Boolean).join(' ');
     if(description)save.setAttribute('aria-describedby',description);
     else save.removeAttribute('aria-describedby');
   };
-  refreshFees();
+  const markElapsed=time=>{
+    const count=startsBefore(time);
+    sh.querySelector('#schedule-preview-notice').hidden=!(count||remaining);
+    elapsedNote.hidden=!count;
+    elapsedNote.textContent=count?`${count} ${count===1?'start time has':'start times have'} passed.`:'';
+    adjust.setAttribute('aria-describedby',[count&&elapsedNote.id,remaining&&'schedule-unplaced'].filter(Boolean).join(' '));
+    for(const marker of sh.querySelectorAll('[data-preview-start]'))marker.hidden=marker.dataset.previewStart>=time;
+    refreshFees();
+    return count;
+  };
+  markElapsed(now);
   sheetUpdates.set(sh,refreshFees);
   const collections=['games','teams','leagues','tours','incidents'];
   const stale='The schedule changed. Review the current games and teams before saving.';
   const missing='This tournament is no longer available.';
+  const newlyElapsed='More start times have passed. Review the marked games before publishing.';
   draw.onclick=()=>genModal(T,true);
   adjust.onclick=()=>tourWizard(T,'courts',{
     onCancel:()=>resumeModal(sh,adjust),
@@ -4597,8 +4727,9 @@ function genModal(T,redraw){const divs=tDivs(T.id),ts=tTeams(T.id),old=tGames(T.
     }catch(problem){if(sh.isConnected)error.textContent=errMsg(problem);}
     finally{review.disabled=false;}
   };
-  const publish=async()=>{
-    save.disabled=true;draw.disabled=true;error.textContent='';
+  const publish=async(approvedElapsed=0)=>{
+    error.textContent='';
+    const ready=waitForDialogSave(sh,save);
     try{
       await store.editCollections(collections,({games,teams,leagues,tours,incidents})=>{
         const event=tours[T.id];
@@ -4610,6 +4741,7 @@ function genModal(T,redraw){const divs=tDivs(T.id),ts=tTeams(T.id),old=tGames(T.
           !sameScheduleRecords(old,currentGames,['when','location','home','away','status','stage','bracket','round','slot','officials','checkins','hs','as','notes','scoring'])||
           !sameScheduleRecords(ts,inTournament(teams),['name','league','pool','notBefore','email','coach'])||
           !sameScheduleRecords(divs,inTournament(leagues),['name','order','poolSize','brackets','status']))throw new Error(stale);
+        if(startsBefore(nowS())>approvedElapsed)throw new Error(newlyElapsed);
         return {
           games:Object.fromEntries([...currentGames.map(game=>[game.id,null]),...P.games.map(game=>[rid(),event.sample?{...game,sample:true}:game])]),
           teams:Object.fromEntries(ts.filter(team=>team.pool!==P.pools[team.id]).map(team=>[team.id,{...teams[team.id],pool:P.pools[team.id]||''}])),
@@ -4617,6 +4749,7 @@ function genModal(T,redraw){const divs=tDivs(T.id),ts=tTeams(T.id),old=tGames(T.
           tours:{[T.id]:{...event,allowReg:false}},
         };
       });
+      ready();
       if(sh.isConnected){
         const navigating=ctx.tt!=='board';
         if(navigating)saveCurrentView();
@@ -4627,21 +4760,21 @@ function genModal(T,redraw){const divs=tDivs(T.id),ts=tTeams(T.id),old=tGames(T.
         announce('Schedule saved. Team registration closed.');
       }else toast('Schedule saved. Team registration closed.');
     }catch(problem){
+      ready();
       if(!sh.isConnected){toast(errMsg(problem));return;}
       error.textContent=errMsg(problem);
       if(problem.message===stale){draw.hidden=true;save.hidden=true;review.hidden=false;review.focus();}
       else if(problem.message===locked||problem.message===missing){draw.hidden=true;save.hidden=true;sh.querySelector('[data-act="close"]').focus();}
-      else {save.disabled=false;draw.disabled=false;}
+      else if(problem.message===newlyElapsed){markElapsed(nowS());save.focus();}
     }
   };
   save.onclick=()=>{
     if(!canPublish)return;
-    const currentTime=nowS(),elapsed=P.games.filter(game=>game.when&&game.when<currentTime).length;
+    const elapsed=markElapsed(nowS());
     if(!elapsed)return publish();
-    adjust.hidden=false;
     confirmM('Publish past start times?',()=>{
       resumeModal(sh,save);
-      return publish();
+      return publish(elapsed);
     },{
       summary:`${elapsed} ${elapsed===1?'game starts':'games start'} before the current time. ${T.allowReg?'Publishing also closes team registration.':'You can edit court hours from the preview.'}`,
       submitLabel:'Publish schedule',onCancel:()=>resumeModal(sh,save),
@@ -4926,7 +5059,8 @@ function buyModal(T){if(!account||!T||!canStartPurchase(T.id))return;if(!tixOn(T
     if(!name)return presentFormIssue(sh,{message:'Add the name for the tickets.',field:'#bn'});
     if(!/^\S+@\S+\.\S+$/.test(em))return presentFormIssue(sh,{message:'Enter a demo email.',field:'#be'});
     const quantity=q,quotedPrice=price,buyer=me,order=rid(),fee=SVC(quotedPrice),created=nowS();
-    processing=true;err.textContent='';draw();
+    processing=true;err.textContent='';
+    const ready=waitForDialogSave(sh,pay,'Processing…');
     try{
       await store.editMany('tix',(tickets,{tours})=>{
         const event=tours[T.id];
@@ -4964,6 +5098,7 @@ function buyModal(T){if(!account||!T||!canStartPurchase(T.id))return;if(!tixOn(T
       if(sh.isConnected)err.textContent=errMsg(problem);
       else toast(errMsg(problem));
     }finally{
+      ready();
       processing=false;
       if(sh.isConnected){
         draw();
@@ -5122,7 +5257,7 @@ Object.assign(A,{
         return {[T.id]:{...current,tix:{price:Math.round(+x.price*100)/100,cap,on:x.on}}};
       },['tix']);
       const current=S.tours[T.id];
-      toast(tixOn(current)&&tixLeft(current)>0?'Tickets are on sale.':'Ticket settings saved.');
+      announce(tixOn(current)&&tixLeft(current)>0?'Tickets are on sale.':'Ticket settings saved.');
     },
     {intro:'Each ticket admits one person once, on any tournament day.'})},
   tTixToggle:d=>run(async()=>{
@@ -5134,7 +5269,7 @@ Object.assign(A,{
       if(on&&tixLeft(event,sold)===0)throw new Error('Increase ticket capacity before restarting sales.');
       return {[d.id]:{...event,tix:{...event.tix,on}}};
     },['tix']);
-    toast(on?'Tickets are on sale.':'Ticket sales paused.');
+    announce(on?'Tickets are on sale.':'Ticket sales paused.');
   }),
   tAdmit:d=>{const x=S.tix[d.id],event=S.tours[ctx.tp];if(!event||pendingDoorCode)return;run(async()=>{
     if(!await admit(event,x)||ctx.tp!==event.id||ctx.tt!=='door')return;
@@ -5247,6 +5382,7 @@ document.addEventListener('keydown',e=>{
   }
   const sheet=$('#modal .sheet');
   if(sheet&&e.key==='Tab'){
+    if(sheet.hasAttribute('data-saving')){e.preventDefault();return;}
     const closedSections=[...sheet.querySelectorAll('details:not([open])')];
     const controls=[...sheet.querySelectorAll('button, input, select, textarea, summary, a[href], [tabindex]')]
       .filter(element=>!element.matches(':disabled')&&element.getClientRects().length&&element.tabIndex>=0&&
@@ -5267,6 +5403,7 @@ document.addEventListener('keydown',e=>{
     return;
   }
   if(e.key!=='Escape'||$('#modal').hidden)return;
+  if(sheet?.hasAttribute('data-saving')){e.preventDefault();return;}
   const confirmCancel=sheet?.querySelector('[data-confirm-cancel]');
   if(confirmCancel){e.preventDefault();confirmCancel.click();return;}
   if($('#gd-sign-form')||e.target.matches?.('[data-fixture-search]')||(!e.target.closest?.('input,select,textarea,form')&&!$('#modal form')))closeM();
