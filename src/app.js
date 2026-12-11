@@ -688,6 +688,7 @@ function updateLiveMarkup(current,next){
     if(current.nodeValue!==next.nodeValue)current.nodeValue=next.nodeValue;
     return;
   }
+  const previousScore=current.hasAttribute('data-score')?current.textContent:'';
   for(const {name} of [...current.attributes]){
     if(!next.hasAttribute(name)&&!(name==='open'&&current.matches('details[data-keep-open]')))current.removeAttribute(name);
   }
@@ -696,6 +697,11 @@ function updateLiveMarkup(current,next){
   }
   updateLiveChildren(current,next);
   if(current.tagName==='SELECT'&&current.value!==next.value)current.value=next.value;
+  if(previousScore&&previousScore!==current.textContent&&/^\d+$/.test(previousScore)&&/^\d+$/.test(current.textContent)&&
+    matchMedia('(prefers-reduced-motion: no-preference)').matches){
+    const direction=+current.textContent>+previousScore?1:-1;
+    current.animate([{transform:`translateY(${4*direction}px)`},{transform:'translateY(0)'}],{duration:160,easing:'ease-out'});
+  }
 }
 
 function updateLiveChildren(current,next){
@@ -1006,6 +1012,19 @@ function saveRegularSchedule(league,planned,replaceExisting){
   },['leagues']);
 }
 
+const teamOnScheduleMessage=team=>team.tour?'This team is on the schedule. Record a forfeit for each game it will miss.':
+  'This team is on the schedule. Remove or reassign its unplayed games first.';
+
+function removeUnscheduledTeam(team){
+  return store.editMany('teams',(teams,{games})=>{
+    const current=teams[team.id];
+    if(!current)throw new Error('This team has already been removed.');
+    if(Object.values(games).some(game=>game.home===team.id||game.away===team.id))throw new Error(teamOnScheduleMessage(team));
+    if(current.paid!==team.paid||current.amount!==team.amount)throw new Error('The team’s payment changed. Review it before removing the team.');
+    return {[team.id]:null};
+  },['games']);
+}
+
 const A={
   ...gameDay.actions,
   toggleSamples:()=>{ctx.showSample=ctx.showSample===false;render()},
@@ -1125,7 +1144,7 @@ const A={
   editLeague:d=>leagueWizard(S.leagues[d.id]),
   delLeague:d=>confirmM('Delete this league, its teams and its games? This can’t be undone.',async()=>{await batch([...lgGames(d.id).map(g=>()=>del('games',g.id)),...lgTeams(d.id).map(t=>()=>del('teams',t.id))]);await del('leagues',d.id);ctx.league='';ctx.lp=''}),
   toggleReg:d=>run(()=>upd('leagues',d.id,{allowTeams:!S.leagues[d.id].allowTeams})),
-  delTeam:d=>{if(arr('games').some(g=>g.home===d.id||g.away===d.id))return toast('This team has games scheduled. Delete or reassign those first.');confirmM(`Remove ${S.teams[d.id].name}?`,()=>del('teams',d.id))},
+  delTeam:d=>{const team=S.teams[d.id];if(!team)return;if(arr('games').some(g=>g.home===d.id||g.away===d.id))return toast(teamOnScheduleMessage(team));confirmM(`Remove ${team.name}?`,()=>removeUnscheduledTeam(team),{submitLabel:'Remove team'})},
   genRR:d=>{const ts=lgTeams(d.id);if(ts.length<2)return toast('Need at least two teams.');if(S.leagues[d.id].slots?.length)return genSlots(d.id);
     form('Generate regular season',[...slotFields('First game day').map(f=>f.k==='date'&&S.leagues[d.id].seasonStart?{...f,value:S.leagues[d.id].seasonStart}:f),{k:'cycles',label:'Times each team plays each other',type:'select',value:1,options:[[1,'Once'],[2,'Twice']]},{k:'wipe',label:'Replace existing unplayed regular-season games',type:'check',value:true}],async x=>{
       const s=slots(x);if(typeof s==='string')return s;let rounds=rr(ts.map(t=>t.id));if(+x.cycles===2)rounds=[...rounds,...rounds.map(r=>r.map(([a,b])=>[b,a]))];
@@ -2406,6 +2425,24 @@ function saveTournamentDetails(original,changes){
   });
 }
 
+async function setTournamentRegistration(original,open,replacement){
+  await store.editMany('tours',(tours,{games})=>{
+    const event=tours[original.id];
+    if(!event)throw new Error('This tournament is no longer available.');
+    if(tournamentHasSchedule(event.id,games)||event.status==='complete')throw new Error('Team registration closed when the schedule was set.');
+    if(open&&eventEnded(event))throw new Error('Update the tournament dates before reopening registration.');
+    if(open&&replacement===undefined&&deadlinePassed(event))throw new Error('The deadline has passed. Open registration again to set a new deadline.');
+    if(replacement!==undefined&&event.regClose!==original.regClose&&event.regClose!==replacement){
+      throw new Error('The registration deadline changed. Close this form and review the current date.');
+    }
+    if(replacement&&(replacement<today()||replacement>(event.end||event.start))){
+      throw new Error('Choose a deadline between today and the last tournament day.');
+    }
+    return {[event.id]:{...event,allowReg:open,...(replacement!==undefined?{regClose:replacement}:{})}};
+  },['games']);
+  toast(open?'Registration is open.':'Registration closed.');
+}
+
 function tourWizard(T){const edit=!!T,od=edit?tDivs(T.id):[];
   const w=edit?{...JSON.parse(JSON.stringify(T)),divs:od.map(l=>({id:l.id,name:l.name,maxTeams:l.maxTeams||'',poolSize:l.poolSize||4,n:lgTeams(l.id).length})),venues:(T.venues||[]).map(v=>({id:v.id,name:v.name,courts:(v.courts||[]).length,names:v.courts}))}
     :{name:'',city:'',start:'',end:'',divs:[{id:rid(),name:'',maxTeams:8,poolSize:4}],venues:[{id:rid(),name:'',courts:2}],days:[],gameLen:50,buffer:10,minRest:60,maxPerDay:3,guarantee:3,bracket:'gold',bracketStart:'last',fee:'',regClose:''};
@@ -2913,7 +2950,7 @@ Object.assign(A,{
   tRegister:d=>{const T=S.tours[d.id];if(!canPurchase()||!T)return;if(tReg(T)!=='open')return toast('Registration is closed.');teamForm(T)},
   tAddTeam:d=>teamForm(S.tours[d.id]),
   tEditTeam:d=>{const t=S.teams[d.id];teamForm(S.tours[t.tour],t)},
-  tDelTeam:d=>{const t=S.teams[d.id];if(arr('games').some(g=>g.home===d.id||g.away===d.id))return toast('This team is on the schedule. Rebuild the schedule without it first.');confirmM(`Remove ${t.name}?${t.paid?' They’ve paid, so arrange any refund separately.':''}`,()=>del('teams',d.id))},
+  tDelTeam:d=>{const team=S.teams[d.id];if(!team)return;if(arr('games').some(g=>g.home===d.id||g.away===d.id))return toast(teamOnScheduleMessage(team));confirmM(`Remove ${team.name}?`,()=>removeUnscheduledTeam(team),{summary:team.paid?'This team has paid. Arrange any refund separately.':'',submitLabel:'Remove team'})},
   tPay:d=>payModal(d.id),
   tPaid:d=>{const t=S.teams[d.id];if(!t||role()!=='admin')return;run(async()=>{
     await store.editMany('teams',(teams,{tours})=>{
@@ -2925,19 +2962,17 @@ Object.assign(A,{
     },['tours']);
     toast(t.paid?`${t.name} marked unpaid.`:`${t.name} marked paid (cash or check).`);
   })},
-  tRegToggle:d=>run(async()=>{
-    const open=d.state==='open';
-    let clearedDeadline=false;
-    await store.editMany('tours',(tours,{games})=>{
-      const event=tours[d.id];
-      if(!event)throw new Error('This tournament is no longer available.');
-      if(tournamentHasSchedule(event.id,games)||event.status==='complete')throw new Error('Team registration closed when the schedule was set.');
-      if(open&&eventEnded(event))throw new Error('Update the tournament dates before reopening registration.');
-      clearedDeadline=open&&deadlinePassed(event);
-      return {[event.id]:{...event,allowReg:open,...(clearedDeadline?{regClose:''}:{})}};
-    },['games']);
-    toast(clearedDeadline?'Registration reopened. Set a new deadline in Event info.':open?'Registration is open.':'Registration closed.');
-  }),
+  tRegToggle:d=>{
+    const event=S.tours[d.id],open=d.state==='open';
+    if(!event||role()!=='admin')return;
+    if(open&&deadlinePassed(event)){
+      form('Reopen team registration',[{k:'deadline',label:'New deadline (optional)',type:'date'}],
+        ({deadline})=>setTournamentRegistration(event,true,deadline),{sub:'Reopen registration',
+          intro:'Leave the deadline blank to keep registration open until you publish the schedule.'});
+      return;
+    }
+    run(()=>setTournamentRegistration(event,open));
+  },
   tGen:d=>genModal(S.tours[d.id]),
   tLate:d=>lateModal(S.tours[d.id]),
   tSeed:d=>seedModal(S.tours[d.id],d.b),
