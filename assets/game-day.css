@@ -565,6 +565,13 @@ main:has(.gd-short-scorekeeper) { padding-top: 8px; }
 .gd-short-scorekeeper .gd-board .gd-compact-refresh {
   display: inline-flex;
   min-height: 44px;
+  min-width: 0;
+  flex: 0 0 78px;
+  padding-inline: 7px;
+  gap: 4px;
+  line-height: 1.12;
+  text-align: start;
+  white-space: normal;
   border: 0;
   cursor: pointer;
 }
