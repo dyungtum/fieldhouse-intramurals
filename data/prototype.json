@@ -679,7 +679,7 @@
         "league": "demo-hoops-open",
         "home": "demo-lightning",
         "away": "demo-select",
-        "when": "@today+1T12:00",
+        "when": "@today+0T12:00",
         "location": "North Fieldhouse · Court 1",
         "stage": "pool",
         "status": "live",
@@ -709,7 +709,7 @@
               "value": 2,
               "made": true,
               "period": 1,
-              "at": "@today+1T12:10",
+              "at": "@today+0T12:10",
               "actor": "demo-scorekeeper",
               "version": 0
             },
@@ -723,7 +723,7 @@
               "value": 2,
               "made": true,
               "period": 1,
-              "at": "@today+1T12:11",
+              "at": "@today+0T12:11",
               "actor": "demo-scorekeeper",
               "version": 0
             },
@@ -737,7 +737,7 @@
               "value": 2,
               "made": true,
               "period": 1,
-              "at": "@today+1T12:12",
+              "at": "@today+0T12:12",
               "actor": "demo-scorekeeper",
               "version": 0
             },
@@ -751,7 +751,7 @@
               "value": 3,
               "made": false,
               "period": 1,
-              "at": "@today+1T12:13",
+              "at": "@today+0T12:13",
               "actor": "demo-scorekeeper",
               "version": 0
             },
@@ -765,7 +765,7 @@
               "value": 3,
               "made": false,
               "period": 1,
-              "at": "@today+1T12:14",
+              "at": "@today+0T12:14",
               "actor": "demo-scorekeeper",
               "version": 0
             },
@@ -779,7 +779,7 @@
               "value": 2,
               "made": true,
               "period": 1,
-              "at": "@today+1T12:15",
+              "at": "@today+0T12:15",
               "actor": "demo-scorekeeper",
               "version": 0
             },
@@ -793,7 +793,7 @@
               "value": 3,
               "made": true,
               "period": 1,
-              "at": "@today+1T12:16",
+              "at": "@today+0T12:16",
               "actor": "demo-scorekeeper",
               "version": 0
             },
@@ -807,7 +807,7 @@
               "value": 3,
               "made": true,
               "period": 1,
-              "at": "@today+1T12:17",
+              "at": "@today+0T12:17",
               "actor": "demo-scorekeeper",
               "version": 0
             },
@@ -821,7 +821,7 @@
               "value": 1,
               "made": true,
               "period": 1,
-              "at": "@today+1T12:18",
+              "at": "@today+0T12:18",
               "actor": "demo-scorekeeper",
               "version": 0
             },
@@ -835,7 +835,7 @@
               "value": 1,
               "made": false,
               "period": 1,
-              "at": "@today+1T12:19",
+              "at": "@today+0T12:19",
               "actor": "demo-scorekeeper",
               "version": 0
             },
@@ -849,7 +849,7 @@
               "value": 2,
               "made": true,
               "period": 1,
-              "at": "@today+1T12:20",
+              "at": "@today+0T12:20",
               "actor": "demo-scorekeeper",
               "version": 0
             },
@@ -863,7 +863,7 @@
               "value": 2,
               "made": true,
               "period": 1,
-              "at": "@today+1T12:21",
+              "at": "@today+0T12:21",
               "actor": "demo-scorekeeper",
               "version": 0
             },
@@ -877,7 +877,7 @@
               "value": 3,
               "made": false,
               "period": 2,
-              "at": "@today+1T12:22",
+              "at": "@today+0T12:22",
               "actor": "demo-scorekeeper",
               "version": 0
             },
@@ -891,7 +891,7 @@
               "value": 3,
               "made": true,
               "period": 2,
-              "at": "@today+1T12:23",
+              "at": "@today+0T12:23",
               "actor": "demo-scorekeeper",
               "version": 0
             },
@@ -905,7 +905,7 @@
               "value": 2,
               "made": true,
               "period": 2,
-              "at": "@today+1T12:24",
+              "at": "@today+0T12:24",
               "actor": "demo-scorekeeper",
               "version": 0
             },
@@ -919,7 +919,7 @@
               "value": 2,
               "made": false,
               "period": 2,
-              "at": "@today+1T12:25",
+              "at": "@today+0T12:25",
               "actor": "demo-scorekeeper",
               "version": 0
             },
@@ -933,7 +933,7 @@
               "value": 1,
               "made": true,
               "period": 2,
-              "at": "@today+1T12:26",
+              "at": "@today+0T12:26",
               "actor": "demo-scorekeeper",
               "version": 0
             },
@@ -947,7 +947,7 @@
               "value": 3,
               "made": true,
               "period": 2,
-              "at": "@today+1T12:27",
+              "at": "@today+0T12:27",
               "actor": "demo-scorekeeper",
               "version": 0
             },
@@ -961,7 +961,7 @@
               "value": 3,
               "made": true,
               "period": 2,
-              "at": "@today+1T12:28",
+              "at": "@today+0T12:28",
               "actor": "demo-scorekeeper",
               "version": 0
             },
@@ -975,7 +975,7 @@
               "value": 2,
               "made": true,
               "period": 2,
-              "at": "@today+1T12:29",
+              "at": "@today+0T12:29",
               "actor": "demo-scorekeeper",
               "version": 0
             },
@@ -989,7 +989,7 @@
               "value": 2,
               "made": true,
               "period": 2,
-              "at": "@today+1T12:30",
+              "at": "@today+0T12:30",
               "actor": "demo-scorekeeper",
               "version": 0
             },
@@ -1003,7 +1003,7 @@
               "value": 2,
               "made": true,
               "period": 2,
-              "at": "@today+1T12:31",
+              "at": "@today+0T12:31",
               "actor": "demo-scorekeeper",
               "version": 0
             },
@@ -1017,7 +1017,7 @@
               "value": 2,
               "made": false,
               "period": 2,
-              "at": "@today+1T12:32",
+              "at": "@today+0T12:32",
               "actor": "demo-scorekeeper",
               "version": 0
             },
@@ -1031,7 +1031,7 @@
               "value": 2,
               "made": true,
               "period": 2,
-              "at": "@today+1T12:33",
+              "at": "@today+0T12:33",
               "actor": "demo-scorekeeper",
               "version": 0
             },
@@ -1045,7 +1045,7 @@
               "value": 3,
               "made": true,
               "period": 2,
-              "at": "@today+1T12:34",
+              "at": "@today+0T12:34",
               "actor": "demo-scorekeeper",
               "version": 0
             },
@@ -1059,7 +1059,7 @@
               "value": 3,
               "made": false,
               "period": 2,
-              "at": "@today+1T12:35",
+              "at": "@today+0T12:35",
               "actor": "demo-scorekeeper",
               "version": 0
             }

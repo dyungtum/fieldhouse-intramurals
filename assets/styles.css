@@ -157,13 +157,15 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 .chips button{border:1.5px solid var(--line);background:var(--card);border-radius:99px;padding:5px 12px;min-height:38px;font-weight:600;cursor:pointer;display:inline-flex;gap:7px;align-items:center;color:var(--ink)}
 .chips button[aria-pressed=true]{border-color:var(--ink);background:light-dark(#edf1f7,#1b2a40)}
 .chips i{width:11px;height:11px;border-radius:3px;flex:none}
-.cbwrap{overflow-x:auto;margin-top:12px;padding-bottom:4px}
+.cbwrap{container-type:inline-size;overflow-x:auto;margin-top:12px;padding-bottom:4px;scroll-padding-inline-start:58px;scroll-snap-type:x proximity}
 .cbwrap:focus-visible{outline-offset:3px}
 #court-board-hint[hidden]{display:none}
-.cb{display:grid;column-gap:6px;position:relative}
+.cb{display:grid;grid-template-columns:52px repeat(var(--court-count),minmax(var(--court-min,150px),1fr));width:max(100%,calc(52px + (var(--court-min,150px) + 6px) * var(--court-count)));column-gap:6px;position:relative}
+.cb-corner,.cb-ax{position:sticky;inset-inline-start:0;z-index:3;background:var(--card)}
 .cb-h{padding:4px 4px 8px;border-bottom:2px solid var(--line);min-width:0}
 .cb-h small{display:block;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cb-h b{font-family:"Barlow Condensed";font-size:20px;line-height:1.1}
-.cb-ax{position:relative}.cb-ax span{position:absolute;right:4px;font-size:12px;color:var(--mut);transform:translateY(-50%);white-space:nowrap}
+.cb-ax span{position:absolute;right:4px;font-size:12px;color:var(--mut);transform:translateY(-50%);white-space:nowrap}
+@container (max-width: 365px){.cb{--court-min:calc(100cqw - 58px)}.cb-h{scroll-snap-align:start}}
 .cb-col{position:relative;border-left:1px dashed var(--line);background-image:linear-gradient(var(--line) 1px,transparent 1px);background-size:100% var(--hr)}
 .cb-g{position:absolute;left:3px;right:3px;border-radius:9px;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--dc);padding:3px 7px;text-align:left;font:inherit;font-size:13px;line-height:17px;overflow:hidden;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.07)}
 button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
@@ -203,6 +205,8 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .tix-st{background:var(--hot);border-radius:8px;text-align:center;font-weight:700;font-size:14px;padding:6px}
 .tix-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .tix-actions .tix-st{flex:1}
+.tix-actions .btn{background:#f3f7fc;border-color:#f3f7fc;color:#142033}
+.tix-actions .btn:focus-visible{outline-color:#afc6e4}
 .tix.used{background:light-dark(#43516a,#2a3346)}.tix.used .tix-qr{opacity:.35}.tix.used .tix-st{background:rgba(0,0,0,.25)}
 .tix.unavailable .tix-st{background:rgba(0,0,0,.25)}
 .dform label{display:block;font-weight:600;margin:14px 0 6px}.dform input{flex:1;font-family:"Barlow Condensed";font-size:28px;letter-spacing:2px;text-transform:uppercase;padding:8px 14px;min-height:56px;border:2px solid var(--line);border-radius:12px;background:var(--bg)}.dform .pri{min-height:56px;padding:0 22px;font-size:18px}
@@ -229,7 +233,9 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .game-sheet-jumps button{padding-inline:10px}
 .game-sheet-body,.schedule-builder-body,.tour-setup-body,.form-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;padding-block:8px;scroll-padding-block:8px}
 .tour-setup-body,.form-scroll{margin-inline:-4px;padding-inline:4px}
-.pinned-form form{display:flex;flex-direction:column;min-height:0}
+.pinned-form form,.league-setup-sheet form{display:flex;flex-direction:column;min-height:0}
+.league-setup-sheet .wz{margin-block:4px 12px}
+.league-setup-sheet form .back{padding-inline:8px}
 .pinned-form > p{margin:0 0 4px}
 .schedule-builder-heading{padding-bottom:8px;border-block-end:1px solid var(--line)}
 .schedule-builder-body > p:first-child{margin-top:4px}
@@ -481,6 +487,19 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 }
 
 .league-next { color: var(--mut); font-weight: 600; margin: 12px 0; }
+.campus-overview :is(.att button,.lcard button) { min-height: 44px; }
+.campus-overview .att .muted { font-size: 14px; }
+.campus-overview-leagues > h2 { margin-bottom: 10px; }
+.campus-overview .lcard { display: flex; flex-direction: column; align-items: start; gap: 12px; }
+.campus-overview .lcard > .row { width: 100%; }
+.campus-overview .lcard .league-next { margin: 0; }
+.campus-overview .lcard > button { margin-top: auto; }
+.sample-league-settings > summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 600; }
+.sample-league-settings > .row { padding-bottom: 8px; }
+@media (max-width: 480px) {
+  .campus-overview .gd-heading h1 { font-size: 30px; }
+  .campus-overview .gd-heading .pri { padding-inline: 10px; }
+}
 .league-heading { margin-bottom: 12px; }
 .league-heading h1 { margin: 0; font-size: clamp(30px, 5vw, 44px); }
 .league-heading p { margin: 4px 0 0; }
