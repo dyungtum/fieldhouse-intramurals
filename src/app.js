@@ -47,7 +47,9 @@ const tournamentContext=()=>{
   return {tp,tt,tday,tdiv,tLayout,tCourt,tTeamQuery,tScheduleQuery};
 };
 const currentView=()=>({account:me,tab,game:tab==='gameDay'?gameDay.selectedId():'',tournament:tournamentContext()});
-const saveCurrentView=()=>gameRoute(new URL(location.href).searchParams.get('game'),{view:currentView()});
+const saveCurrentView=fixture=>gameRoute(new URL(location.href).searchParams.get('game'),{
+  view:{...currentView(),...(fixture?{fixture}:{})},
+});
 try {
   if(account?.role==='organizer') Object.assign(ctx, JSON.parse(localStorage.getItem(preferenceKey)||'{}').ctx || {});
   const view=JSON.parse(sessionStorage.getItem(viewKey)||'{}');
@@ -555,9 +557,10 @@ V.home=()=>{
 
 V.leagues=()=>{
   const ls=arr('leagues').filter(l=>l.status!=='complete');
-  if(!ls.length)return `<div class="card empty"><h2>No leagues yet</h2><p class="muted">The intramural office hasn’t opened any leagues. Check back soon.</p></div>`;
+  const title='<div class="gd-heading"><h1 tabindex="-1">Leagues</h1></div>';
+  if(!ls.length)return `${title}<div class="card empty"><h2>No leagues yet</h2><p class="muted">The intramural office hasn’t opened any leagues.</p></div>`;
   const by={};ls.forEach(l=>(by[l.sport]=by[l.sport]||[]).push(l));
-  return Object.entries(by).map(([sid,L])=>`<div class="card"><h2>${esc(S.sports[sid]?.name||'Sport')}</h2>${rulesDocHTML(S.sports[sid])}${S.sports[sid]?.rules?`<details><summary class="muted" style="cursor:pointer">Rule highlights</summary><p style="white-space:pre-wrap">${esc(S.sports[sid].rules)}</p></details>`:''}<div class="list">${L.map(l=>{
+  return title+Object.entries(by).map(([sid,L])=>`<div class="card"><h2>${esc(S.sports[sid]?.name||'Sport')}</h2>${rulesDocHTML(S.sports[sid])}${S.sports[sid]?.rules?`<details><summary class="muted" style="cursor:pointer">Rule highlights</summary><p style="white-space:pre-wrap">${esc(S.sports[sid].rules)}</p></details>`:''}<div class="list">${L.map(l=>{
     const ts=lgTeams(l.id),mineT=ts.find(t=>(t.members||[]).includes(me)),sp=S.sports[sid]||{},max=+sp.maxRoster||99;
     const full=l.maxTeams&&ts.length>=+l.maxTeams,rs=regState(l),closed=rs!=='open';
     const isFA=!!S.fa[l.id+'_'+me];
@@ -853,7 +856,7 @@ function changeAccount(next){
   }
   if(next?.workspace==='im'){
     ctx.team='';ctx.league='';ctx.mine=true;
-    if(role()==='player'&&pendingCampusInvites().length)tab='home';
+    tab=role()==='official'?'work':'home';
     gameRoute('',{view:currentView()});
   }
   closeM();
@@ -1561,18 +1564,21 @@ const A={
   gdOpen:({id})=>{
     const game=S.games[id];
     if(!game||!gameDay.canOpen(game))return;
-    const pickingGame=modalFocus?.dataset.act==='gdFixtures'&&!$('#modal').hidden;
+    const pickingGame=modalFocus?.dataset?.act==='gdFixtures'&&!$('#modal').hidden;
     const previous=currentView();
     const navigating=previous.tab!=='gameDay'||previous.game!==id;
-    if(navigating)saveCurrentView();
+    const trigger=document.activeElement;
+    const fixture=previous.tab==='tours'&&trigger?.dataset?.id===id&&trigger.matches('.cb-g,.court-agenda-game')?id:null;
+    if(navigating)saveCurrentView(fixture);
     gameDay.open(id);
     tab='gameDay';
     gameRoute(gameDay.canShare(game)?id:'',{push:navigating,view:currentView()});
     closeM();
     render();
+    scrollTo(0,0);
     if(pickingGame)[...document.querySelectorAll('button[data-act="gdFixtures"]')]
       .find(button=>button.getClientRects().length)?.focus({preventScroll:true});
-    scrollTo(0,0);
+    else if(navigating)$('#main #game-scoreboard')?.focus({preventScroll:true});
     announce(gameDay.gameAnnouncement(game));
   },
   retryLoad:retrySchedule,
@@ -1589,6 +1595,7 @@ const A={
   tab:d=>{
     const publicNavigation=!account&&tab!==d.id;
     const navigating=tab!==d.id;
+    const fromContent=navigating&&$('#main').contains(document.activeElement);
     if(navigating)saveCurrentView();
     tab=d.id;
     const routed=tab==='gameDay'?new URL(location.href).searchParams.get('game'):'';
@@ -1596,7 +1603,7 @@ const A={
     gameRoute(routed,{push:navigating,view:currentView()});
     scrollTo(0,0);
     const invitationHeading=navigating&&d.id==='home'?$('#campus-invites-title'):null;
-    if(publicNavigation||invitationHeading){
+    if(publicNavigation||invitationHeading||fromContent){
       const heading=invitationHeading||$('#main h1,#main h2');
       if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
     }
@@ -4806,6 +4813,13 @@ addEventListener('popstate',event=>{
   }else tab='gameDay';
   render();
   scrollTo(0,0);
+  const fixture=view.account===me&&tab==='tours'&&view.fixture?
+    $(`#main [data-act="gdOpen"][data-id="${CSS.escape(view.fixture)}"]:is(.cb-g,.court-agenda-game)`):null;
+  if(fixture){
+    fixture.focus({preventScroll:true});
+    fixture.scrollIntoView({block:'center',inline:'nearest'});
+    return;
+  }
   const heading=$('#main h1,#main h2');
   if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
 });

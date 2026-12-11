@@ -183,7 +183,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     const locationParts = location.split(' · ');
     const court = isShort && locationParts.length > 1 ? [locationParts.pop(), ...locationParts].join(' · ') : location;
     const division = esc(records.leagues[game.league]?.name || 'Basketball');
-    return `<section class="gd-board" aria-label="Scoreboard">
+    return `<section id="game-scoreboard" class="gd-board" aria-label="Scoreboard" tabindex="-1">
       <div class="gd-board-top">
         <div class="gd-board-location"><b${isShort ? ` title="${esc(event.name)}"` : ''}>${esc(event.name)}</b><span><span class="gd-board-division">${division} · </span>${esc(court)}</span></div>
         ${stateBadge(game, isShort)}
@@ -646,6 +646,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
       sub: 'Save correction',
       discardTitle: 'Discard this correction?',
       confirmCancel: true,
+      pinnedActions: true,
       left: '<button type="button" class="ghost dan" id="gdRemoveShot">Remove shot</button><button type="button" class="btn" id="gdReviewShot" hidden>Review updated play</button>',
       onError(error, dialog) {
         if (rejectChangedMatchup(error, dialog)) return;

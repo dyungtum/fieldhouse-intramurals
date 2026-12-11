@@ -107,6 +107,7 @@
   padding: 20px 24px;
   border-radius: 12px;
 }
+.gd-board:focus-visible { outline: 2px solid var(--gd-focus); outline-offset: 3px; }
 .gd-board-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
 .gd-board-top b { display: block; font-size: clamp(16px, 2.2vw, 20px); font-weight: 600; }
 .gd-board-top div > span { color: #bfccdd; display: block; font-size: 14px; margin-top: 2px; }
@@ -431,6 +432,9 @@
   padding-inline: 0;
 }
 .gd-correct-shot #gdReviewShot { grid-column: 1 / -1; }
+.gd-correct-shot .two { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.gd-correct-shot label:has([name="person"]) { grid-column: 1 / -1; }
+.gd-correct-shot > p[role="status"] { margin-block: 0 4px; }
 
 @media (max-width: 680px) {
   .gd-history-layout > .gd-history-games { display: none; }
