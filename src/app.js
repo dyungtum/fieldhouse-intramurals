@@ -220,8 +220,8 @@ function bracketCard(lid,b,multi,st){
     if(r===1){v.hSeed=o[2*i];v.aSeed=o[2*i+1];v.bye=sh.bye(i)}
     if(r===2){if(sh.bye(2*i))v.hSeed=o[4*i];if(sh.bye(2*i+1))v.aSeed=o[4*i+2]}
     return v});
-  const avail=Math.max(300,($('#main')?.clientWidth||900)-66),W=Math.max(158,Math.min(220,Math.floor(avail/(R+1))));
-  const P=66,G=44,TOP=50,X=r=>(r-1)*W,top=[],bot=[];
+  const avail=Math.max(300,($('#main')?.clientWidth||900)-66),W=Math.max(158,Math.min(320,Math.floor(avail/(R+1))));
+  const P=72,G=44,TOP=50,X=r=>(r-1)*W,top=[],bot=[];
   top[1]=by[1].map((g,i)=>TOP+i*(P+G));bot[1]=top[1].map(y=>y+P);
   for(let r=2;r<=R;r++){top[r]=by[r].map((g,i)=>(top[r-1][2*i]+bot[r-1][2*i])/2);bot[r]=by[r].map((g,i)=>(top[r-1][2*i+1]+bot[r-1][2*i+1])/2)}
   const H=TOP+by[1].length*(P+G),width=(R+1)*W+4;
@@ -246,14 +246,17 @@ function bracketCard(lid,b,multi,st){
   const rounds=by.slice(1).map((round,index)=>`<section><h4>${roundName(index+1,R)}</h4><ul>
     ${round.filter(g=>!g.bye).map(g=>`<li>
       <span class="bracket-match-no">Game ${esc(sh.num[(index+1)+'_'+g.slot])}</span>
-      <div><b>${esc(teamLabel(g,'home'))}</b>${g.hs!=null?`<span>${esc(g.hs)}</span>`:''}</div>
-      <div><b>${esc(teamLabel(g,'away'))}</b>${g.as!=null?`<span>${esc(g.as)}</span>`:''}</div>
+      ${['home','away'].map(side=>{
+        const score=side==='home'?g.hs:g.as;
+        const winner=result(g)?.winner;
+        return `<div${winner&&winner===g[side]?' class="bracket-winner"':''}><b>${esc(teamLabel(g,side))}</b>${score!=null?`<span>${esc(score)}</span>`:''}</div>`;
+      }).join('')}
       <small>${[g.when?short(g.when):'Time TBD',g.location].filter(Boolean).map(esc).join(' · ')}</small>
     </li>`).join('')}</ul></section>`).join('');
-  return `<div class="card"><div class="row sp"><h3 style="margin:0">${esc(multi?b.name:'Playoff bracket')}</h3>${role()==='admin'?`<span class="row">${ps.length&&!ps.some(done)?`<button class="btn sm" data-act="arrange" data-id="${lid}" data-b="${esc(b.id)}">Arrange teams</button>`:''}<button class="btn sm" data-act="schedBracket" data-id="${lid}" data-b="${esc(b.id)}">Edit game times</button></span>`:''}${champ?`<span><span class="pill hot">Champion</span> <b>${esc(tName(champ))}</b></span>`:''}</div>
+  return `<div class="card"><div class="row sp"><h3 style="margin:0">${esc(multi?b.name:'Playoff bracket')}</h3>${role()==='admin'?`<span class="row">${ps.length&&!ps.some(done)?`<button class="btn sm" data-act="arrange" data-id="${lid}" data-b="${esc(b.id)}">Arrange teams</button>`:''}<button class="btn sm" data-act="schedBracket" data-id="${lid}" data-b="${esc(b.id)}">Edit game times</button></span>`:''}${champ?`<span class="bracket-champ-summary"><span class="pill hot">Champion</span> <b>${esc(tName(champ))}</b></span>`:''}</div>
     <p class="muted">${bracketMeta.map(esc).join(' · ')}</p>
     <div class="scroll bracket-diagram"><div class="bk" style="width:${width}px;height:${H}px"><svg width="${width}" height="${H}" aria-hidden="true">${ln}</svg>${tx}</div></div>
-    <div class="bracket-rounds">${rounds}${champ?'':'<section><h4>Champion</h4><p class="muted">TBD</p></section>'}</div></div>`;
+    <div class="bracket-rounds">${rounds}<section><h4>Champion</h4><p class="${champ?'bracket-winner':'muted'}">${champ?esc(tName(champ)):'TBD'}</p></section></div></div>`;
 }
 
 /* ---------- views ---------- */
@@ -468,6 +471,12 @@ const gameDay=createGameDay({
       updated=changeScore(game,{...command,id:crypto.randomUUID(),actor:me,at:nowS()},canTie);
       return updated;
     });
+    const updateNote={
+      shot:`Play ${updated.scoring.events.length}. ${command.made?'Make':'Miss'} recorded for ${command.playerName}.`,
+      correct:'Shot corrected.', void:'Play removed.', adjustment:'Team score adjusted.',
+      status:updated.status==='final'?'Game finished.':'Game opened for scoring.',
+    }[command.type];
+    if(updateNote)$('#gd-feedback').textContent=`${updateNote} ${tName(updated.home)} ${updated.hs}, ${tName(updated.away)} ${updated.as}.`;
     if(updated.status==='final'&&previous!==result(updated)?.winner){
       try{await advance(updated,{})}catch(error){toast('Score saved. '+errMsg(error))}
     }
@@ -1346,6 +1355,7 @@ function tBoard(T){const dates=tDates(T.start,T.end);if(!dates.length)return '<d
   if(!dates.includes(ctx.tday))ctx.tday=dates.includes(today())?today():dates[0];
   const gl=+T.gameLen||50,dy=(T.days||[]).find(x=>x.date===ctx.tday)||{start:'08:00',end:'20:00'},cts=courtsOf(T),R=role(),fl=g=>!ctx.tdiv||g.league===ctx.tdiv;
   const all=tGames(T.id),gs=all.filter(g=>(g.when||'').startsWith(ctx.tday)&&fl(g)),tbd=all.filter(g=>!g.when&&fl(g));
+  const layout=ctx.tLayout || (gs.length>3?'courts':'list');
   let s0=toMin(dy.start),s1=toMin(dy.end);gs.forEach(g=>{const m=toMin(g.when.slice(11));s0=Math.min(s0,m);s1=Math.max(s1,m+gl)});s0=Math.floor(s0/60)*60;s1=Math.ceil(s1/60)*60;
   const PX=1.6,H=(s1-s0)*PX,keys=new Set(cts.map(c=>c.key)),extra=[...new Set(gs.map(g=>g.location).filter(l=>l&&!keys.has(l)))].map(k=>({v:'Other',c:k,key:k}));
   const cols=[...cts,...extra],card=g=>{const m=toMin(g.when.slice(11)),r=result(g),w=r?.winner,me2=[g.home,g.away].some(id=>id&&mineT(S.teams[id]||{})),act=tournamentGameAction(g),tag=act?'button':'div';
@@ -1354,7 +1364,11 @@ function tBoard(T){const dates=tDates(T.start,T.end);if(!dates.length)return '<d
   let ax='';for(let m=s0;m<s1;m+=60)ax+=`<span style="top:${(m-s0)*PX}px">${esc(hm(fromMin(m)).replace(':00',''))}</span>`;
   const nowM=toMin(nowS().slice(11)),nowOn=ctx.tday===today()&&nowM>=s0&&nowM<=s1,nowL=lb=>nowOn?`<div class="cb-now" style="top:${(nowM-s0)*PX}px">${lb?'<span>Now</span>':''}</div>`:'';
 
-  return `<div class="card"><div class="row sp" style="margin-bottom:12px"><div class="seg">${dates.map(d=>`<button data-act="tday" data-id="${d}" aria-pressed="${d===ctx.tday}">${esc(dayName(d))}</button>`).join('')}</div><span class="muted" style="font-size:14px">${gs.length} game${gs.length===1?'':'s'} · ${esc(hm(dy.start))}–${esc(hm(dy.end))}</span></div>${divChips(T)}
+  return `<div class="card schedule-${layout}"><div class="row sp schedule-options"><div class="seg" aria-label="Game day" role="group">${dates.map(d=>`<button data-act="tday" data-id="${d}" aria-pressed="${d===ctx.tday}">${esc(dayName(d))}</button>`).join('')}</div>
+    ${all.length?`<div class="seg schedule-view" role="group" aria-label="Schedule layout">
+      ${[['list','List'],['courts','Courts']].map(([id,label])=>`<button data-act="tLayout" data-id="${id}" aria-pressed="${layout===id}">${label}</button>`).join('')}
+    </div>`:''}</div>
+    <p class="schedule-meta"><span>${gs.length} game${gs.length===1?'':'s'}</span><span>Court hours ${esc(hm(dy.start))}–${esc(hm(dy.end))}</span></p>${divChips(T)}
   ${all.length?`${courtAgenda(gs)}<div class="cbwrap" style="margin-top:12px"><div class="cb" style="grid-template-columns:52px repeat(${cols.length},minmax(150px,1fr));--hr:${60*PX}px"><div></div>${cols.map(c=>`<div class="cb-h"><small>${esc(c.v)}</small><b>${esc(c.c)}</b></div>`).join('')}<div class="cb-ax" style="height:${H}px">${ax}${nowL(1)}</div>${cols.map(c=>`<div class="cb-col" style="height:${H}px">${gs.filter(g=>g.location===c.key).map(card).join('')}${nowL(0)}</div>`).join('')}</div></div>
 `
   :`<div class="empty"><h3>No schedule yet</h3><p class="muted">${R==='admin'?'Build the schedule once teams are registered. Every game lands on a court and time here.':'The schedule shows up here once the director builds it.'}</p>${R==='admin'&&tTeams(T.id).length>1?`<button class="pri" data-act="tGen" data-id="${T.id}">Build schedule</button>`:''}</div>`}</div>
@@ -1579,6 +1593,7 @@ Object.assign(A,{
     }
   },
   tday:d=>{ctx.tday=d.id;render()},
+  tLayout:d=>{ctx.tLayout=d.id;render()},
   tdiv:d=>{ctx.tdiv=d.id;render()},
   tNew:()=>tourWizard(),
   tEdit:d=>tourWizard(S.tours[d.id]),
@@ -1674,7 +1689,7 @@ function tMyTix(T){const ts=myTix(T.id);if(!ts.length)return `<div class="card e
 function tTixAdmin(T){const t=T.tix||{},ts=tTix(T.id),used=ts.filter(x=>x.status==='used').length,face=ts.reduce((n,x)=>n+(+x.price||0),0),fees=ts.reduce((n,x)=>n+(+x.fee||0),0);
   if(!t.price&&!t.on)return `<div class="card"><h2>Sell tickets online</h2><p class="muted" style="max-width:62ch">Fans buy admission from their phone’s browser, with no app and no account setup, and get a QR code to show at the door. Your staff check them in from the Door tab. No cash box needed.</p><ol class="how"><li><b>Set one price</b> for admission. It’s good for every day of the tournament.</li><li><b>Fans buy online.</b> They pay your price plus a small service fee for Fieldhouse.</li><li><b>Staff check them in</b> at the door. Each ticket works once.</li></ol><button class="pri" data-act="tTixSet" data-id="${T.id}" style="margin-top:14px">Set up tickets</button></div>`;
   const orders={};ts.forEach(x=>(orders[x.order]=orders[x.order]||[]).push(x));const ol=Object.values(orders).sort((a,b)=>(b[0].created||'').localeCompare(a[0].created||''));
-  return `<div class="card"><div class="row sp"><div><h2 style="margin:0">Tickets</h2><p class="muted" style="margin:4px 0 0">Admission ${money(t.price)} · good all days${t.cap?` · ${tixLeft(T)} remaining`:''} · ${tixOn(T)?'<b style="color:var(--ok)">On sale</b>':'<b style="color:var(--bad)">Not on sale</b>'}</p></div><span class="row"><button class="btn sm" data-act="tTixSet" data-id="${T.id}">Ticket settings</button><button class="${t.on?'btn':'pri'} sm" data-act="tTixToggle" data-id="${T.id}">${t.on?'Pause sales':'Start selling'}</button></span></div>
+  return `<div class="card"><div class="row sp"><div><h2 style="margin:0">Tickets</h2><p class="muted" style="margin:4px 0 0">Admission ${money(t.price)} · good all days${t.cap?` · ${tixLeft(T)} remaining`:''} · ${tixOn(T)?'<b class="ticket-sale" style="color:var(--ok)">On sale</b>':'<b class="ticket-sale" style="color:var(--bad)">Not on sale</b>'}</p></div><span class="row"><button class="btn sm" data-act="tTixSet" data-id="${T.id}">Ticket settings</button><button class="${t.on?'btn':'pri'} sm" data-act="tTixToggle" data-id="${T.id}">${t.on?'Pause sales':'Start selling'}</button></span></div>
   <div class="tstats"><div><b>${ts.length}${t.cap?`<small class="muted" style="font-size:18px">/${esc(t.cap)}</small>`:''}</b><span>Tickets sold</span></div><div><b>${money(face)}</b><span>Ticket sales, paid to you</span></div><div><b>${used}</b><span>Checked in at the door${ts.length?` · ${Math.round(used/ts.length*100)}%`:''}</span></div><div><b>${money(fees)}</b><span>Service fees paid by fans</span></div></div>
   ${t.cap?`<div class="prog" style="margin-top:12px"><i style="width:${Math.min(100,Math.round(ts.length/t.cap*100))}%"></i></div>`:''}<p class="proto">Demo purchases are simulated.</p></div>
   <div class="card"><div class="row sp"><h3 style="margin:0">Orders · ${ol.length}</h3></div>${ol.length?`<div class="scroll" style="margin-top:8px"><table class="stack"><thead><tr><th>Name</th><th class="n">Tickets</th><th class="n">Paid</th><th>Bought</th><th class="n">Checked in</th></tr></thead><tbody>${ol.slice(0,200).map(o=>`<tr><td><b>${esc(o[0].holder)}</b></td><td class="n">${o.length}</td><td class="n">${money(o.reduce((n,x)=>n+(+x.price||0)+(+x.fee||0),0))}</td><td>${esc(fmtWhen(o[0].created))}</td><td class="n">${o.filter(x=>x.status==='used').length}/${o.length}</td></tr>`).join('')}</tbody></table></div>`:`<p class="muted">No tickets sold yet. Fans see a <b>Buy tickets</b> button on this tournament${t.on?'':' once sales are on'}.</p>`}</div>`}

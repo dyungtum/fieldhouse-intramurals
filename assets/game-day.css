@@ -374,3 +374,15 @@
 .gd-load-error p { margin: 0; }
 
 .gd-shooter-team { display: block; margin-top: 4px; color: var(--gd-subtle); font-size: 13px; font-weight: 400; }
+
+.gd-ledger-trigger {
+  min-height: 44px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: #d1deed;
+  cursor: pointer;
+  font-weight: 600;
+}
+.gd-ledger-trigger span { color: var(--gd-coral); }
+.gd-ledger-trigger:focus-visible { outline-color: #afc6e4; }

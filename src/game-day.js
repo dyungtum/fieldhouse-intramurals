@@ -22,6 +22,7 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
   let value = 2;
   let section = 'box';
   let pending = false;
+  let ledgerExpanded = false;
 
   const teamName = id => records.teams[id]?.name || 'TBD';
   const roster = (game, teamSide) => rosterFor(records.teams[game[teamSide]]);
@@ -49,6 +50,7 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
       side = 'home';
       playerId = '';
       section = 'box';
+      ledgerExpanded = false;
       try { sessionStorage.setItem('fieldhouse-selected-game', id); } catch {}
     }
   }
@@ -95,6 +97,8 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
         <span class="gd-team-name">${esc(name)}</span>
       </div>`;
     };
+    const ledger = lineScore(game);
+    const collapseLedger = canScore(account()) && matchMedia('(max-width: 350px)').matches;
     const court = esc(game.location || 'Court TBD');
     const division = esc(records.leagues[game.league]?.name || 'Basketball');
     return `<section class="gd-board" aria-label="Scoreboard">
@@ -103,7 +107,10 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
         ${stateBadge(game)}
       </div>
       <div class="gd-scoreline" aria-live="polite">${renderSide('home')}<span class="gd-score-period">${game.status === 'live' ? periodLabel(scoringState(game).period) : '–'}</span>${renderSide('away')}</div>
-      ${lineScore(game)}
+      ${ledger && collapseLedger ? `<button type="button" class="gd-ledger-trigger" data-act="gdLedger" aria-expanded="${ledgerExpanded}">
+        ${ledgerExpanded ? 'Hide quarter scores' : 'Quarter scores'} <span aria-hidden="true">${ledgerExpanded ? '−' : '+'}</span>
+      </button>` : ''}
+      ${!collapseLedger || ledgerExpanded ? ledger : ''}
       ${game.status === 'scheduled' ? `<p class="gd-board-foot">${esc(formatDate(game.when))}</p>` : ''}
     </section>`;
   }
@@ -396,6 +403,7 @@ export function createGameDay({ records, account, visible, esc, formatDate, save
   }
 
   const actions = {
+    gdLedger: () => { ledgerExpanded = !ledgerExpanded; draw(); },
     gdFixtures: () => {
       const available = games();
       const game = currentGame(available);

@@ -141,7 +141,7 @@ th{font-size:13px;color:var(--mut);font-weight:600}td.n,th.n{text-align:right;fo
 .bk-n i{font-style:normal;font-size:11px;color:var(--mut);font-weight:600;margin-right:5px}
 .bk-n.w{color:var(--hotink);font-weight:700}.bk-n.tbd{color:var(--mut);font-style:italic;font-weight:400}.bk-n.me{background:light-dark(#ffe6dc,#3a2017)}
 .bk-s{position:absolute;width:32px;text-align:right;font-family:"Barlow Condensed";font-weight:700;font-size:18px;line-height:20px}
-.bk-i{position:absolute;font-size:11px;line-height:14px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bk-i b{color:var(--ink);font-weight:600}
+.bk-i{position:absolute;font-size:12px;line-height:15px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bk-i b{color:var(--ink);font-weight:600}
 .bk-m{position:absolute;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .bk-w{font-size:12px;color:var(--mut);padding:2px 10px;height:34px;line-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:light-dark(#edf1f7,#182639)}.bk-w b{color:var(--ink)}
 .bk-t{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 10px;height:30px;border-top:1px solid var(--line)}
@@ -262,25 +262,7 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
   .tour-panel { gap: 12px; }
   .tour-panel .card { padding: 16px; }
   .tour-panel .cbwrap { display: none; }
-  .court-agenda { display: block; padding: 0; margin: 8px 0 0; list-style: none; }
-  .court-agenda li + li { border-top: 1px solid var(--line); }
-  .court-agenda-game {
-    display: grid;
-    grid-template-columns: 64px minmax(0,1fr);
-    align-items: start;
-    gap: 12px;
-    width: 100%;
-    padding: 12px 0;
-    background: transparent;
-    border: 0;
-    text-align: left;
-  }
-  button.court-agenda-game { cursor: pointer; }
-  .court-agenda-time, .court-agenda-teams small { color: var(--mut); font-size: 13px; }
-  .court-agenda-teams { display: grid; gap: 2px; }
-  .court-agenda-teams > span { display: flex; justify-content: space-between; gap: 8px; }
-  .court-agenda-teams b { font-weight: 600; text-wrap: pretty; }
-  .court-agenda-teams strong { font-variant-numeric: tabular-nums; }
+  .court-agenda { display: block; }
 }
 
 .vh {
@@ -414,4 +396,41 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 
 @media (max-width: 350px) {
   .steps:not(.sm) { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 8px; }
+}
+
+.bracket-rounds .bracket-winner { color: var(--hotink); font-weight: 600; }
+.bracket-rounds p.bracket-winner { margin: 2px 0 0; }
+.schedule-options { margin-bottom: 8px; }
+.schedule-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin: 0; color: var(--mut); font-size: 14px; }
+.schedule-list .cbwrap { display: none; }
+.schedule-list .court-agenda { display: block; }
+.court-agenda { list-style: none; padding: 0; margin: 8px 0 0; }
+.court-agenda li + li { border-top: 1px solid var(--line); }
+.court-agenda-game {
+  display: grid;
+  grid-template-columns: 80px minmax(0,1fr);
+  align-items: start;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 0;
+  background: transparent;
+  border: 0;
+  text-align: left;
+}
+button.court-agenda-game { cursor: pointer; }
+.court-agenda-time, .court-agenda-teams small { color: var(--mut); font-size: 14px; }
+.court-agenda-teams { display: grid; gap: 2px; }
+.court-agenda-teams > span { display: flex; justify-content: space-between; gap: 8px; }
+.court-agenda-teams b { font-weight: 600; text-wrap: pretty; }
+.court-agenda-teams strong { font-variant-numeric: tabular-nums; }
+.ticket-sale { white-space: nowrap; }
+
+@media (max-width: 680px) {
+  .schedule-options .schedule-view { display: none; }
+  .court-agenda-game { grid-template-columns: 64px minmax(0,1fr); }
+  .bracket-champ-summary { display: none; }
+}
+
+@media (max-width: 350px) {
+  .league-standings :is(th, td) { padding-inline: 2px; }
 }
