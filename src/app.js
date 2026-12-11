@@ -2802,7 +2802,8 @@ function checkInIssue(league,player,records=S){
 }
 function gameSheet(id,section){
   if(!S.games[id]?.home||!S.games[id]?.away)return toast('The teams for this game aren’t set yet.');
-  const g=S.games[id],scoreManaged=Boolean(g.scoring),sp=sportOf(g.league),L=S.leagues[g.league]||{},req=!!L.requireCheckin,H=S.teams[g.home]||{members:[]},W=S.teams[g.away]||{members:[]};let ci=new Set(g.checkins||[]);
+  const g=S.games[id],sp=sportOf(g.league),L=S.leagues[g.league]||{},req=!!L.requireCheckin,H=S.teams[g.home]||{members:[]},W=S.teams[g.away]||{members:[]};
+  let ci=new Set(g.checkins||[]),scoreManaged=Boolean(g.scoring);
   const closed=g.tour?S.tours[g.tour]?.status==='complete':L.status==='complete';
   const resultPreview=section==='summary'&&done(g),canEdit=!closed&&canEditGameSheet(g);
   const readOnly=resultPreview||!canEdit;
@@ -2898,15 +2899,17 @@ function gameSheet(id,section){
   let baseline=gameResult(g);
   setResult(baseline);
   status.addEventListener('change',updateScoreFields);
-  if(scoreManaged){
-    for(const field of sh.querySelectorAll('#st,#hs,#as'))field.disabled=true;
+  const lockScoreFields=()=>{
+    for(const field of [status,homeScore,awayScore])field.disabled=true;
     const link=document.createElement('button');
     link.type='button';
     link.className='btn sm';
     link.textContent='Open scorekeeper';
     link.onclick=()=>requestClose(link,()=>A.gdOpen({id}));
     sh.querySelector('.game-result-fields').before(link);
-  }
+    return link;
+  };
+  if(scoreManaged)lockScoreFields();
   const cnt=()=>currentTeams().forEach(t=>{
     const el=sh.querySelector(`[data-cnt="${CSS.escape(t.id)}"]`);
     const current=S.games[id]||g;
@@ -3040,21 +3043,29 @@ function gameSheet(id,section){
       if(!sh.isConnected)return;
       const current=S.games[id];
       if(!sameMatchup(current)){error.textContent=matchupChanged;return;}
-      if(current.scoring){gameSheet(id);return;}
       const draft=Object.fromEntries(changedResult());
       baseline=gameResult(current);
       setResult(baseline);
       const state=status.selectedOptions[0].textContent;
-      setResult({...baseline,...draft});
       clearRecovery(review);
       const feedback=sh.querySelector('#result-review');
       feedback.hidden=false;
-      feedback.textContent=`Current result: ${state}, ${baseline.home||'—'}–${baseline.away||'—'}. Review your edits before saving.`;
+      const currentResult=`Current result: ${state}${current.status==='forfeit'?` · ${forfeitSummary(current)}`:` · ${baseline.home||'—'}–${baseline.away||'—'}`}.`;
+      if(current.scoring){
+        scoreManaged=true;
+        const link=lockScoreFields();
+        feedback.textContent=`${currentResult} Edit the score in Scorekeeper. Save game to keep your check-ins, ratings or notes.`;
+        jumpTo('result');
+        link.focus();
+        return;
+      }
+      setResult({...baseline,...draft});
+      feedback.textContent=`${currentResult} Review your edits before saving.`;
       status.focus();
     }catch(problem){if(sh.isConnected)error.textContent=errMsg(problem);}
     finally{review.disabled=false;}
   };
-  save.onclick=async()=>{
+  const saveGame=async approvedTime=>{
     const editsResult=!scoreManaged&&changedResult().length>0;
     const {status:st,home:hs,away:as}=draftResult();
     const result={hs:hs===''?null:+hs,as:as===''?null:+as,status:st,forfeit:null};
@@ -3068,7 +3079,7 @@ function gameSheet(id,section){
     }
     const details=changedDetails();
     const before=new Set(initialCheckins);
-    let rejected=[],needsCheckIn=false,reseed=false,missingRating='';
+    let rejected=[],needsCheckIn=false,reseed=false,missingRating='',earlyTime='';
     save.disabled=true;reviewCheckIn.hidden=true;error.textContent='';
     try{
       await store.editMany('games',(games,records)=>{
@@ -3118,6 +3129,10 @@ function gameSheet(id,section){
           missingRating=['spH','spA'].find(field=>!(+updated[field]>=1&&+updated[field]<=5));
           if(missingRating)throw new Error('Rate both teams’ sportsmanship before saving the final score.');
         }
+        if(editsResult&&!current.tour&&!gameStarted(current)&&result.status!=='scheduled'&&current.when>nowS()&&current.when!==approvedTime){
+          earlyTime=current.when;
+          throw new Error('This game is scheduled for later.');
+        }
         const changes=playoffResultChanges(games,current,updated,{league,event:records.tours[current.tour],teams:records.teams,incidents:records.incidents});
         reseed=current.stage!=='playoff'&&Object.keys(changes).length>1;
         return changes;
@@ -3138,6 +3153,17 @@ function gameSheet(id,section){
       toast(message);
     }catch(problem){
       if(!sh.isConnected){toast(errMsg(problem));return;}
+      if(earlyTime){
+        save.disabled=false;
+        confirmM(result.status==='live'?'Start this game early?':'Save this result early?',()=>{
+          resumeModal(sh,save);
+          return saveGame(earlyTime);
+        },{
+          summary:`${H.name} vs ${W.name} is scheduled for ${fmtWhen(earlyTime)}.`,
+          submitLabel:result.status==='live'?'Start game':'Save result',onCancel:()=>resumeModal(sh,save),
+        });
+        return;
+      }
       error.textContent=errMsg(problem);
       if(needsCheckIn)showRecovery(reviewCheckIn);
       if(missingRating)sh.querySelector(`#${missingRating}`).focus();
@@ -3148,6 +3174,7 @@ function gameSheet(id,section){
       }
     }finally{if(sh.isConnected&&review.hidden)save.disabled=false;}
   };
+  save.onclick=()=>saveGame();
 }
 
 async function showSampleSeason(){
@@ -3473,7 +3500,8 @@ function tourPage(T){
   const venueSummary=venues.length>1?`${venues.length} venues`:venues[0]||T.city;
   const saved=admin&&ctx.tt==='board'&&publishedSchedule===T.id?'<p class="tour-schedule-saved">Schedule saved · registration closed</p>':'';
   const status=T.status==='complete'?'<span class="pill ok">Tournament complete</span>':tStage(T)==='complete'?'<span class="pill">Results final</span>':registration==='full'?'<span class="pill">Registration full</span>':'';
-  return `<header class="tour-heading${ctx.tt==='door'?' tour-door-heading':''}">
+  const compactSchedule=!admin&&!staff&&ctx.tt==='board'&&actions.length<=1;
+  return `<header class="tour-heading${ctx.tt==='door'?' tour-door-heading':''}${compactSchedule?' tour-visitor-schedule-heading':''}">
     <button class="back" data-act="tOpen" data-id="">← Tournaments</button>
     <div class="tour-heading-row">
       <div><h1 tabindex="-1">${esc(T.name)}</h1><p>${[tRange(T),venueSummary].filter(Boolean).map(esc).join(' · ')}</p>${status}${saved}${localGuestAccess?'<p>Saved in this browser</p>':''}</div>
@@ -4775,10 +4803,10 @@ function tMyTix(T){const ts=myTix(T.id);
   <div class="tixgrid">${ts.map((x,i)=>{
     const admitted=x.status==='used';
     const next=!closed&&admitted&&(ts.slice(i+1).find(ticket=>ticket.status!=='used')||ts.find(ticket=>ticket.status!=='used'));
-    const status=admitted?`Used ${fmtWhen(x.usedAt)}`:ended?'Unused · Event ended':closed?'Unused · Check-in closed':'Ready for the door';
-    return `<div class="tix${admitted?' used':closed?' unavailable':''}" role="group" tabindex="-1" aria-label="Ticket ${esc(x.code)}" data-id="${esc(x.id)}" data-order="${esc(x.order)}"><div class="tix-top"><b>${esc(T.name)}</b><span>${esc(tRange(T))} · Demo ticket</span></div><div class="tix-code">${esc(x.code)}</div><div class="tix-meta"><span>Admission · ${i+1} of ${ts.length}</span><span>${esc(x.holder)}</span></div>
+    const status=admitted?`Used ${fmtWhen(x.usedAt)}`:ended?'Unused · Event ended':closed?'Unused · Check-in closed':'';
+    return `<div class="tix${admitted?' used':closed?' unavailable':''}" role="group" tabindex="-1" aria-label="Ticket ${esc(x.code)}" data-id="${esc(x.id)}" data-order="${esc(x.order)}"><div class="tix-top"><b>${esc(T.name)}</b><span>${esc(tRange(T))} · Demo ticket</span></div><div><div class="tix-code-label">${status?'Ticket code':'Code for check-in in this browser'}</div><div class="tix-code">${esc(x.code)}</div></div><div class="tix-meta"><span>Admission · ${i+1} of ${ts.length}</span><span>${esc(x.holder)}</span></div>
     ${next?`<div class="tix-actions"><span class="tix-st" title="${esc(fmtWhen(x.usedAt))}">Used</span><button class="btn" type="button" data-act="tNextTicket" data-id="${esc(next.id)}">Next ticket</button></div>`:
-      `<div class="tix-st">${esc(status)}</div>`}${ended||admitted?'':`<div class="tix-qr" aria-hidden="true">${qrSVG(x.code)}</div>`}</div>`;
+      status?`<div class="tix-st">${esc(status)}</div>`:''}${ended||admitted?'':`<details class="tix-qr-disclosure" data-keep-open><summary>QR code</summary><div class="tix-qr" aria-hidden="true">${qrSVG(x.code)}</div></details>`}</div>`;
   }).join('')}</div></div>`}
 
 function tTixAdmin(T){const t=T.tix||{},ts=tTix(T.id),used=ts.filter(x=>x.status==='used').length,face=ts.reduce((n,x)=>n+(+x.price||0),0),fees=ts.reduce((n,x)=>n+(+x.fee||0),0);
@@ -4793,7 +4821,8 @@ function tTixAdmin(T){const t=T.tix||{},ts=tTix(T.id),used=ts.filter(x=>x.status
   ${t.cap?`<div class="prog" style="margin-top:12px"><i style="width:${Math.min(100,Math.round(ts.length/t.cap*100))}%"></i></div>`:''}</div>
   <div class="card"><div class="row sp"><h3 style="margin:0">Orders · ${ol.length}</h3></div>${ol.length?`<div class="scroll" style="margin-top:8px"><table class="stack"><thead><tr><th>Name</th><th class="n">Tickets</th><th class="n">Paid</th><th>Bought</th><th class="n">Checked in</th></tr></thead><tbody>${ol.slice(0,200).map(o=>`<tr><td><b>${esc(o[0].holder)}</b></td><td class="n">${o.length}</td><td class="n">${money(o.reduce((n,x)=>n+(+x.price||0)+(+x.fee||0),0))}</td><td>${esc(fmtWhen(o[0].created))}</td><td class="n">${o.filter(x=>x.status==='used').length}/${o.length}</td></tr>`).join('')}</tbody></table></div>`:`<p class="muted">No tickets sold yet. Fans see a <b>Buy tickets</b> button on this tournament${t.on?'':' once sales are on'}.</p>`}</div>`}
 
-let doorRes=null,doorDraft=null,doorFromName=false,doorMatchLimit=12;
+let doorRes=null,doorDraft=null,doorFromName=false,doorMatchLimit=12,pendingDoorCode=null;
+const pendingAdmissions=new Set();
 function doorClosedMessage(event){
   if(!event?.start)return 'Set the tournament dates to open check-in.';
   const date=today();
@@ -4807,11 +4836,12 @@ function tDoor(T){const ts=tTix(T.id),used=ts.filter(x=>x.status==='used'),q=sea
   const hits=matches.slice(0,doorMatchLimit);
   const r=doorRes&&doorRes.tour===T.id?doorRes:null,last=used.sort((a,b)=>(b.usedAt||'').localeCompare(a.usedAt||'')).slice(0,8);
   const code=doorDraft?.tour===T.id?doorDraft.code:'';
+  const checking=pendingDoorCode===T.id;
   const closed=doorClosedMessage(T);
   const fallback=!r?.ok&&!doorFromName&&!closed?'<button type="button" class="btn sm" data-act="tFindTicket">Find by name</button>':'';
   const outcome=r?`<div class="dres ${r.ok?'ok':'bad'}"><div class="door-result-heading"><b>${esc(r.t)}</b>${fallback}</div><span>${esc(r.s)}</span></div>`:'';
   return `<div class="card door"><div class="row sp"><h2 style="margin:0">Door check-in</h2><span class="cond" style="font-size:28px">${used.length}<small class="muted" style="font-size:18px"> / ${ts.length} in</small></span></div>
-  ${closed?`<p class="muted" style="margin-bottom:0">${esc(closed)}</p>`:`<p id="door-demo" class="muted door-hint">Demo tickets in this browser</p><form id="dform" class="dform" data-tournament="${esc(T.id)}" novalidate><label for="dcode">Ticket code</label><div class="row door-code"><input id="dcode" value="${esc(code)}" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345" inputmode="text" aria-describedby="door-demo${!r||doorFromName||r.invalid?' door-result':''}"${r?.invalid?' aria-invalid="true"':''} required><button class="pri">Check in</button></div></form>
+  ${closed?`<p class="muted" style="margin-bottom:0">${esc(closed)}</p>`:`<p id="door-demo" class="muted door-hint">Demo tickets in this browser</p><form id="dform" class="dform" data-tournament="${esc(T.id)}"${checking?' aria-busy="true"':''} novalidate><label for="dcode">Ticket code</label><div class="row door-code"><input id="dcode" value="${esc(code)}" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345" inputmode="text" aria-describedby="door-demo${!r||doorFromName||r.invalid?' door-result':''}"${r?.invalid?' aria-invalid="true"':''}${checking?' readonly':''} required><button class="pri"${checking?' aria-disabled="true"':''}>${checking?'Checking…':'Check in'}</button></div></form>
   <div id="door-result">${r&&!doorFromName?outcome:'<p class="muted door-hint">Enter the 8-character code shown on the ticket.</p>'}</div>`}</div>
   <div class="grid"><div class="card"><h3>Find a ticket by name</h3><label class="vh" for="dq">Name or ticket code</label>
   <input id="dq" type="search" data-ctl="dq" value="${esc(ctx.dq||'')}" placeholder="Name or part of a code" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);min-height:44px">
@@ -4821,8 +4851,10 @@ function tDoor(T){const ts=tTix(T.id),used=ts.filter(x=>x.status==='used'),q=sea
   ${matches.length>hits.length?'<button type="button" class="btn sm" data-act="tDoorMore">Show more tickets</button>':''}</div>
   <div class="card"><h3>Recent check-ins</h3>${last.length?`<div class="list">${last.map(x=>`<div class="row sp"><span>${esc(x.holder)} <span class="muted">${esc(x.code)}</span></span><span class="muted">${x.usedAt?esc(hm(x.usedAt.slice(11))):'—'}</span></div>`).join('')}</div>`:'<p class="muted" style="margin:0">No one checked in yet.</p>'}</div></div>`}
 async function admit(T,x){
-  if(!x){doorRes={tour:T.id,ok:false,t:'Ticket not found',s:'Check the code for typos. Codes use letters and numbers, never O, I, 0 or 1.'};return}
-  if(x.tour!==T.id){doorRes={tour:T.id,ok:false,t:'Wrong event',s:`This ticket is for ${S.tours[x.tour]?.name||'another tournament'}.`};return}
+  if(!x){doorRes={tour:T.id,ok:false,t:'Ticket not found',s:'Check the code against the ticket.'};return true;}
+  if(x.tour!==T.id){doorRes={tour:T.id,ok:false,t:'Wrong event',s:`This ticket is for ${S.tours[x.tour]?.name||'another tournament'}.`};return true;}
+  if(pendingAdmissions.has(x.id))return false;
+  pendingAdmissions.add(x.id);
   let alreadyUsed,closed;
   try{
     await store.editMany('tix',(tickets,{tours})=>{
@@ -4837,12 +4869,16 @@ async function admit(T,x){
       return {[x.id]:{...current,status:'used',usedAt:nowS(),usedBy:me}};
     },['tours']);
   }catch(error){
-    if(closed){doorRes={tour:T.id,ok:false,t:'Check-in closed',s:closed};return;}
+    if(closed){doorRes={tour:T.id,ok:false,t:'Check-in closed',s:closed};return true;}
     if(!alreadyUsed)throw error;
-    doorRes={tour:T.id,ok:false,t:'Already used',s:`${alreadyUsed.holder}’s ticket ${alreadyUsed.code} was checked in ${fmtWhen(alreadyUsed.usedAt)}.`};return;
+    doorRes={tour:T.id,ok:false,t:'Already used',s:`${alreadyUsed.holder}’s ticket ${alreadyUsed.code} was checked in ${fmtWhen(alreadyUsed.usedAt)}.`};return true;
+  }finally{
+    pendingAdmissions.delete(x.id);
   }
   const o=tTix(T.id).filter(y=>y.order===x.order),inN=o.filter(y=>y.status==='used').length;
-  doorRes={tour:T.id,ok:true,t:'Admit one',s:`${x.holder} · ${x.code}${o.length>1?` · ticket ${inN} of ${o.length} in this order`:''}`}}
+  doorRes={tour:T.id,ok:true,t:'Admit one',s:`${x.holder} · ${x.code}${o.length>1?` · ticket ${inN} of ${o.length} in this order`:''}`};
+  return true;
+}
 
 Object.assign(A,{
   tBuy:d=>buyModal(S.tours[d.id]),
@@ -4882,9 +4918,8 @@ Object.assign(A,{
     },['tix']);
     toast(on?'Tickets are on sale.':'Ticket sales paused.');
   }),
-  tAdmit:d=>{const x=S.tix[d.id],event=S.tours[ctx.tp];if(!event)return;run(async()=>{
-    await admit(event,x);
-    if(ctx.tp!==event.id)return;
+  tAdmit:d=>{const x=S.tix[d.id],event=S.tours[ctx.tp];if(!event||pendingDoorCode)return;run(async()=>{
+    if(!await admit(event,x)||ctx.tp!==event.id||ctx.tt!=='door')return;
     doorFromName=true;
     render();
     const next=x&&$(`[data-act="tAdmit"][data-order="${CSS.escape(x.order)}"]`);
@@ -4895,16 +4930,29 @@ Object.assign(A,{
   })},
   tDoorMore:()=>{doorMatchLimit+=12;render();if(!$('[data-act="tDoorMore"]'))$('#dq')?.focus({preventScroll:true});},
 });
-document.addEventListener('submit',e=>{if(e.target.id!=='dform')return;e.preventDefault();const T=S.tours[ctx.tp],c=normCode(e.target.querySelector('#dcode').value);if(!T)return;
+document.addEventListener('submit',e=>{if(e.target.id!=='dform')return;e.preventDefault();const T=S.tours[ctx.tp],c=normCode(e.target.querySelector('#dcode').value);if(!T||pendingDoorCode||pendingAdmissions.size)return;
   run(async()=>{
     if(c.length!==8||[...c].some(character=>!CODEA.includes(character))){
       doorRes={tour:T.id,ok:false,invalid:true,t:'Check the ticket code',s:'Enter the 8 letters and numbers shown on the ticket.'};
     }else{
       const ticket=Object.values(S.tix).find(item=>normCode(item.code)===c);
-      await admit(T,ticket);
+      if(ticket?.tour===T.id){
+        pendingDoorCode=T.id;
+        doorRes=null;
+        doorFromName=false;
+        render();
+      }
+      try{
+        if(!await admit(T,ticket))return;
+      }catch(problem){
+        doorRes={tour:T.id,ok:false,t:'Check-in couldn’t save',s:errMsg(problem)};
+      }finally{
+        pendingDoorCode=null;
+      }
     }
-    doorFromName=false;
     if(doorDraft?.tour===T.id&&normCode(doorDraft.code)===c&&(doorRes.ok||doorRes.t==='Already used'))doorDraft=null;
+    if(ctx.tp!==T.id||ctx.tt!=='door')return;
+    doorFromName=false;
     render();
     const input=$('#dcode');
     if(input){
@@ -4922,7 +4970,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='dform')return;e.prevent
 document.addEventListener('input',e=>{
   if(e.target.id==='dcode'){
     doorDraft={tour:ctx.tp,code:e.target.value};
-    if(doorRes?.tour===ctx.tp&&doorRes.invalid){doorRes=null;queue();}
+    if(doorRes?.tour===ctx.tp&&!doorFromName){doorRes=null;queue();}
   }
   if(e.target.dataset?.ctl==='dq'){
     if(doorFromName){doorRes=null;doorFromName=false;}

@@ -1,13 +1,13 @@
 # Fieldhouse
 
-An ad-free platform for running basketball competitions, in two modes:
+A prototype for running sports competitions in two modes:
 
 - **Tournaments**, for tournament directors running weekend events. Coaches register and pay for whole teams, fans buy tickets in the browser, and staff check them in at the door.
 - **Intramural leagues**, for campus rec and season-long leagues. Players sign up individually, build their own teams, sign waivers and check in before games.
 
 Sign in as the organizer to switch between tournament and intramural modes in **Settings**.
 
-Both modes share one engine: the scheduler, brackets, game sheets and standings. A live stats layer (court cameras feeding a stat engine, then game sheets) is planned and can be switched on in either mode.
+Both modes share scheduling, brackets, game sheets and standings. The basketball scorekeeper records shots and updates the scoreboard. Camera integration is planned.
 
 ## Try game day
 
@@ -29,7 +29,7 @@ Use **Share** when both teams match the published fixture. Use **Share event** u
 
 After a successful online visit in a browser that supports service workers, Fieldhouse can reopen the saved schedule and local game records without a connection. It refreshes the published schedule when your connection returns. Use **Check for updates** to retry if the saved-schedule notice remains.
 
-A game keeps its opening score, tracked shots, team adjustments, and correction history together. The scorekeeper can record a shot for the team and assign the shooter later without changing the team total. Changing the outcome or removing the shot recalculates the totals. Historical profiles show games with recorded shots for the linked player, including plays recorded before a forfeit. Each player’s ID stays attached to the shot, so their detail remains available across tournaments. Scores from older games can include points without individual shot records.
+A game keeps its opening score, tracked shots, team adjustments, and correction history together. The scorekeeper can record a shot for the team and assign the shooter later without changing the team total. Changing the outcome or removing the shot recalculates the totals. The linked player’s history keeps games that had credited shots, including when a correction removes the last one or the game ends in a forfeit. Scores from older games can include points without individual shot records.
 
 ## Tournament mode
 
@@ -37,13 +37,13 @@ Roles: **Director**, **Staff** (door check-in and scoring) and **Fan / coach**.
 
 **Setup.** A six-step wizard: event dates, divisions with team limits and pool sizes, venues with court counts and hours for each day, game rules (game length, turnover time, rest between games, games per day, guaranteed games), bracket format (Gold and Silver, everyone, top 2 per pool, or pool play only) and the entry fee. Review estimates the court time needed at the division limits. If estimated demand exceeds the available slots, the director can save the event with registration closed and open it after adjusting the setup.
 
-**Registration and entry fees.** Coaches register a team into a division, enter the roster with jersey numbers (needed for live stats) and pay online. Directors see fees collected and outstanding, and can mark cash or check payments. Fee changes apply to new registrations. Existing teams keep the fee recorded at registration.
+**Registration and entry fees.** Coaches register a team into a division, enter the roster with jersey numbers for live stats and try simulated checkout. Directors see collected and outstanding demo fees and can record a cash or check payment. Fee changes apply to new registrations. Existing teams keep the fee recorded at registration.
 
 **Scheduling.** Draws pools, then places games on courts. It respects rest time, games per day, "can't play before" requests and coaches with more than one team. It adds crossover games to meet the pool-play minimum where the field allows and can hold bracket play for the last day. Directors preview the proposed matchups, courts and times before saving. Every game needs a court and a time before the schedule can be saved.
 
-**Game day.** A court-by-court board with games colour-coded by division, live games highlighted and a "Now" line. Directors can move a game, open its game sheet, or push back every game on a court or venue with **Running late**. When pool play ends, brackets are seeded from pool finishes and winners advance automatically.
+**Game day.** The public schedule opens in List view with live matches first for the selected date and filters. Courts view shows the court timeline. Directors can move a game, open its game sheet, or push back every game on a court or venue with **Running late**. When pool play ends, directors can seed brackets from the standings and winners advance automatically.
 
-**Tickets.** Each admission ticket admits one person once, on any tournament day. Fans buy in the browser with no app, pay face value plus a Fieldhouse service fee (5% + $0.50 per ticket, set in `SVC`), and get a QR code and an 8-character code per ticket. Staff check tickets in from the Door tab: each ticket works once, codes are matched without regard to case or dashes, and a search by name covers fans whose phones died. Directors see tickets sold, revenue, service fees and check-in counts.
+**Tickets.** Each demo admission ticket admits one person once, on any tournament day, within the browser where it was purchased. Simulated checkout adds a 5% + $0.50 service fee per ticket and issues an 8-character code. Staff enter the code in **Door check-in** or find the ticket by name. Codes accept either case and optional dashes. Directors see tickets sold, demo revenue, service fees and check-in counts.
 
 **Sample data.** Fieldhouse Hoops Classic has pool games, a bracket, and a sample ticket. Sign in as Tournament guest and open River City Invitational to try team registration and simulated entry fees before its schedule is built.
 

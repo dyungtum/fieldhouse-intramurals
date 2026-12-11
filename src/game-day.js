@@ -525,15 +525,18 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     </div>`;
   }
 
+  const isChildShot = (event, childId) => event?.type === 'shot' && event.playerId === childId;
+
   function historyMatches(childId) {
-    return Object.values(records.games).filter(game => visible(game) && isBasketball(game) &&
-      scoringEvents(game).some(entry => entry.playerId === childId))
-      .filter(game => ['live', 'final', 'forfeit'].includes(game.status))
-      .sort((a, b) => (b.when || '').localeCompare(a.when || ''));
+    return Object.values(records.games).filter(game => {
+      if (!visible(game) || !isBasketball(game) || !['live', 'final', 'forfeit'].includes(game.status)) return false;
+      const { events, audit } = scoringState(game);
+      return events.some(event => isChildShot(event, childId)) || audit?.some(entry => isChildShot(entry.before, childId));
+    }).sort((a, b) => (b.when || '').localeCompare(a.when || ''));
   }
 
   function statLine(game, childId) {
-    return shootingStats(scoringEvents(game).filter(event => event.playerId === childId));
+    return shootingStats(scoringEvents(game).filter(event => isChildShot(event, childId)));
   }
 
   function historyRows(matches, current, childId) {
@@ -564,7 +567,13 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
   }
 
   function playerGame(game, childId, stats) {
-    const shots = scoringEvents(game).filter(event => event.type === 'shot' && event.playerId === childId);
+    const shots = scoringEvents(game).filter(event => isChildShot(event, childId));
+    const counted = new Set(shots.map(shot => shot.id));
+    const { events, audit } = scoringState(game);
+    const removed = new Set(events.filter(event => event.voided && isChildShot(event, childId)).map(event => event.id));
+    for (const { before } of audit || []) {
+      if (isChildShot(before, childId) && !counted.has(before.id)) removed.add(before.id);
+    }
     const trackedPeriods = [...new Set(shots.map(shot => shot.period))].sort((a, b) => a - b);
     const fieldGoals = key => stats.byValue[2][key] + stats.byValue[3][key];
     const forfeited = game.status === 'forfeit';
@@ -596,8 +605,9 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
           return `<tr><th scope="row">${periodLabel(period)}</th><td class="n">${line.points}</td><td class="n">${line.makes}/${line.attempts}</td></tr>`;
       }).join('')}</tbody></table>` : ''}
       <h3>Shot log</h3>
+      ${removed.size ? `<p class="gd-note" role="status">${removed.size} ${removed.size===1?'shot was':'shots were'} removed from this player’s stats.</p>` : ''}
       ${shots.length ? `<ol class="gd-play-list">${shots.slice().reverse().map(event => shotRow(event, game, false, true)).join('')}</ol>`
-        : '<p class="gd-note">No shots tracked in this game.</p>'}
+        : '<p class="gd-note">No shots are credited to this player.</p>'}
     </section>`;
   }
 
