@@ -108,6 +108,26 @@ test('replayed commands do not count twice and a final game can be reopened', ()
   assert.throws(() => changeScore({ ...game, hs: 13 }, { id: 'tie', type: 'status', status: 'final', actor, at }), /Record overtime or correct the score before finishing/);
 });
 
+test('a tracked forfeit records the forfeiting team without losing the play log', () => {
+  const scored = changeScore(game, firstShot);
+  const command = { id: 'forfeit', type: 'forfeit', side: 'away', reason: 'The away team withdrew', actor, at };
+  assert.throws(() => changeScore(scored, { ...command, expected: scoreSnapshot(game) }), /score or game status changed/);
+  assert.throws(() => changeScore(scored, { ...command, reason: ' ' }), /enter a reason/i);
+  const forfeited = changeScore(scored, { ...command, expected: scoreSnapshot(scored) });
+  assert.equal(forfeited.status, 'forfeit');
+  assert.equal(forfeited.forfeit, 'select');
+  assert.deepEqual([forfeited.hs, forfeited.as], [null, null]);
+  assert.deepEqual(scoringEvents(forfeited), scoringEvents(scored));
+  assert.deepEqual(forfeited.scoring.audit.at(-1).after, {
+    status: 'forfeit', forfeitingTeam: 'select', reason: 'The away team withdrew',
+  });
+  assert.equal(changeScore(forfeited, command), forfeited);
+  assert.throws(() => changeScore(forfeited, { ...firstShot, id: 'late' }), /Reopen the forfeited game/);
+  const reopened = changeScore(forfeited, { id: 'reverse-forfeit', type: 'status', status: 'live', actor, at });
+  assert.equal(reopened.forfeit, null);
+  assert.deepEqual([reopened.hs, reopened.as], [21, 13]);
+});
+
 test('the public fixtures have matching scores and preserve a linked player across tournaments', () => {
   const { collections } = JSON.parse(readFileSync(new URL('../data/prototype.json', import.meta.url)));
   for (const current of Object.values(collections.games).filter(row => row.scoring)) {

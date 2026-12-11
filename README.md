@@ -15,7 +15,7 @@ Both modes share one engine: the scheduler, brackets, game sheets and standings.
 
 | Username | Password | Access |
 | --- | --- | --- |
-| `scorekeeper` | `scorekeeper1` | Record makes and misses, edit the shooter or outcome, adjust team scores, and finish or reopen games |
+| `scorekeeper` | `scorekeeper1` | Record makes and misses, edit the shooter or outcome, adjust team scores, record forfeits, and finish or reopen games |
 | `guest` | `guest1` | Follow scores, the box score, and play-by-play for the demo tournament |
 | `parent` | `parent1` | Follow the demo tournament and see Alex Ellis’s detailed history by game |
 | `organizer` | `organizer1` | Manage tournaments and intramural leagues, rosters, schedules, tickets, and scores |

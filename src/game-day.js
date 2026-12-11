@@ -199,8 +199,15 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
   }
 
   function controls(game, isShort, labels) {
-    if (!canScore(account()) || game.status === 'forfeit') return '';
+    if (!canScore(account())) return '';
     if (closed(game)) return '<section class="gd-panel gd-access"><p>Tournament complete. Results are locked.</p></section>';
+    if (game.status === 'forfeit') {
+      const reason = scoringState(game).audit.findLast(entry => entry.type === 'forfeit')?.after?.reason;
+      return `<section class="gd-panel gd-controls" aria-labelledby="gd-control-title">
+        <div class="gd-panel-head"><h2 id="gd-control-title">Scorekeeper</h2><button type="button" class="btn" data-act="gdStatus">Reopen game</button></div>
+        ${reason ? `<p class="gd-note">Forfeit reason <span class="gd-note-value">${esc(reason)}</span></p>` : ''}
+      </section>`;
+    }
     const people = gameRoster(game);
     const player = chosenPlayer(people);
     const activeTeam = player && labels[player.side];
@@ -262,6 +269,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
             aria-label="${lastEditLabel}">${last.type === 'shot' ? 'Edit' : 'Remove'}</button>
         </div>` : ''}
         ${game.status==='live'||game.status==='final'?'<button type="button" class="gd-text-button" data-act="gdAdjust">Adjust team score</button>':''}
+        <button type="button" class="gd-text-button" data-act="gdForfeit">Record forfeit</button>
       </div>
     </section>`;
   }
@@ -744,7 +752,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
   function confirmFinish(game) {
     const expected = scoreSnapshot(game);
     const summary = `${teamName(game.home)} ${expected.home}–${expected.away} ${teamName(game.away)} · ${periodLabel(expected.period)}`;
-    confirm('Finish this game?', () => submit(game, { type: 'status', status: 'final', expected }), {
+    const sheet = confirm('Finish this game?', () => submit(game, { type: 'status', status: 'final', expected }), {
       summary,
       submitLabel: 'Finish game',
       onError(error, sheet) {
@@ -756,6 +764,37 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
               ? 'This game is already final.' : 'This game is no longer in progress.';
             sheet.querySelector('[data-act="close"]').focus();
           }
+        });
+      },
+    });
+    const forfeit = document.createElement('button');
+    forfeit.type = 'button';
+    forfeit.className = 'ghost';
+    forfeit.textContent = 'Record forfeit';
+    forfeit.onclick = () => recordForfeit(game);
+    sheet.querySelector('.row.end').prepend(forfeit);
+  }
+
+  function recordForfeit(game) {
+    let expected = scoreSnapshot(game);
+    openForm('Record a forfeit', [
+      { k: 'side', label: 'Forfeiting team', type: 'select', value: '', req: true, options: [['', 'Choose a team'], ...sides.map(key => [key, teamName(game[key])])] },
+      { k: 'reason', label: 'Reason', type: 'area', req: true },
+    ], data => submit(game, { type: 'forfeit', side: data.side, reason: data.reason, expected }), {
+      sub: 'Save forfeit',
+      intro: 'This records a win for the other team and logs your reason.',
+      onError(error, sheet) {
+        if (!(error instanceof ScoreConflictError)) return;
+        reviewScore(sheet, game.id, (latest, saveButton) => {
+          if (latest.status === 'forfeit') {
+            sheet.querySelector('#ferr').textContent = 'A forfeit was already recorded for this game.';
+            sheet.querySelector('#fc').focus();
+            return;
+          }
+          expected = scoreSnapshot(latest);
+          sheet.querySelector('#ferr').textContent = `${teamName(latest.home)} ${expected.home}–${expected.away} ${teamName(latest.away)}. Review the forfeit before saving.`;
+          saveButton.disabled = false;
+          sheet.querySelector('[name="side"]').focus();
         });
       },
     });
@@ -924,11 +963,15 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     gdEdit: ({ id }) => {
       const game = currentGame();
       const event = game && scoringEvents(game).find(entry => entry.id === id);
-      if (event && canEdit(game)) edit(game, event);
+      if (event && game.status !== 'forfeit' && canEdit(game)) edit(game, event);
     },
     gdAdjust: () => {
       const game = currentGame();
       if (game && ['live','final'].includes(game.status) && canEdit(game)) adjust(game);
+    },
+    gdForfeit: () => {
+      const game = currentGame();
+      if (!pending && game && game.status !== 'forfeit' && canEdit(game)) recordForfeit(game);
     },
   };
 

@@ -7,6 +7,7 @@ export class ScoreConflictError extends Error {
       void: 'This play changed. Cancel and reopen the play before removing it.',
       adjustment: 'The score changed. Review the current score before saving this adjustment.',
       status: 'The score or game status changed. Review the current game before continuing.',
+      forfeit: 'The score or game status changed. Review the current game before recording a forfeit.',
     };
     super(messages[action] || 'This play changed. Review the latest version before saving.');
     this.name = 'ScoreConflictError';
@@ -93,13 +94,16 @@ function finish(game, scoring, status, allowTies) {
     const next = game.status === 'final' ? 'Reopen the game to correct the score.' : 'Record overtime or correct the score before finishing.';
     throw new Error(`A tied game can’t be final. ${next}`);
   }
-  return { ...game, status, hs: score.home, as: score.away, scoring };
+  return { ...game, status, hs: status === 'forfeit' ? null : score.home, as: status === 'forfeit' ? null : score.away, scoring };
 }
 
 export function changeScore(game, command, allowTies = false) {
-  if (!game.home || !game.away || game.status === 'forfeit') throw new Error('This game is unavailable for scoring.');
+  if (!game.home || !game.away) throw new Error('This game is unavailable for scoring.');
   const previous = scoringState(game);
   if (previous.audit.some(entry => entry.commandId === command.id)) return game;
+  if (game.status === 'forfeit' && !(command.type === 'status' && command.status === 'live')) {
+    throw new Error('Reopen the forfeited game before changing its scorebook.');
+  }
   if (!command.id || !command.actor || !command.at) throw new Error('The scoring action is missing its ID, author, or time.');
   if (command.expected) {
     const current = scoreSnapshot(game);
@@ -110,6 +114,7 @@ export function changeScore(game, command, allowTies = false) {
 
   const scoring = { ...previous, events: [...previous.events] };
   let status = game.status || 'scheduled';
+  let forfeitingTeam = game.forfeit || null;
   let before = null;
   let after = null;
 
@@ -151,18 +156,28 @@ export function changeScore(game, command, allowTies = false) {
       after = command.period;
       scoring.period = after;
       break;
+    case 'forfeit': {
+      const { side, reason } = command;
+      if (!sides.includes(side) || !reason?.trim()) throw new Error('Choose the forfeiting team and enter a reason.');
+      before = { status, ...scoreFor(previous) };
+      forfeitingTeam = game[side];
+      status = 'forfeit';
+      after = { status, forfeitingTeam, reason: reason.trim() };
+      break;
+    }
     case 'status':
       if (command.status !== 'live' && command.status !== 'final') throw new Error('Choose a valid game status.');
       before = status;
       after = command.status;
       status = after;
+      forfeitingTeam = null;
       break;
     default:
       throw new Error('Unknown scoring action.');
   }
 
   scoring.audit = [...previous.audit, { commandId: command.id, type: command.type, before, after, at: command.at, actor: command.actor }];
-  return finish(game, scoring, status, allowTies);
+  return finish({ ...game, forfeit: forfeitingTeam }, scoring, status, allowTies);
 }
 
 export function shootingStats(events) {

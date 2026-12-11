@@ -282,6 +282,8 @@
 .gd-jersey { display: inline-block; min-width: 18px; margin-right: 4px; color: var(--gd-subtle); font-variant-numeric: tabular-nums; }
 .gd-note, .gd-access p { margin: 0; color: var(--gd-subtle); }
 .gd-note { margin-bottom: 10px; font-size: 14px; }
+.gd-controls .gd-note { margin: 8px 0 0; }
+.gd-note-value { display: block; color: var(--gd-text); overflow-wrap: anywhere; }
 .gd-access { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 
 .gd-play-list { list-style: none; padding: 0; margin: 0; max-height: 440px; overflow: auto; }

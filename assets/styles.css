@@ -259,6 +259,7 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .brand { border: 0; padding: 0; background: transparent; color: #fff; text-align: left; cursor: pointer; }
 .tour-heading { min-width: 0; }
 .tcard h3 { margin: 0; font-size: 24px; }
+.tcard > .row + .row { margin-block-start: 12px; }
 .tour-heading > .back { margin-bottom: 4px; }
 .tour-heading-row { display: flex; align-items: end; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
 .tour-heading h1 { font-size: clamp(32px, 4vw, 48px); letter-spacing: -.02em; }
@@ -336,7 +337,8 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .gd-role-choices { display: grid; gap: 8px; margin-top: 16px; grid-template-columns: repeat(3,minmax(0,1fr)); }
 .gd-role-choices [aria-pressed="true"] { background: var(--bg); border-color: var(--hotink); }
 .tour-fees { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 12px 24px; }
-.tour-fees h2 { margin: 0; }
+.tour-fees h3 { margin: 0; }
+.tour-registration-overview .tour-fees { border-block-start: 1px solid var(--line); margin-block-start: 14px; padding-block-start: 14px; }
 .tour-fees dl { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
 .tour-fees dt { font-size: 14px; color: var(--mut); }
 .tour-fees dd { margin: 0; font: 600 28px/1 "Barlow Condensed", Barlow, sans-serif; font-variant-numeric: tabular-nums; }
@@ -524,9 +526,38 @@ button.court-agenda-game { cursor: pointer; }
   .league-standings .league-mobile-detail { display: block; }
 }
 
-.schedule-list { width: min(100%, 820px); }
-.schedule-list .court-agenda-teams { max-width: 480px; }
-.schedule-list .court-agenda-teams > span { border-bottom: 1px solid var(--line); padding-block: 2px; }
+.schedule-builder-layout { display: grid; gap: 16px; }
+.schedule-builder-summary { margin-block: 4px 12px; font-weight: 600; }
+.schedule-builder-layout > * { min-width: 0; }
+.schedule-builder-layout .schedule-list { margin-block: 0; }
+.schedule-builder-divisions section + section { margin-top: 16px; }
+.schedule-builder-divisions h4, .schedule-builder-divisions h5 {
+  margin: 0;
+  font: 600 20px/1.2 "Barlow Condensed", sans-serif;
+}
+.schedule-builder-divisions p { margin: 4px 0 10px; font-size: 14px; }
+.schedule-builder-divisions .pools { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
+.schedule-builder-divisions ul { margin: 5px 0 0; padding: 0; list-style: none; }
+.schedule-builder-buttons, .schedule-builder-publish {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.schedule-builder-publish { justify-content: flex-end; margin-left: auto; }
+.schedule-builder-publish small { color: var(--mut); }
+.schedule-builder-publish:has(button[hidden]) { display: none; }
+
+@media (min-width: 920px) {
+  .schedule-builder-layout:has(.schedule-builder-divisions):has(.schedule-list) {
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    gap: 26px;
+  }
+  .schedule-builder-layout:has(.schedule-list) .schedule-builder-divisions {
+    border-inline-start: 1px solid var(--line);
+    padding: 10px 0 0 26px;
+  }
+}
 
 @media (max-width: 680px) {
   .bracket-rounds li { scroll-margin-top: 140px; }
@@ -644,8 +675,12 @@ button.court-agenda-game { cursor: pointer; }
 .tour-registration { padding-block: 10px; }
 .tour-registration summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 600; }
 .tour-registration summary .muted { margin-left: 8px; font-weight: 400; }
-.tour-registration-body { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
-.tour-registration-body .card { padding: 0; border: 0; }
+.tour-registration-body { border-top: 1px solid var(--line); padding-top: 12px; }
+@media (max-width:480px) {
+  .tour-registration { padding-block: 8px; }
+  .tour-registration summary { padding-block: 6px; }
+  .tour-registration summary .muted { display:block; margin:2px 0 0 18px; font-size:13px; }
+}
 .schedule-options:has(> .tour-filter) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
