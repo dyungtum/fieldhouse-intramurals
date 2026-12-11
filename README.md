@@ -11,7 +11,7 @@ Both modes share one engine: the scheduler, brackets, game sheets and standings.
 
 ## Try game day
 
-[Open Fieldhouse](https://dyungtum.github.io/fieldhouse-intramurals/), choose **Sign in**, and select a demo account. The sign-in form also accepts these credentials.
+[Open Fieldhouse](https://dyungtum.github.io/fieldhouse-intramurals/) to browse published tournament schedules and scores. Choose **Sign in** and select a demo account to try scoring, player history, registration, or ticket checkout. The sign-in form also accepts these credentials.
 
 | Username | Password | Access |
 | --- | --- | --- |
@@ -24,7 +24,7 @@ Open two tabs in the same browser and choose different demo accounts to see scor
 
 Use **Share** when both teams match the published fixture. The link opens the published matchup. Locally assigned bracket matchups and score edits stay in the browser where they were made.
 
-A game keeps its opening score, tracked shots, team adjustments, and correction history together. The scorekeeper can record a shot for the team and assign the shooter later without changing the team total. Changing the outcome or removing the shot recalculates the totals. Historical profiles show games with recorded shots for the linked player. Each player’s ID stays attached to the shot, so their detail remains available across tournaments. Scores from older games can include points without individual shot records.
+A game keeps its opening score, tracked shots, team adjustments, and correction history together. The scorekeeper can record a shot for the team and assign the shooter later without changing the team total. Changing the outcome or removing the shot recalculates the totals. Historical profiles show games with recorded shots for the linked player, including plays recorded before a forfeit. Each player’s ID stays attached to the shot, so their detail remains available across tournaments. Scores from older games can include points without individual shot records.
 
 ## Tournament mode
 

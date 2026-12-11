@@ -14,6 +14,17 @@ export class ScoreConflictError extends Error {
   }
 }
 
+export class ScoreMatchupError extends Error {
+  constructor() {
+    super('The teams changed while this action was open. Review the current matchup before trying again.');
+    this.name = 'ScoreMatchupError';
+  }
+}
+
+export function checkScoreMatchup(game, matchup) {
+  if (matchup && sides.some(side => matchup[side] !== game[side])) throw new ScoreMatchupError();
+}
+
 export function periodLabel(period) {
   if (period <= 4) return `Q${period}`;
   return period === 5 ? 'OT' : `OT ${period - 4}`;
@@ -101,6 +112,7 @@ export function changeScore(game, command, allowTies = false) {
   if (!game.home || !game.away) throw new Error('This game is unavailable for scoring.');
   const previous = scoringState(game);
   if (previous.audit.some(entry => entry.commandId === command.id)) return game;
+  checkScoreMatchup(game, command.matchup);
   if (game.status === 'forfeit' && !(command.type === 'status' && command.status === 'live')) {
     throw new Error('Reopen the forfeited game before changing its scorebook.');
   }

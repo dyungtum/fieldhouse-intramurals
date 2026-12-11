@@ -175,6 +175,7 @@ export async function openPrototypeStore(onChange, onError) {
     usingSavedSchedule,
     refresh,
     refreshMany,
+    hasPublishedTournament: id => Object.hasOwn(seed.tours, id),
     hasPublishedMatchup(game) {
       const published = seed.games[game.id];
       return Boolean(published?.home && published.away && seed.teams[published.home] && seed.teams[published.away] &&

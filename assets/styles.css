@@ -445,6 +445,29 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 }
 
 .league-next { color: var(--mut); font-weight: 600; margin: 12px 0; }
+.league-heading { margin-bottom: 12px; }
+.league-heading h1 { margin: 0; font-size: clamp(30px, 5vw, 44px); }
+.league-heading p { margin: 4px 0 0; }
+.league-progress { margin: 0 0 14px; border-block: 1px solid var(--line); }
+.league-progress summary, .league-bracket-setup summary {
+  padding-block: 10px;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.league-progress summary .muted { margin-inline-start: 12px; font-size: 14px; font-weight: 400; }
+.league-progress[open] > div { padding-bottom: 10px; }
+.league-progress[open] > div > p { margin-bottom: 0; }
+.league-bracket-setup > div { margin-top: 8px; }
+.league-bracket-setup h3 { margin: 0; }
+.league-panel .warn { margin-top: 10px; }
+.tour-index { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: stretch; }
+.tour-index .tcard { display: flex; flex-direction: column; }
+.tour-index .tcard > .row:last-child { margin-top: auto; padding-top: 4px; }
+.tour-index .tcard button { min-height: 44px; }
+@media (max-width: 480px) {
+  .league-progress summary .muted { display: inline-block; margin-inline-start: 4px; }
+}
 
 @media (max-width: 680px) {
   .bracket-rounds .bracket-match-no { display: block; color: var(--mut); font-size: 13px; margin-bottom: 2px; }

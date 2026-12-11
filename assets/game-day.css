@@ -25,7 +25,7 @@
   outline-offset: 2px;
 }
 .top .bar, .top nav { max-width: 1248px; }
-.top nav:has(button:only-child) { display: none; }
+.top nav[hidden], .top nav:has(button:only-child) { display: none; }
 .top .bar { min-height: 64px; }
 
 .top .bar { padding-block: 8px; }
@@ -52,6 +52,9 @@
   cursor: pointer;
 }
 .gd-header-button:hover { background: #304865; }
+.gd-public-nav { background: transparent; border-color: transparent; }
+.gd-sign-context { margin: 0 0 10px; }
+.gd-heading > h1 { margin: 0; }
 .gd-header-games, .gd-header-menu, .gd-compact-latest, .gd-compact-edit { display: none; }
 
 .gd-page { color: var(--gd-text); }
@@ -68,7 +71,7 @@
 .gd-game-picker { display: none; }
 .gd-heading:has(.gd-heading-actions) { column-gap: 8px; }
 .gd-heading-actions { display: flex; gap: 4px; align-items: center; }
-.gd-history-score { display: flex; align-items: center; gap: 12px; }
+.gd-history-score { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; }
 .gd-history-score strong { font: 700 24px/1 "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums; }
 .gd-history-score .gd-text-button { padding-inline: 4px; }
 .gd-saved-schedule {
@@ -486,7 +489,8 @@
   overflow-wrap: anywhere;
 }
 .gd-active-team small { font-size: inherit; }
-.gd-switch-shooter { flex: none; min-height: 44px; }
+.gd-switch-shooter { display: inline-flex; align-items: center; gap: 4px; flex: none; min-height: 44px; white-space: nowrap; }
+.gd-switch-shooter > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 body:has(.gd-short-scorekeeper) .top .bar { flex-wrap: nowrap; column-gap: 8px; }
 body:has(.gd-short-scorekeeper) .top .who { flex-wrap: nowrap; }
@@ -551,7 +555,7 @@ main:has(.gd-short-scorekeeper) { padding-top: 8px; }
 .gd-short-scorekeeper .gd-fields { row-gap: 4px; }
 .gd-short-scorekeeper .gd-board .gd-ledger-trigger { min-height: 44px; }
 .gd-short-scorekeeper .gd-active-team small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gd-short-scorekeeper .gd-switch-shooter { padding-inline: 8px; max-inline-size: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gd-short-scorekeeper .gd-switch-shooter { padding-inline: 8px; max-inline-size: 61%; }
 .gd-short-scorekeeper .gd-compact-latest {
   display: grid;
   margin: 0;

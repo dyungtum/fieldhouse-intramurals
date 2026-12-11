@@ -128,6 +128,18 @@ test('a tracked forfeit records the forfeiting team without losing the play log'
   assert.deepEqual([reopened.hs, reopened.as], [21, 13]);
 });
 
+test('the same fixture and score cannot authorize a forfeit after reseeding changes the teams', () => {
+  const original = { ...game, status: 'scheduled', hs: null, as: null };
+  const reseeded = { ...original, home: 'storm' };
+  assert.deepEqual(scoreSnapshot(original), scoreSnapshot(reseeded));
+  const command = {
+    id: 'stale-forfeit', type: 'forfeit', side: 'home', reason: 'Lightning withdrew', actor, at,
+    expected: scoreSnapshot(original), matchup: { home: original.home, away: original.away },
+  };
+  assert.throws(() => changeScore(reseeded, command), /The teams changed/);
+  assert.equal(changeScore(original, command).forfeit, 'lightning');
+});
+
 test('the public fixtures have matching scores and preserve a linked player across tournaments', () => {
   const { collections } = JSON.parse(readFileSync(new URL('../data/prototype.json', import.meta.url)));
   for (const current of Object.values(collections.games).filter(row => row.scoring)) {

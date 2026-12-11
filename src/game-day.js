@@ -1,5 +1,5 @@
 import { canScore, canSeeTournamentStats } from './demo-auth.js';
-import { ScoreConflictError, periodLabel, periodScores, playerLines, rosterFor, scoreSnapshot, scoringEvents, scoringState, shootingStats, shotValues, sides } from './scoring.js';
+import { ScoreConflictError, ScoreMatchupError, periodLabel, periodScores, playerLines, rosterFor, scoreSnapshot, scoringEvents, scoringState, shootingStats, shotValues, sides } from './scoring.js';
 
 const showcase = 'demo-hoops-classic';
 const unassignedId = '__unassigned';
@@ -215,6 +215,8 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     const scoring = scoringState(game);
     const other = player && otherShooter(people, player.side, scoring.events);
     const switchLabel = other && (other.id===unassignedId?'team':other.number === '' || other.number == null ? other.name.split(/\s+/).at(-1) : '#'+other.number);
+    const opposing = other && labels[other.side];
+    const switchTeam = opposing && (isShort ? opposing.variant===activeTeam.variant ? other.side==='home'?'Home':'Away' : opposing.variant : opposing.name);
     const lastIndex = scoring.events.findLastIndex(event => !event.voided);
     const last = scoring.events[lastIndex];
     const playNumber = lastIndex + 1;
@@ -249,7 +251,8 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
         ${player ? `<div class="gd-active-team">
           <small id="gd-active-team" title="${esc(activeTeam.name)}">${isShort&&activeTeam.prefix?
             `<span aria-hidden="true">${esc(activeTeam.variant)}</span><span class="vh">${esc(activeTeam.name)}</span>`:esc(activeTeam.name)}</small>
-          ${other ? `<button type="button" class="btn sm gd-switch-shooter" data-act="gdSwitchShooter" aria-label="Switch ${esc(switchLabel)}, ${esc(other.name)}, ${esc(teamName(game[other.side]))}">Switch ${esc(switchLabel)}</button>` : ''}
+          ${other ? `<button type="button" class="btn sm gd-switch-shooter" data-act="gdSwitchShooter"
+            title="${esc(playerOption(other))} · ${esc(opposing.name)}" aria-label="Switch to ${esc(switchTeam)} ${esc(switchLabel)}, ${esc(other.name)}, ${esc(opposing.name)}"><span>Switch to ${esc(switchTeam)}</span> ${esc(switchLabel)}</button>` : ''}
         </div>` : ''}
       </div>
       <div class="gd-shot-row">
@@ -482,6 +485,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
         ${[['box', 'Box score'], ['plays', 'Play-by-play']].map(([key, title]) =>
           `<button type="button" data-act="gdSection" data-id="${key}" aria-pressed="${section === key}">${title}</button>`).join('')}
       </div>
+      ${game.status === 'forfeit' && scoringEvents(game).length ? '<p class="gd-note">Plays recorded before the forfeit.</p>' : ''}
       ${section === 'box' ? boxScore(game) : plays(game)}
     </section>`;
   }
@@ -523,7 +527,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
   function historyMatches(childId) {
     return Object.values(records.games).filter(game => visible(game) && isBasketball(game) &&
       scoringEvents(game).some(entry => entry.playerId === childId))
-      .filter(game => game.status === 'live' || game.status === 'final')
+      .filter(game => ['live', 'final', 'forfeit'].includes(game.status))
       .sort((a, b) => (b.when || '').localeCompare(a.when || ''));
   }
 
@@ -536,7 +540,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
       ${match.id === current.id ? ' aria-current="true"' : ''}>
       <b>${esc(gameName(match))}</b>
       <span>${esc(records.tours[match.tour]?.name || 'Tournament')}</span>
-      <small>${esc(formatDate(match.when))} · ${statLine(match, childId).points} pts</small>
+      <small>${esc(formatDate(match.when))} · ${statLine(match, childId).points} pts${match.status === 'forfeit' ? ' · Forfeit' : ''}</small>
     </button></li>`).join('')}</ul>`;
   }
 
@@ -562,14 +566,16 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     const shots = scoringEvents(game).filter(event => event.type === 'shot' && event.playerId === childId);
     const trackedPeriods = [...new Set(shots.map(shot => shot.period))].sort((a, b) => a - b);
     const fieldGoals = key => stats.byValue[2][key] + stats.byValue[3][key];
+    const forfeited = game.status === 'forfeit';
     return `<section class="gd-panel gd-player-game">
       <div class="gd-player-game-head"><div><h2>${esc(gameName(game))}</h2>
         <p><span>${esc(records.tours[game.tour]?.name || 'Tournament')}</span><span>${esc(formatDate(game.when))}</span></p></div>${stateBadge(game)}</div>
       <div class="gd-history-score">
-        <span class="vh">${esc(spokenScore(game))}</span><strong aria-hidden="true">${game.status === 'forfeit' ? 'Forfeit' : `${game.hs ?? 0}–${game.as ?? 0}`}</strong>
+        <span class="vh">${esc(spokenScore(game))}</span><strong aria-hidden="true">${forfeited ? `${esc(teamName(forfeitWinner(game)))} won` : `${game.hs ?? 0}–${game.as ?? 0}`}</strong>
         ${canOpen(game) && !records.tours[game.tour].archive ?
           `<button class="gd-text-button" type="button" data-act="gdOpen" data-id="${esc(game.id)}">Game details</button>` : ''}
       </div>
+      ${forfeited ? '<p class="gd-note">Plays recorded before the forfeit.</p>' : ''}
       <div class="gd-metrics">
         <div><strong data-child-points>${stats.points}</strong><span>Points</span></div>
         <div><strong>${percentage(fieldGoals('makes'), fieldGoals('attempts'))}</strong><span>Field goals</span></div>
@@ -605,7 +611,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     pending = true;
     draw();
     try {
-      await save(game.id, command);
+      await save(game.id, { ...command, matchup: { home: game.home, away: game.away } });
     } finally {
       pending = false;
       draw();
@@ -614,7 +620,8 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
 
   function edit(game, event, reviewDraft) {
     if (event.type !== 'shot') {
-      return confirm('Remove this score adjustment?', () => submit(game, { type: 'void', eventId: event.id, version: event.version }));
+      return confirm('Remove this score adjustment?', () => submit(game, { type: 'void', eventId: event.id, version: event.version }),
+        { onError: rejectChangedMatchup });
     }
     const people = sides.flatMap(key => {
       const players = roster(game, key);
@@ -641,6 +648,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
       confirmCancel: true,
       left: '<button type="button" class="ghost dan" id="gdRemoveShot">Remove shot</button><button type="button" class="btn" id="gdReviewShot" hidden>Review updated play</button>',
       onError(error, dialog) {
+        if (rejectChangedMatchup(error, dialog)) return;
         if (error instanceof ScoreConflictError) {
           const review = dialog.querySelector('#gdReviewShot');
           dialog.querySelector('.pri').disabled = true;
@@ -705,7 +713,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     removeButton.parentElement.append(removeButton);
     removeButton.onclick = () => confirm('Remove this shot?',
       () => submit(game, { type: 'void', eventId: event.id, version: event.version }),
-      { onCancel: () => resumeDialog(sheet, removeButton) });
+      { onCancel: () => resumeDialog(sheet, removeButton), onError: rejectChangedMatchup });
     const review = sheet.querySelector('#gdReviewShot');
     review.parentElement.append(review);
     review.onclick = async () => {
@@ -721,7 +729,21 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     };
   }
 
-  function reviewScore(sheet, gameId, review) {
+  function rejectChangedMatchup(error, sheet) {
+    if (!(error instanceof ScoreMatchupError)) return false;
+    sheet.querySelector('#ferr').textContent = error.message;
+    sheet.querySelector('.pri').disabled = true;
+    const back = sheet.querySelector('#fc,[data-act="close"],[data-confirm-cancel]');
+    back.textContent = 'Review matchup';
+    back.removeAttribute('data-act');
+    back.onclick = closeDialog;
+    const forfeit = sheet.querySelector('[data-forfeit-alternative]');
+    if (forfeit) forfeit.disabled = true;
+    back.focus();
+    return true;
+  }
+
+  function reviewScore(sheet, game, review) {
     const submit = sheet.querySelector('.pri');
     submit.disabled = true;
     const button = document.createElement('button');
@@ -735,9 +757,13 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
       try {
         await refreshGames();
         if (!sheet.isConnected) return;
-        const latest = records.games[gameId];
+        const latest = records.games[game.id];
         if (!latest) throw new Error('This game is no longer scheduled.');
         button.remove();
+        if (sides.some(side => latest[side] !== game[side])) {
+          rejectChangedMatchup(new ScoreMatchupError(), sheet);
+          return;
+        }
         review(latest, submit);
       } catch (error) {
         if (sheet.isConnected) {
@@ -756,8 +782,8 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
       summary,
       submitLabel: 'Finish game',
       onError(error, sheet) {
-        if (!(error instanceof ScoreConflictError)) return;
-        reviewScore(sheet, game.id, latest => {
+        if (rejectChangedMatchup(error, sheet) || !(error instanceof ScoreConflictError)) return;
+        reviewScore(sheet, game, latest => {
           if (latest.status === 'live') confirmFinish(latest);
           else {
             sheet.querySelector('#ferr').textContent = latest.status === 'final'
@@ -770,6 +796,7 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     const forfeit = document.createElement('button');
     forfeit.type = 'button';
     forfeit.className = 'ghost';
+    forfeit.dataset.forfeitAlternative = '';
     forfeit.textContent = 'Record forfeit';
     forfeit.onclick = () => recordForfeit(game);
     sheet.querySelector('.row.end').prepend(forfeit);
@@ -784,8 +811,8 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
       sub: 'Save forfeit',
       intro: 'This records a win for the other team and logs your reason.',
       onError(error, sheet) {
-        if (!(error instanceof ScoreConflictError)) return;
-        reviewScore(sheet, game.id, (latest, saveButton) => {
+        if (rejectChangedMatchup(error, sheet) || !(error instanceof ScoreConflictError)) return;
+        reviewScore(sheet, game, (latest, saveButton) => {
           if (latest.status === 'forfeit') {
             sheet.querySelector('#ferr').textContent = 'A forfeit was already recorded for this game.';
             sheet.querySelector('#fc').focus();
@@ -810,8 +837,8 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
       expected: { [data.side]: baseline[data.side], status: baseline.status } }), {
       sub: 'Save adjustment',
       onError(error, dialog) {
-        if (!(error instanceof ScoreConflictError)) return;
-        reviewScore(dialog, game.id, (latest, submit) => {
+        if (rejectChangedMatchup(error, dialog) || !(error instanceof ScoreConflictError)) return;
+        reviewScore(dialog, game, (latest, submit) => {
           baseline = scoreSnapshot(latest);
           const selected = dialog.querySelector('[name="side"]').value;
           dialog.querySelector('#ferr').textContent = `Current score for ${teamName(latest[selected])} is ${baseline[selected]}. Review the new score before saving.`;
