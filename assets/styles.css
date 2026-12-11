@@ -575,6 +575,7 @@ button.court-agenda-game { cursor: pointer; }
   vertical-align: bottom;
   white-space: nowrap;
 }
+.tour-schedule-search { flex: 1 1 12rem; }
 .tour-registration { padding-block: 10px; }
 .tour-registration summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 600; }
 .tour-registration summary .muted { margin-left: 8px; font-weight: 400; }

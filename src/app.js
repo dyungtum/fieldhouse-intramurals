@@ -44,8 +44,8 @@ try {
 const remember=()=>{
   try {
     if(account?.role==='organizer')localStorage.setItem(preferenceKey,JSON.stringify({ctx}));
-    const {tp,tt,tday,tdiv,tLayout,tCourt,tTeamQuery}=ctx;
-    sessionStorage.setItem(viewKey,JSON.stringify({account:me,tab,viewAs,tournament:{tp,tt,tday,tdiv,tLayout,tCourt,tTeamQuery}}));
+    const {tp,tt,tday,tdiv,tLayout,tCourt,tTeamQuery,tScheduleQuery}=ctx;
+    sessionStorage.setItem(viewKey,JSON.stringify({account:me,tab,viewAs,tournament:{tp,tt,tday,tdiv,tLayout,tCourt,tTeamQuery,tScheduleQuery}}));
   } catch {}
 };
 
@@ -89,6 +89,8 @@ const STAT={registration:'Registration',season:'Regular season',playoffs:'Playof
 const INC={warning:'Warning',technical:'Technical foul',unsportsmanlike:'Unsportsmanlike conduct',flagrant:'Flagrant foul',ejection:'Ejection',suspension:'Suspension'};
 const role=()=>account?.role==='organizer' ? viewAs||'admin' : account?.role==='scorekeeper' ? 'official' : 'player';
 const offish=()=>role()!=='player';
+const gameDayAccount=()=>account?.role==='organizer'&&viewAs==='player'
+  ?{...account,role:'guest',tournaments:Object.keys(S.tours)}:account;
 
 function result(g){
   if(g.status==='forfeit')return{winner:g.forfeit===g.home?g.away:g.home,loser:g.forfeit};
@@ -485,7 +487,7 @@ V.people=()=>{if(role()!=='admin')return V.history();const pv=['players','susp',
 /* ---------- game day and demo access ---------- */
 const gameDay=createGameDay({
   records:S,
-  account:()=>account,
+  account:gameDayAccount,
   refreshGames:()=>store.refresh('games'),
   gameRoute,
   publishedGame:id=>store.containsSeed('games',id),
@@ -494,7 +496,7 @@ const gameDay=createGameDay({
   esc, formatDate:fmtWhen, draw:render, openForm:form, openDialog:modal, closeDialog:closeM, confirm:confirmM,
   fail:error=>toast(errMsg(error)),
   save:async(id,command)=>{
-    if(!canScore(account))throw new Error('Sign in as a scorekeeper to make changes.');
+    if(!canScore(gameDayAccount()))throw new Error('Sign in as a scorekeeper to make changes.');
     let updated;
     await store.editMany('games',games=>{
       const game=games[id];
@@ -526,6 +528,7 @@ function changeAccount(next){
   ctx.tt='';
   ctx.tCourt='';
   ctx.tTeamQuery='';
+  ctx.tScheduleQuery='';
   ctx.showSample=true;
   if(next?.role==='organizer'){
     try{Object.assign(ctx,JSON.parse(localStorage.getItem(preferenceKey)||'{}').ctx||{})}catch{}
@@ -627,7 +630,7 @@ function render(){
   if(nav.innerHTML!==navHtml)nav.innerHTML=navHtml;
   const legacy=organizer&&!['gameDay','playerHistory'].includes(tab);
   const previewName=R==='admin'?'Organizer':R==='official'?(M==='tour'?'Staff preview':'Official preview'):(M==='tour'?'Guest preview':'Player preview');
-  const headerGames=canScore(account)?'<button class="gd-header-button gd-header-games" type="button" data-act="gdFixtures" aria-haspopup="dialog">Games</button>':'';
+  const headerGames=canScore(gameDayAccount())?'<button class="gd-header-button gd-header-games" type="button" data-act="gdFixtures" aria-haspopup="dialog">Games</button>':'';
   const headerMenu=organizer?'<button class="gd-header-button gd-header-menu" type="button" data-act="gdMenu" aria-haspopup="dialog">Menu</button>':'';
   const whoHtml=account?`${legacy||viewAs?`<button class="gd-account-button" type="button" data-act="legacyRole" aria-haspopup="dialog">${previewName}</button>`
     :`<span class="gd-account">${esc(account.label)}</span>${headerGames}${headerMenu}`}<button type="button" class="gd-header-button" data-act="signOut">Sign out</button>`
@@ -862,6 +865,26 @@ function rr(ids){const t=[...ids];if(t.length%2)t.push(null);const n=t.length,ou
 async function batch(ws){for(let i=0;i<ws.length;i+=8)await Promise.all(ws.slice(i,i+8).map(f=>f()))}
 const blankGame=(lid,h,a,s)=>({league:lid,home:h,away:a,when:s.when,location:s.location,stage:'regular',status:'scheduled',officials:[],checkins:[]});
 
+function saveRegularSchedule(league,planned,replaceExisting){
+  const courtTime=game=>JSON.stringify([game.when,game.location.trim().toLowerCase()]);
+  return store.editMany('games',records=>{
+    const changes={},bookings=new Set();
+    for(const game of Object.values(records)){
+      if(game.tour)continue;
+      const replace=replaceExisting&&game.league===league&&game.stage!=='playoff'&&game.status!=='live'&&!done(game);
+      if(replace)changes[game.id]=null;
+      else if(game.when&&game.location)bookings.add(courtTime(game));
+    }
+    for(const game of planned){
+      const booking=courtTime(game);
+      if(bookings.has(booking))throw new Error(`${game.location} is already booked ${fmtWhen(game.when)}. Choose another time or court.`);
+      bookings.add(booking);
+      changes[rid()]=game;
+    }
+    return changes;
+  });
+}
+
 const A={
   ...gameDay.actions,
   toggleSamples:()=>{ctx.showSample=ctx.showSample===false;render()},
@@ -953,9 +976,10 @@ const A={
   genRR:d=>{const ts=lgTeams(d.id);if(ts.length<2)return toast('Need at least two teams.');if(S.leagues[d.id].slots?.length)return genSlots(d.id);
     form('Generate regular season',[...slotFields('First game day').map(f=>f.k==='date'&&S.leagues[d.id].seasonStart?{...f,value:S.leagues[d.id].seasonStart}:f),{k:'cycles',label:'Times each team plays each other',type:'select',value:1,options:[[1,'Once'],[2,'Twice']]},{k:'wipe',label:'Replace existing unplayed regular-season games',type:'check',value:true}],async x=>{
       const s=slots(x);if(typeof s==='string')return s;let rounds=rr(ts.map(t=>t.id));if(+x.cycles===2)rounds=[...rounds,...rounds.map(r=>r.map(([a,b])=>[b,a]))];
-      const ws=[];if(x.wipe)lgGames(d.id).filter(g=>g.stage!=='playoff'&&!done(g)).forEach(g=>ws.push(()=>del('games',g.id)));
-      rounds.forEach((p,r)=>p.forEach(([h,a],i)=>{const g=blankGame(d.id,h,a,slotAt(s,addDays(x.date,7*r),i));ws.push(()=>put('games',rid(),g))}));
-      await batch(ws);if(S.leagues[d.id].status==='registration')await upd('leagues',d.id,{status:'season',allowTeams:false});toast(`Scheduled ${rounds.flat().length} games over ${rounds.length} weeks.`)},{sub:'Generate',intro:`Round robin for ${ts.length} teams, one round per week. Overflow games spill to the next day.`})},
+      const planned=rounds.flatMap((pairings,round)=>pairings.map(([home,away],index)=>
+        blankGame(d.id,home,away,slotAt(s,addDays(x.date,7*round),index))));
+      await saveRegularSchedule(d.id,planned,x.wipe);
+      if(S.leagues[d.id].status==='registration')await upd('leagues',d.id,{status:'season',allowTeams:false});toast(`Scheduled ${planned.length} games over ${rounds.length} weeks.`)},{sub:'Generate',intro:`Round robin for ${ts.length} teams, one round per week. Overflow games spill to the next day.`})},
   preset:d=>{const N=lgTeams(d.id).length;if(N<2)return toast('Add at least two teams first.');if(d.k==='split'&&N<4)return toast('You need at least four teams for two brackets.');
     const mk=(name,teams)=>({id:rid(),name,teams});
     const bs=d.k==='all'?[mk('Playoffs',N)]:d.k==='top'?[mk('Playoffs',Math.min(4,N))]:[mk('Upper bracket',Math.ceil(N/2)),mk('Lower bracket',Math.floor(N/2))];
@@ -1035,12 +1059,26 @@ function genSlots(lid){const L=S.leagues[lid],ts=lgTeams(lid),none=ts.filter(t=>
   const gs=L.slots.map(sl=>({sl,ids:ts.filter(t=>t.slot===sl.id).map(t=>t.id)})).filter(x=>x.ids.length);
   form('Generate regular season by time slot',[{k:'date',label:'Season starts the week of',type:'date',value:L.seasonStart||addDays(today(),7),req:1},{k:'weeks',label:'Weeks of regular season',type:'number',min:1,value:L.seasonStart&&L.seasonEnd?weeksBetween(L.seasonStart,L.seasonEnd):Math.max(3,...gs.map(x=>x.ids.length-(x.ids.length%2?0:1))),req:1},{k:'skip',label:'Dates to skip, like holidays (YYYY-MM-DD, comma-separated)',ph:'2027-03-16, 2027-03-17'},{k:'wipe',label:'Replace existing unplayed regular-season games',type:'check',value:true}],async x=>{
     const weeks=Math.min(+x.weeks||0,30);if(!weeks)return 'Enter the number of weeks.';if(list(x.skip).some(v=>!/^\d{4}-\d{2}-\d{2}$/.test(v)))return 'Write skip dates like 2027-03-16.';
-    const skip=new Set(list(x.skip)),ws=[];if(x.wipe)lgGames(lid).filter(g=>g.stage!=='playoff'&&!done(g)).forEach(g=>ws.push(()=>del('games',g.id)));let total=0,over=0;
-    gs.forEach(({sl,ids})=>{if(ids.length<2)return;const rounds=rr(ids),sp=sl.spots||sl.times.flatMap(t=>sl.locs.map(l=>[t,l])),per=sp.length;
-      slotDates(sl.day,x.date,weeks,skip).forEach((dt,w)=>{const flip=Math.floor(w/rounds.length)%2;rounds[w%rounds.length].forEach(([h,a],i)=>{if(i>=per)over++;const k=i%per;
-        const g=blankGame(lid,flip?a:h,flip?h:a,{when:`${dt}T${sp[k][0]}`,location:sp[k][1]});ws.push(()=>put('games',rid(),g));total++})})});
-    await batch(ws);if(L.status==='registration')await upd('leagues',lid,{status:'season',allowTeams:false});
-    toast(`Scheduled ${total} games over ${weeks} weeks.${over?` ${over} games share a time because a slot has more teams than games per night.`:''}`)},
+    const skip=new Set(list(x.skip)),planned=[];
+    for(const {sl,ids} of gs){
+      if(ids.length<2)continue;
+      const rounds=rr(ids),spots=sl.spots||sl.times.flatMap(time=>sl.locs.map(location=>[time,location]));
+      const unique=[...new Map(spots.map(spot=>[JSON.stringify(spot),spot])).values()];
+      if(Math.floor(ids.length/2)>unique.length){
+        return `${slotLabel(sl)} needs ${Math.floor(ids.length/2)} game times per week for ${ids.length} teams. Add times or move teams to another slot.`;
+      }
+      slotDates(sl.day,x.date,weeks,skip).forEach((date,week)=>{
+        const flip=Math.floor(week/rounds.length)%2;
+        rounds[week%rounds.length].forEach(([home,away],index)=>{
+          const [time,location]=unique[index];
+          planned.push(blankGame(lid,flip?away:home,flip?home:away,{when:`${date}T${time}`,location}));
+        });
+      });
+    }
+    if(!planned.length)return 'Assign at least two teams to the same weekly slot.';
+    await saveRegularSchedule(lid,planned,x.wipe);
+    if(L.status==='registration')await upd('leagues',lid,{status:'season',allowTeams:false});
+    toast(`Scheduled ${planned.length} games over ${weeks} ${weeks===1?'week':'weeks'}.`)},
   {sub:'Generate',intro:`Each slot plays as its own group on its night, at its own times. ${gs.map(g=>`${esc(slotLabel(g.sl))}: ${g.ids.length} team${g.ids.length>1?'s':''}`).join(' · ')||'No teams have picked a slot yet.'}${none.length?` <b>${none.length} team${none.length>1?'s haven’t':' hasn’t'} picked a slot and won’t be scheduled.</b>`:''}`})}
 function postCard(L){const bs=bracketsOf(L.id),N=lgTeams(L.id).length;
   if(!bs.length)return `<div class="card"><h3>Postseason</h3><p class="muted" style="margin-top:0">Pick a format to start. You can rename brackets, change how many teams each one takes, or add more brackets afterwards.</p><div class="presets">${[['all','Everyone makes it',`One bracket with all ${N} teams. Top seeds get byes if the numbers don’t work out evenly.`],['top','Top teams only',`One bracket with the top ${Math.min(4,N)} teams. Change the number after.`],['split','Two brackets',`Upper bracket for the top half (${Math.ceil(N/2)} teams) and lower bracket for the bottom half (${Math.floor(N/2)}).`]].map(([k,t,x])=>`<button class="preset" data-act="preset" data-id="${L.id}" data-k="${k}"><b>${t}</b><span>${x}</span></button>`).join('')}</div><button class="btn sm" data-act="addBracket" data-id="${L.id}" style="margin-top:10px">Build a custom bracket</button></div>`;
@@ -1526,11 +1564,14 @@ function tBoard(T){const dates=tDates(T.start,T.end);if(!dates.length)return '<d
   const courts=[...configured,...extras.map(key=>({key,v:'',c:key===unassigned?'Court TBD':key}))];
   if(!courts.some(court=>court.key===ctx.tCourt))ctx.tCourt='';
   const divisionFilter=divChips(T);
-  const matches=game=>(!ctx.tdiv||game.league===ctx.tdiv)&&(!ctx.tCourt||courtKey(game)===ctx.tCourt);
+  const teamQuery=all.length>12?ctx.tScheduleQuery||'':'';
+  const teamTerms=teamSearchTerms(teamQuery);
+  const matches=game=>(!ctx.tdiv||game.league===ctx.tdiv)&&(!ctx.tCourt||courtKey(game)===ctx.tCourt)&&
+    (!teamTerms.length||['home','away'].some(side=>matchesTeamSearch(searchText(teamLabel(game,side)),teamTerms)));
   const dayGames=all.filter(game=>(game.when||'').startsWith(ctx.tday));
   const gs=dayGames.filter(matches),tbd=all.filter(game=>!game.when&&matches(game));
   const layout=ctx.tLayout||(dayGames.length>3&&!matchMedia('(max-width: 680px)').matches?'courts':'list');
-  const emptyMessage=ctx.tCourt||ctx.tdiv?'No games match these filters.':'No games on this day.';
+  const emptyMessage=ctx.tCourt||ctx.tdiv||teamTerms.length?'No games match these filters.':'No games on this day.';
   let s0=toMin(dy.start),s1=toMin(dy.end);gs.forEach(g=>{const m=toMin(g.when.slice(11));s0=Math.min(s0,m);s1=Math.max(s1,m+gl)});s0=Math.floor(s0/60)*60;s1=Math.ceil(s1/60)*60;
   const PX=1.6,H=(s1-s0)*PX;
   const cols=courts.filter(court=>!ctx.tCourt||court.key===ctx.tCourt);
@@ -1546,11 +1587,13 @@ function tBoard(T){const dates=tDates(T.start,T.end);if(!dates.length)return '<d
   const dayControl=all.length>12||dates.length>3?`<label class="tour-filter"><span>Date</span><select id="tour-day" data-ctl="tourDay">
     ${dates.map(d=>`<option value="${esc(d)}"${d===ctx.tday?' selected':''}>${esc(dayName(d))}</option>`).join('')}</select></label>`
     :`<div class="seg" aria-label="Game day" role="group">${dates.map(d=>`<button data-act="tday" data-id="${d}" aria-pressed="${d===ctx.tday}">${esc(dayName(d))}</button>`).join('')}</div>`;
-  const filters=all.length&&(divisionFilter||courtFilter)?`<div class="tour-schedule-filters">${divisionFilter}${courtFilter}</div>`:'';
-  const denseFilters=all.length>12&&divisionFilter&&courtFilter&&matchMedia('(max-width: 480px)').matches;
+  const teamFilter=all.length>12?`<label class="tour-filter tour-schedule-search"><span>Find a team</span>
+    <input id="schedule-team-query" type="search" data-ctl="scheduleTeamQuery" value="${esc(teamQuery)}" placeholder="Team name" autocomplete="off"></label>`:'';
+  const filters=all.length&&(divisionFilter||courtFilter||teamFilter)?`<div class="tour-schedule-filters">${teamFilter}${divisionFilter}${courtFilter}</div>`:'';
+  const denseFilters=all.length>12&&matchMedia('(max-width: 480px)').matches;
   const chosenCourt=courts.find(court=>court.key===ctx.tCourt);
   const courtLabel=chosenCourt?.v?`${chosenCourt.c} · ${chosenCourt.v}`:chosenCourt?.c;
-  const scope=[ctx.tdiv&&S.leagues[ctx.tdiv]?.name,courtLabel].filter(Boolean).map(esc).join(' · ');
+  const scope=[teamQuery,ctx.tdiv&&S.leagues[ctx.tdiv]?.name,courtLabel].filter(Boolean).map(esc).join(' · ');
   return `<div class="card schedule-${layout}" data-tour-schedule="${esc(T.id)}"><div class="row sp schedule-options">${dayControl}
     ${all.length?`<div class="seg schedule-view" role="group" aria-label="Schedule layout">
       ${[['list','List'],['courts','Courts']].map(([id,label])=>`<button data-act="tLayout" data-id="${id}" aria-pressed="${layout===id}">${label}</button>`).join('')}
@@ -1828,10 +1871,12 @@ function planDelay(T,games,{day,court,from,minutes}){
   const shifts=selected.map(game=>({game,start:toMin(game.when.slice(11))+minutes}));
   const updates=new Map();
   const latest=Math.max(0,...shifts.map(({start})=>start+gameLength));
-  if(latest>1440)return {updates,latest,error:'This delay would run past midnight. Choose a smaller delay or move the late games separately.'};
+  const hours=(T.days||[]).find(item=>item.date===day)||{start:'08:00',end:'20:00'};
+  if(latest>toMin(hours.end))return {updates,error:`This delay would run past the ${hm(hours.end)} court closing time. Choose a smaller delay or extend court hours.`};
+  if(shifts.some(({start})=>start<toMin(hours.start)))return {updates,error:`This delay leaves a game before courts open at ${hm(hours.start)}.`};
   for(const {game,start} of shifts)updates.set(game.id,`${day}T${fromMin(start)}`);
   const proposed=new Map(shifts.map(({game})=>[game.id,{...game,when:updates.get(game.id)}]));
-  return {updates,latest,error:scheduleConflict(T,games,proposed)};
+  return {updates,error:scheduleConflict(T,games,proposed)};
 }
 
 function scheduleConflict(T,games,proposed){
@@ -1866,10 +1911,8 @@ function lateModal(T){const dates=tDates(T.start,T.end),nx=tGames(T.id).find(g=>
   const redraw=()=>{
     selection={day:sh.querySelector('#ld').value,court:sh.querySelector('#lw').value,from:sh.querySelector('#lf').value||'00:00',minutes:+sh.querySelector('#lm').value};
     preview=planDelay(T,tGames(T.id),selection);
-    const count=preview.updates.size,day=(T.days||[]).find(item=>item.date===selection.day);
-    const late=count&&!preview.error&&day&&preview.latest>toMin(day.end);
-    const timing=late?` Latest finish ${preview.latest===1440?'midnight':hm(fromMin(preview.latest))}. Court hours end at ${hm(day.end)}.`:'';
-    sh.querySelector('#lp').textContent=count?`Moves ${count} ${count===1?'game':'games'}.${timing}`:preview.error?'':'No unfinished games match.';
+    const count=preview.updates.size;
+    sh.querySelector('#lp').textContent=preview.error?'':count?`Moves ${count} ${count===1?'game':'games'}.`:'No unfinished games match.';
     error.textContent=preview.error;
     apply.disabled=applying||!count||Boolean(preview.error);
   };
@@ -1978,9 +2021,9 @@ function moveGame(id){
 
 Object.assign(A,{
   tGame:d=>tGameModal(d.id),
-  tOpen:d=>{ctx.tp=d.id;ctx.tt='';ctx.tdiv='';ctx.tday='';ctx.tCourt='';ctx.tTeamQuery='';tab='tours';render();scrollTo(0,0)},
+  tOpen:d=>{ctx.tp=d.id;ctx.tt='';ctx.tdiv='';ctx.tday='';ctx.tCourt='';ctx.tTeamQuery='';ctx.tScheduleQuery='';tab='tours';render();scrollTo(0,0)},
   ttab:d=>{
-    if(d.id&&S.tours[d.id]&&d.id!==ctx.tp){ctx.tp=d.id;ctx.tCourt='';ctx.tTeamQuery='';}
+    if(d.id&&S.tours[d.id]&&d.id!==ctx.tp){ctx.tp=d.id;ctx.tCourt='';ctx.tTeamQuery='';ctx.tScheduleQuery='';}
     ctx.tt=d.tab;tab='tours';render();
     const selected=document.getElementById('tour-tab-'+d.tab);
     if(d.focus!==false){
@@ -2284,6 +2327,19 @@ let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(queue,250)}
 document.addEventListener('input',e=>{if(e.target.dataset?.ctl==='q'){ctx.q=e.target.value;queue()}});
 document.addEventListener('input',e=>{if(e.target.matches?.('[data-fixture-search]'))gameDay.searchFixtures(e.target)});
 document.addEventListener('input',e=>{if(e.target.dataset?.ctl==='tourTeamQuery')filterTournamentTeams(e.target)});
+let scheduleSearchAnnouncement;
+document.addEventListener('input',event=>{
+  const input=event.target;
+  if(input.dataset?.ctl!=='scheduleTeamQuery')return;
+  ctx.tScheduleQuery=input.value;
+  clearTimeout(scheduleSearchAnnouncement);
+  scheduleSearchAnnouncement=setTimeout(()=>{
+    if(!input.isConnected)return;
+    render();
+    const result=$('#schedule-game-count');
+    if(result)announce(result.textContent);
+  },200);
+});
 
 async function start(){
   try{
