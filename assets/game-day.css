@@ -435,7 +435,11 @@
   border-color: transparent;
   padding-inline: 0;
 }
-.gd-correct-shot #gdReviewShot { grid-column: 1 / -1; }
+.gd-correct-shot #gdReviewShot {
+  background: var(--gd-action);
+  border-color: transparent;
+  color: var(--gd-action-text);
+}
 .gd-correct-shot .two { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .gd-correct-shot label:has([name="person"]) { grid-column: 1 / -1; }
 .gd-correct-shot > p[role="status"] { margin-block: 0 4px; }

@@ -245,41 +245,6 @@
         "created": "@today-3T12:00",
         "sample": true
       },
-      "demo-net-results": {
-        "name": "Net Results",
-        "league": "demo-recreation-volleyball",
-        "visibility": "private",
-        "captain": "demo-player",
-        "members": [
-          "demo-player",
-          "league-jamie",
-          "league-cam",
-          "league-rory",
-          "league-sky"
-        ],
-        "invites": [],
-        "requests": [],
-        "created": "@today-14T12:00",
-        "sample": true
-      },
-      "demo-side-out": {
-        "name": "Side Out",
-        "league": "demo-recreation-volleyball",
-        "visibility": "private",
-        "captain": "league-taylor",
-        "members": [
-          "league-taylor",
-          "league-kai",
-          "league-jules",
-          "league-rowan",
-          "league-jordan",
-          "league-ren"
-        ],
-        "invites": [],
-        "requests": [],
-        "created": "@today-14T12:00",
-        "sample": true
-      },
       "demo-falcons": {
         "name": "Campus Falcons",
         "league": "demo-open-basketball",
@@ -325,6 +290,41 @@
         "visibility": "public",
         "members": ["league-elliot", "league-ren", "league-cameron", "league-harper", "league-mika"],
         "captain": "league-elliot",
+        "invites": [],
+        "requests": [],
+        "created": "@today-14T12:00",
+        "sample": true
+      },
+      "demo-net-results": {
+        "name": "Net Results",
+        "league": "demo-recreation-volleyball",
+        "visibility": "private",
+        "captain": "demo-player",
+        "members": [
+          "demo-player",
+          "league-jamie",
+          "league-cam",
+          "league-rory",
+          "league-sky"
+        ],
+        "invites": [],
+        "requests": [],
+        "created": "@today-14T12:00",
+        "sample": true
+      },
+      "demo-side-out": {
+        "name": "Side Out",
+        "league": "demo-recreation-volleyball",
+        "visibility": "private",
+        "captain": "league-taylor",
+        "members": [
+          "league-taylor",
+          "league-kai",
+          "league-jules",
+          "league-rowan",
+          "league-jordan",
+          "league-ren"
+        ],
         "invites": [],
         "requests": [],
         "created": "@today-14T12:00",

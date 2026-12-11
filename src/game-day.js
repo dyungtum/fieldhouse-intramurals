@@ -652,7 +652,10 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
         if (rejectChangedMatchup(error, dialog)) return;
         if (error instanceof ScoreConflictError) {
           const review = dialog.querySelector('#gdReviewShot');
-          dialog.querySelector('.pri').disabled = true;
+          const submit = dialog.querySelector('.pri');
+          submit.disabled = true;
+          submit.hidden = true;
+          dialog.querySelector('#gdRemoveShot').hidden = true;
           review.hidden = false;
           review.focus();
         }
@@ -740,6 +743,8 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
     back.onclick = closeDialog;
     const forfeit = sheet.querySelector('[data-forfeit-alternative]');
     if (forfeit) forfeit.disabled = true;
+    const remove = sheet.querySelector('#gdRemoveShot');
+    if (remove) remove.hidden = true;
     back.focus();
     return true;
   }
