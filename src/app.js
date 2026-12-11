@@ -190,7 +190,7 @@ function field(f){
   if(f.type==='select')return `<label>${esc(f.label)}<select name="${f.k}">${f.options.map(([a,b])=>`<option value="${esc(a)}"${String(a)===String(v)?' selected':''}>${esc(b)}</option>`).join('')}</select></label>`;
   if(f.type==='check')return `<label class="chk"><input type="checkbox" name="${f.k}"${v?' checked':''}> ${esc(f.label)}</label>`;
   if(f.type==='area')return `<label>${esc(f.label)}<textarea name="${f.k}" rows="3" placeholder="${esc(f.ph||'')}">${esc(v)}</textarea></label>`;
-  return `<label>${esc(f.label)}<input name="${f.k}" type="${f.type||'text'}" value="${esc(v)}"${f.req?' required':''}${f.min!=null?` min="${f.min}"`:''} placeholder="${esc(f.ph||'')}"></label>`;
+  return `<label>${esc(f.label)}<input name="${f.k}" type="${f.type||'text'}" value="${esc(v)}"${f.req?' required':''}${f.min!=null?` min="${f.min}"`:''}${f.step!=null?` step="${esc(f.step)}"`:''} placeholder="${esc(f.ph||'')}"></label>`;
 }
 function form(title,fields,submit,o={}){
   const sh=modal(`<h3>${esc(title)}</h3>${o.intro?`<p class="muted">${o.intro}</p>`:''}<form id="f"><div class="two">${fields.map(field).join('')}</div><p class="err" id="ferr" role="alert"></p><div class="row end">${o.left||''}<button type="button" class="ghost" ${o.onCancel?'id="fc"':'data-act="close"'}>Cancel</button><button class="pri">${esc(o.sub||'Save')}</button></div></form>`);
@@ -1159,6 +1159,30 @@ function postCard(L){const bs=bracketsOf(L.id),N=lgTeams(L.id).length;
     const status=ch?`Champion: ${esc(tName(ch))}`:!gs.length?'<b style="color:var(--hotink)">Game times not set</b>':seeded?'Seeded':'Scheduled, waiting for seeds';
     return `<div class="row sp"><div><b class="cond" style="font-size:21px">${esc(b.name)}</b><div class="muted" style="font-size:14px">${esc(b.teams)} teams · seeds ${a}–${a+(+b.teams)-1} · ${status}</div></div><div class="row"><button class="btn sm" data-act="schedBracket" data-id="${L.id}" data-b="${esc(b.id)}">${gs.length?'Change game times':'Set game times'}</button>${gs.length&&!gs.some(done)?`<button class="btn sm" data-act="arrange" data-id="${L.id}" data-b="${esc(b.id)}">Arrange teams</button>`:''}<button class="btn sm" data-act="editBracket" data-id="${L.id}" data-b="${esc(b.id)}">Edit</button><button class="ghost sm dan" data-act="delBracket" data-id="${L.id}" data-b="${esc(b.id)}">Remove</button></div></div>`}).join('');
   return `<div class="card"><div class="row sp"><h3 style="margin:0">Postseason</h3><div class="row"><button class="btn sm" data-act="addBracket" data-id="${L.id}">Add bracket</button><button class="pri sm" data-act="seedAll" data-id="${L.id}">Seed from standings</button></div></div><p class="muted" style="font-size:14px">Brackets take seeds from the standings in order, top to bottom. ${used>N?`<b style="color:var(--bad)">These brackets need ${used} teams but the league has ${N}.</b>`:used<N?`${N-used} team${N-used>1?'s':''} won’t make the postseason.`:'Every team makes the postseason.'}</p><div class="list">${rows}</div></div>`}
+function leaguePlayoffPlacementError(games,changes,bracket,layout){
+  const scheduled=games.map(game=>changes.has(game.id)?changes.get(game.id):game).filter(game=>game?.when);
+  const playoff=scheduled.filter(game=>game.stage==='playoff'&&bkey(game)===bracket&&layout.num[`${game.round}_${game.slot}`]);
+  const bySlot=new Map(playoff.map(game=>[`${game.round}_${game.slot}`,game]));
+  for(const game of playoff){
+    if(+game.round<2)continue;
+    const round=+game.round-1;
+    for(const slot of [2*game.slot,2*game.slot+1]){
+      const feeder=bySlot.get(`${round}_${slot}`);
+      if(feeder&&(changes.has(feeder.id)||changes.has(game.id))&&game.when<=feeder.when){
+        return `Game ${layout.num[`${game.round}_${game.slot}`]} must start after Game ${layout.num[`${round}_${slot}`]}.`;
+      }
+    }
+  }
+  const bookings=new Map();
+  for(const game of scheduled){
+    if(!game.location)continue;
+    const key=JSON.stringify([game.when,String(game.location).trim().toLowerCase()]);
+    const other=bookings.get(key);
+    if(other&&(changes.has(game.id)||changes.has(other.id)))return `${game.location} is already booked at ${fmtWhen(game.when)}.`;
+    if(!other)bookings.set(key,game);
+  }
+  return '';
+}
 function bracketTimes(lid,b){const sh=shape(b),{B,R}=sh,gs=bGames(lid,b.id),find=(r,i)=>gs.find(g=>+g.round===r&&+g.slot===i);
   const league=S.leagues[lid],tournament=S.tours[league?.tour];
   const courts=tournament?courtsOf(tournament).map(court=>court.key):[];
@@ -1252,6 +1276,8 @@ function bracketTimes(lid,b){const sh=shape(b),{B,R}=sh,gs=bGames(lid,b.id),find
             if(locked(current)||!sameScheduleRecords([original],[current],['when','location','home','away']))throw new Error(stale);
             proposed.set(original.id,null);
           }
+          const conflict=leaguePlayoffPlacementError(all,proposed,b.id,sh);
+          if(conflict)throw new Error(conflict);
         }
         return Object.fromEntries(proposed);
       },['tours','teams','leagues']);
@@ -2668,7 +2694,10 @@ async function demoTour(){
    One ticket type per tournament: T.tix = {on, price, cap}. Each ticket admits its holder once, on any event day.
    Each ticket is its own doc in "tix" so the door can mark it used: {tour, order, code, holder, buyer, price, fee, status:'valid'|'used', usedAt, usedBy, created}.
    The fan pays face value plus a Fieldhouse service fee; the director keeps face value. Payments are simulated until a processor is connected. */
-const SVC=p=>p>0?Math.round((p*0.05+0.5)*100)/100:0; /* Fieldhouse service fee per ticket: 5% + $0.50, paid by the fan */
+const SVC=price=>{
+  const cents=Math.round(price*100);
+  return cents>0?(Math.round(cents/20)+50)/100:0;
+}; /* Fieldhouse service fee per ticket: 5% + $0.50, paid by the fan */
 const tTix=tid=>arr('tix').filter(x=>x.tour===tid);
 const myTix=tid=>tTix(tid).filter(x=>x.buyer===me).sort((a,b)=>(a.created||'').localeCompare(b.created||'')||a.code.localeCompare(b.code));
 const tixOn=T=>!!T.tix?.on&&T.status!=='complete'&&(T.end||T.start||'9')>=today();
@@ -2804,7 +2833,7 @@ async function admit(T,x){
 
 Object.assign(A,{
   tBuy:d=>buyModal(S.tours[d.id]),
-  tTixSet:d=>{const T=S.tours[d.id],t=T.tix||{};form('Ticket settings',[{k:'price',label:'Admission price ($)',type:'number',min:0,value:t.price??10,req:1},{k:'cap',label:'Tickets available (blank = no limit)',type:'number',min:1,value:t.cap??''},{k:'on',label:'On sale now',type:'check',value:t.on??true}],
+  tTixSet:d=>{const T=S.tours[d.id],t=T.tix||{};form('Ticket settings',[{k:'price',label:'Admission price ($)',type:'number',min:0,step:0.01,value:t.price??10,req:1},{k:'cap',label:'Tickets available (blank = no limit)',type:'number',min:1,value:t.cap??''},{k:'on',label:'On sale now',type:'check',value:t.on??true}],
     async x=>{
       if(!(+x.price>0))return 'Set a price above $0.';
       const cap=x.cap===''?'':+x.cap;

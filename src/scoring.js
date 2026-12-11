@@ -52,13 +52,16 @@ export function scoringEvents(game) {
 export function periodScores(game) {
   const scoring = scoringState(game);
   const entries = scoringEvents(game);
-  const lastPlayed = Math.max(scoring.period, ...entries.map(event => event.period));
+  const shots = entries.filter(event => event.type === 'shot');
+  const lastPlayed = Math.max(scoring.period, ...shots.map(event => event.period));
   const periods = Array.from({ length: Math.max(4, lastPlayed) }, (_, index) => {
     const period = index + 1;
     return { period, home: period <= lastPlayed ? 0 : null, away: period <= lastPlayed ? 0 : null };
   });
-  for (const event of entries) periods[event.period - 1][event.side] += pointsFor(event);
-  return { opening: scoring.opening, periods };
+  for (const shot of shots) periods[shot.period - 1][shot.side] += pointsFor(shot);
+  const adjustments = { home: 0, away: 0 };
+  for (const event of entries) if (event.type === 'adjustment') adjustments[event.side] += event.delta;
+  return { opening: scoring.opening, periods, adjustments };
 }
 
 export function rosterFor(team) {

@@ -146,5 +146,17 @@ test('the line score distinguishes future quarters and retains opening points', 
       { period: 3, home: null, away: null },
       { period: 4, home: null, away: null },
     ],
+    adjustments: { home: 0, away: 0 },
   });
+});
+
+test('team total corrections keep quarter points separate from adjustments', () => {
+  const scored = changeScore(game, firstShot);
+  const corrected = changeScore(scored, {
+    id: 'adjust-to-zero', type: 'adjustment', side: 'home', target: 0, reason: 'Official score correction', actor, at,
+  });
+  const line = periodScores(corrected);
+  assert.equal(corrected.hs, 0);
+  assert.deepEqual(line.periods, periodScores(scored).periods);
+  assert.deepEqual(line.adjustments, { home: -21, away: 0 });
 });

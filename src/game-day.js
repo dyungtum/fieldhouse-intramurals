@@ -7,6 +7,7 @@ const unassignedPlayer = side => ({ id: unassignedId, side, name: 'Unassigned sh
 const statusLabel = { scheduled: 'Scheduled', live: 'Demo live', final: 'Final', forfeit: 'Forfeit' };
 const shotLabel = { 1: 'Free throw', 2: '2-pointer', 3: '3-pointer' };
 const typeNames = { 1: 'Free throws', 2: 'Two-pointers', 3: 'Three-pointers' };
+const signedPoints = points => points < 0 ? `−${Math.abs(points)}` : points > 0 ? `+${points}` : '—';
 const shortScorekeeper = '(max-width: 540px) and (max-height: 780px)';
 export const searchText = value => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const searchTerms = value => searchText(value).match(/\bcourt (?:\d+[a-z]?|[a-z])\b|\S+/g) || [];
@@ -115,29 +116,35 @@ export function createGameDay({ records, account, viewTitle, refreshGames, gameR
 
   function lineScore(game) {
     if (!game.scoring || game.status === 'scheduled' || game.status === 'forfeit') return '';
-    const { opening, periods } = periodScores(game);
+    const { opening, periods, adjustments } = periodScores(game);
     const showOpening = opening.home || opening.away;
+    const showAdjustments = adjustments.home || adjustments.away;
     const active = game.status === 'live' ? scoringState(game).period : null;
     return `<div class="gd-line-score">
       <table aria-label="Points by period">
         <thead><tr><th scope="col">Team</th>
           ${showOpening ? '<th scope="col" title="Points before tracking started">Opening</th>' : ''}
           ${periods.map(({ period }) => `<th scope="col"${period === active ? ' class="is-current" aria-current="true"' : ''}>${periodLabel(period)}</th>`).join('')}
+          ${showAdjustments ? '<th scope="col" aria-label="Score adjustments">Adj.</th>' : ''}
         </tr></thead>
         <tbody>${sides.map(teamSide => `<tr>
           <th scope="row">${esc(teamName(game[teamSide]))}</th>
           ${showOpening ? `<td>${opening[teamSide]}</td>` : ''}
           ${periods.map(line => `<td${line.period === active ? ' class="is-current"' : ''}>${line[teamSide] ?? '—'}</td>`).join('')}
+          ${showAdjustments ? `<td>${signedPoints(adjustments[teamSide])}</td>` : ''}
         </tr>`).join('')}</tbody>
       </table>
     </div>`;
   }
 
   function quarterScoreList(game) {
-    const { opening, periods } = periodScores(game);
+    const { opening, periods, adjustments } = periodScores(game);
     const active = scoringState(game).period;
     const rows = periods.map(period => ({ ...period, label: periodLabel(period.period) }));
     if (opening.home || opening.away) rows.unshift({ ...opening, label: 'Opening' });
+    if (adjustments.home || adjustments.away) rows.push({
+      label: 'Score adjustments', home: signedPoints(adjustments.home), away: signedPoints(adjustments.away),
+    });
     return `<div class="gd-line-score gd-quarter-list"><table aria-label="Points by period">
       <thead><tr><th scope="col">Period</th>${sides.map(key => `<th scope="col">${esc(teamName(game[key]))}</th>`).join('')}</tr></thead>
       <tbody>${rows.map(row => `<tr${row.period === active ? ' class="is-current"' : ''}>
