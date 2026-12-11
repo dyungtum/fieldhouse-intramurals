@@ -369,6 +369,47 @@ function form(title,fields,submit,o={}){
   };
   return sh;
 }
+function mergeDraftFields(baseline,draft,current){
+  const changes={},conflicts=[];
+  for(const [key,value] of Object.entries(draft)){
+    const original=JSON.stringify(baseline[key]),next=JSON.stringify(value),saved=JSON.stringify(current[key]);
+    if(next===original||next===saved)continue;
+    if(saved===original)changes[key]=value;
+    else conflicts.push({key,saved:current[key]});
+  }
+  return {changes,conflicts};
+}
+function showFormConflict(sheet,review){
+  sheet.querySelector('.pri').disabled=true;
+  review.hidden=false;
+  review.focus();
+}
+function reviewFormFields(sheet,trigger,title,fields,describe,apply){
+  const choices=fields.map(({key,label,saved,draft})=>`<fieldset class="game-detail-options"><legend>${esc(label)}</legend>
+    ${[['saved','Use saved',saved],['draft','Keep my edit',draft]].map(([choice,wording,value])=>`<label>
+      <input type="radio" name="field-review-${esc(key)}" value="${choice}"${choice==='saved'?' checked':''}>
+      <span><b>${wording}</b><span>${esc(describe(key,value))}</span></span></label>`).join('')}
+  </fieldset>`).join('');
+  const resolution=modal(`<header class="schedule-builder-heading"><h3>${esc(title)}</h3></header>
+    <div class="form-scroll"><p class="muted">Choose what to keep for each field. Your other edits stay in the draft.</p>${choices}</div>
+    <footer class="schedule-builder-actions"><div class="row end"><button class="ghost" type="button" data-cancel-field-review>Cancel</button><button class="pri" type="button" data-apply-field-review>Apply choices</button></div></footer>`);
+  resolution.classList.add('pinned-form');
+  const cancel=()=>resumeModal(sheet,trigger);
+  resolution.querySelector('[data-cancel-field-review]').onclick=cancel;
+  onDraftEscape(resolution,cancel);
+  resolution.querySelector('[data-apply-field-review]').onclick=()=>{
+    for(const {key,saved,draft} of fields){
+      const value=resolution.querySelector(`[name="field-review-${CSS.escape(key)}"]:checked`).value==='saved'?saved:draft;
+      apply(key,value,saved);
+    }
+    const save=sheet.querySelector('.pri');
+    trigger.hidden=true;
+    save.disabled=false;
+    sheet.querySelector('#ferr').textContent='';
+    resumeModal(sheet,save);
+    announce('Draft updated. Save to apply your changes.');
+  };
+}
 function presentFormIssue(sheet,{message,field}){
   const notice=sheet.querySelector('#ferr'),control=field?sheet.querySelector(field):null;
   notice.textContent=message;
@@ -2869,7 +2910,7 @@ function gameSheet(id,section){
   const readOnly=resultPreview||!canEdit;
   const canClaim=readOnly&&!closed&&role()==='official'&&unstaffedLeagueGame(g);
   const readOnlyMessage=closed?`${g.tour?'Tournament':'Season'} complete. Results are locked.`:
-    canClaim?'Pick up this game from Schedule to record check-ins or results.':
+    canClaim?'Pick up this game to record check-ins and results.':
     'Only assigned officials can edit this sheet. Ask the organizer to add you if you’re covering.';
   const ratingFloor=!g.tour&&g.stage!=='playoff'?+L.minSport||0:0;
   const rosterMinimum=req?+sp.minRoster||0:0;
@@ -2916,7 +2957,7 @@ function gameSheet(id,section){
   <label>${esc(W.name)} sportsmanship<select id="spA">${ratings.map(([v,l])=>`<option value="${v}"${String(g.spA??'')===String(v)?' selected':''}>${l}</option>`).join('')}</select></label></div>
   <label>Game notes<textarea id="nt" rows="2">${esc(g.notes||'')}</textarea></label>`}
   <h3 id="game-sheet-incidents" tabindex="-1" style="margin-top:12px">${readOnly?'Incidents':'Log an incident'}</h3>${readOnly?'':`<div id="game-incident-editor"${ppl.length?'':' hidden'}><div class="two"><label>Player<select id="ip">${playerOptions(ppl)}</select></label><label>Type<select id="it">${Object.entries(INC).filter(([k])=>k!=='suspension').map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label></div><label>Details<input id="in" placeholder="What happened"></label><button class="btn" id="lg">Log incident</button><p id="incident-feedback" role="status" class="muted"></p></div><p class="muted" id="game-incident-empty"${ppl.length?' hidden':''}>No players on either roster.</p>`}<div id="il" class="list" style="margin-top:8px">${renderIncidents()}</div>
-  </div><footer class="game-sheet-actions">${readOnly?`<div class="row end"><button class="${canEdit?'ghost':'btn'}" type="button" data-act="close">Close</button>${canEdit?`<button class="pri" type="button" data-act="sheet" data-id="${esc(id)}" data-section="result">Edit result</button>`:''}</div>`:`<p class="err" id="ferr" role="alert"></p><div class="row end"><button class="ghost" type="button" id="close-game-sheet">Close</button><button class="pri" type="button" id="review-check-in" hidden>Review check-in</button><button class="pri" type="button" id="review-result" hidden>Review current result</button><button class="pri" type="button" id="review-details" hidden>Review notes and ratings</button><button class="pri" type="button" id="sv">Save game</button></div>`}</footer>`);
+  </div><footer class="game-sheet-actions">${readOnly?`${canClaim?'<p class="err" id="pickup-error" role="alert"></p>':''}<div class="row end"><button class="${canEdit||canClaim?'ghost':'btn'}" type="button" data-act="close">Close</button>${canEdit?`<button class="pri" type="button" data-act="sheet" data-id="${esc(id)}" data-section="result">Edit result</button>`:canClaim?'<button class="pri" type="button" id="pick-up-from-sheet">Pick up game</button>':''}</div>`:`<p class="err" id="ferr" role="alert"></p><div class="row end"><button class="ghost" type="button" id="close-game-sheet">Close</button><button class="pri" type="button" id="review-check-in" hidden>Review check-in</button><button class="pri" type="button" id="review-result" hidden>Review current result</button><button class="pri" type="button" id="review-details" hidden>Review notes and ratings</button><button class="pri" type="button" id="sv">Save game</button></div>`}</footer>`);
   sh.classList.add('game-sheet');
   const body=sh.querySelector('.game-sheet-body');
   const jumpTo=sectionId=>{
@@ -2928,7 +2969,27 @@ function gameSheet(id,section){
     button.onclick=()=>jumpTo(button.dataset.sheetJump);
   });
   if(section==='result'||resultPreview)jumpTo('result');
-  if(readOnly)return;
+  if(readOnly){
+    const pickUp=sh.querySelector('#pick-up-from-sheet');
+    if(pickUp)pickUp.onclick=async()=>{
+      const error=sh.querySelector('#pickup-error');
+      error.textContent='';
+      const ready=waitForDialogSave(sh,pickUp,'Picking up…');
+      try{
+        await saveLeagueOfficials(id,[me],g,{claim:true});
+      }catch(problem){
+        ready();
+        if(sh.isConnected)error.textContent=errMsg(problem);
+        return;
+      }
+      ready();
+      if(sh.isConnected){
+        gameSheet(id);
+        announce('Game assigned to you.');
+      }
+    };
+    return;
+  }
   const status=sh.querySelector('#st'),homeScore=sh.querySelector('#hs'),awayScore=sh.querySelector('#as');
   const save=sh.querySelector('#sv'),review=sh.querySelector('#review-result'),error=sh.querySelector('#ferr');
   const reviewCheckIn=sh.querySelector('#review-check-in'),reviewDetails=sh.querySelector('#review-details');
@@ -3392,7 +3453,26 @@ const spotsLeft=L=>L.maxTeams?Math.max(0,+L.maxTeams-lgTeams(L.id).length):99;
 const tournamentHasTeamSpots=T=>tDivs(T.id).some(division=>spotsLeft(division)>0);
 const tournamentRegistration=T=>tReg(T)==='closed'?'closed':tournamentHasTeamSpots(T)?'open':'full';
 const mineT=t=>t.coach&&t.coach===me;
-const parseRoster=s=>String(s||'').split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{const m=x.match(/^#?(\d{1,2})[\s.\-:]+(.+)$/);return m?{num:m[1],name:m[2].trim()}:{num:'',name:x}});
+function parseRoster(text){
+  const players=[];
+  for(const [index,input] of String(text||'').split('\n').entries()){
+    const line=input.trim();
+    if(!line)continue;
+    if(!/^[#\d]/.test(line)){
+      players.push({num:'',name:line});
+      continue;
+    }
+    const prefix=line.match(/^#?(\d+)/);
+    const row=index+1;
+    if(!prefix||prefix[1].length>2)return {issue:`Use one or two digits for the jersey number on line ${row}.`};
+    const suffix=line.slice(prefix[0].length);
+    const name=suffix.replace(/^[\s.\-:]+/,'');
+    if(!name)return {issue:`Add a player name after jersey ${prefix[1]} on line ${row}.`};
+    if(name===suffix)return {issue:`Separate the jersey number and player name on line ${row} with a space.`};
+    players.push({num:prefix[1],name});
+  }
+  return {players};
+}
 const TST={registration:'Registration',pool:'Pool play',bracket:'Bracket play',complete:'Complete'};
 const BFMT={all:['Everyone plays for the title','One bracket per division with every team. Top seeds get byes when numbers are uneven.'],gold:['Gold and Silver brackets','Top half of each division plays for the title; bottom half gets its own bracket. Every team keeps playing.'],top2:['Top 2 from each pool','Pool winners and runners-up advance to a single bracket.'],none:['Pool play only','No bracket. Final pool standings decide the winner.']};
 
@@ -4282,6 +4362,8 @@ function teamForm(T,t){if(guestPreview())return;const divs=tDivs(T.id),A=role()=
   if(isNew&&tournamentHasSchedule(T.id))return toast('Team registration closed when the schedule was set.');
   if(!open.length)return toast('Every division is full.');
   const draftKey=isNew&&!A?`fieldhouse-registration-draft:${me}:${T.id}`:'';
+  let quotedFee=+T.fee||0,updatedFee=null;
+  const feeTerms=fee=>fee?`Registering holds your team’s spot. Pay the <b>${esc(money(fee))} entry fee</b> now or later.`:'Entry is free.';
   let readRoster,conflicts=[];
   const fields=[
     {k:'league',label:'Division',type:'select',value:t.league||open[0].id,options:open.map(l=>[l.id,`${l.name}${l.maxTeams?` · ${spotsLeft(l)} spot${spotsLeft(l)===1?'':'s'} left`:''}`])},
@@ -4289,15 +4371,15 @@ function teamForm(T,t){if(guestPreview())return;const divs=tDivs(T.id),A=role()=
     {type:'heading',label:'Head coach',ph:'The director uses this to reach you about schedule changes.'},
     {k:'coachName',label:'Coach name',value:t.coachName??(isNew&&!A?nm(me)||'':''),req:1},{k:'email',label:'Email',type:'email',value:t.email,req:1,ph:'coach@example.com'},{k:'phone',label:'Mobile phone',type:'tel',value:t.phone,ph:'(555) 123-4567'},
     {k:'notBefore',label:'Can’t play before (first day, optional)',type:'time',value:t.notBefore},
-    ...(isNew?[{type:'heading',label:'Roster',ph:'One player per line, with their jersey number first.'},
+    ...(isNew?[{type:'heading',label:'Roster',ph:'One player per line. Add the jersey number first if known.'},
       {k:'roster',label:'Players',type:'area',ph:'3 Jordan Ellis\n11 Marcus Reed\n24 Sam Ortiz'}]:[]),
   ];
   const labels={...Object.fromEntries(fields.filter(field=>field.k).map(field=>[field.k,field.label])),roster:'Roster'};
   const normalValue=(team,key)=>key==='roster'
     ?rosterFor(team).map(player=>({playerId:player.id,num:String(player.number??'').trim(),name:player.name.trim()}))
     :String(team[key]??'').trim();
-  const sameValue=(first,second)=>JSON.stringify(first)===JSON.stringify(second);
-  const baseline=Object.fromEntries(Object.keys(labels).map(key=>[key,normalValue(t,key)]));
+  const snapshot=team=>Object.fromEntries(Object.keys(labels).map(key=>[key,normalValue(team,key)]));
+  const baseline=snapshot(t);
   const conflictMessage='This team changed in another tab. Review the fields you both edited.';
   const setRoster=players=>{
     sheet.querySelector('.team-roster-editor')?.remove();
@@ -4305,7 +4387,10 @@ function teamForm(T,t){if(guestPreview())return;const divs=tDivs(T.id),A=role()=
   };
   const sheet=form(isNew?(A?'Add team':`Register a team · ${T.name}`):`Edit ${t.name}`,fields,async d=>{
     if(!/^\S+@\S+\.\S+$/.test(d.email))return 'Enter a valid email so the director can reach you.';
-    const ro=isNew?parseRoster(d.roster).map(player=>({...player,playerId:rid()})):readRoster();
+    const rosterInput=isNew?sheet.querySelector('[name="roster"]'):null;
+    const parsed=rosterInput?parseRoster(rosterInput.value):null;
+    if(parsed?.issue)return {message:parsed.issue,control:rosterInput};
+    const ro=isNew?parsed.players.map(player=>({...player,playerId:rid()})):readRoster();
     if(ro.some(player=>!player.name))return 'Enter a name for every player.';
     const numbers=new Set();
     for(const player of ro){
@@ -4319,17 +4404,14 @@ function teamForm(T,t){if(guestPreview())return;const divs=tDivs(T.id),A=role()=
       numbers.add(number);
     }
     const values={...d,roster:ro};
-    const edits=Object.entries(values).filter(([key,value])=>!sameValue(value,baseline[key]));
-    const id=isNew?rid():t.id,manager=me,fee=+T.fee||0;
+    const id=isNew?rid():t.id,manager=me,fee=quotedFee;
     await store.editMany('teams',(teams,{tours,leagues,games})=>{
       const event=tours[T.id],current=teams[id];
       if(!isNew&&(!current||current.tour!==T.id||!A&&!mineT(current)))throw new Error('This team registration is no longer available.');
-      conflicts=isNew?[]:edits.flatMap(([key,draft])=>{
-        const saved=normalValue(current,key);
-        return sameValue(saved,baseline[key])||sameValue(saved,draft)?[]:[{key,saved}];
-      });
+      const merge=isNew?{changes:values,conflicts:[]}:mergeDraftFields(baseline,values,snapshot(current));
+      const {changes}=merge;
+      conflicts=merge.conflicts;
       if(conflicts.length)throw new Error(conflictMessage);
-      const changes=Object.fromEntries(edits.filter(([key,value])=>isNew||!sameValue(value,normalValue(current,key))));
       const updated=isNew?values:{...current,...changes};
       const moved=!isNew&&current.league!==updated.league;
       const division=leagues[updated.league];
@@ -4342,7 +4424,11 @@ function teamForm(T,t){if(guestPreview())return;const divs=tDivs(T.id),A=role()=
       }
       if(isNew&&!A){
         if(tReg(event,games)!=='open')throw new Error('Registration is closed for this tournament.');
-        if((+event.fee||0)!==fee)throw new Error('The entry fee changed. Reopen registration to review it.');
+        const currentFee=+event.fee||0;
+        if(currentFee!==fee){
+          updatedFee=currentFee;
+          throw new Error(`The entry fee changed from ${money(fee)} to ${money(currentFee)}. Review the new fee before registering.`);
+        }
         if(!+division.maxTeams){
           const divisions=Object.values(leagues).filter(item=>item.tour===event.id);
           const registered=Object.values(teams).filter(team=>team.tour===event.id);
@@ -4383,57 +4469,45 @@ function teamForm(T,t){if(guestPreview())return;const divs=tDivs(T.id),A=role()=
     }
   },{
     sub:isNew?(A?'Add team':'Register team'):'Save',
-    intro:isNew&&!A?(+T.fee?`Registering holds your team’s spot. Pay the <b>${money(T.fee)} entry fee</b> now or later.`:'Entry is free.'):'',
+    intro:isNew&&!A?`<span id="registration-fee-quote">${feeTerms(quotedFee)}</span>`:'',
     left:isNew?'':'<button type="button" class="btn" id="review-team-edits" hidden>Review changes</button>',
     pinnedActions:true,confirmCancel:true,trackExtraFields:!isNew,onCancel:()=>clearTeamDraft(draftKey),
     onError(error){
-      if(error.message!==conflictMessage)return;
-      sheet.querySelector('.pri').disabled=true;
-      const review=sheet.querySelector('#review-team-edits');
-      review.hidden=false;
-      review.focus();
+      if(error.message===conflictMessage)showFormConflict(sheet,sheet.querySelector('#review-team-edits'));
+      if(updatedFee!==null){
+        quotedFee=updatedFee;
+        updatedFee=null;
+        sheet.querySelector('#registration-fee-quote').innerHTML=feeTerms(quotedFee);
+        const save=sheet.querySelector('.pri');
+        save.textContent=quotedFee?`Register at ${money(quotedFee)}`:'Register for free';
+        save.setAttribute('aria-describedby','registration-fee-quote');
+        save.focus({preventScroll:true});
+      }
     },
   });
   if(draftKey)unsubmittedTeamDraft(sheet,draftKey);
   if(isNew)return;
   setRoster(rosterFor(t));
   const review=sheet.querySelector('#review-team-edits');
-  const save=sheet.querySelector('.pri');
   review.onclick=()=>{
     const describe=(key,value)=>{
       if(key==='roster')return value.map(player=>[player.num&&`#${player.num}`,player.name].filter(Boolean).join(' ')).join('\n')||'No players';
       if(key==='league')return S.leagues[value]?.name||'Division unavailable';
       return value?(key==='notBefore'?hm(value):value):'None';
     };
-    const choices=conflicts.map(({key,saved})=>({key,saved,draft:key==='roster'?readRoster():sheet.querySelector(`[name="${key}"]`).value.trim()}));
-    const options=choices.map(({key,saved,draft})=>`<fieldset class="game-detail-options"><legend>${esc(labels[key])}</legend>
-      ${[['saved','Use saved',saved],['draft','Keep my edit',draft]].map(([choice,label,value])=>`<label><input type="radio" name="team-edit-${key}" value="${choice}"${choice==='saved'?' checked':''}><span><b>${label}</b><span>${esc(describe(key,value))}</span></span></label>`).join('')}
-    </fieldset>`).join('');
-    const resolution=modal(`<header class="schedule-builder-heading"><h3>Review team changes</h3></header>
-      <div class="form-scroll"><p class="muted">Choose which values to keep. The rest of your draft stays as entered.</p>${options}</div>
-      <footer class="schedule-builder-actions"><div class="row end"><button class="ghost" type="button" id="cancel-team-review">Cancel</button><button class="pri" type="button" id="apply-team-review">Apply choices</button></div></footer>`);
-    resolution.classList.add('pinned-form');
-    const cancel=()=>resumeModal(sheet,review);
-    resolution.querySelector('#cancel-team-review').onclick=cancel;
-    onDraftEscape(resolution,cancel);
-    resolution.querySelector('#apply-team-review').onclick=()=>{
-      for(const {key,saved,draft} of choices){
-        baseline[key]=saved;
-        const value=resolution.querySelector(`[name="team-edit-${key}"]:checked`).value==='saved'?saved:draft;
-        if(key==='roster'){
-          setRoster(value.map(player=>({id:player.playerId,number:player.num,name:player.name})));
-          continue;
-        }
-        const control=sheet.querySelector(`[name="${key}"]`);
-        if(key==='league'&&![...control.options].some(option=>option.value===value))control.add(new Option(describe(key,value),value));
-        control.value=value;
+    const choices=conflicts.map(({key,saved})=>({
+      key,label:labels[key],saved,draft:key==='roster'?readRoster():sheet.querySelector(`[name="${key}"]`).value.trim(),
+    }));
+    reviewFormFields(sheet,review,'Review team changes',choices,describe,(key,value,saved)=>{
+      baseline[key]=saved;
+      if(key==='roster'){
+        setRoster(value.map(player=>({id:player.playerId,number:player.num,name:player.name})));
+        return;
       }
-      review.hidden=true;
-      save.disabled=false;
-      sheet.querySelector('#ferr').textContent='';
-      resumeModal(sheet,save);
-      announce('Draft updated. Save to apply your changes.');
-    };
+      const control=sheet.querySelector(`[name="${key}"]`);
+      if(key==='league'&&![...control.options].some(option=>option.value===value))control.add(new Option(describe(key,value),value));
+      control.value=value;
+    });
   };
 }
 const entryPaidMessage=method=>method==='cash'?'Entry fee already recorded as paid by cash or check.':'Entry fee already paid online.';
@@ -5138,6 +5212,60 @@ function tTixAdmin(T){const t=T.tix||{},ts=tTix(T.id),used=ts.filter(x=>x.status
   ${t.cap?`<div class="prog" style="margin-top:12px"><i style="width:${Math.min(100,Math.round(ts.length/t.cap*100))}%"></i></div>`:''}</div>
   <div class="card"><div class="row sp"><h3 style="margin:0">Orders · ${ol.length}</h3></div>${ol.length?`<div class="scroll" style="margin-top:8px"><table class="stack"><thead><tr><th>Name</th><th class="n">Tickets</th><th class="n">Paid</th><th>Bought</th><th class="n">Checked in</th></tr></thead><tbody>${ol.slice(0,200).map(o=>`<tr><td><b>${esc(o[0].holder)}</b></td><td class="n">${o.length}</td><td class="n">${money(o.reduce((n,x)=>n+(+x.price||0)+(+x.fee||0),0))}</td><td>${esc(fmtWhen(o[0].created))}</td><td class="n">${o.filter(x=>x.status==='used').length}/${o.length}</td></tr>`).join('')}</tbody></table></div>`:`<p class="muted">No tickets sold yet. Fans see a <b>Buy tickets</b> button on this tournament${t.on?'':' once sales are on'}.</p>`}</div>`}
 
+function editTicketSettings(event){
+  if(!event)return;
+  const settings=tickets=>({price:+tickets?.price||0,cap:+tickets?.cap||'',on:Boolean(tickets?.on)});
+  const baseline=settings(event.tix);
+  const fields=[
+    {k:'price',label:'Admission price ($)',type:'number',min:0,step:0.01,value:baseline.price||10,req:1},
+    {k:'cap',label:'Tickets available (blank = no limit)',type:'number',min:1,value:baseline.cap},
+    {k:'on',label:'On sale now',type:'check',value:baseline.price?baseline.on:true},
+  ];
+  const conflictMessage='Ticket settings changed in another tab. Review the fields you both edited.';
+  let conflicts=[];
+  const sheet=form('Ticket settings',fields,async draft=>{
+    const desired=settings({...draft,price:Math.round(+draft.price*100)/100});
+    if(desired.price<=0)return 'Set a price above $0.';
+    if(desired.cap!==''&&(!Number.isSafeInteger(desired.cap)||desired.cap<1))return 'Enter a whole number of tickets.';
+    await store.editMany('tours',(tours,{tix})=>{
+      const current=tours[event.id];
+      if(!current)throw new Error('This tournament is no longer available.');
+      if(!ticketSalesAvailable(current))throw new Error('Ticket sales are closed for this tournament.');
+      const saved=settings(current.tix),merge=mergeDraftFields(baseline,desired,saved);
+      conflicts=merge.conflicts;
+      if(conflicts.length)throw new Error(conflictMessage);
+      if(!Object.keys(merge.changes).length)return {};
+      const next={...saved,...merge.changes};
+      const sold=Object.values(tix).filter(ticket=>ticket.tour===event.id).length;
+      if(next.cap!==''&&next.cap<sold)throw new Error(`You’ve already sold ${sold}. Set the limit to at least that.`);
+      if(merge.changes.on&&next.cap===sold)throw new Error('Increase ticket capacity before restarting sales.');
+      return {[event.id]:{...current,tix:next}};
+    },['tix']);
+    const current=S.tours[event.id];
+    announce(tixOn(current)&&tixLeft(current)>0?'Tickets are on sale.':'Ticket settings saved.');
+  },{
+    intro:'Each ticket admits one person once, on any tournament day.',
+    left:'<button type="button" class="btn" id="review-ticket-settings" hidden>Review changes</button>',
+    pinnedActions:true,confirmCancel:true,
+    onError(error){
+      if(error.message===conflictMessage)showFormConflict(sheet,sheet.querySelector('#review-ticket-settings'));
+    },
+  });
+  const review=sheet.querySelector('#review-ticket-settings');
+  review.onclick=()=>{
+    const controls=Object.fromEntries(fields.map(field=>[field.k,sheet.querySelector(`[name="${field.k}"]`)]));
+    const draft=settings({price:controls.price.value,cap:controls.cap.value,on:controls.on.checked});
+    const labels={price:'Admission price',cap:'Ticket limit',on:'Sales'};
+    const display=(key,value)=>key==='price'?money(value):key==='cap'?value||'No limit':value?'On sale':'Paused';
+    const choices=conflicts.map(({key,saved})=>({key,label:labels[key],saved,draft:draft[key]}));
+    reviewFormFields(sheet,review,'Review ticket settings',choices,display,(key,value,saved)=>{
+      baseline[key]=saved;
+      if(key==='on')controls.on.checked=value;
+      else controls[key].value=value;
+    });
+  };
+}
+
 let doorRes=null,doorDraft=null,doorFromName=false,doorMatchLimit=12,pendingDoorCode=null;
 const pendingAdmissions=new Set();
 function doorClosedMessage(event){
@@ -5243,23 +5371,7 @@ Object.assign(A,{
     const ticket=$(`.tix:not(.used,.unavailable)[data-id="${CSS.escape(d.id)}"]`);
     if(ticket){focusTicket(ticket,true);announce('Next ticket ready for the door.');}
   },
-  tTixSet:d=>{const T=S.tours[d.id],t=T.tix||{};form('Ticket settings',[{k:'price',label:'Admission price ($)',type:'number',min:0,step:0.01,value:t.price??10,req:1},{k:'cap',label:'Tickets available (blank = no limit)',type:'number',min:1,value:t.cap??''},{k:'on',label:'On sale now',type:'check',value:t.on??true}],
-    async x=>{
-      if(!(+x.price>0))return 'Set a price above $0.';
-      const cap=x.cap===''?'':+x.cap;
-      if(cap!==''&&(!Number.isSafeInteger(cap)||cap<1))return 'Enter a whole number of tickets.';
-      await store.editMany('tours',(tours,{tix})=>{
-        const current=tours[T.id];
-        if(!current)throw new Error('This tournament is no longer available.');
-        if(!ticketSalesAvailable(current))throw new Error('Ticket sales are closed for this tournament.');
-        const sold=Object.values(tix).filter(ticket=>ticket.tour===T.id).length;
-        if(cap!==''&&cap<sold)throw new Error(`You’ve already sold ${sold}. Set the limit to at least that.`);
-        return {[T.id]:{...current,tix:{price:Math.round(+x.price*100)/100,cap,on:x.on}}};
-      },['tix']);
-      const current=S.tours[T.id];
-      announce(tixOn(current)&&tixLeft(current)>0?'Tickets are on sale.':'Ticket settings saved.');
-    },
-    {intro:'Each ticket admits one person once, on any tournament day.'})},
+  tTixSet:d=>editTicketSettings(S.tours[d.id]),
   tTixToggle:d=>run(async()=>{
     const on=d.state==='on';
     await store.editMany('tours',(tours,{tix})=>{

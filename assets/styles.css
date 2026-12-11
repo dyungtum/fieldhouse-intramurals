@@ -32,6 +32,7 @@ nav button[aria-current=page]{color:#fff;border-color:var(--hot)}
 @media(max-width:600px){nav{gap:0;padding-inline:6px}nav button{padding:10px 9px;font-size:17px}.brand{font-size:24px}}
 
 main{max-width:1248px;margin:0 auto;padding:22px max(4vw,14px) 80px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+main,.sheet{overflow-wrap:anywhere}
 main .workspace-heading{margin:0}
 .workspace-heading h2{margin:0}
 #campus-team-title{font-size:clamp(30px,4vw,44px);margin-bottom:4px;overflow-wrap:anywhere}

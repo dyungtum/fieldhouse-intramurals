@@ -697,12 +697,17 @@ main:has(.gd-short-scorekeeper) { padding-top: 8px; }
 
 @media (forced-colors: active) {
   :is(.gd-shot-types, .gd-tabs, .seg, .chips, .gd-role-choices) button[aria-pressed="true"],
-  :is(.tour-tabs, .top nav, .gd-role-choices) button:is([aria-current="page"], [aria-selected="true"]) {
+  .schedule-options .seg button[aria-pressed="true"],
+  .wz button[aria-current="step"],
+  .mode-option[aria-pressed="true"],
+  :is(.tour-tabs, .league-tabs, .top nav, .gd-role-choices) button:is([aria-current="page"], [aria-selected="true"]) {
     forced-color-adjust: none;
     color: HighlightText;
     background: Highlight;
     border-color: Highlight;
+    box-shadow: none;
   }
+  .mode-option[aria-pressed="true"] :is(b, small, .mode-current) { color: inherit; }
   .gd-fixture[aria-current], .gd-history-game[aria-current] { border-inline-start: 4px solid Highlight; }
   .gd-board { border: 1px solid CanvasText; }
   .gd-make { border-width: 2px; }
