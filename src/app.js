@@ -3748,6 +3748,13 @@ V.tours=()=>{const A=role()==='admin',T=S.tours[ctx.tp];if(tournamentVisible(T))
       <button class="btn" data-act="${ctx.showSample===false?'toggleSamples':'demoTour'}">${ctx.showSample===false?'Show sample tournaments':'Load sample tournament'}</button></div>`:''}</section>`;
   return `<div class="gd-heading"><h1 tabindex="-1">Tournaments</h1>${A?`<button class="pri sm" data-act="tNew">${newTourLabel()}</button>`:''}</div><div class="tour-index" data-tour-index="events">${ts.map(tourCard).join('')}</div>${A&&!isSample('tours').length?`<div class="row tour-index-sample"><button class="btn sm" data-act="demoTour">Load a sample tournament</button></div>`:''}`};
 
+// Directors see a clear warning when the courts can't fit the games. Registration can't open until it's fixed.
+function capacityAlert(T,teams,games,admin){
+  if(!admin||tournamentHasSchedule(T.id,games)||eventEnded(T)||T.status==='complete')return '';
+  const c=tournamentCapacity(T,tDivs(T.id),teams);if(!c.over)return '';
+  const gap=c.needed-c.slots;
+  return `<div class="cap-alert" role="alert"><div><h2>Not enough court time: short by ${gap} ${gap===1?'slot':'slots'}</h2><p>With every division full, this tournament needs ${c.needed} games but has ${c.slots} court slots. <b>Team registration can’t open until this is fixed.</b> Add courts or hours, shorten the time per game, or lower the team limits or guaranteed games.</p></div><div class="row"><button class="pri" data-act="tEdit" data-id="${esc(T.id)}" data-b="courts">Edit courts & hours</button><button class="btn" data-act="tEdit" data-id="${esc(T.id)}" data-b="rules">Edit game rules</button><button class="btn" data-act="tEdit" data-id="${esc(T.id)}" data-b="divs">Edit divisions</button></div></div>`;
+}
 function tourPage(T){
   const R=role(),admin=R==='admin',staff=R==='official'&&md()==='tour';
   const teams=tTeams(T.id),games=tGames(T.id),registration=tournamentRegistration(T),tickets=myTix(T.id);
@@ -3812,6 +3819,7 @@ function tourPage(T){
       ${tabs.map(([key,label])=>`<button id="tour-tab-${key}" role="tab" type="button" data-act="ttab" data-tab="${key}" aria-controls="tour-panel" aria-selected="${ctx.tt===key}" tabindex="${ctx.tt===key?'0':'-1'}">${label}</button>`).join('')}
     </div>
   </header>
+  ${capacityAlert(T,teams,games,admin)}
   <div class="tour-panel" id="tour-panel" role="tabpanel" tabindex="0" aria-labelledby="tour-tab-${current[0]}" data-tournament-view="${esc(`${T.id}:${current[0]}`)}"${current[0]==='divs'?` data-tour-brackets="${esc(T.id)}"`:''}>
     ${admin&&ctx.tt==='info'?`<section class="card tour-event-status" data-tournament="${esc(T.id)}"><h2>Event status</h2>${T.status==='complete'?'':`<p class="muted">${esc(next.t)}</p>`}
       ${warnings.map(item=>`<div class="warn"><div><b>${esc(item.t)}</b><p class="muted">${esc(item.s)}</p></div>${stepBtn(item,T.id,'btn')}</div>`).join('')}
@@ -4069,11 +4077,10 @@ function tTeamsAdmin(T){
     ${foldRegistration?'<h2 class="vh">Registration</h2>':''}
     <div class="row sp">
       ${foldRegistration?'':`<div><h2 style="margin:0">Registration</h2><span class="muted">${esc(status)}</span></div>`}
-      ${scheduled||ended?'':`<div class="row">${foldRegistration?'':addTeam}${capacity?.over?
-        `<button class="pri" data-act="tEdit" data-id="${esc(T.id)}" data-b="courts">Edit court hours</button>`:
+      ${scheduled||ended?'':`<div class="row">${foldRegistration?'':addTeam}${capacity?.over?'':
         `<button class="btn" data-act="tRegToggle" data-id="${esc(T.id)}" data-state="${open?'closed':'open'}">${registrationAction}</button>`}</div>`}
     </div>
-  ${capacity?.over?`<p class="muted tournament-capacity-note"><b>${esc(courtCapacitySummary(capacity))}</b><br>Add court time or lower the team limits to open registration.</p>`:''}
+  ${capacity?.over?'<p class="muted tournament-capacity-note">Closed until there’s enough court time. See the warning above.</p>':''}
   ${hasFees?`<div class="tour-fees"><div><h3>Entry fees</h3><span class="muted">Demo payments · ${fee?`${money(fee)} for new teams`:'New teams register free'}</span></div>
     <dl><div><dt>Collected</dt><dd>${money(collected)}</dd></div><div><dt>Outstanding</dt><dd>${money(due)}</dd></div></dl>
   </div>`:''}</section>`;
@@ -4151,8 +4158,7 @@ function tInfo(T){
         <h3>${icon('court')}Competition</h3>
         <dl>
           ${detail('Format',format)}
-          ${detail('Game length',esc(T.gameLen||50)+' minutes')}
-          ${detail('Between games',esc(T.buffer||0)+' minutes')}
+          ${detail('Time per game',esc((+T.gameLen||50)+(+T.buffer||0))+' minutes')}
           ${detail('Guaranteed games',esc(guaranteeParts(T).text)+' per team')}
           ${detail('Daily limit',esc(T.maxPerDay||3)+' pool games per team')}
           ${detail('Team rest','At least '+esc(T.minRest||0)+' minutes between games')}
@@ -4294,8 +4300,8 @@ const tourDraft=()=>{try{return JSON.parse(localStorage.getItem(tourDraftKey)||'
 const setTourDraft=d=>{try{d?localStorage.setItem(tourDraftKey,JSON.stringify(d)):localStorage.removeItem(tourDraftKey)}catch(e){}};
 const newTourLabel=()=>{const d=tourDraft();return d?`Continue ${d.w?.name?'“'+esc(d.w.name)+'”':'draft'}`:'New tournament'};
 function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,od=edit?tDivs(T.id):[];
-  const w=edit?{...JSON.parse(JSON.stringify(T)),divs:od.map(l=>({id:l.id,name:l.name,maxTeams:l.maxTeams||'',poolSize:l.poolSize||4,n:lgTeams(l.id).length})),venues:(T.venues||[]).map(v=>({id:v.id,name:v.name,courts:(v.courts||[]).length,names:v.courts}))}
-    :{name:'',city:'',start:'',end:'',divs:[{id:rid(),name:'',maxTeams:8,poolSize:4}],venues:[{id:rid(),name:'',courts:2}],days:[],gameLen:50,buffer:10,minRest:60,maxPerDay:3,guarantee:3,bracket:'gold',bracketStart:'last',fee:'',regClose:''};
+  const w=edit?{...JSON.parse(JSON.stringify(T)),divs:od.map(l=>({id:l.id,name:l.name,maxTeams:l.maxTeams||'',poolSize:l.poolSize||4,n:lgTeams(l.id).length})),venues:(T.venues||[]).map(v=>({id:v.id,name:v.name,courts:(v.courts||[]).length,names:v.courts})),gameLen:(+T.gameLen||50)+(+T.buffer||0),buffer:0}
+    :{name:'',city:'',start:'',end:'',divs:[{id:rid(),name:'',maxTeams:8,poolSize:4}],venues:[{id:rid(),name:'',courts:2}],days:[],gameLen:60,buffer:0,minRest:60,maxPerDay:3,guarantee:3,bracket:'gold',bracketStart:'last',fee:'',regClose:''};
   let step=edit?Math.max(0,TWZ.findIndex(([key])=>key===initialStep)):0,seen=edit?TWZ.length-1:0;
   const saved=edit?null:tourDraft(),resumed=Boolean(saved?.w);
   if(resumed){Object.assign(w,saved.w);step=Math.min(Math.max(0,+saved.step||0),TWZ.length-1);seen=Math.max(step,Math.min(+saved.seen||0,TWZ.length-1))}
@@ -4304,7 +4310,7 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
   const eventDetails=()=>({
     name:w.name,city:w.city,start:w.start,end:w.end||w.start,
     venues:w.venues.map(v=>({id:v.id,name:v.name,courts:Array.from({length:Math.min(20,+v.courts)||0},(_,i)=>v.names?.[i]||'Court '+(i+1))})),
-    days:w.days.map(day=>({...day})),gameLen:+w.gameLen,buffer:+w.buffer,minRest:+w.minRest,
+    days:w.days.map(day=>({...day})),...(edit&&+w.gameLen===(+T.gameLen||50)+(+T.buffer||0)?{gameLen:T.gameLen,buffer:T.buffer}:{gameLen:+w.gameLen,buffer:0}),minRest:+w.minRest,
     maxPerDay:+w.maxPerDay,guarantee:+w.guarantee,bracket:w.bracket,bracketStart:w.bracketStart||'last',
     fee:+w.fee||0,regClose:w.regClose||'',
   });
@@ -4331,11 +4337,11 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
     if(k==='divs')return `<p class="hint">Each division gets its own pools and brackets. Pool size is a target: 9 teams with pools of 4 become pools of 5 and 4.</p>${w.divs.map((d,i)=>`<div class="wrow"><label>Division name<input data-dv="${i}:name" value="${esc(d.name)}" placeholder="${['14U Boys','16U Boys','15U Girls','17U Boys'][i%4]}"></label><label>Team limit<input data-dv="${i}:maxTeams" type="number" min="2" value="${esc(d.maxTeams)}"></label><label>Pool size<select data-dv="${i}:poolSize">${[3,4,5,6].map(n=>`<option${+d.poolSize===n?' selected':''}>${n}</option>`).join('')}</select></label><button type="button" class="x" data-x="rmDiv" data-i="${i}" aria-label="Remove ${esc(d.name||'division')}"${w.divs.length<2?' disabled':''}>×</button></div>${d.n?`<p class="hint" style="margin:-2px 0 8px">${d.n} team${d.n>1?'s':''} registered</p>`:''}`).join('')}<button type="button" class="btn sm" data-x="addDiv">+ Add a division</button>`;
     if(k==='courts')return `<div class="fl">Venues</div>${w.venues.map((v,i)=>`<div class="wrow v"><label>Venue name<input data-vn="${i}:name" value="${esc(v.name)}" placeholder="${i?'Westside Rec Center':'North Fieldhouse'}"></label><label>Courts<input data-vn="${i}:courts" type="number" min="1" max="20" value="${esc(v.courts)}"></label><button type="button" class="x" data-x="rmVen" data-i="${i}" aria-label="Remove venue"${w.venues.length<2?' disabled':''}>×</button></div>`).join('')}<button type="button" class="btn sm" data-x="addVen">+ Add a venue</button>
       <div class="fl" style="margin-top:18px">Game hours</div><span class="hint">First game can start at the opening time; the last game has to finish by closing.</span>${w.days.length?w.days.map((d,i)=>`<div class="wrow d"><span class="dl">${esc(dayName(d.date))}</span><label>First game<input data-dy="${i}:start" type="time" value="${esc(d.start)}"></label><label>Done by<input data-dy="${i}:end" type="time" value="${esc(d.end)}"></label></div>`).join(''):'<p class="muted">Pick dates on the Event step first.</p>'}${capBox()}`;
-    if(k==='rules')return `<div class="two">${inp('gameLen','Game length (minutes)','number',' min="10" max="180"')}${inp('buffer','Turnover between games (minutes)','number',' min="0" max="60"')}${inp('minRest','Rest between a team’s games (minutes)','number',' min="0" max="300"')}${inp('maxPerDay','Most pool games per team per day','number',' min="1" max="6"')}</div>
+    if(k==='rules')return `<div class="two">${inp('gameLen','Time per game (minutes)','number',' min="10" max="240"')}${inp('minRest','Rest between a team’s games (minutes)','number',' min="0" max="300"')}${inp('maxPerDay','Most pool games per team per day','number',' min="1" max="6"')}</div><p class="hint">Time per game is how often a new game starts on a court: game time plus warm-up and clean-up. For example, a 50-minute game with 10 minutes of turnover is 60. Rest is extra time a team gets off between its own games.</p>
       <div class="fl">Bracket format</div>${Object.entries(BFMT).map(([v,[t,s]])=>`<label class="opt"><input type="radio" name="bf" data-k="bracket" value="${v}"${w.bracket===v?' checked':''}><span><b>${t}</b><small>${s}</small></span></label>`).join('')}
       <div class="fl" style="margin-top:18px">Guaranteed games per team</div><div style="max-width:260px">${inp('guarantee','Pool play games','number',' min="1" max="10"')}</div>${gBox()}
       ${w.days.length>1?`<div class="fl">When brackets start</div>${[['last','On the last day','Pool play fills the first day(s); every bracket game is on the final day.'],['asap','Right after pool play','A division’s bracket starts as soon as its pool games and rest time are done.']].map(([v,t,s])=>`<label class="opt"><input type="radio" name="bs" data-k="bracketStart" value="${v}"${(w.bracketStart||'last')===v?' checked':''}><span><b>${t}</b><small>${s}</small></span></label>`).join('')}`:''}${edit?capBox():''}`;
-    if(k==='reg')return `<div class="two">${inp('fee','Entry fee per team ($, blank = free)','number',' min="0" step="0.01" placeholder="395"')}${inp('regClose','Registration closes','date')}</div><p class="hint">Fee changes apply to new registrations. You can record cash and check payments from Teams.</p><p class="proto">Payments are simulated.</p>`;
+    if(k==='reg')return `<div class="two">${inp('fee','Entry fee per team ($, blank = free)','number',' min="0" step="0.01" placeholder="395"')}${inp('regClose','Registration closes','date',` min="${today()}"`)}</div><p class="hint">Fee changes apply to new registrations. You can record cash and check payments from Teams.</p><p class="proto">Payments are simulated.</p>`;
     const F=fake(),dl=(a,b)=>`<dt>${a}</dt><dd>${b}</dd>`;
     const divisions=w.divs.map(d=>{
       const limit=d.maxTeams?`Up to ${d.maxTeams} teams`:'No team limit';
@@ -4387,8 +4393,7 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
       }
     }
     if(key==='rules'){
-      if(!num(w.gameLen,10,180))return error('Set a game length of 10 to 180 whole minutes.','[data-k="gameLen"]');
-      if(!num(w.buffer,0,60))return error('Set turnover time from 0 to 60 whole minutes.','[data-k="buffer"]');
+      if(!num(w.gameLen,10,240))return error('Set time per game from 10 to 240 whole minutes.','[data-k="gameLen"]');
       if(!num(w.minRest,0,300))return error('Set rest time from 0 to 300 whole minutes.','[data-k="minRest"]');
       if(!num(w.maxPerDay,1,6))return error('Set a daily limit from 1 to 6 whole games.','[data-k="maxPerDay"]');
       if(!num(w.guarantee,1,10))return error('Set guaranteed games per team from 1 to 10.','[data-k="guarantee"]');
@@ -4397,6 +4402,7 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
       if(w.fee!==''&&(!/^\d+(?:\.\d{0,2})?$|^\.\d{1,2}$/.test(w.fee)||!Number.isSafeInteger(Math.round(+w.fee*100)))){
         return error('Enter a dollar amount with up to two decimal places.','[data-k="fee"]');
       }
+      if(w.regClose&&w.regClose<today()&&!(edit&&w.regClose===T.regClose))return error('Choose today or a later date. To stop registration now, use Close registration on the tournament page.','[data-k="regClose"]');
       if(w.regClose&&w.regClose>(w.end||w.start))return error('Registration must close by the last tournament day.','[data-k="regClose"]');
     }
   };
@@ -5252,7 +5258,7 @@ Object.assign(A,{
     const event=S.tours[d.id],open=d.state==='open';
     if(!event||role()!=='admin')return;
     if(open&&deadlinePassed(event)){
-      form('Reopen team registration',[{k:'deadline',label:'New deadline (optional)',type:'date'}],
+      form('Reopen team registration',[{k:'deadline',label:'New deadline (optional)',type:'date',min:today()}],
         ({deadline})=>setTournamentRegistration(event,true,deadline),{sub:'Reopen registration',
           intro:'Leave the deadline blank to keep registration open until you publish the schedule.'});
       return;
