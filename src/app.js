@@ -4135,7 +4135,7 @@ function tInfo(T){
     const day=tournamentHours(T,date);
     return detail(esc(dayName(date)),esc(hm(day.start))+'–'+esc(hm(day.end)));
   });
-  const format=esc(BFMT[T.bracket||'all'][0])+(T.bracket!=='none'&&T.bracketStart==='last'?' · bracket play on the last day':'');
+  const format=T.bracket==='none'?'Pool play only':'Pool play to bracket';
   return `<section class="card tour-event-info">
     <div class="row sp"><h2>Event info</h2>${A?`<button class="btn" data-act="tEdit" data-id="${esc(T.id)}">Edit tournament</button>`:''}</div>
     <div class="event-facts">
