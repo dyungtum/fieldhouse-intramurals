@@ -1,0 +1,7 @@
+// Cloudflare Workers settings for the preview site. The app is static files, served as-is.
+{
+  "name": "fieldhouse",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "." },
+  "previews": {}
+}
