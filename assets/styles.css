@@ -301,6 +301,7 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .game-result-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
 .game-result-fields label{display:flex;flex-direction:column;justify-content:flex-end;min-width:0;overflow-wrap:anywhere;margin:6px 0}
 .game-result-fields label[hidden]{display:none}
+.game-ratings{display:contents}.game-ratings[hidden]{display:none}
 .game-result-status{grid-column:1/-1}
 .game-result-record { margin: 0 0 16px; }
 .game-result-record h4, .game-result-record p { margin-block: 8px; }
