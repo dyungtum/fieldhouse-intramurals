@@ -3749,9 +3749,9 @@ V.tours=()=>{const A=role()==='admin',T=S.tours[ctx.tp];if(tournamentVisible(T))
     <section class="card"><p>This link may be out of date. Browse published tournaments to find the current event.</p><button type="button" class="pri" data-act="tOpen" data-id="">Browse tournaments</button></section>`;
   const ts=arr('tours').filter(tournamentVisible).sort((a,b)=>(a.sample?1:0)-(b.sample?1:0)||(a.start||'').localeCompare(b.start||''));
   if(!ts.length)return `<section class="card empty"><h1>No tournaments</h1>
-    ${A?`<div class="row" style="justify-content:center"><button class="pri" data-act="tNew">New tournament</button>
+    ${A?`<div class="row" style="justify-content:center"><button class="pri" data-act="tNew">${newTourLabel()}</button>
       <button class="btn" data-act="${ctx.showSample===false?'toggleSamples':'demoTour'}">${ctx.showSample===false?'Show sample tournaments':'Load sample tournament'}</button></div>`:''}</section>`;
-  return `<div class="gd-heading"><h1 tabindex="-1">Tournaments</h1>${A?'<button class="pri sm" data-act="tNew">New tournament</button>':''}</div><div class="tour-index" data-tour-index="events">${ts.map(tourCard).join('')}</div>${A&&!isSample('tours').length?`<div class="row tour-index-sample"><button class="btn sm" data-act="demoTour">Load a sample tournament</button></div>`:''}`};
+  return `<div class="gd-heading"><h1 tabindex="-1">Tournaments</h1>${A?`<button class="pri sm" data-act="tNew">${newTourLabel()}</button>`:''}</div><div class="tour-index" data-tour-index="events">${ts.map(tourCard).join('')}</div>${A&&!isSample('tours').length?`<div class="row tour-index-sample"><button class="btn sm" data-act="demoTour">Load a sample tournament</button></div>`:''}`};
 
 function tourPage(T){
   const R=role(),admin=R==='admin',staff=R==='official'&&md()==='tour';
@@ -4284,10 +4284,18 @@ async function setTournamentRegistration(original,open,replacement){
   toast(open?'Registration is open.':'Registration closed.');
 }
 
+// A new tournament's setup can be saved part-way and finished later (kept in this browser).
+const tourDraftKey='fieldhouse-tournament-draft';
+const tourDraft=()=>{try{return JSON.parse(localStorage.getItem(tourDraftKey)||'null')}catch(e){return null}};
+const setTourDraft=d=>{try{d?localStorage.setItem(tourDraftKey,JSON.stringify(d)):localStorage.removeItem(tourDraftKey)}catch(e){}};
+const newTourLabel=()=>{const d=tourDraft();return d?`Continue ${d.w?.name?'“'+esc(d.w.name)+'”':'draft'}`:'New tournament'};
 function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,od=edit?tDivs(T.id):[];
   const w=edit?{...JSON.parse(JSON.stringify(T)),divs:od.map(l=>({id:l.id,name:l.name,maxTeams:l.maxTeams||'',poolSize:l.poolSize||4,n:lgTeams(l.id).length})),venues:(T.venues||[]).map(v=>({id:v.id,name:v.name,courts:(v.courts||[]).length,names:v.courts}))}
     :{name:'',city:'',start:'',end:'',divs:[{id:rid(),name:'',maxTeams:8,poolSize:4}],venues:[{id:rid(),name:'',courts:2}],days:[],gameLen:50,buffer:10,minRest:60,maxPerDay:3,guarantee:3,bracket:'gold',bracketStart:'last',fee:'',regClose:''};
   let step=edit?Math.max(0,TWZ.findIndex(([key])=>key===initialStep)):0,seen=edit?TWZ.length-1:0;
+  const saved=edit?null:tourDraft(),resumed=Boolean(saved?.w);
+  if(resumed){Object.assign(w,saved.w);step=Math.min(Math.max(0,+saved.step||0),TWZ.length-1);seen=Math.max(step,Math.min(+saved.seen||0,TWZ.length-1))}
+  const keepDraft=()=>{if(!edit)setTourDraft({w,step,seen,at:nowS()})};
   const syncDays=()=>{w.days=tDates(w.start,w.end).map(d=>(w.days||[]).find(x=>x.date===d)||{date:d,start:'08:00',end:'20:00'})};syncDays();
   const eventDetails=()=>({
     name:w.name,city:w.city,start:w.start,end:w.end||w.start,
@@ -4387,14 +4395,15 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
       if(w.regClose&&w.regClose>(w.end||w.start))return error('Registration must close by the last tournament day.','[data-k="regClose"]');
     }
   };
-  const draw=(problem)=>{const sh=modal(`<header class="row sp schedule-builder-heading"><h3 style="margin:0">${edit?'Edit tournament':'New tournament'}</h3><button class="ghost sm" type="button" data-wizard-close>Close</button></header>
-    <div class="tour-setup-body"><div class="wz t6" role="group" aria-label="Tournament setup steps">${TWZ.map(([key,label],index)=>`<button type="button" data-x="go" data-i="${index}" class="${index===step?'on':index<=seen?'ok':''}"${index>seen?' disabled':''}${index===step?' aria-current="step"':''}>${index+1}. ${label}</button>`).join('')}</div><h2>${TWZ[step][1]}</h2>${body(TWZ[step][0])}</div>
-    <footer class="schedule-builder-actions"><p class="err" id="ferr" role="alert" tabindex="-1"></p><div class="row sp">${step?'<button type="button" class="btn" data-x="back">Back</button>':'<span></span>'}<button type="button" class="pri" data-x="next">${step===TWZ.length-1?(edit?'Save changes':capacity().over?'Create with registration closed':'Create tournament'):'Next'}</button></div></footer>`);
+  const draw=(problem)=>{if(!edit&&(step>0||resumed))keepDraft();const sh=modal(`<header class="row sp schedule-builder-heading"><h3 style="margin:0">${edit?'Edit tournament':'New tournament'}</h3><button class="ghost sm" type="button" data-wizard-close>Close</button></header>
+    <div class="tour-setup-body"><div class="wz t6" role="group" aria-label="Tournament setup steps">${TWZ.map(([key,label],index)=>`<button type="button" data-x="go" data-i="${index}" class="${index===step?'on':index<=seen?'ok':''}"${index>seen?' disabled':''}${index===step?' aria-current="step"':''}>${index+1}. ${label}</button>`).join('')}</div>${resumed?'<div class="filebox row sp"><span>Draft restored. Pick up where you left off.</span><button type="button" class="ghost sm" data-x="fresh">Start over</button></div>':''}<h2>${TWZ[step][1]}</h2>${body(TWZ[step][0])}</div>
+    <footer class="schedule-builder-actions"><p class="err" id="ferr" role="alert" tabindex="-1"></p><div class="row sp"><div class="row">${step?'<button type="button" class="btn" data-x="back">Back</button>':''}${edit?'':'<button type="button" class="ghost" data-x="later">Save and finish later</button>'}</div><button type="button" class="pri" data-x="next">${step===TWZ.length-1?(edit?'Save changes':capacity().over?'Create with registration closed':'Create tournament'):'Next'}</button></div></footer>`);
     sh.classList.add('wide','tour-setup-sheet');
     const close=sh.querySelector('[data-wizard-close]');
     const cancel=()=>onCancel?onCancel():closeM();
     const requestClose=control=>{
       read(sh);
+      if(!edit&&(resumed||wizardDraft()!==originalDraft)){keepDraft();cancel();render();toast('Draft saved. You can finish it later from Tournaments.');return;}
       if(wizardDraft()===originalDraft){cancel();return;}
       confirmM('Discard these tournament changes?',cancel,{
         submitLabel:'Discard changes',onCancel:()=>resumeModal(sh,control),
@@ -4409,6 +4418,8 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
       if(x==='addVen'){w.venues.push({id:rid(),name:'',courts:2});return draw()}
       if(x==='rmVen'){w.venues.splice(i,1);return draw()}
       if(x==='back'){step--;return draw()}
+      if(x==='later'){keepDraft();cancel();render();toast('Draft saved. You can finish it later from Tournaments.');return}
+      if(x==='fresh'){return confirmM('Start over? This deletes the saved draft.',()=>{setTourDraft(null);closeM();render();tourWizard()},{submitLabel:'Delete draft',onCancel:()=>resumeModal(sh,b)})}
       if(x==='go'){if(i>step){for(let j=step;j<i;j++){const m=check(j);if(m){step=j;return draw(m)}}}step=i;return draw()}
       if(x==='next'){const m=check(step);if(m)return draw(m);if(step<TWZ.length-1){step++;seen=Math.max(seen,step);return draw()}save(b)}};
     if(problem)presentFormIssue(sh,problem);
@@ -4419,6 +4430,7 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
       const id=T?.id||rid(),details=eventDetails();
       const changes=edit?Object.fromEntries(Object.entries(details).filter(([key,value])=>JSON.stringify(value)!==JSON.stringify(initial[key]))):details;
       await saveTournamentSetup(id,T,changes,od,w.divs);
+      if(!edit)setTourDraft(null);
       closeM();ctx.tp=id;ctx.tt=edit?ctx.tt:'teams';tab='tours';render();
       if(onSave)onSave();
       else toast(edit?'Tournament updated.':tReg(S.tours[id])==='open'?'Tournament created. Registration is open.':'Tournament created. Registration is closed.');
