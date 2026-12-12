@@ -1014,3 +1014,5 @@ button.court-agenda-game { cursor: pointer; }
 .team-filter-note{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;justify-content:space-between;border-color:light-dark(#f2c3b3,#5a2c1f);background:light-dark(#fff6f2,#24160f)}
 .team-filter-note h2{margin:0;font-size:18px}.team-filter-note p{margin:4px 0 0;max-width:60ch}
 .gsum{margin-top:10px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);max-width:420px}.gsum-row{display:flex;justify-content:space-between;gap:12px;padding:4px 0}.gsum-row.total{border-top:1px solid var(--line);margin-top:4px;padding-top:8px}
+
+.cap-alert{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;margin:0 0 16px;padding:14px 18px;border-radius:14px;border:1px solid light-dark(#f0b4a8,#6b2a1f);background:light-dark(#fff1ee,#2a1410)}.cap-alert h2{margin:0;font-size:18px;color:var(--bad)}.cap-alert p{margin:4px 0 0;max-width:70ch}
