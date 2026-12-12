@@ -3507,26 +3507,6 @@ const tournamentRegistration=T=>tReg(T)==='closed'?'closed':tournamentHasTeamSpo
 // Anonymous orders and team drafts belong to this browser's demo wallet.
 const walletOwner=()=>me||'local-visitor';
 const mineT=t=>t.coach&&t.coach===walletOwner();
-function parseRoster(text){
-  const players=[];
-  for(const [index,input] of String(text||'').split('\n').entries()){
-    const line=input.trim();
-    if(!line)continue;
-    if(!/^[#\d]/.test(line)){
-      players.push({num:'',name:line});
-      continue;
-    }
-    const prefix=line.match(/^#?(\d+)/);
-    const row=index+1;
-    if(!prefix||prefix[1].length>2)return {issue:`Use one or two digits for the jersey number on line ${row}.`};
-    const suffix=line.slice(prefix[0].length);
-    const name=suffix.replace(/^[\s.\-:]+/,'');
-    if(!name)return {issue:`Add a player name after jersey ${prefix[1]} on line ${row}.`};
-    if(name===suffix)return {issue:`Separate the jersey number and player name on line ${row} with a space.`};
-    players.push({num:prefix[1],name});
-  }
-  return {players};
-}
 const TST={registration:'Registration',pool:'Pool play',bracket:'Bracket play',complete:'Complete'};
 const BFMT={all:['Everyone plays for the title','One bracket per division with every team. Top seeds get byes when numbers are uneven.'],gold:['Gold and Silver brackets','Top half of each division plays for the title; bottom half gets its own bracket. Every team keeps playing.'],top2:['Top 2 from each pool','Pool winners and runners-up advance to a single bracket.'],none:['Pool play only','No bracket. Final pool standings decide the winner.']};
 
@@ -4420,11 +4400,11 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
   draw()}
 
 /* ----- registration, payment, teams ----- */
-function rosterEditor(sheet,players){
+function rosterEditor(sheet,players,{fresh=false,onChange=()=>{}}={}){
   const section=document.createElement('section');
   section.className='team-roster-editor';
   section.innerHTML=`<div class="row sp"><h4>Roster</h4><button class="btn sm" type="button" data-roster-add>Add player</button></div>
-    <p class="muted">Edit a row to keep that player’s history. Remove the row and add a player to replace them.</p>
+    <p class="muted">${fresh?'One row per player. Add the jersey number if you know it; live stats credit players by number. Press Enter to move to the next box.':'Edit a row to keep that player’s history. Remove the row and add a player to replace them.'}</p>
     <div class="team-roster-rows"></div><p class="muted" data-roster-empty>No players on this roster.</p>`;
   sheet.querySelector('#f .two').after(section);
   const rows=section.querySelector('.team-roster-rows'),empty=section.querySelector('[data-roster-empty]');
@@ -4436,7 +4416,7 @@ function rosterEditor(sheet,players){
     row.dataset.playerId=id;
     row.innerHTML=`<legend class="vh">Player ${++count}</legend>
       <label>Jersey<input data-jersey inputmode="numeric" maxlength="2" pattern="[0-9]{1,2}" value="${esc(number??'')}" autocomplete="off"></label>
-      <label>Player name<input data-player-name value="${esc(name)}" autocomplete="off" required></label>
+      <label>Player name<input data-player-name value="${esc(name)}" autocomplete="off"${fresh?'':' required'}></label>
       <button class="ghost sm" type="button" aria-label="Remove player ${count}">Remove</button>`;
     rows.append(row);
     empty.hidden=true;
@@ -4444,17 +4424,28 @@ function rosterEditor(sheet,players){
       const next=row.nextElementSibling||row.previousElementSibling;
       row.remove();
       empty.hidden=rows.childElementCount>0;
-      (next?.querySelector('[data-player-name]')||add).focus();
+      (next?.querySelector(fresh?'[data-jersey]':'[data-player-name]')||add).focus();
+      onChange();
     };
     return row;
   };
   players.forEach(append);
-  add.onclick=()=>append().querySelector('[data-player-name]').focus();
+  add.onclick=()=>{append().querySelector(fresh?'[data-jersey]':'[data-player-name]').focus();onChange();};
+  rows.addEventListener('input',()=>onChange());
+  if(fresh)rows.addEventListener('keydown',event=>{
+    if(event.key!=='Enter'||!event.target.matches('input'))return;
+    event.preventDefault();
+    const row=event.target.closest('.team-roster-player');
+    if(event.target.matches('[data-jersey]'))return row.querySelector('[data-player-name]').focus();
+    const next=row.nextElementSibling;
+    if(next)next.querySelector('[data-jersey]').focus();
+    else{append().querySelector('[data-jersey]').focus();onChange();}
+  });
   return ()=>[...rows.children].map(row=>({
     playerId:row.dataset.playerId,
     num:row.querySelector('[data-jersey]').value.trim(),
     name:row.querySelector('[data-player-name]').value.trim(),
-  }));
+  })).filter(player=>!fresh||player.num||player.name);
 }
 
 function unsubmittedTeamDraft(sheet,key){
@@ -4488,8 +4479,6 @@ function teamForm(T,t){if(guestPreview())return;const divs=tDivs(T.id),A=role()=
     {type:'heading',label:'Head coach',ph:'Contact for schedule changes.'},
     {k:'coachName',label:'Coach name',value:t.coachName??(isNew&&!A&&me?nm(me)||'':''),req:1},{k:'email',label:'Email',type:'email',value:t.email,req:1,ph:'coach@example.com'},{k:'phone',label:'Mobile phone',type:'tel',value:t.phone,ph:'(555) 123-4567'},
     {k:'notBefore',label:'Earliest start on day one (optional)',type:'time',value:t.notBefore},
-    ...(isNew?[{type:'heading',label:'Roster',ph:'One player per line. Add the jersey number first if known.'},
-      {k:'roster',label:'Players',type:'area',ph:'3 Jordan Ellis\n11 Marcus Reed\n24 Sam Ortiz'}]:[]),
   ];
   const labels={...Object.fromEntries(fields.filter(field=>field.k).map(field=>[field.k,field.label])),roster:'Roster'};
   const normalValue=(team,key)=>key==='roster'
@@ -4498,24 +4487,21 @@ function teamForm(T,t){if(guestPreview())return;const divs=tDivs(T.id),A=role()=
   const snapshot=team=>Object.fromEntries(Object.keys(labels).map(key=>[key,normalValue(team,key)]));
   const baseline=snapshot(t);
   const conflictMessage='This team changed in another tab. Review the fields you both edited.';
-  const setRoster=players=>{
+  const setRoster=(players,options)=>{
     sheet.querySelector('.team-roster-editor')?.remove();
-    readRoster=rosterEditor(sheet,players);
+    readRoster=rosterEditor(sheet,players,options);
   };
   const sheet=form(isNew?(A?'Add team':'Register a team'):`Edit ${t.name}`,fields,async d=>{
     if(!/^\S+@\S+\.\S+$/.test(d.email))return 'Enter a valid email so the director can reach you.';
-    const rosterInput=isNew?sheet.querySelector('[name="roster"]'):null;
-    const parsed=rosterInput?parseRoster(rosterInput.value):null;
-    if(parsed?.issue)return {message:parsed.issue,control:rosterInput};
-    const ro=isNew?parsed.players.map(player=>({...player,playerId:rid()})):readRoster();
-    if(ro.some(player=>!player.name))return 'Enter a name for every player.';
+    const ro=readRoster();
+    const unnamed=ro.find(player=>!player.name);
+    if(unnamed)return {message:unnamed.num?`Add a name for jersey ${unnamed.num}.`:'Enter a name for every player.',control:sheet.querySelector(`[data-player-id="${CSS.escape(unnamed.playerId)}"] [data-player-name]`)};
     const numbers=new Set();
     for(const player of ro){
       const number=String(player.num??'').trim().replace(/^0+(?=[1-9]\d*$)/,'');
       if(!number)continue;
       if(numbers.has(number)){
-        const control=isNew?sheet.querySelector('[name="roster"]'):
-          sheet.querySelector(`[data-player-id="${CSS.escape(player.playerId)}"] [data-jersey]`);
+        const control=sheet.querySelector(`[data-player-id="${CSS.escape(player.playerId)}"] [data-jersey]`);
         return {message:`Jersey ${number} is listed twice. Give each player a unique number.`,control};
       }
       numbers.add(number);
@@ -4603,8 +4589,17 @@ function teamForm(T,t){if(guestPreview())return;const divs=tDivs(T.id),A=role()=
     },
   });
   sheet.classList.add('team-form');
-  if(draftKey)unsubmittedTeamDraft(sheet,draftKey);
-  if(isNew)return;
+  if(isNew){
+    /* New registrations edit the roster in rows; a hidden field mirrors them so the unsubmitted draft keeps the roster too. */
+    const mirror=Object.assign(document.createElement('input'),{type:'hidden',name:'rosterDraft'});
+    sheet.querySelector('#f').append(mirror);
+    if(draftKey)unsubmittedTeamDraft(sheet,draftKey);
+    let saved=[];
+    try{saved=JSON.parse(mirror.value||'[]').filter(player=>player&&(player.num||player.name));}catch{}
+    const sync=()=>{mirror.value=JSON.stringify(readRoster());mirror.dispatchEvent(new Event('input',{bubbles:true}));};
+    setRoster(saved.length?saved.map(player=>({number:player.num,name:player.name})):Array.from({length:5},()=>({})),{fresh:true,onChange:sync});
+    return;
+  }
   setRoster(rosterFor(t));
   const review=sheet.querySelector('#review-team-edits');
   review.onclick=()=>{
