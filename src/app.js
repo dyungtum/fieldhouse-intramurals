@@ -3707,7 +3707,9 @@ function planTour(T,divs,teams,o={}){
 const canPurchase=()=>role()==='player'&&!guestPreview();
 const canBuyAs=(demo,tournament)=>['guest','parent'].includes(demo.role)&&
   (canSeeTournamentStats(demo,tournament)||localGuestEvent(demo,tournament));
-const canStartPurchase=tournament=>account?canPurchase()&&canBuyAs(account,tournament):store.hasPublishedTournament(tournament);
+// A director previewing the fan view sees the same Register and Buy buttons; clicking them explains it's a preview.
+const canStartPurchase=tournament=>account?(canPurchase()&&canBuyAs(account,tournament))||guestPreview():store.hasPublishedTournament(tournament);
+const previewOnly=()=>{if(!guestPreview())return false;toast('This is a preview. Coaches and fans register and buy tickets with this button.');return true};
 function purchaseButton(T,intent,label,title=''){
   const action=intent==='ticket'?'tBuy':'tRegister';
   return `<button type="button" class="${title?'btn sm':'pri'}" data-act="${action}" data-id="${esc(T.id)}"${title?` aria-describedby="${title}"`:''}>${icon(intent==='ticket'?'ticket':'people')}${label}</button>`;
@@ -3769,6 +3771,10 @@ function tourPage(T){
     admin||staff?['door','Door check-in',()=>tDoor(T)]:null,
     ['info','Event info',()=>tInfo(T)],
   ].filter(Boolean);
+  // Fans and coaches looking at an event that's still taking registrations see its details first.
+  const signUp=!admin&&!games.length&&registration==='open';
+  if(signUp){const at=tabs.findIndex(t=>t&&t[0]==='info');if(at>0)tabs.unshift(...tabs.splice(at,1))}
+  if(ctx.ttRole!==R){if(ctx.ttRole)ctx.tt='';ctx.ttRole=R}// switching between director and fan views starts on that view's default tab
   if(!tabs.some(([key])=>key===ctx.tt))ctx.tt=games.length?'board':admin?'teams':'info';
   const current=tabs.find(([key])=>key===ctx.tt);
   const schedule=ctx.tt==='board'?tournamentScheduleSelection(T,games):null;
@@ -4136,8 +4142,9 @@ function tInfo(T){
     return detail(esc(dayName(date)),esc(hm(day.start))+'–'+esc(hm(day.end)));
   });
   const format=esc(BFMT[T.bracket||'all'][0])+(T.bracket!=='none'&&T.bracketStart==='last'?' · bracket play on the last day':'');
+  const signUp=!A&&registration==='open'&&canStartPurchase(T.id)?`<div class="tour-signup"><div><h3>Registration is open</h3><p>${+T.fee?`${money(T.fee)} per team`:'Free to enter'}${T.regClose?` · Register by ${esc(fmtDate(T.regClose))}`:''}</p></div>${purchaseButton(T,'entry','Register a team')}</div>`:'';
   return `<section class="card tour-event-info">
-    <div class="row sp"><h2>Event info</h2>${A?`<button class="btn" data-act="tEdit" data-id="${esc(T.id)}">Edit tournament</button>`:''}</div>
+    <div class="row sp"><h2>Event info</h2>${A?`<button class="btn" data-act="tEdit" data-id="${esc(T.id)}">Edit tournament</button>`:''}</div>${signUp}
     <div class="event-facts">
       <div>
         <h3>${icon('pin')}Venue & hours</h3>
@@ -5224,7 +5231,7 @@ Object.assign(A,{
   },
   tNew:()=>tourWizard(),
   tEdit:d=>tourWizard(S.tours[d.id],d.b),
-  tRegister:d=>{const T=S.tours[d.id];if(!canStartPurchase(d.id)||!T)return;const registration=tournamentRegistration(T);if(registration!=='open')return toast(registration==='full'?'All divisions are full.':'Registration is closed.');teamForm(T)},
+  tRegister:d=>{if(previewOnly())return;const T=S.tours[d.id];if(!canStartPurchase(d.id)||!T)return;const registration=tournamentRegistration(T);if(registration!=='open')return toast(registration==='full'?'All divisions are full.':'Registration is closed.');teamForm(T)},
   tAddTeam:d=>teamForm(S.tours[d.id]),
   tEditTeam:d=>{const t=S.teams[d.id];teamForm(S.tours[t.tour],t)},
   tDelTeam:d=>{const team=S.teams[d.id];if(!team)return;if(arr('games').some(g=>g.home===d.id||g.away===d.id))return toast(teamOnScheduleMessage(team));confirmM(`Remove ${team.name}?`,()=>removeUnscheduledTeam(team),{summary:entryPaid(S.tours[team.tour]||{},team)>0?`This team has paid ${money(entryPaid(S.tours[team.tour]||{},team))}. Arrange any refund separately.`:'',submitLabel:'Remove team'})},
@@ -5583,7 +5590,7 @@ Object.assign(A,{
       form.requestSubmit();
     });
   },
-  tBuy:d=>buyModal(S.tours[d.id]),
+  tBuy:d=>{if(previewOnly())return;buyModal(S.tours[d.id])},
   tUndoAdmission:({id})=>{
     const ticket=S.tix[id],event=S.tours[ctx.tp];
     if(!ticket||!event||ctx.tt!=='door'||!offish()||ticket.tour!==event.id||ticket.status!=='used')return;
