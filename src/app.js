@@ -3709,7 +3709,8 @@ const canBuyAs=(demo,tournament)=>['guest','parent'].includes(demo.role)&&
   (canSeeTournamentStats(demo,tournament)||localGuestEvent(demo,tournament));
 // A director previewing the fan view sees the same Register and Buy buttons; clicking them explains it's a preview.
 const canStartPurchase=tournament=>account?(canPurchase()&&canBuyAs(account,tournament))||guestPreview():store.hasPublishedTournament(tournament);
-const previewOnly=()=>{if(!guestPreview())return false;toast('This is a preview. Coaches and fans register and buy tickets with this button.');return true};
+// In the preview, forms work normally but the last step shows what would happen instead of saving.
+const previewDone=(title,lines)=>{closeM();modal(`<header><h3 style="margin:0">${esc(title)}</h3></header><p><b>Preview only: nothing was saved.</b></p>${lines.map(l=>`<p>${l}</p>`).join('')}<div class="row" style="justify-content:flex-end"><button class="pri" data-x="done">Done</button></div>`).onclick=e=>{if(e.target.closest('[data-x=done]'))closeM()}};
 function purchaseButton(T,intent,label,title=''){
   const action=intent==='ticket'?'tBuy':'tRegister';
   return `<button type="button" class="${title?'btn sm':'pri'}" data-act="${action}" data-id="${esc(T.id)}"${title?` aria-describedby="${title}"`:''}>${icon(intent==='ticket'?'ticket':'people')}${label}</button>`;
@@ -4527,7 +4528,7 @@ function unsubmittedTeamDraft(sheet,key){
 function clearTeamDraft(key){
   if(key)try{sessionStorage.removeItem(key);}catch{}
 }
-function teamForm(T,t){if(guestPreview())return;const divs=tDivs(T.id),A=role()==='admin',isNew=!t;t=t||{};const open=divs.filter(l=>t.league===l.id||spotsLeft(l)>0);
+function teamForm(T,t){const divs=tDivs(T.id),A=role()==='admin',isNew=!t;t=t||{};const open=divs.filter(l=>t.league===l.id||spotsLeft(l)>0);
   if(isNew&&tournamentHasSchedule(T.id))return toast('Team registration closed when the schedule was set.');
   if(!open.length)return toast('Every division is full.');
   const draftKey=isNew&&!A?`fieldhouse-registration-draft:${walletOwner()}:${T.id}`:'';
@@ -4568,6 +4569,7 @@ function teamForm(T,t){if(guestPreview())return;const divs=tDivs(T.id),A=role()=
       numbers.add(number);
     }
     const values={...d,roster:ro};
+    if(guestPreview()){const division=divs.find(l=>l.id===d.league);previewDone('Registration preview',[`<b>${esc(d.name||'This team')}</b> would be registered${division?` in ${esc(division.name)}`:''} with ${ro.length} ${ro.length===1?'player':'players'}.`,quotedFee?`Next, the coach is asked to pay the ${money(quotedFee)} entry fee by card, or can pay later.`:'This tournament is free, so the coach is done.']);return}
     const id=isNew?rid():t.id,manager=walletOwner(),fee=quotedFee;
     await store.editMany('teams',(teams,{tours,leagues,games})=>{
       const event=tours[T.id],current=teams[id];
@@ -5231,7 +5233,7 @@ Object.assign(A,{
   },
   tNew:()=>tourWizard(),
   tEdit:d=>tourWizard(S.tours[d.id],d.b),
-  tRegister:d=>{if(previewOnly())return;const T=S.tours[d.id];if(!canStartPurchase(d.id)||!T)return;const registration=tournamentRegistration(T);if(registration!=='open')return toast(registration==='full'?'All divisions are full.':'Registration is closed.');teamForm(T)},
+  tRegister:d=>{const T=S.tours[d.id];if(!canStartPurchase(d.id)||!T)return;const registration=tournamentRegistration(T);if(registration!=='open')return toast(registration==='full'?'All divisions are full.':'Registration is closed.');teamForm(T)},
   tAddTeam:d=>teamForm(S.tours[d.id]),
   tEditTeam:d=>{const t=S.teams[d.id];teamForm(S.tours[t.tour],t)},
   tDelTeam:d=>{const team=S.teams[d.id];if(!team)return;if(arr('games').some(g=>g.home===d.id||g.away===d.id))return toast(teamOnScheduleMessage(team));confirmM(`Remove ${team.name}?`,()=>removeUnscheduledTeam(team),{summary:entryPaid(S.tours[team.tour]||{},team)>0?`This team has paid ${money(entryPaid(S.tours[team.tour]||{},team))}. Arrange any refund separately.`:'',submitLabel:'Remove team'})},
@@ -5371,6 +5373,7 @@ function buyModal(T){if(!T||!canStartPurchase(T.id))return;if(!tixOn(T))return t
     if(!name)return presentFormIssue(sh,{message:'Add the name for the tickets.',field:'#bn'});
     if(!/^\S+@\S+\.\S+$/.test(em))return presentFormIssue(sh,{message:'Enter a demo email.',field:'#be'});
     const quantity=q,quotedPrice=price,buyer=walletOwner(),order=rid(),fee=serviceFee(quotedPrice),created=nowS();
+    if(guestPreview())return previewDone('Ticket preview',[`${esc(name)} would pay ${money(quantity*(quotedPrice+fee))} for ${quantity} ${quantity===1?'ticket':'tickets'} and get QR codes to show at the door.`]);
     processing=true;err.textContent='';
     const ready=waitForDialogSave(sh,pay,'Processing…');
     try{
@@ -5590,7 +5593,7 @@ Object.assign(A,{
       form.requestSubmit();
     });
   },
-  tBuy:d=>{if(previewOnly())return;buyModal(S.tours[d.id])},
+  tBuy:d=>buyModal(S.tours[d.id]),
   tUndoAdmission:({id})=>{
     const ticket=S.tix[id],event=S.tours[ctx.tp];
     if(!ticket||!event||ctx.tt!=='door'||!offish()||ticket.tour!==event.id||ticket.status!=='used')return;
