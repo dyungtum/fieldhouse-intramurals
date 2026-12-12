@@ -981,3 +981,5 @@ button.court-agenda-game { cursor: pointer; }
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   }
 }
+
+.gsum{margin-top:10px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);max-width:420px}.gsum-row{display:flex;justify-content:space-between;gap:12px;padding:4px 0}.gsum-row.total{border-top:1px solid var(--line);margin-top:4px;padding-top:8px}
