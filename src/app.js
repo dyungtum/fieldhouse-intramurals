@@ -891,11 +891,20 @@ V.discipline=()=>{
 };
 
 V.staff=(withinPeople=false)=>{
+  if(md()==='tour')return tourStaff(withinPeople);
   const ps=Object.keys(S.people).sort((a,b)=>nm(a).localeCompare(nm(b)));
   const title=withinPeople?'<h2>Officials & roles</h2>':'<h1 tabindex="-1">Staff</h1>';
   return `<header class="gd-heading workspace-heading">${title}<button class="pri" data-act="addOfficial">${md()==='tour'?'Add staff':'Add an official'}</button></header><div class="card"><p class="muted" style="margin-top:0">${md()==='tour'?'Staff can check guests in and enter scores. Choose Organizer in the header to preview the staff view.':'Assign demo officials here. Choose Organizer in the header to preview the official view.'}</p><div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Joined</th><th>Role</th></tr></thead><tbody>${ps.map(p=>`<tr><td><b>${esc(nm(p))}</b>${p===me?' <span class="pill">You</span>':''}</td><td>${esc(fmtDate((S.people[p].joined||'').slice(0,10)))}</td><td>${p===me?'Admin':`<select data-ctl="role" data-p="${esc(p)}" aria-label="Role for ${esc(nm(p))}" style="padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--card);min-height:40px"><option value="player"${S.roles[p]?.role!=='official'?' selected':''}>${md()==='tour'?'Fan / coach':'Player'}</option><option value="official"${S.roles[p]?.role==='official'?' selected':''}>${md()==='tour'?'Staff':'Official'}</option></select>`}</td></tr>`).join('')}</tbody></table></div></div>`;
 };
 
+// Tournament staff are officials and scorer's table workers only. Coaches and fans are customers, not staff.
+const isStaff=p=>S.roles[p]?.role==='official';
+function tourStaff(withinPeople){
+  const ps=Object.keys(S.people).filter(p=>p===me||isStaff(p)).sort((a,b)=>a===me?-1:b===me?1:nm(a).localeCompare(nm(b)));
+  const title=withinPeople?'<h2>Staff</h2>':'<h1 tabindex="-1">Staff</h1>';
+  const rows=ps.map(p=>`<tr><td><b>${esc(nm(p))}</b>${p===me?' <span class="pill">You</span>':''}</td><td>${esc(fmtDate((S.people[p].joined||'').slice(0,10)))}</td><td>${p===me?'Director':'Staff'}</td><td>${p===me?'':`<button class="ghost sm" data-act="rmStaff" data-id="${esc(p)}">Remove</button>`}</td></tr>`).join('');
+  return `<header class="gd-heading workspace-heading">${title}<button class="pri" data-act="addOfficial">Add staff</button></header><div class="card"><p class="muted" style="margin-top:0">Staff are your officials and scorer’s table workers. They can check guests in and enter scores. Coaches and fans aren’t staff, so they don’t appear here.</p>${ps.length>1?'':'<p class="muted">No staff yet. Choose <b>Add staff</b> to add an official or scorer’s table worker.</p>'}<div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Joined</th><th>Role</th><th aria-label="Actions"></th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+}
 V.people=()=>{if(role()!=='admin')return workspaceHeading('Players')+V.history();const pv=['players','susp','staff'].includes(ctx.pv)?ctx.pv:'players';
   return workspaceHeading('People')+`<div class="seg">${[['players','Player records'],['susp','Suspensions'],['staff','Officials & roles']].map(([k,l])=>`<button data-act="pv" data-id="${k}" aria-pressed="${k===pv}">${l}</button>`).join('')}</div>`+{players:V.history,susp:V.discipline,staff:()=>V.staff(true)}[pv]()};
 
@@ -1959,7 +1968,8 @@ const A={
     });
     await dropAsset(previous);
   }),
-  addOfficial:()=>pickPerson('Make someone an official',p=>run(async()=>{await put('roles',p,{role:'official'});if(!S.people[p])toast('Saved. They’ll appear in the list after they open Fieldhouse.');closeM()})),
+  addOfficial:()=>pickPerson(md()==='tour'?'Add staff':'Make someone an official',p=>run(async()=>{await put('roles',p,{role:'official'});if(!S.people[p])toast('Saved. They’ll appear in the list after they open Fieldhouse.');closeM()}),md()==='tour'?p=>p!==me&&!isStaff(p):undefined),
+  rmStaff:({id})=>run(async()=>{const name=nm(id);await del('roles',id);toast(`${name} is no longer staff.`)}),
   demo:()=>run(showSampleSeason),
   reloadSample:()=>confirmM('Reset the sample leagues and tournaments?',async()=>{
     await store.resetSamples(sampleRemovals);
