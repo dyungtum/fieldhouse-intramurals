@@ -4408,7 +4408,7 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
   };
   const draw=(problem)=>{if(!edit&&(step>0||resumed))keepDraft();const sh=modal(`<header class="row sp schedule-builder-heading"><h3 style="margin:0">${edit?'Edit tournament':'New tournament'}</h3><button class="ghost sm" type="button" data-wizard-close>Close</button></header>
     <div class="tour-setup-body"><div class="wz t6" role="group" aria-label="Tournament setup steps">${TWZ.map(([key,label],index)=>`<button type="button" data-x="go" data-i="${index}" class="${index===step?'on':index<=seen?'ok':''}"${index>seen?' disabled':''}${index===step?' aria-current="step"':''}>${index+1}. ${label}</button>`).join('')}</div>${resumed?'<div class="filebox row sp"><span>Draft restored. Pick up where you left off.</span><button type="button" class="ghost sm" data-x="fresh">Start over</button></div>':''}<h2>${TWZ[step][1]}</h2>${body(TWZ[step][0])}</div>
-    <footer class="schedule-builder-actions"><p class="err" id="ferr" role="alert" tabindex="-1"></p><div class="row sp"><div class="row">${step?'<button type="button" class="btn" data-x="back">Back</button>':''}${edit?'':'<button type="button" class="ghost" data-x="later">Save and finish later</button>'}</div><button type="button" class="pri" data-x="next">${step===TWZ.length-1?(edit?'Save changes':capacity().over?'Create with registration closed':'Create tournament'):'Next'}</button></div></footer>`);
+    <footer class="schedule-builder-actions"><p class="err" id="ferr" role="alert" tabindex="-1"></p><div class="row sp"><div class="row">${step?'<button type="button" class="btn" data-x="back">Back</button>':''}${edit?'':'<button type="button" class="ghost" data-x="later">Save and finish later</button>'}</div><div class="row">${edit&&step<TWZ.length-1?'<button type="button" class="btn" data-x="next">Next</button><button type="button" class="pri" data-x="save">Save changes</button>':`<button type="button" class="pri" data-x="next">${step===TWZ.length-1?(edit?'Save changes':capacity().over?'Create with registration closed':'Create tournament'):'Next'}</button>`}</div></div></footer>`);
     sh.classList.add('wide','tour-setup-sheet');
     const close=sh.querySelector('[data-wizard-close]');
     const cancel=()=>onCancel?onCancel():closeM();
@@ -4429,6 +4429,7 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
       if(x==='addVen'){w.venues.push({id:rid(),name:'',courts:2});return draw()}
       if(x==='rmVen'){w.venues.splice(i,1);return draw()}
       if(x==='back'){step--;return draw()}
+      if(x==='save'){const m=check(step);if(m)return draw(m);return save(b)}
       if(x==='later'){keepDraft();cancel();render();toast('Draft saved. You can finish it later from Tournaments.');return}
       if(x==='fresh'){return confirmM('Start over? This deletes the saved draft.',()=>{setTourDraft(null);closeM();render();tourWizard()},{submitLabel:'Delete draft',onCancel:()=>resumeModal(sh,b)})}
       if(x==='go'){if(i>step){for(let j=step;j<i;j++){const m=check(j);if(m){step=j;return draw(m)}}}step=i;return draw()}
