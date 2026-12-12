@@ -87,8 +87,6 @@
 .gd-play-result { flex: none; text-align: right; }
 .gd-play-result small { display: block; color: var(--mut); font-weight: 500; font-size: 13px; font-variant-numeric: tabular-nums; }
 .gd-play .club { width: 22px; height: 22px; }
-.gd-details .gamecast-heading { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 4px; margin-bottom: 12px; }
-.gamecast-heading span { color: var(--mut); font: 500 14px/1.4 Barlow,sans-serif; }
 .gd-metrics { grid-template-columns: repeat(5,minmax(0,1fr)); }
 .gd-player-game { container-type: inline-size; }
 @container (max-width: 460px) {

@@ -1,6 +1,6 @@
 const scope = new URL(self.registration.scope);
 const cachePrefix = `fieldhouse-shell:${scope.pathname}:`;
-const cacheName = `${cachePrefix}4`;
+const cacheName = `${cachePrefix}5`;
 const shell = [
   './',
   'assets/favicon.png',
@@ -8,7 +8,7 @@ const shell = [
   'assets/bolt.svg', 'assets/summit.svg', 'assets/rush.svg', 'assets/storm.svg',
   'src/identity.js',
   'src/tournament-stats.js', 'src/tickets.js', 'assets/vendor/jsQR.js',
-  'assets/event.css',
+  'assets/event.css', 'assets/fieldhouse.css', 'assets/fonts/inter.woff2',
   'assets/styles.css',
   'assets/game-day.css',
   'assets/fonts/barlow-400.woff2',

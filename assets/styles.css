@@ -675,7 +675,7 @@ main:has(.tour-index) > .gd-heading h1 { text-transform: uppercase; }
   background-size: cover;
   padding-inline-end: 39%;
 }
-.event-cover h3 { font-size: clamp(24px,7cqw,42px); text-transform: uppercase; line-height: 1.03; }
+.event-cover h2 { font-size: clamp(24px,7cqw,42px); text-transform: uppercase; line-height: 1.03; }
 .event-date { display: flex; gap: 8px; align-items: center; color: #eff4ff; }
 .event-date strong { font-weight: 600; font-size: clamp(14px,3.1cqw,17px); }
 .event-date .ui-icon { width: 17px; }

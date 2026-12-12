@@ -25,6 +25,8 @@ Choose **Sign in** and select a demo account for scoring, staff tools or player 
 | `sam` | `sam1` | Register or join a campus team as Sam Rivera |
 | `official` | `official1` | Pick up campus games and record check-ins and results for your assignments as Casey Referee |
 
+**Team stats** compares shooting, rebounds and assists from recorded plays. Anyone can view team totals. For upcoming pool games, the summary shows the current standings.
+
 **Game flow** plots each change to the team score in recording order. Point to the chart, tap it, or focus it and use the arrow keys to review the score after a play. The chart starts at the opening score and excludes voided plays. The horizontal axis counts scoring changes, so the spacing does not represent elapsed time.
 
 Open two tabs in the same browser and choose different demo accounts to see scoring updates across views. Each tab keeps its own sign-in. In campus recreation, Morgan can invite Sam to fill the sixth spot on Net Results. Sam completes the waiver and rules quiz, then Casey can open the match in My games to check in players and post the result. Game records and edits are shared within that browser. The demo uses fictional accounts and rosters. The role checks illustrate the product’s access rules in the UI. Production access control and updates across devices require a backend.
@@ -47,7 +49,7 @@ Roles: **Director**, **Staff** (door check-in and scoring) and **Fan / coach**.
 
 **Game day.** The public schedule opens in List view with live matches first for the selected date and filters. Courts view shows the court timeline. Directors can move a game, open its game sheet, or push back games with **Running late**. An updated fixture shows the previous time or court in the same browser. Early starts in Scorekeeper and early results in Game sheet require confirmation. When pool play ends, directors can seed brackets from the standings and winners advance automatically.
 
-**Stats.** Tournament participants can open **Game day → Play-by-play** to follow Gamecast with a running score. Scorekeepers can correct individual entries in the play log. The tournament **Stats** tab includes live and final basketball games, shows public team totals and reserves player totals for tournament accounts. Records count finished games, including forfeits. Forfeited games contribute no points or player credits. A player's game count includes games with a recorded stat. Unassigned baskets and team adjustments can make the official score differ from player totals. Tournament game sheets identify players by team, jersey and name when logging incidents.
+**Stats.** Tournament participants can open **Game day → Play-by-play** to follow Gamecast with a running score and filter plays by period. Scorekeepers can correct individual entries in the play log. The tournament **Stats** tab includes live and final basketball games, shows public team totals and reserves player totals for tournament accounts. Records count finished games, including forfeits. Forfeited games contribute no points or player credits. A player's game count includes games with a recorded stat. Unassigned baskets and team adjustments can make the official score differ from player totals. Tournament game sheets identify players by team, jersey and name when logging incidents.
 
 **Tickets.** Each demo admission ticket covers one person on any tournament day within the browser where it was purchased. The fan pays 5% plus $0.50 per paid ticket, rounded per admission. The listed total includes the fee. A $10 ticket costs $11 and credits the director $10. Team registration has no surcharge. No money moves.
 
@@ -98,6 +100,7 @@ python3 -m http.server 3000
 | `index.html` | Page shell |
 | `assets/styles.css` | Styles for both workspaces |
 | `assets/game-day.css` | Navigation, scoreboard, game flow and player history |
+| `assets/fieldhouse.css` | Shared typography, responsive match layout, event cards and dialogs |
 | `src/identity.js` | Shared icons, demo club crests and team initials |
 | `src/app.js` | Workspace navigation, tournament and league management |
 | `src/game-day.js` | Scoreboard, scorekeeper, game stats, and player history |

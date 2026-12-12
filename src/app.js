@@ -175,13 +175,13 @@ function checkGameSheetEdit(game,{leagues,tours,roles}){
   if(!canEditGameSheet(game,roles))throw new Error('You’re no longer assigned to this game. Ask the organizer to add you before making changes.');
 }
 const guestPreview=()=>account?.role==='organizer'&&viewAs==='player';
-function gameDayAccount(){
-  if(guestPreview())return {...account,role:'guest',tournaments:Object.keys(S.tours)};
-  if(account?.role!=='guest')return account;
-  const events=new Set(account.tournaments);
-  for(const team of Object.values(S.teams))if(team.tour&&team.coach===account.id)events.add(team.tour);
-  for(const ticket of Object.values(S.tix))if(ticket.buyer===account.id)events.add(ticket.tour);
-  return {...account,tournaments:[...events]};
+function gameDayAccount(selected=account){
+  if(selected===account&&guestPreview())return {...account,role:'guest',tournaments:Object.keys(S.tours)};
+  if(selected?.role!=='guest')return selected;
+  const events=new Set(selected.tournaments);
+  for(const team of Object.values(S.teams))if(team.tour&&team.coach===selected.id)events.add(team.tour);
+  for(const ticket of Object.values(S.tix))if(ticket.buyer===selected.id)events.add(ticket.tour);
+  return {...selected,tournaments:[...events]};
 }
 
 function result(g){
@@ -903,6 +903,9 @@ V.people=()=>{if(role()!=='admin')return workspaceHeading('Players')+V.history()
 const gameDay=createGameDay({
   records:S,
   account:gameDayAccount,
+  requestAccess:gameSection=>signIn({gameSection}),
+  poolStandings:game=>rankTeams(lgTeams(game.league),lgGames(game.league))
+    .filter(row=>row.t.pool===game.pool).sort(rankCmp),
   viewTitle:()=>md()==='im'?'Tournament game day':'Game day',
   refreshGames:()=>store.refresh('games'),
   gameRoute,
@@ -1006,20 +1009,23 @@ function changeAccount(next){
   if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true})}
 }
 
-function signIn({id,intent,guestOnly=false}={}){
+function signIn({id,intent,guestOnly=false,gameSection}={}){
   const pending=intent&&S.tours[id],guestEvent=guestOnly&&S.tours[id];
-  const choices=guestEvent?demoAccounts.filter(demo=>demo.role==='guest'):
+  const gameTour=gameSection&&S.games[gameDay.selectedId()]?.tour;
+  const choices=gameTour?demoAccounts.filter(demo=>canSeeTournamentStats(gameDayAccount(demo),gameTour)):
+    guestEvent?demoAccounts.filter(demo=>demo.role==='guest'):
     pending?demoAccounts.filter(demo=>canBuyAs(demo,id)):demoAccounts;
   const campus=choices.filter(demo=>demo.workspace==='im');
   const roleIcons={scorekeeper:'court', guest:'ticket', organizer:'trophy', parent:'family', player:'user', official:'whistle'};
   const quickChoices=accounts=>`<div class="gd-demo-account-list">${accounts.map(demo=>
     `<button class="btn" type="button" data-demo-account="${esc(demo.id)}">${icon(roleIcons[demo.role])}${esc(demo.label)}</button>`).join('')}</div>`;
   const resume=next=>{
-    if((pending||guestEvent)&&!choices.includes(next)){
+    if((pending||guestEvent||gameTour)&&!choices.includes(next)){
       reject(`Choose ${choices.map(demo=>demo.label).join(' or ')} to continue.`);
       return;
     }
     changeAccount(next);
+    if(gameSection && tab==='gameDay')gameDay.actions.gdSection({id:gameSection});
     if(guestEvent){
       const url=new URL(location.href);
       url.searchParams.delete('demo');
@@ -1034,10 +1040,10 @@ function signIn({id,intent,guestOnly=false}={}){
     if(tab!=='tours'||ctx.tp!==id)A.tOpen({id});
     A[intent==='ticket'?'tBuy':'tRegister']({id});
   };
-  const sheet=modal(`<div class="gd-sign-head"><h2 id="gd-sign-title">Sign in</h2><button type="button" class="ghost sm" data-act="close">Close</button></div>
+  const sheet=modal(`<div class="gd-sign-head"><h2 id="gd-sign-title">Sign in</h2><button type="button" class="ghost sm" aria-label="Close" data-act="close">${icon('close')}</button></div>
     ${pending?`<p class="muted gd-sign-context">${intent==='ticket'?'Buy tickets':'Register a team'} · ${esc(pending.name)}</p>`:
       guestEvent?`<p class="muted gd-sign-context">${esc(guestEvent.name)}</p>`:''}
-    <div class="gd-demo-accounts"><p>Choose a demo account. Changes stay in this browser.</p><h4>Tournaments</h4>
+    <div class="gd-demo-accounts"><p>${gameSection?'Choose a tournament account to view '+(gameSection==='plays'?'play-by-play':'the box score')+'.':'Choose a demo account. Changes stay in this browser.'}</p><h4>Tournaments</h4>
       ${quickChoices(choices.filter(demo=>demo.workspace!=='im'))}
       ${campus.length?`<h4>Campus leagues</h4>${quickChoices(campus)}`:''}
     </div>
@@ -3685,7 +3691,7 @@ const canBuyAs=(demo,tournament)=>['guest','parent'].includes(demo.role)&&
 const canStartPurchase=tournament=>account?canPurchase()&&canBuyAs(account,tournament):store.hasPublishedTournament(tournament);
 function purchaseButton(T,intent,label,title=''){
   const action=intent==='ticket'?'tBuy':'tRegister';
-  return `<button type="button" class="${title?'btn sm':'pri'}" data-act="${action}" data-id="${esc(T.id)}"${title?` aria-describedby="${title}"`:''}>${label}</button>`;
+  return `<button type="button" class="${title?'btn sm':'pri'}" data-act="${action}" data-id="${esc(T.id)}"${title?` aria-describedby="${title}"`:''}>${icon(intent==='ticket'?'ticket':'people')}${label}</button>`;
 }
 function tourCard(T){const ts=tTeams(T.id),n=tNext(T),A=role()==='admin',reg=tournamentRegistration(T),mine=ts.filter(mineT),title=`tournament-${esc(T.id)}`,divisions=tDivs(T.id).length;
   const canStart=canStartPurchase(T.id),selling=canStart&&tixOn(T),available=selling&&tixLeft(T)>0;
@@ -3699,12 +3705,13 @@ function tourCard(T){const ts=tTeams(T.id),n=tNext(T),A=role()==='admin',reg=tou
   return `<article class="card tcard" aria-labelledby="${title}">
     <div class="event-cover ${artwork}">
       <div class="event-date">${icon('games')}<strong>${esc(tRange(T))}</strong></div>
-      <h3 id="${title}">${esc(T.name)}</h3>
+      <h2 id="${title}">${esc(T.name)}</h2>
     </div>
-    <div class="event-entry"><div class="event-name"><span class="pill${reg==='open'?' ok':''}">${status}</span>${T.sample?'<small class="muted">Sample event</small>':''}</div>
-      <p class="muted">${T.city?esc(T.city)+' · ':''}${divisions} division${divisions===1?'':'s'} · ${ts.length} team${ts.length===1?'':'s'}</p></div>
+    <div class="event-entry"><div class="event-name"><span class="pill${reg==='open'?' ok':''}">${status}</span>${T.sample?'<small class="muted">Demo</small>':''}</div>
+      <p class="muted">${icon('pin')}${esc(T.venues?.length>1?T.venues.length+' venues':T.venues?.[0]?.name||T.city||'Venue TBD')}</p>
+      <p class="muted">${icon('people')}${divisions} division${divisions===1?'':'s'} · ${ts.length} team${ts.length===1?'':'s'}</p></div>
     <div class="event-details">${detail?`<p>${detail}</p>`:''}</div>
-    <div class="row event-actions"><button class="${A?'btn':'pri'} sm" data-act="tOpen" data-id="${esc(T.id)}" aria-describedby="${title}">${viewLabel}</button>${available?purchaseButton(T,'ticket','Buy tickets',title):''}${canStart&&reg==='open'?purchaseButton(T,'entry','Register a team',title):''}</div></article>`}
+    <div class="row event-actions"><button class="${A?'btn':'pri'} sm" data-act="tOpen" data-id="${esc(T.id)}" aria-describedby="${title}">${viewLabel}${icon('arrow')}</button>${available?purchaseButton(T,'ticket','Buy tickets',title):''}${canStart&&reg==='open'?purchaseButton(T,'entry','Register a team',title):''}</div></article>`}
 
 V.tours=()=>{const A=role()==='admin',T=S.tours[ctx.tp];if(tournamentVisible(T))return tourPage(T);
   const params=new URL(location.href).searchParams;
@@ -3769,7 +3776,7 @@ function tourPage(T){
   const quote=visitor&&canStart&&tixOn(T)&&tixLeft(T)>0&&ctx.tt!=='mytix'?ticketQuote(T):'';
   document.title=T.name+' · '+current[1]+' | Fieldhouse';
   return `<header class="tour-heading${ctx.tt==='door'?' tour-door-heading':''}${visitor?' event-hub '+cover:''}">
-    <button class="back" data-act="tOpen" data-id="">← Tournaments</button>
+    <button class="back" data-act="tOpen" data-id="">${icon('right')}Tournaments</button>
     <div class="tour-heading-row">
       <div><h1 tabindex="-1">${esc(T.name)}</h1><p>${[tRange(T),venueSummary].filter(Boolean).map(esc).join(' · ')}</p>${status}${saved}${localGuestAccess?'<p>Saved in this browser</p>':''}</div>
       ${actions.length?`<div class="row tour-head-actions">${actions.join('')}${quote?`<small>${esc(quote)}</small>`:''}</div>`:''}
