@@ -4141,7 +4141,7 @@ function tInfo(T){
     const day=tournamentHours(T,date);
     return detail(esc(dayName(date)),esc(hm(day.start))+'–'+esc(hm(day.end)));
   });
-  const format=esc(BFMT[T.bracket||'all'][0])+(T.bracket!=='none'&&T.bracketStart==='last'?' · bracket play on the last day':'');
+  const format=T.bracket==='none'?'Pool play only':'Pool play to bracket';
   const signUp=!A&&registration==='open'&&canStartPurchase(T.id)?`<div class="tour-signup"><div><h3>Registration is open</h3><p>${+T.fee?`${money(T.fee)} per team`:'Free to enter'}${T.regClose?` · Register by ${esc(fmtDate(T.regClose))}`:''}</p></div>${purchaseButton(T,'entry','Register a team')}</div>`:'';
   return `<section class="card tour-event-info">
     <div class="row sp"><h2>Event info</h2>${A?`<button class="btn" data-act="tEdit" data-id="${esc(T.id)}">Edit tournament</button>`:''}</div>${signUp}
