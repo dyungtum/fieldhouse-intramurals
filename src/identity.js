@@ -1,8 +1,10 @@
 // Small, stroke-based controls. The text or the parent button provides the name.
 const paths = {
+  list: '<path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1"/>',
   overview: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M10 9v12"/>',
   stats: '<path d="M4 20v-7m8 7V4m8 16V9"/>',
   timeline: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+  check: '<path d="m4 12 5 5L20 6"/>',
   close: '<path d="m6 6 12 12M6 18 18 6"/>',
   people: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 7 0 0 1 14 0m0-15a3.5 3.5 0 0 1 0 7m2 2a6 6 0 0 1 4 6"/>',
   arrow: '<path d="M4 12h16m-6-6 6 6-6 6"/>',

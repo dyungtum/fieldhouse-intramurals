@@ -13,7 +13,7 @@ Both modes share scheduling, brackets, game sheets and standings. The basketball
 
 [Open Fieldhouse](https://dyungtum.github.io/fieldhouse-intramurals/) to browse published tournament schedules and scores. Open the [Hoops Classic event page](https://dyungtum.github.io/fieldhouse-intramurals/?event=demo-hoops-classic) for the schedule, results, teams and tickets, or [River City Invitational](https://dyungtum.github.io/fieldhouse-intramurals/?event=demo-river-city) to register a team. Neither requires sign-in. Signed-out visitors in the same browser profile share one local demo wallet and team list. Use fictional details only.
 
-Choose **Sign in** and select a demo account for scoring, staff tools or player stats. Open **Use a username and password** to enter these credentials.
+Choose **Sign in** and select a demo account for scoring, staff tools or player stats. Select **Campus leagues** for players and referees, or open **Use a username and password** to enter credentials.
 
 | Username | Password | Access |
 | --- | --- | --- |
@@ -27,11 +27,15 @@ Choose **Sign in** and select a demo account for scoring, staff tools or player 
 
 **Team stats** compares shooting, rebounds and assists from recorded plays. Anyone can view team totals. For upcoming pool games, the summary shows the current standings.
 
-**Game flow** plots each change to the team score in recording order. Point to the chart, tap it, or focus it and use the arrow keys to review the score after a play. The chart starts at the opening score and excludes voided plays. The horizontal axis counts scoring changes, so the spacing does not represent elapsed time.
+**Scorekeeper** keeps the last selected shooter for each team as you switch sides. The player menu always includes an unassigned shooter. Jersey shortcuts appear when both rosters have one to six uniquely numbered players with one- or two-digit numbers and screen height allows.
+
+**Player history** shows one game at a time. Select a game from the sidebar or tap **Games** on a phone. In Shooting, each filled circle is a make and each hollow circle is a miss.
+
+**Game flow** plots each change to the team score in recording order. Choose **Lead** to see the margin above zero for the home team or below zero for the away team. Point to the chart, tap it, or focus it and use the arrow keys to review the score after a play. The chart starts at the opening score and excludes voided plays. The horizontal axis counts scoring changes, so the spacing does not represent elapsed time.
 
 Open two tabs in the same browser and choose different demo accounts to see scoring updates across views. Each tab keeps its own sign-in. In campus recreation, Morgan can invite Sam to fill the sixth spot on Net Results. Sam completes the waiver and rules quiz, then Casey can open the match in My games to check in players and post the result. Game records and edits are shared within that browser. The demo uses fictional accounts and rosters. The role checks illustrate the product’s access rules in the UI. Production access control and updates across devices require a backend.
 
-Use **Share** when both teams match the published fixture. Use **Share event** under **Event info** to link directly to a published tournament. Locally created events, assigned bracket matchups, and score edits stay in the browser where they were made. Use **Open guest tab** to follow a local score, register a team, or buy a ticket in another tab of the same browser. A team registration or a ticket made while signed in unlocks box scores and play-by-play for that demo guest. Anonymous orders stay in the signed-out wallet and grant no player access.
+Use **Share** when both teams match the published fixture. Use **Share** in the event header to link directly to a published tournament. Staff can access this under **Event info**. Locally created events, assigned bracket matchups, and score edits stay in the browser where they were made. Use **Open guest tab** to follow a local score, register a team, or buy a ticket in another tab of the same browser. A team registration or a ticket made while signed in unlocks box scores and play-by-play for that demo guest. Anonymous orders stay in the signed-out wallet and grant no player access.
 
 After a successful online visit in a browser that supports service workers, Fieldhouse can reopen the saved schedule and local game records without a connection. The notice shows when the browser last refreshed the published schedule. Fieldhouse retries when your connection returns, and you can also choose **Check for updates**.
 

@@ -439,7 +439,6 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 :is(.tour-event-status,.tour-event-info) h2 { margin: 0; font-size: 24px; }
 .tour-event-status > p, .tour-event-status .warn p { margin: 4px 0 0; }
 .tour-event-status .warn > div { flex: 1 1 220px; }
-.tour-event-info .rv { margin-top: 10px; }
 .tour-event-progress { margin-top: 12px; border-top: 1px solid var(--line); }
 .tour-event-progress summary { min-height: 44px; padding-block: 10px; cursor: pointer; font-weight: 600; }
 .tour-event-progress .steps { margin-block: 6px 0; }
