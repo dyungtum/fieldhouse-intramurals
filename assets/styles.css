@@ -1010,3 +1010,5 @@ button.court-agenda-game { cursor: pointer; }
 .team-win{color:var(--ok)}.team-loss{color:var(--bad)}
 .team-dialog-actions{margin-top:16px}.team-dialog-actions .dan{margin-right:auto}
 @media(max-width:640px){.team-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.team-dialog-cols{grid-template-columns:minmax(0,1fr)}.team-games li{grid-template-columns:minmax(0,1fr) auto}.team-games li>span:first-child{grid-column:1/-1;font-size:13px}}
+.team-filter-note{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;justify-content:space-between;border-color:light-dark(#f2c3b3,#5a2c1f);background:light-dark(#fff6f2,#24160f)}
+.team-filter-note h2{margin:0;font-size:18px}.team-filter-note p{margin:4px 0 0;max-width:60ch}
