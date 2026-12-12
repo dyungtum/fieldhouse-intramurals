@@ -511,19 +511,6 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
     padding: 6px 8px;
     background: var(--card);
   }
-  .tour-visitor-schedule-heading {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 8px;
-  }
-  .tour-visitor-schedule-heading .tour-heading-row { display: contents; }
-  .tour-visitor-schedule-heading > .back { grid-area: 1 / 1; justify-self: start; min-height: 44px; }
-  .tour-visitor-schedule-heading .tour-head-actions { grid-area: 1 / 2; padding: 0; }
-  .tour-visitor-schedule-heading .tour-heading-row > :first-child { grid-column: 1 / -1; }
-  .tour-visitor-schedule-heading h1 { font-size: clamp(28px, 5vw, 34px); }
-  .tour-visitor-schedule-heading .tour-heading-row p { margin-top: 2px; font-size: 14px; }
-  .tour-visitor-schedule-heading .tour-picker { grid-column: 1 / -1; margin-top: 0; }
   .bracket-diagram { display: none; }
   .bracket-rounds { display: grid; gap: 12px; }
 }
@@ -710,7 +697,7 @@ main:has(.tour-index) > .gd-heading h1 { text-transform: uppercase; }
 }
 @media (min-width: 840px) {
   .tour-schedule-filters:has(.tour-filter:only-child) { max-width: 360px; }
-  .tour-schedule-filters .tour-filter:only-child { display: flex; align-items: center; gap: 16px; }
+  .tour-schedule-filters .tour-filter:only-child { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 12px; }
   .schedule-list .court-agenda-time { font-weight: 600; }
   .schedule-list .court-agenda-teams strong { font: 700 22px/1.1 "Barlow Condensed",sans-serif; }
   .schedule-list .court-agenda-teams small { margin-top: 4px; }

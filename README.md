@@ -7,15 +7,17 @@ A prototype for running sports competitions in two modes:
 
 Sign in as the organizer to switch between tournament and intramural modes in **Settings**.
 
-Both modes share scheduling, brackets, game sheets and standings. The basketball scorekeeper records shots and updates the scoreboard. Camera integration is planned.
+Both modes share scheduling, brackets, game sheets and standings. The basketball scorekeeper records shots, assists and rebounds by jersey number. Automated shot tracking is planned.
 
 ## Try game day
 
-[Open Fieldhouse](https://dyungtum.github.io/fieldhouse-intramurals/) to browse published tournament schedules and scores. Choose **Sign in** and select a demo account to try scoring, player history, registration, or ticket checkout. Open **Use a username and password** to enter these credentials.
+[Open Fieldhouse](https://dyungtum.github.io/fieldhouse-intramurals/) to browse published tournament schedules and scores. Open the [Hoops Classic event page](https://dyungtum.github.io/fieldhouse-intramurals/?event=demo-hoops-classic) for the schedule, results, teams and tickets, or [River City Invitational](https://dyungtum.github.io/fieldhouse-intramurals/?event=demo-river-city) to register a team. Neither requires sign-in. Signed-out visitors in the same browser profile share one local demo wallet and team list. Use fictional details only.
+
+Choose **Sign in** and select a demo account for scoring, staff tools or player stats. Open **Use a username and password** to enter these credentials.
 
 | Username | Password | Access |
 | --- | --- | --- |
-| `scorekeeper` | `scorekeeper1` | Record makes and misses, edit the shooter or outcome, adjust team scores, record forfeits, and finish or reopen games |
+| `scorekeeper` | `scorekeeper1` | Record and correct shots, assists and rebounds, adjust scores, record forfeits, finish or reopen games, and check tickets |
 | `guest` | `guest1` | Follow scores, the box score, and play-by-play for the demo tournament |
 | `parent` | `parent1` | Follow the demo tournament and see Alex Ellis’s detailed history by game |
 | `organizer` | `organizer1` | Manage tournaments and intramural leagues, rosters, schedules, tickets, and scores |
@@ -27,11 +29,11 @@ Both modes share scheduling, brackets, game sheets and standings. The basketball
 
 Open two tabs in the same browser and choose different demo accounts to see scoring updates across views. Each tab keeps its own sign-in. In campus recreation, Morgan can invite Sam to fill the sixth spot on Net Results. Sam completes the waiver and rules quiz, then Casey can open the match in My games to check in players and post the result. Game records and edits are shared within that browser. The demo uses fictional accounts and rosters. The role checks illustrate the product’s access rules in the UI. Production access control and updates across devices require a backend.
 
-Use **Share** when both teams match the published fixture. Use **Share event** under **Event info** to link directly to a published tournament. Locally created events, assigned bracket matchups, and score edits stay in the browser where they were made. Use **Open guest tab** to follow a local score, register a team, or buy a ticket in another tab of the same browser. A team registration or a ticket unlocks box scores and play-by-play for that demo guest.
+Use **Share** when both teams match the published fixture. Use **Share event** under **Event info** to link directly to a published tournament. Locally created events, assigned bracket matchups, and score edits stay in the browser where they were made. Use **Open guest tab** to follow a local score, register a team, or buy a ticket in another tab of the same browser. A team registration or a ticket made while signed in unlocks box scores and play-by-play for that demo guest. Anonymous orders stay in the signed-out wallet and grant no player access.
 
 After a successful online visit in a browser that supports service workers, Fieldhouse can reopen the saved schedule and local game records without a connection. The notice shows when the browser last refreshed the published schedule. Fieldhouse retries when your connection returns, and you can also choose **Check for updates**.
 
-A game keeps its opening score, tracked shots, team adjustments, and correction history together. The scorekeeper can record a shot for the team and assign the shooter later without changing the team total. Changing the outcome or removing the shot recalculates the totals. The linked player’s history keeps games that had credited shots, including when a correction removes the last one or the game ends in a forfeit. Scores from older games can include points without individual shot records.
+A game keeps its opening score, tracked shots, team adjustments, and correction history together. The scorekeeper can record a shot for the team and assign the shooter later without changing the team total. Changing the outcome or removing the shot recalculates the totals. The linked player’s history keeps games with recorded plays, including when a correction removes the last one or the game ends in a forfeit. Scores from older games can include points without individual shot records.
 
 ## Tournament mode
 
@@ -45,9 +47,13 @@ Roles: **Director**, **Staff** (door check-in and scoring) and **Fan / coach**.
 
 **Game day.** The public schedule opens in List view with live matches first for the selected date and filters. Courts view shows the court timeline. Directors can move a game, open its game sheet, or push back games with **Running late**. An updated fixture shows the previous time or court in the same browser. Early starts in Scorekeeper and early results in Game sheet require confirmation. When pool play ends, directors can seed brackets from the standings and winners advance automatically.
 
-**Tickets.** Each demo admission ticket covers one person on any tournament day within the browser where it was purchased. Simulated checkout adds a 5% + $0.50 service fee per ticket and issues an 8-character code. Staff enter the code in **Door check-in** or find the ticket by name. Codes accept either case and optional dashes. An admitted ticket stays used until staff undo an accidental admission from **Recent check-ins**. Directors see tickets sold, demo revenue, service fees and check-in counts.
+**Stats.** Tournament participants can open **Game day → Play-by-play** to follow Gamecast with a running score. Scorekeepers can correct individual entries in the play log. The tournament **Stats** tab includes live and final basketball games, shows public team totals and reserves player totals for tournament accounts. Records count finished games, including forfeits. Forfeited games contribute no points or player credits. A player's game count includes games with a recorded stat. Unassigned baskets and team adjustments can make the official score differ from player totals. Tournament game sheets identify players by team, jersey and name when logging incidents.
 
-**Sample data.** Fieldhouse Hoops Classic has pool games, a bracket, and a sample ticket. Sign in as Tournament guest and open River City Invitational to try team registration and simulated entry fees before its schedule is built.
+**Tickets.** Each demo admission ticket covers one person on any tournament day within the browser where it was purchased. The fan pays 5% plus $0.50 per paid ticket, rounded per admission. The listed total includes the fee. A $10 ticket costs $11 and credits the director $10. Team registration has no surcharge. No money moves.
+
+**Door check-in.** Open a demo ticket, expand **QR code** and save a screenshot. In another tab of the same browser profile, sign in as Scorekeeper or Organizer and open the event’s **Door check-in → Scan QR code**. Choose the screenshot or allow camera access over HTTPS and point at a copy of the QR code. The browser decodes it locally and immediately attempts check-in. Staff can also enter the 8-character code or find the ticket by name. Codes accept either case and optional dashes. An admitted ticket stays used until staff undo an accidental admission from **Recent check-ins**. Directors see tickets sold, demo revenue, service fees and check-in counts.
+
+**Sample data.** Fieldhouse Hoops Classic has pool games, a bracket, and a sample ticket. Open River City Invitational to try team registration and simulated entry fees before its schedule is built.
 
 ## Intramural mode
 
@@ -96,14 +102,17 @@ python3 -m http.server 3000
 | `src/app.js` | Workspace navigation, tournament and league management |
 | `src/game-day.js` | Scoreboard, scorekeeper, game stats, and player history |
 | `src/scoring.js` | Scoring commands, correction records, and stat calculations |
+| `src/tournament-stats.js` | Team records and individual totals across games |
+| `src/tickets.js` | Per-ticket pricing, QR validation and camera input |
+| `assets/event.css` | Event pages, stat tables and ticket scanner |
 | `src/demo-auth.js` | Fictional sign-in accounts and demo access rules |
 | `src/prototype-store.js` | Loads sample records and saves browser edits and PDFs |
 | `data/prototype.json` | Versioned, fictional sample data |
 
-Run the scoring and access checks with Node.js 22 or later.
+Run the scoring, tournament, access and ticket checks with Node.js 22 or later.
 
 ```sh
-node --test tests/scoring.test.mjs
+node --test
 ```
 
 ## Update the sample data
@@ -117,14 +126,12 @@ Scores, registrations, tickets and other demo edits are stored in IndexedDB in t
 - **Deployment.** The original app rendered a Claude-only message on GitHub Pages because sign-in, shared records and PDFs depended on the Claude artifact runtime. The prototype uses a fictional profile, a checked-in JSON file, and browser storage. Existing Claude artifact records would need a separate export and migration.
 - **Shared data.** GitHub works as a free, versioned source for sample data. A commit updates the published baseline. Live edits by referees, directors and players on different devices need a shared database and server-side authorization. The role picker is a demo control.
 - **Payments and check-in.** Checkout is simulated. Live ticketing needs a payment provider and a server database that can validate and redeem a ticket once across devices.
-- **Maintainability.** The UI and scheduling logic still share one JavaScript module and render HTML templates. Extract and test scheduling, scoring and bracket rules as those workflows grow. QR codes use [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4 (MIT). DOCX uploads use Mammoth from jsDelivr when requested.
+- **Maintainability.** The UI and scheduling logic still share one JavaScript module and render HTML templates. Extract and test scheduling, scoring and bracket rules as those workflows grow. QR codes use [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4 (MIT) and [jsQR](https://github.com/cozmo/jsQR) 1.4.0 (Apache 2.0). The decoder and its license are bundled under `assets/vendor`. DOCX uploads use Mammoth from jsDelivr when requested.
 
 ## Roadmap ideas
 
 - Shared storage with public tournament pages and authenticated staff editing
 - Real payments for entry fees and tickets
-- A native staff app that scans ticket QR codes with the phone camera
-- Live game pages: a scorekeeper screen for points, rebounds and assists by jersey number, then court cameras feeding the same screen
-- Post-tournament team and player stat dashboards
+- Court cameras feeding the scorekeeper’s play log, with manual review and corrections
 - Rainout and schedule-change notifications
 - Sign-in with school accounts (SSO) for intramurals

@@ -1,5 +1,6 @@
 // Small, stroke-based controls. The text or the parent button provides the name.
 const paths = {
+  scan: '<path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6M3 12h18"/>',
   ticket: '<path d="M3 5h18v4a3 3 0 0 0 0 6v4H3v-4a3 3 0 0 0 0-6V5Zm12 0v2m0 4v2m0 4v2"/>',
   family: '<circle cx="9" cy="7" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 7m2 4q4 1 4 6"/>',
   whistle: '<circle cx="9" cy="14" r="3"/><path d="M9 7a7 7 0 1 0 7 7l6-2V7h-6v2h-2V7Z"/>',

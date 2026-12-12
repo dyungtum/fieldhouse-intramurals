@@ -1,4 +1,6 @@
 export const sides = ['home', 'away'];
+export const statNames = { assist: 'Assist', rebound: 'Rebound' };
+export const isStat = type => Object.hasOwn(statNames, type);
 export const shotValues = [1, 2, 3];
 
 export class ScoreConflictError extends Error {
@@ -39,9 +41,9 @@ export function scoringState(game) {
   };
 }
 
-function pointsFor(event) {
+export function pointsFor(event) {
   if (event.type === 'adjustment') return event.delta;
-  return event.made ? event.value : 0;
+  return event.type === 'shot' && event.made ? event.value : 0;
 }
 
 export function scoreFor(scoring) {
@@ -96,6 +98,14 @@ function shotFrom(command) {
   return { side, playerId, playerName: attributed ? playerName : '', jersey: attributed ? jersey : '', value, made, period };
 }
 
+function statFrom({ side, playerId, playerName, jersey, period, stat }) {
+  if (!isStat(stat) || !sides.includes(side) || !playerId || !playerName ||
+      !Number.isInteger(period) || period < 1 || period > 20) {
+    throw new Error('Choose a rostered player, stat and period.');
+  }
+  return { type: stat, side, playerId, playerName, jersey, period };
+}
+
 function finish(game, scoring, status, allowTies) {
   const score = scoreFor(scoring);
   if (sides.some(side => !Number.isSafeInteger(score[side]) || score[side] < 0)) {
@@ -136,6 +146,11 @@ export function changeScore(game, command, allowTies = false) {
       after = { ...shotFrom(command), id: command.id, type: 'shot', at: command.at, actor: command.actor, version: 0 };
       scoring.events.push(after);
       break;
+    case 'stat':
+      if (status !== 'live') throw new Error('Open the game before adding stats.');
+      after = { ...statFrom(command), id: command.id, at: command.at, actor: command.actor, version: 0 };
+      scoring.events.push(after);
+      break;
     case 'adjustment': {
       if (status !== 'live' && status !== 'final') throw new Error('Start the game before adjusting its score.');
       const { side, target, reason } = command;
@@ -149,13 +164,16 @@ export function changeScore(game, command, allowTies = false) {
       scoring.events.push(after);
       break;
     }
+    case 'correctStat':
     case 'correct':
     case 'void': {
       const index = scoring.events.findIndex(event => event.id === command.eventId && !event.voided);
       before = scoring.events[index];
       if (!before || before.version !== command.version) throw new ScoreConflictError(command.type);
       if (command.type === 'correct' && before.type !== 'shot') throw new Error('Only shots can be edited.');
-      const patch = command.type === 'void' ? { voided: true } : shotFrom(command);
+      if (command.type === 'correctStat' && !isStat(before.type)) throw new Error('Choose a rebound or assist to correct.');
+      const patch = command.type === 'void' ? { voided: true } :
+        command.type === 'correctStat' ? statFrom(command) : shotFrom(command);
       after = { ...before, ...patch, version: before.version + 1 };
       scoring.events[index] = after;
       break;
@@ -210,8 +228,16 @@ export function shootingStats(events) {
   return { points, makes, attempts, byValue };
 }
 
+export function playerStats(events) {
+  return {
+    ...shootingStats(events),
+    rebounds: events.filter(event => event.type === 'rebound' && !event.voided).length,
+    assists: events.filter(event => event.type === 'assist' && !event.voided).length,
+  };
+}
+
 export function playerLines(game, side, roster) {
-  const events = scoringEvents(game).filter(event => event.type === 'shot' && event.side === side && event.playerId);
+  const events = scoringEvents(game).filter(event => event.side === side && event.playerId);
   const players = new Map(roster.map(player => [player.id, player]));
   for (const event of events) {
     if (!players.has(event.playerId)) {
@@ -220,7 +246,7 @@ export function playerLines(game, side, roster) {
   }
   return [...players.values()].map(player => ({
     ...player,
-    ...shootingStats(events.filter(event => event.playerId === player.id)),
+    ...playerStats(events.filter(event => event.playerId === player.id)),
   })).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
 }
 

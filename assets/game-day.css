@@ -407,7 +407,8 @@ button.gd-board-event { width: 100%; padding: 0; border: 0; background: none; te
   .gd-game { gap: 12px; }
   .gd-panel { padding: 14px; }
   .gd-fixtures { display: none; }
-  .gd-game-picker { display: inline-block; }
+  .gd-game-picker { display: inline-flex; gap: 6px; align-items: center; }
+  .gd-game-picker .ui-icon { width: 18px; }
   main:has(.gd-page) { padding-top: 12px; }
   .gd-board { padding: 12px 16px; }
   .gd-board-top div > span { font-size: 13px; }
@@ -772,6 +773,7 @@ button:not(:disabled):active { filter: brightness(.92); }
 }
 @media (max-width: 354px) {
   .top .brand { font-size: 20px; }
+  .gd-game-picker .ui-icon { display: none; }
   .gd-heading-actions [data-act="gdShare"] { padding-inline: 12px; font-size: 0; gap: 0; }
   .top .gd-header-button[data-act="signIn"] { padding-inline: 8px; }
 }
