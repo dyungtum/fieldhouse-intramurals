@@ -806,7 +806,7 @@ function nextStep(L){const ts=lgTeams(L.id),N=ts.length,reg=lgGames(L.id).filter
     return {t:'Regular season finished',s:'Seed the brackets from the final standings.',a:'seedAll',l:'Seed playoffs'};
   }
   const pl=bs.flatMap(b=>bGames(L.id,b.id)).filter(g=>!done(g)).length;return{t:`Playoffs · ${pl} game${pl===1?'':'s'} left`,s:'Winners move on automatically as results come in.',a:'ltab',tab:'post',l:'View brackets'}}
-const stepBtn=(n,id,cls='pri')=>n.a?`<button class="${cls}" data-act="${n.a}" data-id="${id}"${n.b!=null?` data-b="${esc(n.b)}"`:''}${n.tab?` data-tab="${n.tab}"`:''}${n.state?` data-state="${n.state}"`:''}>${esc(n.l)}</button>`:'';
+const stepBtn=(n,id,cls='pri')=>n.a?`<button class="${cls}" data-act="${n.a}" data-id="${id}"${n.b!=null?` data-b="${esc(n.b)}"`:''}${n.tab?` data-tab="${n.tab}"`:''}${n.f?` data-f="${n.f}"`:''}${n.state?` data-state="${n.state}"`:''}>${esc(n.l)}</button>`:'';
 function leagueCard(l,{showNext=true}={}){const n=showNext?nextStep(l):null;
   const season=seasonLabel(l),count=lgTeams(l.id).length,details=[S.sports[l.sport]?.name,season,`${count} ${count===1?'team':'teams'}`].filter(Boolean);
   const sampleBadge=l.sample&&!season.toLowerCase().includes('sample')?'<span class="pill">Sample</span>':'';
@@ -3557,8 +3557,8 @@ function tNext(T){const ts=tTeams(T.id),N=ts.length,gs=tGames(T.id),st=tStage(T)
   if(un.length)return{t:`Pool play is finished. Seed the bracket${un.length>1?'s':''}`,s:'Seeds come from pool finish: pool winners first, then runners-up, ranked by record and point differential.',a:'tSeed',l:'Seed brackets'};
   const left=gs.filter(g=>g.stage==='playoff'&&!done(g)).length;return{t:`Bracket play · ${left} game${left===1?'':'s'} left`,s:'Winners move on automatically as results come in.',a:'tLate',l:'Running late?'}}
 function tWarn(T){if(T.status==='complete')return [];const ts=tTeams(T.id),out=[],un=ts.filter(t=>entryDue(T,t)>0),nr=ts.filter(t=>!(t.roster||[]).length);
-  if(un.length){const partial=un.filter(t=>entryPaid(T,t)>0).length;out.push({t:`${un.length} team${un.length>1?'s still owe':' still owes'} entry fees`,s:`${money(un.reduce((sum,team)=>sum+entryDue(T,team),0))} outstanding${partial?`, including ${partial} partial payment${partial>1?'s':''}`:''}. Coaches can pay online from their team page, or you can record cash and check payments yourself.`,a:'ttab',tab:'teams',l:'View payments'})}
-  if(nr.length)out.push({t:`${nr.length} team${nr.length>1?'s have':' has'} no roster yet`,s:'Add player names and jerseys before tracking individual shots.',a:'ttab',tab:'teams',l:'View teams'});
+  if(un.length){const partial=un.filter(t=>entryPaid(T,t)>0).length;out.push({t:`${un.length} team${un.length>1?'s still owe':' still owes'} entry fees`,s:`${money(un.reduce((sum,team)=>sum+entryDue(T,team),0))} outstanding${partial?`, including ${partial} partial payment${partial>1?'s':''}`:''}. Coaches can pay online from their team page, or you can record cash and check payments yourself.`,a:'ttab',tab:'teams',f:'owing',l:'View teams that owe'})}
+  if(nr.length)out.push({t:`${nr.length} team${nr.length>1?'s have':' has'} no roster yet`,s:'Add player names and jerseys before tracking individual shots.',a:'ttab',tab:'teams',f:'noroster',l:'View these teams'});
   if(!tGames(T.id).length)tDivs(T.id).forEach(l=>{const n=lgTeams(l.id).length;if(n===1)out.push({t:`${l.name} has only one team`,s:'It won’t get any games unless more teams register or you move this team to another division.'})});
   return out}
 
@@ -4049,8 +4049,11 @@ function guestTabLink(event){
   url.searchParams.set('demo','guest');
   return `<a class="btn sm" href="${esc(url.pathname+url.search)}" target="_blank" rel="noopener">Open guest tab</a>`;
 }
+const TEAM_FILTERS={owing:{label:'Teams that owe entry fees',hint:'Open a team to record a payment, full or partial, or copy the coaches’ emails to send a reminder.'},noroster:{label:'Teams with no roster',hint:'Open a team to add players yourself, or copy the coaches’ emails and ask them to add players with jersey numbers.'}};
+const teamFilterMatch=(event,team)=>ctx.tf==='owing'?entryDue(event,team)>0:ctx.tf==='noroster'?!(team.roster||[]).length:true;
 function tTeamsAdmin(T){
-  const all=tTeams(T.id),divisionFilter=divChips(T),teams=all.filter(t=>!ctx.tdiv||t.league===ctx.tdiv);
+  if(ctx.tf&&!TEAM_FILTERS[ctx.tf])ctx.tf='';
+  const all=tTeams(T.id),divisionFilter=ctx.tf?'':divChips(T),teams=all.filter(t=>(!ctx.tdiv||t.league===ctx.tdiv)&&teamFilterMatch(T,t)),filter=TEAM_FILTERS[ctx.tf];
   const scheduled=tournamentHasSchedule(T.id),open=tReg(T)==='open',hasSpots=tournamentHasTeamSpots(T),fee=+T.fee||0;
   const collected=cents(all.reduce((sum,team)=>sum+entryPaid(T,team),0));
   const due=cents(all.reduce((sum,team)=>sum+entryDue(T,team),0));
@@ -4079,6 +4082,8 @@ function tTeamsAdmin(T){
     <div class="tour-registration-body">${registration}</div></details>`:registration}
   ${open&&hasSpots&&!store.hasPublishedTournament(T.id)?`<div class="row sp tour-guest-handoff"><p class="muted">Guest registration is available in this browser.</p>${guestTabLink(T)}</div>`:''}
   ${dense?'':divisionFilter}
+  ${filter?`<section class="card team-filter-note" aria-live="polite"><div><h2>${esc(filter.label)}</h2><p class="muted">${teams.length?`Showing ${teams.length} of ${all.length} teams. ${filter.hint}`:'All caught up. No teams match.'}</p></div>
+    <div class="row">${teams.length?`<button class="btn" type="button" data-act="tCopyCoachEmails" data-id="${esc(T.id)}">Copy coach emails</button>`:''}<button class="pri" type="button" data-act="tTeamFilter" data-id="">Show all teams</button></div></section>`:''}
   <section class="card tour-team-list" data-tour-roster="${esc(T.id)}"><div class="row sp"><h2>Teams</h2>${foldRegistration?addTeam:''}</div>
   ${dense?`<div class="tour-team-filters"><label class="tour-filter"><span>Find a team</span>
     <input id="tour-team-query" data-ctl="tourTeamQuery" type="search" autocomplete="off" placeholder="Team or coach" value="${esc(query)}" aria-controls="tour-team-results"></label>${divisionFilter}</div>
@@ -5150,7 +5155,7 @@ Object.assign(A,{
     const navigating=tab!=='tours'||ctx.tt!==d.tab||Boolean(d.id&&S.tours[d.id]&&d.id!==ctx.tp);
     if(navigating)saveCurrentView();
     if(d.id&&S.tours[d.id]&&d.id!==ctx.tp){ctx.tp=d.id;ctx.tCourt='';ctx.tTeamQuery='';ctx.tScheduleQuery='';}
-    ctx.tt=d.tab;tab='tours';render();
+    ctx.tt=d.tab;ctx.tf=d.f||'';if(d.f)ctx.tdiv='';tab='tours';render();
     gameRoute('',{push:navigating,view:currentView()});
     const selected=document.getElementById('tour-tab-'+d.tab);
     if(d.focus!==false){
@@ -5187,6 +5192,17 @@ Object.assign(A,{
   tDelTeam:d=>{const team=S.teams[d.id];if(!team)return;if(arr('games').some(g=>g.home===d.id||g.away===d.id))return toast(teamOnScheduleMessage(team));confirmM(`Remove ${team.name}?`,()=>removeUnscheduledTeam(team),{summary:entryPaid(S.tours[team.tour]||{},team)>0?`This team has paid ${money(entryPaid(S.tours[team.tour]||{},team))}. Arrange any refund separately.`:'',submitLabel:'Remove team'})},
   tPay:d=>payModal(d.id),
   tTeam:d=>teamDialog(d.id),
+  tTeamFilter:d=>{ctx.tf=d.id;render();document.querySelector('[data-tour-roster] h2')?.scrollIntoView({block:'nearest'})},
+  tCopyCoachEmails:d=>{
+    const event=S.tours[d.id];if(!event)return;
+    const emails=[...new Set(tTeams(event.id).filter(team=>teamFilterMatch(event,team)).map(team=>team.email).filter(Boolean))];
+    if(!emails.length)return toast('These teams have no coach emails on file.');
+    const text=emails.join(', ');
+    navigator.clipboard.writeText(text).then(()=>toast(`Copied ${emails.length} coach email${emails.length>1?'s':''}.`),()=>{
+      const sh=modal(`<h3>Coach emails</h3><label>Select and copy<textarea readonly rows="3">${esc(text)}</textarea></label><div class="row end"><button class="pri" type="button" data-act="close">Done</button></div>`);
+      sh.querySelector('textarea').select();
+    });
+  },
   tPaid:d=>{
     const team=S.teams[d.id],tournament=S.tours[team?.tour];
     if(!team||!tournament||role()!=='admin')return;
