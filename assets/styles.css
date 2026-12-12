@@ -333,6 +333,18 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .ci{display:flex;gap:10px;align-items:center;padding:6px 0;font-weight:500}.ci input{width:22px;height:22px}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#141d2b;color:#fff;padding:10px 16px;border-radius:10px;z-index:30;width:max-content;max-width:min(32rem,calc(100vw - 28px));overflow-wrap:anywhere;pointer-events:none}
 #toast[hidden]{display:none}
+#toast.has-undo{pointer-events:auto;display:flex;align-items:center;gap:12px}
+.toast-undo{background:none;border:1.5px solid #ff7a5c;color:#fff;border-radius:8px;padding:4px 12px;min-height:34px;font:inherit;font-weight:700;cursor:pointer}
+.pill.partial{background:light-dark(#fdf0d5,#3a2c0c);color:light-dark(#7a4f00,#f2c66d)}
+.entry-partial-note{font-weight:400;font-size:15px}
+.entry-payments{list-style:none;margin:8px 0 14px;padding:0;border-top:1px solid var(--line)}
+.entry-payments li{display:grid;grid-template-columns:minmax(0,12em) minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.entry-payments li>span:first-child{color:var(--mut)}
+.entry-payment-methods{border:0;margin:6px 0 10px;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.entry-payment-methods .opt{margin:0!important;padding:10px 12px;align-items:center}
+.entry-payment-methods legend{font-weight:600;margin-bottom:6px;grid-column:1/-1}
+.entry-payment-hint{margin:-2px 0 8px;font-size:14px;min-height:1.2em}
+@media(max-width:520px){.entry-payments li{grid-template-columns:minmax(0,1fr) auto}.entry-payments li>span:first-child{grid-column:1/-1;font-size:13px}}
 
 /* Tournament header and tabs share their leading edge with the schedule. */
 .brand { border: 0; padding: 0; background: transparent; color: #fff; text-align: left; cursor: pointer; }

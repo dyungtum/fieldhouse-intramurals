@@ -234,7 +234,9 @@ const quizOn=L=>!!L?.quiz?.questions?.length;
 const passedQuiz=(lid,p,records=S)=>{const L=records.leagues[lid];if(!quizOn(L))return true;const r=records.quizzes[p]?.leagues?.[lid];return !!r?.passed&&r.v===hash(JSON.stringify(L.quiz))};
 
 /* ---------- ui helpers ---------- */
-let tt;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3500)}
+let tt;function toast(m,undo){const t=$('#toast');t.textContent=m;t.classList.toggle('has-undo',Boolean(undo));
+  if(undo){const b=document.createElement('button');b.type='button';b.className='toast-undo';b.textContent='Undo';b.onclick=()=>{clearTimeout(tt);t.hidden=true;undo()};t.append(' ',b)}
+  t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,undo?8000:3500)}
 const errMsg=e=>e?.name==='QuotaExceededError'?'This browser is out of storage. Remove old demo files or free up space.':(e?.message||'Something went wrong. Try again.');
 const run=async fn=>{try{await fn()}catch(e){toast(errMsg(e))}};
 const put=(c,id,d)=>store.set(c,id,d),upd=(c,id,d)=>store.update(c,id,d),del=(c,id)=>store.remove(c,id);
@@ -3554,8 +3556,8 @@ function tNext(T){const ts=tTeams(T.id),N=ts.length,gs=tGames(T.id),st=tStage(T)
   const un=divs.filter(l=>bracketsOf(l.id).length&&poolsDone(l.id)&&!bSeeded(l.id));
   if(un.length)return{t:`Pool play is finished. Seed the bracket${un.length>1?'s':''}`,s:'Seeds come from pool finish: pool winners first, then runners-up, ranked by record and point differential.',a:'tSeed',l:'Seed brackets'};
   const left=gs.filter(g=>g.stage==='playoff'&&!done(g)).length;return{t:`Bracket play · ${left} game${left===1?'':'s'} left`,s:'Winners move on automatically as results come in.',a:'tLate',l:'Running late?'}}
-function tWarn(T){if(T.status==='complete')return [];const ts=tTeams(T.id),out=[],un=ts.filter(t=>!t.paid&&teamEntryFee(T,t)>0),nr=ts.filter(t=>!(t.roster||[]).length);
-  if(un.length)out.push({t:`${un.length} team${un.length>1?'s haven’t':' hasn’t'} paid the entry fee`,s:`${money(un.reduce((sum,team)=>sum+teamEntryFee(T,team),0))} outstanding. Coaches can pay online from their team page, or you can mark cash and check payments yourself.`,a:'ttab',tab:'teams',l:'View payments'});
+function tWarn(T){if(T.status==='complete')return [];const ts=tTeams(T.id),out=[],un=ts.filter(t=>entryDue(T,t)>0),nr=ts.filter(t=>!(t.roster||[]).length);
+  if(un.length){const partial=un.filter(t=>entryPaid(T,t)>0).length;out.push({t:`${un.length} team${un.length>1?'s still owe':' still owes'} entry fees`,s:`${money(un.reduce((sum,team)=>sum+entryDue(T,team),0))} outstanding${partial?`, including ${partial} partial payment${partial>1?'s':''}`:''}. Coaches can pay online from their team page, or you can record cash and check payments yourself.`,a:'ttab',tab:'teams',l:'View payments'})}
   if(nr.length)out.push({t:`${nr.length} team${nr.length>1?'s have':' has'} no roster yet`,s:'Add player names and jerseys before tracking individual shots.',a:'ttab',tab:'teams',l:'View teams'});
   if(!tGames(T.id).length)tDivs(T.id).forEach(l=>{const n=lgTeams(l.id).length;if(n===1)out.push({t:`${l.name} has only one team`,s:'It won’t get any games unless more teams register or you move this team to another division.'})});
   return out}
@@ -3994,7 +3996,7 @@ function tDivView(T){const filters=divChips(T),ds=tDivs(T.id).filter(l=>!ctx.tdi
   return `${filters}${ds.map(L=>{const ts=lgTeams(L.id),gs=lgGames(L.id),rows=rankTeams(ts,gs),pools=[...new Set(ts.map(t=>t.pool).filter(Boolean))].sort(),cr=gs.filter(g=>g.cross).length,pd=poolsDone(L.id);
     return `<div class="card"><div class="row sp"><div class="dhead"><i style="background:${dColor(L.id)}"></i><h2 style="margin:0">${esc(L.name)}</h2></div><span class="muted">${ts.length}${L.maxTeams?'/'+esc(L.maxTeams):''} teams${pools.length?` · ${pools.length} pool${pools.length>1?'s':''}`:''}</span></div>
     ${pools.length&&gs.length?`<div class="pools${pools.length===1?' single-pool':''}" style="margin-top:12px">${pools.map(p=>poolCard(L,p,rows.filter(r=>r.t.pool===p).sort(rankCmp))).join('')}</div>${cr?`<p class="muted" style="font-size:14px;margin-bottom:0">Includes ${cr} crossover game${cr>1?'s':''} between pools.</p>`:''}`
-    :`<div class="list" style="margin-top:8px">${ts.map(t=>`<div class="row sp"><span><b>${esc(t.name)}</b>${t.club?` <span class="muted">· ${esc(t.club)}</span>`:''}</span>${A?`<span class="pill${t.paid?' ok':''}">${t.paid?'Paid':'Unpaid'}</span>`:''}</div>`).join('')||'<p class="muted">No teams registered yet.</p>'}</div>`}
+    :`<div class="list" style="margin-top:8px">${ts.map(t=>`<div class="row sp"><span><b>${esc(t.name)}</b>${t.club?` <span class="muted">· ${esc(t.club)}</span>`:''}</span>${A?entryPill(T,t):''}</div>`).join('')||'<p class="muted">No teams registered yet.</p>'}</div>`}
     ${A&&pd&&bracketsOf(L.id).length&&!bSeeded(L.id)?`<div class="next"><div><span class="lbl">POOL PLAY FINISHED</span><b>Seed the ${esc(L.name)} bracket${bracketsOf(L.id).length>1?'s':''}</b></div><button class="pri" data-act="tSeed" data-id="${T.id}" data-b="${L.id}">Seed now</button></div>`:''}</div>${gs.length?bracket(L.id):''}`}).join('')||'<div class="card"><p class="muted">No divisions yet.</p></div>'}`}
 
 const teamSearchTerms=query=>searchText(query).split(' ').filter(Boolean);
@@ -4026,6 +4028,20 @@ function filterTournamentTeams(input){
 
 const teamEntryFee=(event,team)=>+(team.entryFee??(team.paid?team.amount:null)??event.fee)||0;
 const paidEntryAmount=(event,team)=>+(team.amount??teamEntryFee(event,team))||0;
+/* Entry-fee ledger. team.payments=[{amount,method,note,at}]; older records with only paid/amount read as one payment.
+   team.paid stays set (to the latest method) only once the balance is cleared, so existing paid checks keep meaning "paid in full". */
+const PAY_METHODS={card:'Online (demo)',cash:'Cash',check:'Check',cardip:'Card in person',other:'Other'};
+const cents=n=>Math.round((+n||0)*100)/100;
+const entryPayments=(event,team)=>Array.isArray(team.payments)?team.payments:team.paid?[{amount:paidEntryAmount(event,team),method:team.paid,note:'',at:team.paidAt||''}]:[];
+const entryPaid=(event,team)=>cents(entryPayments(event,team).reduce((sum,payment)=>sum+(+payment.amount||0),0));
+const entryDue=(event,team)=>Math.max(0,cents(teamEntryFee(event,team)-entryPaid(event,team)));
+const entryState=(event,team)=>!teamEntryFee(event,team)&&!entryPaid(event,team)?'free':entryDue(event,team)<=0?'paid':entryPaid(event,team)>0?'partial':'unpaid';
+const entryLedger=(event,team,payments)=>{
+  const fee=teamEntryFee(event,team),paid=cents(payments.reduce((sum,payment)=>sum+(+payment.amount||0),0)),last=payments.at(-1);
+  return {...team,entryFee:fee,payments,amount:paid,paid:fee&&paid>=fee?(last?.method||'cash'):'',paidAt:last?.at||''};
+};
+const entryPill=(event,team)=>{const state=entryState(event,team);
+  return state==='paid'?'<span class="pill ok">Paid</span>':state==='partial'?`<span class="pill partial">Partial · ${money(entryDue(event,team))} due</span>`:state==='unpaid'?'<span class="pill bad">Unpaid</span>':'<span class="pill">Free</span>'};
 
 function guestTabLink(event){
   const url=new URL(location.pathname,location.origin);
@@ -4036,8 +4052,8 @@ function guestTabLink(event){
 function tTeamsAdmin(T){
   const all=tTeams(T.id),divisionFilter=divChips(T),teams=all.filter(t=>!ctx.tdiv||t.league===ctx.tdiv);
   const scheduled=tournamentHasSchedule(T.id),open=tReg(T)==='open',hasSpots=tournamentHasTeamSpots(T),fee=+T.fee||0;
-  const collected=all.reduce((sum,team)=>sum+(team.paid?paidEntryAmount(T,team):0),0);
-  const due=all.reduce((sum,team)=>sum+(team.paid?0:teamEntryFee(T,team)),0);
+  const collected=cents(all.reduce((sum,team)=>sum+entryPaid(T,team),0));
+  const due=cents(all.reduce((sum,team)=>sum+entryDue(T,team),0));
   const hasFees=fee>0||collected>0||due>0;
   const dense=all.length>8,query=dense?ctx.tTeamQuery||'':'';
   const foldRegistration=dense||(hasFees&&matchMedia('(max-width: 480px)').matches&&!deadlinePassed(T));
@@ -4074,11 +4090,11 @@ function tTeamsAdmin(T){
     <tbody>${teams.map(t=>{
       const division=S.leagues[t.league];
       const name=esc(t.name),id=esc(t.id);
-      const amount=t.paid?paidEntryAmount(T,t):teamEntryFee(T,t);
+      const amount=teamEntryFee(T,t),entryDueNow=entryDue(T,t),entryRecords=entryPayments(T,t).length;
       const coach=`<span>${esc(t.coachName||'—')}</span>${t.email?`<small>${esc(t.email)}</small>`:''}${t.phone?`<small>${esc(t.phone)}</small>`:''}`;
       const actions=`<div class="row">
         <button class="btn sm" data-act="tEditTeam" data-id="${id}" aria-label="Edit ${name}">Edit</button>
-        ${amount&&(!t.paid||t.paid==='cash')?`<button class="btn sm" data-act="tPaid" data-id="${id}" aria-label="${t.paid?'Undo payment for':'Mark paid for'} ${name}">${t.paid?'Undo payment':'Mark paid'}</button>`:''}
+        ${amount&&(entryDueNow>0||entryRecords)?`<button class="btn sm" data-act="tPaid" data-id="${id}" aria-label="${entryDueNow>0?'Record payment for':'Payments for'} ${name}">${entryDueNow>0?'Record payment':'Payments'}</button>`:''}
         <button class="ghost sm dan" data-act="tDelTeam" data-id="${id}" aria-label="Remove ${name}">Remove</button>
       </div>`;
       const search=dense?teamSearchText(t):'';
@@ -4087,7 +4103,7 @@ function tTeamsAdmin(T){
         <td data-col="division"><span>${esc(division?.name||'—')}</span>${t.pool?`<small>Pool ${esc(t.pool)}</small>`:''}</td>
         <td data-col="coach">${coach}</td>
         <td data-col="roster" class="n">${(t.roster||[]).length}</td>
-        ${hasFees?`<td data-col="payment"><span class="pill ${t.paid?'ok':amount?'bad':''}">${t.paid==='cash'?'Paid · cash/check':t.paid?'Paid online (demo)':amount?'Unpaid':'Free'}</span>${amount?`<small>${money(amount)}</small>`:''}</td>`:''}
+        ${hasFees?`<td data-col="payment">${entryPill(T,t)}${amount?`<small>${entryState(T,t)==='partial'?`${money(entryPaid(T,t))} of ${money(amount)}`:money(amount)}</small>`:''}</td>`:''}
         <td data-col="actions"><div class="tour-team-wide-actions">${actions}</div>
           <details class="tour-team-details" data-keep-open><summary aria-label="Manage ${name}">Manage</summary>
             <div class="tour-team-coach">${coach}</div>${actions}
@@ -4099,9 +4115,9 @@ function tTeamsAdmin(T){
 }
 function tTeamsCoach(T){const mine=tTeams(T.id).filter(mineT);
   return mine.map(t=>{const L=S.leagues[t.league],gs=lgGames(t.league).filter(g=>g.home===t.id||g.away===t.id),r=rankTeams(lgTeams(t.league),lgGames(t.league)).find(x=>x.t.id===t.id);
-    const fee=teamEntryFee(T,t),name=esc(t.name),id=esc(t.id),title=`entry-team-${id}`;
+    const fee=teamEntryFee(T,t),due=entryDue(T,t),paidSoFar=entryPaid(T,t),name=esc(t.name),id=esc(t.id),title=`entry-team-${id}`;
     return `<section class="card" aria-labelledby="${title}"><div class="row sp" style="align-items:flex-start"><div><h2 id="${title}" style="margin:0">${name}</h2><div class="muted">${esc(L?.name||'')}${t.pool?' · Pool '+esc(t.pool):''}${t.club?' · '+esc(t.club):''}</div></div>${r&&r.gp?`<div class="cond" style="font-size:40px">${r.w}-${r.l}</div>`:''}</div>
-    ${fee&&!t.paid?`<div class="next"><div><span class="lbl">ENTRY FEE DUE</span><b>${money(fee)}</b><span class="muted" style="font-size:14px">Your spot is held, but the director sees this team as unpaid until it’s settled.</span></div>${guestPreview()?'':`<button class="pri" data-act="tPay" data-id="${id}">Pay ${money(fee)}<span class="vh"> entry fee for ${name}</span></button>`}</div>`:t.paid?`<p><span class="pill ok">Entry fee paid · demo</span> ${money(paidEntryAmount(T,t))}</p>`:''}
+    ${fee&&due>0?`<div class="next"><div><span class="lbl">ENTRY FEE DUE</span><b>${money(due)}${paidSoFar>0?` <span class="muted entry-partial-note">of ${money(fee)} · ${money(paidSoFar)} paid</span>`:''}</b><span class="muted" style="font-size:14px">Your spot is held, but the director sees a balance until it’s settled.</span></div>${guestPreview()?'':`<button class="pri" data-act="tPay" data-id="${id}">Pay ${money(due)}<span class="vh"> entry fee balance for ${name}</span></button>`}</div>`:fee&&paidSoFar>0?`<p><span class="pill ok">Entry fee paid in full · demo</span> ${money(paidSoFar)}</p>`:''}
     <div style="margin-top:12px"><div><div class="row sp"><h3 style="margin:0">Roster · ${(t.roster||[]).length}</h3>${guestPreview()?'':`<button class="btn sm" data-act="tEditTeam" data-id="${id}">Edit team & roster<span class="vh"> for ${name}</span></button>`}</div>${(t.roster||[]).length?`<div class="list" style="margin-top:6px">${t.roster.map(p=>`<div class="row" style="gap:10px"><b class="cond" style="font-size:20px;width:30px;text-align:right">${esc(p.num||'–')}</b><span>${esc(p.name)}</span></div>`).join('')}</div>`:'<p class="alert" style="margin-top:8px">Add your players with jersey numbers. Live stats use numbers to credit each player.</p>'}</div>
     <div class="schedule-list" data-tour-coach="${esc(T.id)}" style="margin-top:18px"><h3>Schedule</h3>${gs.length?agendaByDate(gs):'<p class="muted">Games show up here once the director builds the schedule.</p>'}</div></div></section>`}).join('')}
 function tInfo(T){
@@ -4628,14 +4644,51 @@ function teamForm(T,t){if(guestPreview())return;const divs=tDivs(T.id),A=role()=
     });
   };
 }
+async function saveEntryPayments(id,expected,next){
+  await store.editMany('teams',(teams,{tours})=>{
+    const current=teams[id],event=tours[current?.tour];
+    if(!current||!event)throw new Error('This team registration is no longer available.');
+    if(JSON.stringify(entryPayments(event,current))!==JSON.stringify(expected))throw new Error('The payments changed. Open the team again to review them.');
+    return {[id]:entryLedger(event,current,next)};
+  },['tours']);
+}
+function paymentsDialog(team,tournament){
+  const fee=teamEntryFee(tournament,team),paid=entryPaid(tournament,team),due=entryDue(tournament,team),payments=entryPayments(tournament,team),name=esc(team.name);
+  const list=payments.length?`<ul class="entry-payments">${payments.map((payment,i)=>`<li><span>${esc(fmtWhen(payment.at)||'Earlier')}</span><span>${esc(PAY_METHODS[payment.method]||payment.method||'Payment')}${payment.note?` · <span class="muted">${esc(payment.note)}</span>`:''}</span><b>${money(payment.amount)}</b><button class="ghost sm dan" type="button" data-act="tPayRemove" data-id="${esc(team.id)}" data-b="${i}" aria-label="Remove ${esc(money(payment.amount))} payment">Remove</button></li>`).join('')}</ul>`:'';
+  const sh=modal(`<h3>Entry fee · ${name}</h3><p class="muted" style="margin-top:0">${money(fee)} entry fee${paid?` · ${money(paid)} paid`:''} · <b>${due>0?`${money(due)} due`:'Paid in full'}</b></p>${list}
+    ${due>0?`<form id="entry-payment-form"><label>Amount received ($)<input id="entry-payment-amount" type="number" inputmode="decimal" min="0.01" step="0.01" value="${due}" required></label>
+    <p class="muted entry-payment-hint" id="entry-payment-hint"></p>
+    <fieldset class="entry-payment-methods"><legend>How did they pay?</legend>${[['cash','Cash'],['check','Check'],['cardip','Card in person'],['other','Other']].map(([value,label],i)=>`<label class="opt"><input type="radio" name="entry-payment-method" value="${value}"${i?'':' checked'}><span>${label}</span></label>`).join('')}</fieldset>
+    <label>Note (optional)<input id="entry-payment-note" maxlength="120" placeholder="Check #1042, rest due at check-in"></label>
+    <p class="err" role="alert" id="entry-payment-error"></p>
+    <div class="row end"><button class="ghost" type="button" data-act="close">Cancel</button><button class="pri">Record payment</button></div></form>`:'<div class="row end"><button class="pri" type="button" data-act="close">Done</button></div>'}`);
+  const formEl=sh.querySelector('#entry-payment-form');if(!formEl)return;
+  const amountInput=sh.querySelector('#entry-payment-amount'),hint=sh.querySelector('#entry-payment-hint'),error=sh.querySelector('#entry-payment-error');
+  const describe=()=>{const amount=cents(amountInput.value),left=cents(due-amount);hint.textContent=amount<=0?'':left>0?`Partial payment. ${money(left)} will still be due.`:left<0?`That’s ${money(-left)} more than what’s due.`:'Pays the balance in full.'};
+  amountInput.oninput=describe;describe();
+  formEl.onsubmit=async event=>{
+    event.preventDefault();error.textContent='';
+    const amount=cents(amountInput.value),method=sh.querySelector('[name="entry-payment-method"]:checked')?.value,note=sh.querySelector('#entry-payment-note').value.trim();
+    if(!(amount>0)){error.textContent='Enter the amount received.';amountInput.focus();return;}
+    if(method==='other'&&!note){error.textContent='Add a note saying how they paid.';sh.querySelector('#entry-payment-note').focus();return;}
+    const submit=formEl.querySelector('button.pri');submit.disabled=true;
+    try{
+      await saveEntryPayments(team.id,payments,[...payments,{amount,method,note,at:nowS()}]);
+      closeM();
+      const left=cents(due-amount);
+      toast(left>0?`Recorded ${money(amount)} from ${team.name}. ${money(left)} still due.`:`${team.name} is paid in full.`,
+        ()=>run(()=>saveEntryPayments(team.id,entryPayments(S.tours[team.tour],S.teams[team.id]),payments).then(()=>toast('Payment removed.'))));
+    }catch(problem){error.textContent=errMsg(problem);submit.disabled=false;}
+  };
+}
 const entryPaidMessage=method=>method==='cash'?'Entry fee already recorded as paid by cash or check.':'Entry fee already paid online.';
 function payModal(id,fresh,n=0){if(!canPurchase())return;const t=S.teams[id];if(!t){if(n<20)setTimeout(()=>payModal(id,fresh,n+1),150);return}const T=S.tours[t.tour];
   if(!T||!mineT(t))return;
-  if(t.paid)return toast(entryPaidMessage(t.paid));
-  const fee=teamEntryFee(T,t);
-  if(!fee)return toast('This tournament has no entry fee.');
+  if(!teamEntryFee(T,t))return toast('This tournament has no entry fee.');
+  if(entryDue(T,t)<=0)return toast(entryPaidMessage(t.paid));
+  const fee=entryDue(T,t),already=entryPaid(T,t);
   const sh=modal(`<h3>${fresh?'You’re registered. ':''}Pay the entry fee</h3><p class="muted" style="margin-top:0">${esc(t.name)} · ${esc(S.leagues[t.league]?.name||'')} · ${esc(T.name)}</p>
-    <div class="pay"><div class="row sp"><span>Entry fee</span><span>${money(fee)}</span></div></div>
+    <div class="pay"><div class="row sp"><span>Entry fee</span><span>${money(teamEntryFee(T,t))}</span></div>${already>0?`<div class="row sp"><span>Already paid</span><span>−${money(already)}</span></div><div class="row sp"><b>Balance due</b><b>${money(fee)}</b></div>`:''}</div>
     <p class="proto">Simulated checkout.</p><p class="err" role="alert" id="entry-payment-error"></p>
     <div class="row end"><button class="ghost" data-act="close">${fresh?'Pay later':'Cancel'}</button><button class="pri" id="pp">Pay ${money(fee)}</button></div>`);
   if(fresh)closeMsg='Registered. Pay the entry fee from My teams.';
@@ -4647,9 +4700,9 @@ function payModal(id,fresh,n=0){if(!canPurchase())return;const t=S.teams[id];if(
       await store.editMany('teams',(teams,{tours})=>{
         const current=teams[id],event=tours[T.id];
         if(!event||!current||current.tour!==T.id||!mineT(current))throw new Error('This team registration is no longer available.');
-        if(current.paid){settled=current.paid;return {};}
-        if(teamEntryFee(event,current)!==fee)throw new Error('The entry fee changed. Open the team again to review the current fee.');
-        return {[id]:{...current,entryFee:fee,paid:'card',paidAt:nowS(),amount:fee}};
+        if(entryDue(event,current)<=0){settled=current.paid||'card';return {};}
+        if(entryDue(event,current)!==fee)throw new Error('The balance changed. Open the team again to review what’s due.');
+        return {[id]:entryLedger(event,current,[...entryPayments(event,current),{amount:fee,method:'card',note:'',at:nowS()}])};
       },['tours']);
       if(sh.isConnected){closeMsg='';closeM();}
       toast(settled?entryPaidMessage(settled):`Demo payment of ${money(fee)} recorded. Your spot is confirmed.`);
@@ -4874,8 +4927,8 @@ function genModal(T,redraw){const divs=tDivs(T.id),ts=tTeams(T.id),old=tGames(T.
   const refreshFees=()=>{
     const event=S.tours[T.id];
     const fees=canPublish&&event?Object.values(S.teams).filter(team=>scheduledTeams.has(team.id)&&teamEntryFee(event,team)>0):[];
-    const unpaid=fees.filter(team=>!team.paid);
-    const due=unpaid.reduce((total,team)=>total+teamEntryFee(event,team),0);
+    const unpaid=fees.filter(team=>entryDue(event,team)>0);
+    const due=cents(unpaid.reduce((total,team)=>total+entryDue(event,team),0));
     const note=due?`Demo fees · ${fees.length-unpaid.length} paid · ${money(due)} due from ${unpaid.length} ${unpaid.length===1?'team':'teams'}. Unpaid teams will be scheduled.`:'';
     const unpaidIds=new Set(unpaid.map(team=>team.id));
     for(const marker of feeMarkers)marker.hidden=!unpaidIds.has(marker.dataset.scheduleFeeTeam);
@@ -5115,28 +5168,21 @@ Object.assign(A,{
   tRegister:d=>{const T=S.tours[d.id];if(!canStartPurchase(d.id)||!T)return;const registration=tournamentRegistration(T);if(registration!=='open')return toast(registration==='full'?'All divisions are full.':'Registration is closed.');teamForm(T)},
   tAddTeam:d=>teamForm(S.tours[d.id]),
   tEditTeam:d=>{const t=S.teams[d.id];teamForm(S.tours[t.tour],t)},
-  tDelTeam:d=>{const team=S.teams[d.id];if(!team)return;if(arr('games').some(g=>g.home===d.id||g.away===d.id))return toast(teamOnScheduleMessage(team));confirmM(`Remove ${team.name}?`,()=>removeUnscheduledTeam(team),{summary:team.paid?'This team has paid. Arrange any refund separately.':'',submitLabel:'Remove team'})},
+  tDelTeam:d=>{const team=S.teams[d.id];if(!team)return;if(arr('games').some(g=>g.home===d.id||g.away===d.id))return toast(teamOnScheduleMessage(team));confirmM(`Remove ${team.name}?`,()=>removeUnscheduledTeam(team),{summary:entryPaid(S.tours[team.tour]||{},team)>0?`This team has paid ${money(entryPaid(S.tours[team.tour]||{},team))}. Arrange any refund separately.`:'',submitLabel:'Remove team'})},
   tPay:d=>payModal(d.id),
   tPaid:d=>{
     const team=S.teams[d.id],tournament=S.tours[team?.tour];
-    if(!team||!tournament||role()!=='admin'||(team.paid&&team.paid!=='cash'))return;
-    const undo=team.paid==='cash';
-    const save=async()=>{
-      await store.editMany('teams',(teams,{tours})=>{
-        const current=teams[d.id],event=tours[team.tour];
-        if(!current||!event)throw new Error('This team registration is no longer available.');
-        if((current.paid||'')!==(team.paid||'')||current.amount!==team.amount){
-          throw new Error('The payment changed. Review the current entry fee before trying again.');
-        }
-        const fee=teamEntryFee(event,current);
-        return {[d.id]:{...current,entryFee:fee,...(undo?{paid:'',paidAt:'',amount:0}:{paid:'cash',paidAt:nowS(),amount:fee})}};
-      },['tours']);
-      toast(undo?`${team.name} marked unpaid.`:`${team.name} marked paid (cash or check).`);
-    };
-    if(undo)confirmM(`Undo ${team.name}’s cash or check entry?`,save,{
-      summary:`The ${money(paidEntryAmount(tournament,team))} entry fee will be due again.`,submitLabel:'Undo payment',
-    });
-    else run(save);
+    if(!team||!tournament||role()!=='admin')return;
+    paymentsDialog(team,tournament);
+  },
+  tPayRemove:d=>{
+    const team=S.teams[d.id],tournament=S.tours[team?.tour],index=+d.b,payment=tournament&&entryPayments(tournament,team)[index];
+    if(!payment||role()!=='admin')return;
+    confirmM(`Remove the ${money(payment.amount)} ${(PAY_METHODS[payment.method]||'').toLowerCase()} payment?`,async()=>{
+      const before=entryPayments(tournament,team);
+      await saveEntryPayments(team.id,before,before.filter((_,i)=>i!==index));
+      toast('Payment removed.',()=>run(()=>saveEntryPayments(team.id,entryPayments(S.tours[team.tour],S.teams[team.id]),before).then(()=>toast('Payment restored.'))));
+    },{summary:`${team.name} will owe ${money(cents(entryDue(tournament,team)+(+payment.amount||0)))}.`,submitLabel:'Remove payment'});
   },
   tRegToggle:d=>{
     const event=S.tours[d.id],open=d.state==='open';
