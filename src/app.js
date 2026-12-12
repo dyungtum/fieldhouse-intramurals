@@ -4327,11 +4327,12 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
   const gBox=()=>{const g=guaranteeParts(w);return `<div class="gsum"><div class="gsum-row"><span>Pool play games</span><b>${g.pool}</b></div>${w.bracket==='none'?'':`<div class="gsum-row"><span>Guaranteed bracket games</span><b>${g.bracket}</b></div>`}<div class="gsum-row total"><span>Total guaranteed</span><b>${pl1(g.total,'game')}</b></div><p class="hint" style="margin:6px 0 0">${esc(g.note)}</p></div>`};
   const capBox=()=>{
     const estimate=capacity(),{needed,slots,over}=estimate,gap=Math.abs(slots-needed);
-    const head=`Guaranteeing ${guaranteeParts(w).text} per team needs about ${needed.toLocaleString()} ${needed===1?'game':'games'}. You have ${slots.toLocaleString()} court ${slots===1?'slot':'slots'}.`;
+    const registered=edit?tTeams(T.id):[],teams=w.divs.reduce((n,d)=>n+Math.max(2,+d.maxTeams||0,registered.filter(t=>t.league===d.id).length),0);
+    const head=`With ${teams} teams (every division full), guaranteeing ${guaranteeParts(w).text} per team takes ${needed.toLocaleString()} ${needed===1?'game':'games'}, bracket games included. You have ${slots.toLocaleString()} court ${slots===1?'slot':'slots'}.`;
     const status=over?`Short by ${gap.toLocaleString()} ${gap===1?'slot':'slots'}`:gap?`${gap.toLocaleString()} ${gap===1?'slot':'slots'} to spare`:'Exactly enough, with no slots to spare';
     const copy=over
       ?edit?'Add court time or lower the team limits.':'Registration will stay closed. Add court time or lower the team limits before opening it.'
-      :'The estimate includes bracket games and assumes every division fills to its team limit. Rest and availability can require more time.';
+      :'Fewer teams means fewer games. Rest time and daily game limits can still make some slots unusable.';
     return `<div class="cap${over?' over':''}"><b>${esc(status)}</b><span style="font-size:14px">${esc(head)}</span><div class="prog"><i style="width:${slots?Math.min(100,Math.round(needed/slots*100)):100}%"></i></div><span class="muted" style="font-size:14px">${esc(copy)}</span></div>`;
   };
   const body=k=>{
