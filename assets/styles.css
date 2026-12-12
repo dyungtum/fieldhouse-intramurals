@@ -208,7 +208,7 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .wrow.v{grid-template-columns:minmax(0,2.2fr) minmax(0,1fr) 34px}.wrow.d{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr)}
 #modal .sheet .wrow label{margin:0}#modal .sheet .wrow .x{margin-bottom:7px}
 .wrow .dl{font-weight:600;padding-bottom:12px}
-.cap{margin-top:12px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg)}.cap .prog{margin:8px 0 6px}
+.cap{margin-top:12px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg)}.cap>b,.cap>span{display:block}.cap:not(.over) .prog i{background:var(--ok)}.cap.over>b{color:var(--bad)}.cap .prog{margin:8px 0 6px}
 .cap.over{border-color:var(--bad)}.cap.over .prog i{background:var(--bad)}
 .rv{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr);gap:6px 14px;margin:0}.rv dt{color:var(--mut)}.rv dd{margin:0;font-weight:600}
 .pay{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg);margin:10px 0}

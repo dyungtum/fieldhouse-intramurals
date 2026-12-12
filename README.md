@@ -45,7 +45,7 @@ A game keeps its opening score, tracked shots, team adjustments, and correction 
 
 Roles: **Director**, **Staff** (door check-in and scoring) and **Fan / coach**.
 
-**Setup.** A six-step wizard: event dates, divisions with team limits and pool sizes, venues with court counts and hours for each day, game rules (game length, turnover time, rest between games, games per day, guaranteed games), bracket format (Gold and Silver, everyone, top 2 per pool, or pool play only) and the entry fee. Review estimates the court time needed at the division limits. If estimated demand exceeds the available slots, the director can save the event with registration closed and open it after adjusting the setup.
+**Setup.** A six-step wizard: event dates, divisions with team limits and pool sizes plus the number of guaranteed games per team, venues with court counts and hours for each day, game rules (game length, turnover time, rest between games and games per day), bracket format (Gold and Silver, everyone, top 2 per pool, or pool play only) and the entry fee. Review estimates the court time needed at the division limits. If estimated demand exceeds the available slots, the director can save the event with registration closed and open it after adjusting the setup.
 
 **Registration and entry fees.** Coaches register a team into a division, enter the roster with jersey numbers for live stats and try simulated checkout. Directors see collected and outstanding demo fees and can record a cash or check payment. Fee changes apply to new registrations. Existing teams keep the fee recorded at registration.
 
