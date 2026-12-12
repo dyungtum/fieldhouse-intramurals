@@ -993,3 +993,20 @@ button.court-agenda-game { cursor: pointer; }
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   }
 }
+
+.team-link{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:left;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.team-link:hover,.team-link:focus-visible{color:var(--hotink);text-decoration-color:currentColor}
+.tour-team-table tr.team-row{cursor:pointer}.tour-team-table tr.team-row:hover>*{background:light-dark(#f4f6f9,#1b2638)}
+.team-dialog{width:min(860px,100%)}
+.team-dialog-head h3{margin:0;display:flex;align-items:center;gap:8px}.team-dialog-head p{margin:4px 0 0}
+.team-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+.team-stats div{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.team-stats dt{font-size:13px;color:var(--mut)}.team-stats dd{margin:0;font-size:24px;font-weight:700}
+.team-contact{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px}.team-contact p{margin:0}.team-contact p+p{margin-top:2px;font-size:14px}
+.team-entry{border-top:1px solid var(--line);margin-top:10px;padding-top:10px;display:grid;gap:2px}.team-entry .muted{font-size:14px}
+.team-dialog-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:22px}.team-dialog-cols h4{margin:0 0 6px}
+.team-roster,.team-games{list-style:none;margin:0;padding:0}
+.team-roster li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;padding:6px 0;border-top:1px solid var(--line)}.team-roster li:first-child{border-top:0}.team-roster b{text-align:right}
+.team-games li{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.4fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:15px}.team-games li:first-child{border-top:0}
+.team-win{color:var(--ok)}.team-loss{color:var(--bad)}
+.team-dialog-actions{margin-top:16px}.team-dialog-actions .dan{margin-right:auto}
+@media(max-width:640px){.team-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.team-dialog-cols{grid-template-columns:minmax(0,1fr)}.team-games li{grid-template-columns:minmax(0,1fr) auto}.team-games li>span:first-child{grid-column:1/-1;font-size:13px}}
