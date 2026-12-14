@@ -224,6 +224,18 @@ main:has(> .tour-heading) { padding-top: 0; }
 .event-hub .event-links [data-act=tShare] { color: #fff; background: #0a1323c4; padding-inline: 12px; border-radius: 8px; font-size: 13px; }
 .event-links .ui-icon { width: 16px; }
 .event-links button:hover { text-decoration: underline; }
+.tour-signup {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 12px 20px; margin: 12px 0 4px; padding: 16px; border-radius: 12px;
+  background: color-mix(in srgb, var(--brand) 6%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--brand) 32%, var(--card));
+}
+.tour-signup h3 { margin: 0; }
+.tour-signup p { margin: 3px 0 0; color: var(--mut); }
+.tour-signup button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+@media (max-width: 540px) {
+  .tour-signup button { width: 100%; }
+}
 .event-facts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4vw; }
 .event-facts h3 { display: flex; align-items: center; gap: 8px; margin: 24px 0 10px; }
 .event-facts h3 .ui-icon { width: 18px; color: var(--mut); }

@@ -1779,12 +1779,14 @@ const A={
     if(account?.role!=='organizer')return;
     const labels=md()==='tour'?['Director','Staff','Fan / coach']:['Admin','Official','Player'];
     modal(`<div class="gd-sign-head"><h2>Preview workspace</h2><button type="button" class="ghost" data-act="close">Close</button></div>
-      ${md()==='tour'?'<p class="muted">Fan / coach preview is read-only. Sign in as Tournament guest to try registration or checkout.</p>':''}
+      ${md()==='tour'?'<p class="muted">Try registration and checkout in Fan / coach preview. No team or ticket will be saved.</p>':''}
       <div class="gd-role-choices">${['','official','player'].map((key,i)=>`<button class="btn" data-act="previewLegacyRole" data-id="${key}" aria-pressed="${key===viewAs}">${labels[i]}</button>`).join('')}</div>`);
   },
   previewLegacyRole:({id})=>{
     if(account?.role!=='organizer'||!['','official','player'].includes(id))return;
+    if(viewAs!==id)ctx.tt='';
     viewAs=id;closeM();render();
+    if(tab==='tours')saveCurrentView();
   },
   gdMenu:()=>{
     const views=[...$('#nav').querySelectorAll('button[data-act="tab"]')];
@@ -3750,7 +3752,15 @@ function planTour(T,divs,teams,o={}){
 const canPurchase=()=>role()==='player'&&!guestPreview();
 const canBuyAs=(demo,tournament)=>['guest','parent'].includes(demo.role)&&
   (canSeeTournamentStats(demo,tournament)||localGuestEvent(demo,tournament));
-const canStartPurchase=tournament=>account?canPurchase()&&canBuyAs(account,tournament):store.hasPublishedTournament(tournament);
+const canStartPurchase=tournament=>guestPreview()||
+  (account?canPurchase()&&canBuyAs(account,tournament):store.hasPublishedTournament(tournament));
+
+function previewDone(title,...lines){
+  modal(`<h3>${esc(title)}</h3>
+    <p><b>Preview only. Nothing was saved.</b></p>
+    ${lines.map(line=>`<p>${esc(line)}</p>`).join('')}
+    <div class="row end"><button class="pri" type="button" data-act="close">Done</button></div>`);
+}
 function purchaseButton(T,intent,label,title=''){
   const action=intent==='ticket'?'tBuy':'tRegister';
   return `<button type="button" class="${title?'btn sm':'pri'}" data-act="${action}" data-id="${esc(T.id)}"${title?` aria-describedby="${title}"`:''}>${icon(intent==='ticket'?'ticket':'people')}${label}</button>`;
@@ -3833,7 +3843,10 @@ function tourPage(T){
   const R=role(),admin=R==='admin',staff=R==='official'&&md()==='tour';
   const teams=tTeams(T.id),games=tGames(T.id),registration=tournamentRegistration(T),tickets=myTix(T.id);
   const mine=teams.filter(mineT),next=tNext(T);
+  const info=['info','Event info',()=>tInfo(T)];
+  const infoFirst=R==='player'&&registration==='open';
   const tabs=[
+    infoFirst?info:null,
     ['board','Schedule',()=>tBoard(T,games,schedule)],
     ['divs',T.bracket==='only'?'Bracket':'Pools & brackets',()=>tDivView(T)],
     /^basketball$/i.test(S.sports[T.sport]?.name?.trim()) && games.length ?
@@ -3841,7 +3854,7 @@ function tourPage(T){
     admin?['teams',`Teams (${teams.length})`,()=>tTeamsAdmin(T)]:mine.length?['teams','My teams',()=>tTeamsCoach(T)]:null,
     admin?['tickets','Tickets',()=>tTixAdmin(T)]:tickets.length?['mytix','My tickets',()=>tMyTix(T)]:null,
     admin||staff?['door','Door check-in',()=>tDoor(T)]:null,
-    ['info','Event info',()=>tInfo(T)],
+    infoFirst?null:info,
   ].filter(Boolean);
   if(!tabs.some(([key])=>key===ctx.tt))ctx.tt=games.length?'board':admin?'teams':'info';
   const current=tabs.find(([key])=>key===ctx.tt);
@@ -4210,9 +4223,16 @@ function tInfo(T){
     const day=tournamentHours(T,date);
     return detail(esc(dayName(date)),esc(hm(day.start))+'–'+esc(hm(day.end)));
   });
+  const signUp=registration==='open'&&canStartPurchase(T.id)?`
+    <div class="tour-signup">
+      <div><h3>Registration is open</h3>
+        <p>${+T.fee?`${money(T.fee)} per team`:'Free to enter'}${T.regClose?` · Register by ${esc(fmtDate(T.regClose))}`:''}</p>
+      </div>
+      ${purchaseButton(T,'entry','Register a team')}
+    </div>`:'';
   const format=T.bracket==='only'?'Single elimination':T.bracket==='none'?'Pool play only':'Pool play to bracket';
   return `<section class="card tour-event-info">
-    <div class="row sp"><h2>Event info</h2>${A?`<button class="btn" data-act="tEdit" data-id="${esc(T.id)}">Edit tournament</button>`:''}</div>
+    <div class="row sp"><h2>Event info</h2>${A?`<button class="btn" data-act="tEdit" data-id="${esc(T.id)}">Edit tournament</button>`:''}</div>${signUp}
     <div class="event-facts">
       <div>
         <h3>${icon('pin')}Venue & hours</h3>
@@ -4624,10 +4644,13 @@ function unsubmittedTeamDraft(sheet,key){
 function clearTeamDraft(key){
   if(key)try{sessionStorage.removeItem(key);}catch{}
 }
-function teamForm(T,t){if(guestPreview())return;const divs=tDivs(T.id),A=role()==='admin',isNew=!t;t=t||{};const open=divs.filter(l=>t.league===l.id||spotsLeft(l)>0);
+function teamForm(T,t){
+  const preview=guestPreview();
+  if(preview&&t)return;
+  const divs=tDivs(T.id),A=role()==='admin',isNew=!t;t=t||{};const open=divs.filter(l=>t.league===l.id||spotsLeft(l)>0);
   if(isNew&&tournamentHasSchedule(T.id))return toast('Team registration closed when the schedule was set.');
   if(!open.length)return toast('Every division is full.');
-  const draftKey=isNew&&!A?`fieldhouse-registration-draft:${walletOwner()}:${T.id}`:'';
+  const draftKey=isNew&&!A&&!preview?`fieldhouse-registration-draft:${walletOwner()}:${T.id}`:'';
   let quotedFee=+T.fee||0,updatedFee=null;
   const feeTerms=fee=>fee?`<b>${esc(money(fee))} per team</b> · Pay now or later.`:'Entry is free.';
   let readRoster,conflicts=[];
@@ -4635,7 +4658,7 @@ function teamForm(T,t){if(guestPreview())return;const divs=tDivs(T.id),A=role()=
     {k:'league',label:'Division',type:'select',value:t.league||open[0].id,options:open.map(l=>[l.id,`${l.name}${l.maxTeams?` · ${spotsLeft(l)} spot${spotsLeft(l)===1?'':'s'} left`:''}`])},
     {k:'name',label:'Team name',value:t.name,req:1,ph:'Lakeside Lightning 14U'},{k:'club',label:'Club, school or city',value:t.club,ph:'Lakeside, IL'},
     {type:'heading',label:'Head coach',ph:'Contact for schedule changes.'},
-    {k:'coachName',label:'Coach name',value:t.coachName??(isNew&&!A&&me?nm(me)||'':''),req:1},{k:'email',label:'Email',type:'email',value:t.email,req:1,ph:'coach@example.com'},{k:'phone',label:'Mobile phone',type:'tel',value:t.phone,ph:'(555) 123-4567'},
+    {k:'coachName',label:'Coach name',value:t.coachName??(isNew&&!A&&!preview&&me?nm(me)||'':''),req:1},{k:'email',label:'Email',type:'email',value:t.email,req:1,ph:'coach@example.com'},{k:'phone',label:'Mobile phone',type:'tel',value:t.phone,ph:'(555) 123-4567'},
     {k:'notBefore',label:'Earliest start on day one (optional)',type:'time',value:t.notBefore},
   ];
   const labels={...Object.fromEntries(fields.filter(field=>field.k).map(field=>[field.k,field.label])),roster:'Roster'};
@@ -4666,8 +4689,7 @@ function teamForm(T,t){if(guestPreview())return;const divs=tDivs(T.id),A=role()=
     }
     const values={...d,roster:ro};
     const id=isNew?rid():t.id,manager=walletOwner(),fee=quotedFee;
-    if(hosted&&!A)await store.register({tour:T.id,id,fee,form:values});
-    else await store.editMany('teams',(teams,{tours,leagues,games})=>{
+    const teamChanges=(teams,{tours,leagues,games})=>{
       const event=tours[T.id],current=teams[id];
       if(!isNew&&(!current||current.tour!==T.id||!A&&!mineT(current)))throw new Error('This team registration is no longer available.');
       const merge=isNew?{changes:values,conflicts:[]}:mergeDraftFields(baseline,values,snapshot(current));
@@ -4721,7 +4743,16 @@ function teamForm(T,t){if(guestPreview())return;const divs=tDivs(T.id),A=role()=
         if(problem&&problem!==scheduleConflict(event,scheduled,placements,teams))throw new Error(problem);
       }
       return Object.keys(changes).length?{[id]:moved?{...updated,pool:''}:updated}:{};
-    },['tours','leagues','games']);
+    };
+    // Validate the same proposed change against the current view without starting a write.
+    if(preview){
+      teamChanges(S.teams,S);
+      return previewDone('Registration preview',
+        `${d.name} would be registered in ${S.leagues[d.league].name} with ${ro.length} ${ro.length===1?'player':'players'}.`,
+        fee?`The coach can pay the ${money(fee)} entry fee now or later.`:'Entry is free.');
+    }
+    if(hosted&&!A)await store.register({tour:T.id,id,fee,form:values});
+    else await store.editMany('teams',teamChanges,['tours','leagues','games']);
     if(!isNew)toast('Team saved.');
     else if(A)toast(`${d.name} added.`);
     else{
@@ -4730,10 +4761,10 @@ function teamForm(T,t){if(guestPreview())return;const divs=tDivs(T.id),A=role()=
       setTimeout(()=>fee?payModal(id,true):toast('You’re registered.'),0);
     }
   },{
-    sub:isNew?(A?'Add team':'Register team'):'Save',
-    intro:isNew&&!A?`<span class="registration-event">${esc(T.name)}</span><span id="registration-fee-quote">${feeTerms(quotedFee)}</span>${hosted?'':'<small>Demo registration. Use fictional details.</small>'}`:'',
+    sub:preview?'Preview registration':isNew?(A?'Add team':'Register team'):'Save',
+    intro:isNew&&!A?`<span class="registration-event">${esc(T.name)}</span><span id="registration-fee-quote">${feeTerms(quotedFee)}</span>${preview?'<small>Preview only. No team will be saved.</small>':hosted?'':'<small>Demo registration. Use fictional details.</small>'}`:'',
     left:isNew?'':'<button type="button" class="btn" id="review-team-edits" hidden>Review changes</button>',
-    pinnedActions:true,confirmCancel:true,trackExtraFields:!isNew,onCancel:()=>clearTeamDraft(draftKey),
+    pinnedActions:true,confirmCancel:true,trackExtraFields:!draftKey,onCancel:()=>clearTeamDraft(draftKey),
     onError(error){
       if(error.message===conflictMessage)showFormConflict(sheet,sheet.querySelector('#review-team-edits'));
       if(updatedFee!==null){
@@ -4741,18 +4772,22 @@ function teamForm(T,t){if(guestPreview())return;const divs=tDivs(T.id),A=role()=
         updatedFee=null;
         sheet.querySelector('#registration-fee-quote').innerHTML=feeTerms(quotedFee);
         const save=sheet.querySelector('.pri');
-        save.textContent=quotedFee?`Register at ${money(quotedFee)}`:'Register for free';
+        save.textContent=preview?'Preview registration':quotedFee?`Register at ${money(quotedFee)}`:'Register for free';
         save.setAttribute('aria-describedby','registration-fee-quote');
         save.focus({preventScroll:true});
       }
     },
   });
   sheet.classList.add('team-form');
+  if(isNew&&!draftKey){
+    setRoster(Array.from({length:5},()=>({})),{fresh:true});
+    return;
+  }
   if(isNew){
     /* New registrations edit the roster in rows; a hidden field mirrors them so the unsubmitted draft keeps the roster too. */
     const mirror=Object.assign(document.createElement('input'),{type:'hidden',name:'rosterDraft'});
     sheet.querySelector('#f').append(mirror);
-    if(draftKey)unsubmittedTeamDraft(sheet,draftKey);
+    unsubmittedTeamDraft(sheet,draftKey);
     let saved=[];
     try{saved=JSON.parse(mirror.value||'[]').filter(player=>player&&(player.num||player.name));}catch{}
     const sync=()=>{mirror.value=JSON.stringify(readRoster());mirror.dispatchEvent(new Event('input',{bubbles:true}));};
@@ -5538,13 +5573,14 @@ function focusTicket(ticket,align=false){
 }
 
 function buyModal(T){if(!T||!canStartPurchase(T.id))return;if(!tixOn(T))return toast('Ticket sales are closed for this tournament.');const left=tixLeft(T);if(left<1)return toast('This tournament is sold out.');
+  const preview=guestPreview();
   let price=+T.tix.price||0,max=Math.min(10,left),q=1;
   const sh=modal(`<header class="checkout-heading"><h3>Tickets · ${esc(T.name)}</h3>
     <p class="muted">${esc(tRange(T))}${T.city?' · '+esc(T.city):''}</p></header>
     <form id="ticket-checkout" novalidate><div class="form-scroll">
-    <p class="muted checkout-terms">One admission on any tournament day. ${hosted?'Keep your ticket code for check-in.':'Tickets stay in this browser.'}</p>
+    <p class="muted checkout-terms">One admission on any tournament day. ${preview?'Preview only. No tickets will be issued.':hosted?'Keep your ticket code for check-in.':'Tickets stay in this browser.'}</p>
     <div class="row sp checkout-quantity"><span><b>Admission</b><br><span class="muted" id="checkout-unit-price"></span></span><span class="qty" role="group" aria-label="Number of tickets"><button type="button" class="mini" id="qm" aria-label="One fewer">−</button><b id="qn" aria-live="polite">1</b><button type="button" class="mini" id="qp" aria-label="One more">+</button></span></div>
-    <label>Name on the tickets<input id="bn" autocomplete="name" value="${me?esc(nm(me)):''}"></label><label>${hosted?'Email':'Demo email'}<input id="be" type="email" autocomplete="email" placeholder="you@example.com"></label></div>
+    <label>Name on the tickets<input id="bn" autocomplete="name" value="${me&&!preview?esc(nm(me)):''}"></label><label>${hosted?'Email':'Demo email'}<input id="be" type="email" autocomplete="email" placeholder="you@example.com"></label></div>
     <footer class="schedule-builder-actions checkout-actions"><div class="checkout-summary" id="sum"><div id="checkout-lines"></div><div class="row sp tot"><span>${hosted?'Order total':'Demo checkout'}</span><strong id="checkout-total" role="status"></strong></div></div>
     <p class="err" id="ferr" role="alert"></p><div class="row end"><button class="ghost" type="button" data-checkout-close>Cancel</button><button class="pri" id="pay" type="submit"></button></div></footer></form>`);
   sh.classList.add('pinned-form');
@@ -5569,7 +5605,7 @@ function buyModal(T){if(!T||!canStartPurchase(T.id))return;if(!tixOn(T))return t
     unitPrice.textContent=`${money(price)} each`;
     lines.innerHTML=`<div class="row sp"><span>${q} × Admission</span><span>${money(q*price)}</span></div><div class="row sp"><span>Service fee <small>(${feeLabel} each)</small></span><span>${money(q*f)}</span></div>`;
     if(total.textContent!==summary)total.textContent=summary;
-    pay.disabled=processing||Boolean(blocked);pay.textContent=processing?'Processing…':blocked||(hosted&&!price?'Get tickets':`Pay ${amount}`);};
+    pay.disabled=processing||Boolean(blocked);pay.textContent=processing?'Processing…':blocked||(preview?'Preview checkout':hosted&&!price?'Get tickets':`Pay ${amount}`);};
   less.onclick=()=>{q--;err.textContent='';draw()};
   more.onclick=()=>{q++;err.textContent='';draw()};
   draw();
@@ -5583,9 +5619,7 @@ function buyModal(T){if(!T||!canStartPurchase(T.id))return;if(!tixOn(T))return t
     processing=true;err.textContent='';
     const ready=waitForDialogSave(sh,pay,'Processing…');
     try{
-      if(hosted){
-        if(await store.checkout({tour:T.id,quantity,name,email:em,price:quotedPrice}))return;
-      }else await store.editMany('tix',(tickets,{tours})=>{
+      const checkOrder=(tickets,{tours})=>{
         const event=tours[T.id];
         if(!event||!tixOn(event)){blocked='Sales closed';throw new Error('Ticket sales are closed.');}
         const available=tixLeft(event,Object.values(tickets).filter(ticket=>ticket.tour===T.id).length);
@@ -5598,6 +5632,19 @@ function buyModal(T){if(!T||!canStartPurchase(T.id))return;if(!tixOn(T))return t
           price=currentPrice;max=Math.min(10,available);q=Math.min(quantity,max);
           throw new Error(`${changes.join(' ')} Review the new total before paying.`);
         }
+        return event;
+      };
+      if(preview){
+        checkOrder(S.tix,S);
+        const total=quantity*(quotedPrice+fee);
+        return previewDone('Ticket preview',
+          `${name} would receive ${quantity} ${quantity===1?'ticket':'tickets'} with a QR code for each admission.`,
+          total?`Total including fees: ${money(total)}.`:'Admission is free.');
+      }
+      if(hosted){
+        if(await store.checkout({tour:T.id,quantity,name,email:em,price:quotedPrice}))return;
+      }else await store.editMany('tix',(tickets,records)=>{
+        const event=checkOrder(tickets,records);
         const used=new Set(Object.values(tickets).map(ticket=>ticket.code));
         return Object.fromEntries(Array.from({length:quantity},()=>{
           const code=newCode(used);
