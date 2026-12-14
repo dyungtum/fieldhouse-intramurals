@@ -1402,7 +1402,7 @@ function leagueWizard(L,fresh,startAt){const edit=!!L,sorted=()=>arr('sports').s
   if(resumed){Object.assign(w,wzDraft.w);if(!w.slotB)w.slotB=defaultSB();step=wzDraft.step||0;seen=wzDraft.seen||0;hl=wzDraft.hl??null;file=wzFiles.file||null;wfile=wzFiles.wfile||null;if(w.sport&&!S.sports[w.sport])w.sport=sorted()[0]?.id||''}
   if(edit&&startAt!=null)step=startAt;
   const keepDraft=()=>{saveDraft({w,step,seen,hl,at:nowS()});wzFiles={file,wfile}};let drafted=resumed;
-  const read=sh=>{sh.querySelectorAll('[data-w]').forEach(el=>{const k=el.dataset.w;if(el.type==='checkbox')w[el.dataset.k]=el.checked;else if(el.type==='radio'){if(el.checked)w[k]=el.value==='1'?true:el.value==='0'?false:el.value}else w[k]=el.value.trim()});
+  const read=sh=>{sh.querySelectorAll('[data-w]').forEach(el=>{const k=el.dataset.w;if(el.type==='radio'){if(el.checked)w[k]=el.value==='1'?true:el.value==='0'?false:el.value}else w[k]=el.value.trim()});
     const h=sh.querySelector('#hl');if(h)hl=h.value;
     w.playoffs=w.format?w.format!=='season':null;w.hasSeason=w.format?w.format!=='bracket':null;
     if(sh.querySelector('[data-qq]'))w.quiz.questions=w.quiz.questions.map((q,i)=>({q:sh.querySelector(`[data-qq="${i}"]`).value.trim(),opts:[0,1,2,3].map(j=>sh.querySelector(`[data-qo="${i}_${j}"]`).value.trim()),a:+(sh.querySelector(`[name=qa${i}]:checked`)?.value??0)}));
@@ -4384,7 +4384,7 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
       return `${w.separate?esc(w.name)+' · ':''}${esc(d.name)} <span class="muted">${esc(limit)}${w.bracket==='only'?'':' · '+esc(pools)}</span>`;
     }).join('<br>');
     return `<dl class="rv">${dl('Tournament',esc(w.name)+(w.city?' · '+esc(w.city):''))}${dl('Dates',esc(tRange(w)))}${dl(w.separate?'Tournaments':'Divisions',divisions)}${dl('Courts',F.venues.map(v=>`${esc(v.name)}: ${v.courts.length}`).join(' · '))}${dl('Hours',w.days.map(d=>`${esc(dayName(d.date))} ${esc(hm(d.start))}–${esc(hm(d.end))}`).join('<br>'))}${dl('Games',`${esc(w.gameLen)} min + ${esc(w.buffer)} min turnover · ${esc(w.minRest)} min rest · max ${esc(w.maxPerDay)}/day`)}${dl('Format',esc(BFMT[w.bracket][0]))}${dl('Guaranteed games',esc(guaranteeParts(w).text)+' per team')}${dl('Entry fee',+w.fee?money(w.fee):'Free')}${dl('Registration',w.regClose?'Closes '+esc(fmtDate(w.regClose)):'Open until you close it')}</dl>${capBox()}`};
-  const read=sh=>{sh.querySelectorAll('[data-k]').forEach(el=>{if(el.type==='radio'){if(el.checked)w[el.dataset.k]=el.value}else w[el.dataset.k]=el.value.trim()});
+  const read=sh=>{sh.querySelectorAll('[data-k]').forEach(el=>{if(el.type==='checkbox')w[el.dataset.k]=el.checked;else if(el.type==='radio'){if(el.checked)w[el.dataset.k]=el.value}else w[el.dataset.k]=el.value.trim()});
     sh.querySelectorAll('[data-dv]').forEach(el=>{const[i,f]=el.dataset.dv.split(':');w.divs[i][f]=el.value.trim()});
     sh.querySelectorAll('[data-vn]').forEach(el=>{const[i,f]=el.dataset.vn.split(':');w.venues[i][f]=el.value.trim()});
     sh.querySelectorAll('[data-dy]').forEach(el=>{const[i,f]=el.dataset.dy.split(':');w.days[i][f]=el.value});syncDays()};
