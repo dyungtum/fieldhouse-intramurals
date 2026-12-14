@@ -4,3 +4,4 @@ exclude:
   - tests
   - README.md
   - wrangler.jsonc
+  - docs/hardware
