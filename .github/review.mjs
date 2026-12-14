@@ -6,7 +6,7 @@ const api = async (path, method = 'GET', body) => {
     method, headers: {Authorization: 'Bearer ' + process.env.GH_TOKEN, 'Content-Type': 'application/json'},
     body: body && JSON.stringify(body),
   });
-  if (!res.ok) throw Error(path + ' returned ' + res.status);
+  if (!res.ok) throw Error(path + ' returned ' + res.status + ' ' + (await res.json()).message);
   return res.json();
 };
 const pr = await api('/pulls/' + number);
