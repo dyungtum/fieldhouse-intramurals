@@ -590,3 +590,26 @@ main:has(> .fan-view) { padding-top: 0; }
 @media(max-height: 640px) {
   .sheet.team-form > p small { display: inline; margin-left: 5px; }
 }
+
+/* Director schedule review */
+.director-actions { flex-wrap: wrap; }
+.shared-builder .schedule-builder-heading h3 { margin: 0; }
+.shared-builder .opt { cursor: pointer; overflow-wrap: anywhere; }
+.shared-builder .opt:has(:disabled) { cursor: default; background: var(--bg); color: var(--mut); }
+.shared-builder .opt:has(:checked) { border-color: var(--ink); }
+.shared-builder h4 { margin: 20px 0 4px; }
+.shared-builder .agenda-event { color: var(--mut); font-weight: 600; line-height: 1.4; }
+.shared-builder footer small, #shared-count { color: var(--mut); font-size: 13px; }
+.capacity-warning { display: block; margin-top: 6px; color: light-dark(#873e07,#ffd2a0); font-size: 14px; }
+@media(max-width: 620px) {
+  .gd-heading:has(.director-actions) { flex-wrap: wrap; }
+  .director-actions { width: 100%; }
+  .director-actions button { flex: 1; }
+  .shared-builder .schedule-builder-publish { flex: 1; min-width: 170px; }
+}
+.shared-builder .court-agenda-teams { overflow-wrap: anywhere; }
+.shared-builder .agenda-event { font-size: 12px; margin-bottom: 4px; }
+.director-actions .btn { display: inline-flex; justify-content: center; gap: 7px; align-items: center; }
+.event-cover:not(.rim,.ball) {
+  background: linear-gradient(105deg, #101c32 40%, #101c3230), url('court.svg') right center / auto 112% no-repeat, #172d4b;
+}

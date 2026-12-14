@@ -1,3 +1,4 @@
+import { checkBookings } from './tournament-planner.js';
 export const collections = [
   'roles', 'people', 'sports', 'leagues', 'teams', 'games', 'incidents',
   'fa', 'waivers', 'quizzes', 'tours', 'tix', 'settings',
@@ -173,11 +174,18 @@ export async function openPrototypeStore(onChange, onError) {
     const transaction = database.transaction(reset ? ['changes', 'metadata'] : 'changes', 'readwrite');
     const complete = transactionComplete(transaction);
     const store = transaction.objectStore('changes');
+    const dependencies=['games','tours','teams'];
+    const scheduling=!reset&&dependencies.some(name=>names.includes(name));
+    if(scheduling)names=[...new Set([...names,...dependencies])];
     const reads = names.map(name => requestResult(store.get(name)));
     const update = Promise.all(reads).then(previous => {
       try {
         const current = Object.fromEntries(names.map((name, index) => [name, previous[index] || {}]));
         const changes = transform(current);
+        if(scheduling&&dependencies.some(name=>changes[name])){
+          const state=source=>Object.fromEntries(dependencies.map(name=>[name,recordsFor(name,source[name])]));
+          checkBookings(state(current),state({...current,...changes}));
+        }
         for (const [name, next] of Object.entries(changes)) store.put(next, name);
         if (!reset) return Object.entries(changes);
         const metadata = transaction.objectStore('metadata');

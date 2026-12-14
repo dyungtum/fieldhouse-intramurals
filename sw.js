@@ -1,12 +1,12 @@
 const scope = new URL(self.registration.scope);
 const cachePrefix = `fieldhouse-shell:${scope.pathname}:`;
-const cacheName = `${cachePrefix}7`;
+const cacheName = `${cachePrefix}8`;
 const shell = [
   './',
   'assets/favicon.png',
-  'assets/rim.webp', 'assets/ball.webp', 'assets/arena.webp', 'assets/mark.svg',
+  'assets/rim.webp', 'assets/ball.webp', 'assets/arena.webp', 'assets/mark.svg', 'assets/court.svg',
   'assets/bolt.svg', 'assets/summit.svg', 'assets/rush.svg', 'assets/storm.svg',
-  'src/identity.js',
+  'src/identity.js', 'src/tournament-planner.js',
   'src/tournament-stats.js', 'src/tickets.js', 'assets/vendor/jsQR.js',
   'assets/event.css', 'assets/fieldhouse.css', 'assets/fonts/inter.woff2',
   'assets/styles.css',
