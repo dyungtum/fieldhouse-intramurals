@@ -5,7 +5,8 @@ import { ScoreConflictError, ScoreMatchupError, periodLabel, periodScores, playe
 const showcase = 'demo-hoops-classic';
 const unassignedId = '__unassigned';
 const unassignedPlayer = side => ({ id: unassignedId, side, name: 'Unassigned shooter', number: '' });
-const statusLabel = { scheduled: 'Scheduled', live: 'Demo live', final: 'Final', forfeit: 'Forfeit' };
+const hosted=typeof document!=='undefined'&&!!document.querySelector('meta[name=fieldhouse-api]');
+const statusLabel = { scheduled: 'Scheduled', live: hosted?'Live':'Demo live', final: 'Final', forfeit: 'Forfeit' };
 const shotLabel = { 1: 'Free throw', 2: '2-pointer', 3: '3-pointer' };
 const typeNames = { 1: 'Free throws', 2: 'Two-pointers', 3: 'Three-pointers' };
 const signedPoints = points => points < 0 ? `−${Math.abs(points)}` : points > 0 ? `+${points}` : '—';
@@ -77,7 +78,7 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
   };
   const canOpen = game => visible(game) && isBasketball(game) && records.tours[game.tour] &&
     (visibleTournament(game.tour) || canSeeTournamentStats(account(), game.tour) || game.tour === showcase);
-  const canOpenLink = game => game?.tour === showcase && canOpen(game) && !records.tours[game.tour].archive;
+  const canOpenLink = game => !!game && (hosted || game.tour === showcase) && canOpen(game) && !records.tours[game.tour].archive;
   const canShare = game => canOpenLink(game) && publishedGame(game);
   const status = game => game.status === 'live' && usingSavedSchedule() ? 'Saved schedule' : statusLabel[game.status] || 'Scheduled';
   const gameName = game => `${teamName(game.home)} vs ${teamName(game.away)}`;
@@ -128,7 +129,7 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
         : '<span class="gd-state gd-state-saved">Saved schedule</span>';
     }
     if (game.status === 'live') {
-      return `<span class="gd-state live" title="Scores update in this browser">Demo live</span>`;
+      return `<span class="gd-state live" title="${hosted?'Scores refresh automatically':'Scores update in this browser'}">${statusLabel.live}</span>`;
     }
     return `<span class="gd-state">${esc(status(game))}</span>`;
   }
@@ -1277,7 +1278,7 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
       if (!game || !canShare(game)) return;
       const url = new URL(location.pathname, location.origin);
       url.searchParams.set('game', game.id);
-      shareLink('Share game',gameName(game),'Game link',url,'Anyone with the link can open the published matchup. Changes made in this browser stay here.');
+      shareLink('Share game',gameName(game),'Game link',url,hosted?'Anyone with this link can follow the score.':'Anyone with the link can open the published matchup. Changes made in this browser stay here.');
     },
     gdLedger: () => {
       const game = currentGame();

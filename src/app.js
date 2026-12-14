@@ -26,13 +26,14 @@ const S=Object.fromEntries(collections.map(name=>[name,{}]));
 const preferenceKey='fieldhouse-prototype-ui';
 const draftKey='fieldhouse-prototype-draft';
 const viewKey='fieldhouse-demo-view';
-let account=readDemoSession();
+const hosted=!!document.querySelector('meta[name=fieldhouse-api]');
+let account=hosted?null:readDemoSession();
 let me=account?.id || '';
 let store,viewAs='',tab='gameDay',publishedSchedule='';
 const sheetUpdates=new WeakMap();
 let awaitingConnection=navigator.onLine===false;
 const showingSavedSchedule=()=>store?.usingSavedSchedule||awaitingConnection;
-const liveScheduleLabel=()=>showingSavedSchedule()?'Saved schedule':'Demo live';
+const liveScheduleLabel=()=>showingSavedSchedule()?'Saved schedule':hosted?'Live':'Demo live';
 const savedScheduleFreshness=()=>{
   const timestamp=Date.parse(store?.scheduleUpdatedAt);
   if(!Number.isFinite(timestamp))return '';
@@ -47,6 +48,8 @@ function gameRoute(id,{push=false,view}={}){
     const event=view.tab==='tours'?view.tournament?.tp:'';
     url.searchParams.delete('signin');
     url.searchParams.delete('screen');
+    url.searchParams.delete('order');
+    url.searchParams.delete('cancelled');
     if(event && view.tournament.tt && store?.hasPublishedTournament(event))url.searchParams.set('tab',view.tournament.tt);
     else url.searchParams.delete('tab');
     if(event!==url.searchParams.get('event'))url.searchParams.delete('demo');
@@ -1026,6 +1029,24 @@ function changeAccount(next){
 }
 
 function signIn({id,intent,guestOnly=false,gameSection}={}){
+  if(hosted){
+    const sh=modal(`<h3>Staff sign-in</h3><form id="staff-login">
+      <label>Username<input name="username" autocomplete="username" required></label>
+      <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+      <p role="alert" class="err"></p>
+      <div class="row end"><button type="button" class="btn" data-act="close">Cancel</button><button class="pri" type="submit">Sign in</button></div>
+    </form>`);
+    const form=sh.querySelector('form');
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      const button=form.querySelector('.pri');
+      button.disabled=true;
+      try{await store.login(form.elements.username.value.trim(),form.elements.password.value)}
+      catch(e){sh.querySelector('.err').textContent=errMsg(e);button.disabled=false}
+    };
+    form.elements.username.focus();
+    return;
+  }
   const pending=intent&&S.tours[id],guestEvent=guestOnly&&S.tours[id];
   const gameTour=gameSection&&S.games[gameDay.selectedId()]?.tour;
   const choices=gameTour?demoAccounts.filter(demo=>canSeeTournamentStats(gameDayAccount(demo),gameTour)):
@@ -1178,7 +1199,8 @@ function render(){
   const R=role(),M=md(),organizer=account?.role==='organizer';
   const tabs=[['gameDay','Game day']];
   if(account?.children?.length)tabs.push(['playerHistory','Player history']);
-  if(organizer||M==='im')tabs.push(...(M==='tour'?TT:TABS)[R]);
+  if(hosted)tabs.push(['tours','Tournaments']);
+  else if(organizer||M==='im')tabs.push(...(M==='tour'?TT:TABS)[R]);
   else tabs.push(['tours','Tournaments']);
   if(tab==='tours'&&!tabs.some(([key])=>key==='tours'))tabs.push(['tours','Tournaments']);
   if(!tabs.some(([key])=>key===tab))tab='gameDay';
@@ -1210,9 +1232,9 @@ function render(){
   const legacy=organizer&&(!['gameDay','playerHistory'].includes(tab)||tab==='gameDay'&&leagueGameDayActive());
   const previewName=R==='admin'?'Organizer':R==='official'?(M==='tour'?'Staff preview':'Official preview'):(M==='tour'?'Guest preview':'Player preview');
   const headerGames=canScore(gameDayAccount())?'<button class="gd-header-button gd-header-games" type="button" data-act="gdFixtures" aria-haspopup="dialog">Games</button>':'';
-  const headerMenu=organizer||account?.role==='scorekeeper'?'<button class="gd-header-button gd-header-menu" type="button" data-act="gdMenu" aria-haspopup="dialog">Menu</button>':'';
+  const headerMenu=!hosted&&(organizer||account?.role==='scorekeeper')?'<button class="gd-header-button gd-header-menu" type="button" data-act="gdMenu" aria-haspopup="dialog">Menu</button>':'';
 
-  const whoHtml=account?`${legacy||viewAs?`<button class="gd-account-button" type="button" data-act="legacyRole" aria-haspopup="dialog">${previewName}<span class="role-caret" aria-hidden="true"></span></button>`
+  const whoHtml=account?`${!hosted&&(legacy||viewAs)?`<button class="gd-account-button" type="button" data-act="legacyRole" aria-haspopup="dialog">${previewName}<span class="role-caret" aria-hidden="true"></span></button>`
     :`<span class="gd-account">${esc(account.label)}</span>${headerGames}${headerMenu}`}<button type="button" class="gd-header-button" data-act="signOut">Sign out</button>`
     :`<nav class="public-links" aria-label="Main">${tabs.map(([id,label])=>
         `<button type="button" class="gd-public-nav" data-act="tab" data-id="${id}"${tab===id?' aria-current="page"':''}>${icon(id==='tours'?'trophy':'court')}${label}</button>`).join('')}</nav>
@@ -1752,7 +1774,7 @@ const A={
   },
   close:closeM,
   signIn,
-  signOut:()=>changeAccount(null),
+  signOut:()=>hosted?store.logout().catch(e=>toast(errMsg(e))):changeAccount(null),
   legacyRole:()=>{
     if(account?.role!=='organizer')return;
     const labels=md()==='tour'?['Director','Staff','Fan / coach']:['Admin','Official','Player'];
@@ -3525,7 +3547,7 @@ const spotsLeft=L=>L.maxTeams?Math.max(0,+L.maxTeams-lgTeams(L.id).length):99;
 const tournamentHasTeamSpots=T=>tDivs(T.id).some(division=>spotsLeft(division)>0);
 const tournamentRegistration=T=>tReg(T)==='closed'?'closed':tournamentHasTeamSpots(T)?'open':'full';
 // Anonymous orders and team drafts belong to this browser's demo wallet.
-const walletOwner=()=>me||'local-visitor';
+const walletOwner=()=>me||store?.owner||'local-visitor';
 const mineT=t=>t.coach&&t.coach===walletOwner();
 const TST={registration:'Registration',pool:'Pool play',bracket:'Bracket play',complete:'Complete'};
 // Guaranteed games, split so directors see both parts: pool games they choose, plus bracket games the format guarantees.
@@ -3765,8 +3787,8 @@ V.tours=()=>{const A=role()==='admin',T=S.tours[ctx.tp];if(tournamentVisible(T))
   const ts=arr('tours').filter(tournamentVisible).sort((a,b)=>(a.sample?1:0)-(b.sample?1:0)||(a.start||'').localeCompare(b.start||''));
   if(!ts.length)return `<section class="card empty"><h1>No tournaments</h1>
     ${A?`<div class="row" style="justify-content:center"><button class="pri" data-act="tNew">${newTourLabel()}</button>
-      <button class="btn" data-act="${ctx.showSample===false?'toggleSamples':'demoTour'}">${ctx.showSample===false?'Show sample tournaments':'Load sample tournament'}</button></div>`:''}</section>`;
-  return `<div class="gd-heading"><h1 tabindex="-1">Tournaments</h1>${A?`<div class="row director-actions">${ts.filter(t=>!t.sample).length>=2?`<button class="btn sm" data-act="tShared">${icon('games')}Shared courts</button>`:''}<button class="pri sm" data-act="tNew">${newTourLabel()}</button></div>`:''}</div><div class="tour-index" data-tour-index="events">${ts.map(tourCard).join('')}</div>${A&&!isSample('tours').length?`<div class="row tour-index-sample"><button class="btn sm" data-act="demoTour">Load a sample tournament</button></div>`:''}`};
+      ${hosted?'':`<button class="btn" data-act="${ctx.showSample===false?'toggleSamples':'demoTour'}">${ctx.showSample===false?'Show sample tournaments':'Load sample tournament'}</button>`}</div>`:''}</section>`;
+  return `<div class="gd-heading"><h1 tabindex="-1">Tournaments</h1>${A?`<div class="row director-actions">${ts.filter(t=>!t.sample).length>=2?`<button class="btn sm" data-act="tShared">${icon('games')}Shared courts</button>`:''}<button class="pri sm" data-act="tNew">${newTourLabel()}</button></div>`:''}</div><div class="tour-index" data-tour-index="events">${ts.map(tourCard).join('')}</div>${A&&!hosted&&!isSample('tours').length?`<div class="row tour-index-sample"><button class="btn sm" data-act="demoTour">Load a sample tournament</button></div>`:''}`};
 
 // Directors see a clear warning when the courts can't fit the games. Registration can't open until it's fixed.
 function capacityAlert(T,teams,games,admin){
@@ -4058,7 +4080,7 @@ const teamEntryFee=(event,team)=>+(team.entryFee??(team.paid?team.amount:null)??
 const paidEntryAmount=(event,team)=>+(team.amount??teamEntryFee(event,team))||0;
 /* Entry-fee ledger. team.payments=[{amount,method,note,at}]; older records with only paid/amount read as one payment.
    team.paid stays set (to the latest method) only once the balance is cleared, so existing paid checks keep meaning "paid in full". */
-const PAY_METHODS={card:'Online (demo)',cash:'Cash',check:'Check',cardip:'Card in person',other:'Other'};
+const PAY_METHODS={card:hosted?'Online':'Online (demo)',cash:'Cash',check:'Check',cardip:'Card in person',other:'Other'};
 const cents=n=>Math.round((+n||0)*100)/100;
 const entryPayments=(event,team)=>Array.isArray(team.payments)?team.payments:team.paid?[{amount:paidEntryAmount(event,team),method:team.paid,note:'',at:team.paidAt||''}]:[];
 const entryPaid=(event,team)=>cents(entryPayments(event,team).reduce((sum,payment)=>sum+(+payment.amount||0),0));
@@ -4102,7 +4124,7 @@ function tTeamsAdmin(T){
         `<button class="btn" data-act="tRegToggle" data-id="${esc(T.id)}" data-state="${open?'closed':'open'}">${registrationAction}</button>`}</div>`}
     </div>
   ${capacity?.over?'<p class="muted tournament-capacity-note">Closed until there’s enough court time. See the warning above.</p>':''}
-  ${hasFees?`<div class="tour-fees"><div><h3>Entry fees</h3><span class="muted">Demo payments · ${fee?`${money(fee)} for new teams`:'New teams register free'}</span></div>
+  ${hasFees?`<div class="tour-fees"><div><h3>Entry fees</h3><span class="muted">${hosted?'':'Demo payments · '}${fee?`${money(fee)} for new teams`:'New teams register free'}</span></div>
     <dl><div><dt>Collected</dt><dd>${money(collected)}</dd></div><div><dt>Outstanding</dt><dd>${money(due)}</dd></div></dl>
   </div>`:''}</section>`;
   return `${foldRegistration?`<details class="card tour-registration" data-keep-open><summary><span>${hasFees?'Registration & fees':'Registration'}</span><span class="muted">${esc(status)}</span></summary>
@@ -4139,8 +4161,8 @@ function tTeamsCoach(T){const mine=tTeams(T.id).filter(mineT);
   return mine.map(t=>{const L=S.leagues[t.league],gs=lgGames(t.league).filter(g=>g.home===t.id||g.away===t.id),r=rankTeams(lgTeams(t.league),lgGames(t.league)).find(x=>x.t.id===t.id);
     const fee=teamEntryFee(T,t),due=entryDue(T,t),paidSoFar=entryPaid(T,t),name=esc(t.name),id=esc(t.id),title=`entry-team-${id}`;
     return `<section class="card" aria-labelledby="${title}"><div class="row sp" style="align-items:flex-start"><div><h2 id="${title}" style="margin:0">${name}</h2><div class="muted">${esc(L?.name||'')}${t.pool?' · Pool '+esc(t.pool):''}${t.club?' · '+esc(t.club):''}</div></div>${r&&r.gp?`<div class="cond" style="font-size:40px">${r.w}-${r.l}</div>`:''}</div>
-    ${fee&&due>0?`<div class="next"><div><span class="lbl">ENTRY FEE DUE</span><b>${money(due)}${paidSoFar>0?` <span class="muted entry-partial-note">of ${money(fee)} · ${money(paidSoFar)} paid</span>`:''}</b><span class="muted" style="font-size:14px">Your spot is held, but the director sees a balance until it’s settled.</span></div>${guestPreview()?'':`<button class="pri" data-act="tPay" data-id="${id}">Pay ${money(due)}<span class="vh"> entry fee balance for ${name}</span></button>`}</div>`:fee&&paidSoFar>0?`<p><span class="pill ok">Entry fee paid in full · demo</span> ${money(paidSoFar)}</p>`:''}
-    <div style="margin-top:12px"><div><div class="row sp"><h3 style="margin:0">Roster · ${(t.roster||[]).length}</h3>${guestPreview()?'':`<button class="btn sm" data-act="tEditTeam" data-id="${id}">Edit team & roster<span class="vh"> for ${name}</span></button>`}</div>${(t.roster||[]).length?`<div class="list" style="margin-top:6px">${t.roster.map(p=>`<div class="row" style="gap:10px"><b class="cond" style="font-size:20px;width:30px;text-align:right">${esc(p.num||'–')}</b><span>${esc(p.name)}</span></div>`).join('')}</div>`:'<p class="alert" style="margin-top:8px">Add your players with jersey numbers. Live stats use numbers to credit each player.</p>'}</div>
+    ${fee&&due>0?`<div class="next"><div><span class="lbl">ENTRY FEE DUE</span><b>${money(due)}${paidSoFar>0?` <span class="muted entry-partial-note">of ${money(fee)} · ${money(paidSoFar)} paid</span>`:''}</b><span class="muted" style="font-size:14px">Your spot is held, but the director sees a balance until it’s settled.</span></div>${guestPreview()?'':`<button class="pri" data-act="tPay" data-id="${id}">Pay ${money(due)}<span class="vh"> entry fee balance for ${name}</span></button>`}</div>`:fee&&paidSoFar>0?`<p><span class="pill ok">Entry fee paid in full${hosted?'':' · demo'}</span> ${money(paidSoFar)}</p>`:''}
+    <div style="margin-top:12px"><div><div class="row sp"><h3 style="margin:0">Roster · ${(t.roster||[]).length}</h3>${guestPreview()||hosted?'':`<button class="btn sm" data-act="tEditTeam" data-id="${id}">Edit team & roster<span class="vh"> for ${name}</span></button>`}</div>${(t.roster||[]).length?`<div class="list" style="margin-top:6px">${t.roster.map(p=>`<div class="row" style="gap:10px"><b class="cond" style="font-size:20px;width:30px;text-align:right">${esc(p.num||'–')}</b><span>${esc(p.name)}</span></div>`).join('')}</div>`:'<p class="alert" style="margin-top:8px">Add your players with jersey numbers. Live stats use numbers to credit each player.</p>'}</div>
     <div class="schedule-list" data-tour-coach="${esc(T.id)}" style="margin-top:18px"><h3>Schedule</h3>${gs.length?agendaByDate(gs):'<p class="muted">Games show up here once the director builds the schedule.</p>'}</div></div></section>`}).join('')}
 function tInfo(T){
   const A=role()==='admin';
@@ -4376,7 +4398,7 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
       <div class="fl">Bracket format</div>${Object.entries(BFMT).map(([v,[t,s]])=>`<label class="opt"><input type="radio" name="bf" data-k="bracket" value="${v}"${w.bracket===v?' checked':''}><span><b>${t}</b><small>${s}</small></span></label>`).join('')}
       <div class="fl" style="margin-top:18px">Guaranteed games per team</div>${w.bracket==='only'?'':`<div class="two">${inp('guarantee',includesBracket(w)?'Total games':'Guaranteed pool games','number',includesBracket(w)?' min="2" max="10"':' min="1" max="10"')}${bracketGuarantee(w.bracket)?`<label>Count toward guarantee<select data-k="basis"><option value="pool">Pool games only</option><option value="total"${includesBracket(w)?' selected':''}>Pool + first bracket game</option></select></label>`:''}</div>`}${gBox()}
       ${w.days.length>1&&!['only','none'].includes(w.bracket)?`<div class="fl">When brackets start</div>${[['last','On the last day','Pool play fills the first day(s); every bracket game is on the final day.'],['asap','Right after pool play','A division’s bracket starts as soon as its pool games and rest time are done.']].map(([v,t,s])=>`<label class="opt"><input type="radio" name="bs" data-k="bracketStart" value="${v}"${(w.bracketStart||'last')===v?' checked':''}><span><b>${t}</b><small>${s}</small></span></label>`).join('')}`:''}${capBox()}`;
-    if(k==='reg')return `<div class="two">${inp('fee','Entry fee per team ($, blank = free)','number',' min="0" step="0.01" placeholder="395"')}${inp('regClose','Registration closes','date',` min="${today()}"`)}</div><p class="hint">Fee changes apply to new registrations. You can record cash and check payments from Teams.</p><p class="proto">Payments are simulated.</p>`;
+    if(k==='reg')return `<div class="two">${inp('fee','Entry fee per team ($, blank = free)','number',' min="0" step="0.01" placeholder="395"')}${inp('regClose','Registration closes','date',` min="${today()}"`)}</div><p class="hint">Fee changes apply to new registrations. You can record cash and check payments from Teams.</p>${hosted?'':'<p class="proto">Payments are simulated.</p>'}`;
     const F=fake(),dl=(a,b)=>`<dt>${a}</dt><dd>${b}</dd>`;
     const divisions=w.divs.map(d=>{
       const limit=d.maxTeams?`Up to ${d.maxTeams} teams`:'No team limit';
@@ -4612,7 +4634,8 @@ function teamForm(T,t){if(guestPreview())return;const divs=tDivs(T.id),A=role()=
     }
     const values={...d,roster:ro};
     const id=isNew?rid():t.id,manager=walletOwner(),fee=quotedFee;
-    await store.editMany('teams',(teams,{tours,leagues,games})=>{
+    if(hosted&&!A)await store.register({tour:T.id,id,fee,form:values});
+    else await store.editMany('teams',(teams,{tours,leagues,games})=>{
       const event=tours[T.id],current=teams[id];
       if(!isNew&&(!current||current.tour!==T.id||!A&&!mineT(current)))throw new Error('This team registration is no longer available.');
       const merge=isNew?{changes:values,conflicts:[]}:mergeDraftFields(baseline,values,snapshot(current));
@@ -4676,7 +4699,7 @@ function teamForm(T,t){if(guestPreview())return;const divs=tDivs(T.id),A=role()=
     }
   },{
     sub:isNew?(A?'Add team':'Register team'):'Save',
-    intro:isNew&&!A?`<span class="registration-event">${esc(T.name)}</span><span id="registration-fee-quote">${feeTerms(quotedFee)}</span><small>Demo registration. Use fictional details.</small>`:'',
+    intro:isNew&&!A?`<span class="registration-event">${esc(T.name)}</span><span id="registration-fee-quote">${feeTerms(quotedFee)}</span>${hosted?'':'<small>Demo registration. Use fictional details.</small>'}`:'',
     left:isNew?'':'<button type="button" class="btn" id="review-team-edits" hidden>Review changes</button>',
     pinnedActions:true,confirmCancel:true,trackExtraFields:!isNew,onCancel:()=>clearTeamDraft(draftKey),
     onError(error){
@@ -4798,7 +4821,7 @@ function payModal(id,fresh,n=0){if(!canPurchase())return;const t=S.teams[id];if(
   const fee=entryDue(T,t),already=entryPaid(T,t);
   const sh=modal(`<h3>${fresh?'You’re registered. ':''}Pay the entry fee</h3><p class="muted" style="margin-top:0">${esc(t.name)} · ${esc(S.leagues[t.league]?.name||'')} · ${esc(T.name)}</p>
     <div class="pay"><div class="row sp"><span>Entry fee</span><span>${money(teamEntryFee(T,t))}</span></div>${already>0?`<div class="row sp"><span>Already paid</span><span>−${money(already)}</span></div><div class="row sp"><b>Balance due</b><b>${money(fee)}</b></div>`:''}</div>
-    <p class="proto">Simulated checkout.</p><p class="err" role="alert" id="entry-payment-error"></p>
+    ${hosted?'<p class="muted">Continue to Stripe to pay securely.</p>':'<p class="proto">Simulated checkout.</p>'}<p class="err" role="alert" id="entry-payment-error"></p>
     <div class="row end"><button class="ghost" data-act="close">${fresh?'Pay later':'Cancel'}</button><button class="pri" id="pp">Pay ${money(fee)}</button></div>`);
   if(fresh)closeMsg='Registered. Pay the entry fee from My teams.';
   const pay=sh.querySelector('#pp'),error=sh.querySelector('#entry-payment-error');
@@ -4806,6 +4829,7 @@ function payModal(id,fresh,n=0){if(!canPurchase())return;const t=S.teams[id];if(
     pay.disabled=true;error.textContent='';
     let settled='';
     try{
+      if(hosted)return await store.checkout({tour:T.id,team:id,price:fee});
       await store.editMany('teams',(teams,{tours})=>{
         const current=teams[id],event=tours[T.id];
         if(!event||!current||current.tour!==T.id||!mineT(current))throw new Error('This team registration is no longer available.');
@@ -5162,7 +5186,7 @@ function genModal(T,redraw){
     const fees=canPublish&&event?Object.values(S.teams).filter(team=>scheduledTeams.has(team.id)&&teamEntryFee(event,team)>0):[];
     const unpaid=fees.filter(team=>entryDue(event,team)>0);
     const due=cents(unpaid.reduce((total,team)=>total+entryDue(event,team),0));
-    const note=due?`Demo fees · ${fees.length-unpaid.length} paid · ${money(due)} due from ${unpaid.length} ${unpaid.length===1?'team':'teams'}. Unpaid teams will be scheduled.`:'';
+    const note=due?`${hosted?'':'Demo fees · '}${fees.length-unpaid.length} paid · ${money(due)} due from ${unpaid.length} ${unpaid.length===1?'team':'teams'}. Unpaid teams will be scheduled.`:'';
     const unpaidIds=new Set(unpaid.map(team=>team.id));
     for(const marker of feeMarkers)marker.hidden=!unpaidIds.has(marker.dataset.scheduleFeeTeam);
     if(feeNote.textContent!==note)feeNote.textContent=note;
@@ -5324,7 +5348,7 @@ Object.assign(A,{
     if(!tournamentVisible(event)||!store.hasPublishedTournament(d.id))return;
     const url=new URL(location.pathname,location.origin);
     url.searchParams.set('event',d.id);
-    gameDay.shareLink('Share event',event.name,'Event link',url,'Anyone with the link can open the published event. Edits made in this browser stay here.');
+    gameDay.shareLink('Share event',event.name,'Event link',url,hosted?'Anyone with this link can open the tournament.':'Anyone with the link can open the published event. Edits made in this browser stay here.');
   },
   tGame:d=>tGameModal(d.id),
   tOpen:d=>{
@@ -5459,7 +5483,7 @@ const tTix=tid=>arr('tix').filter(x=>x.tour===tid);
 const myTix=tid=>tTix(tid).filter(x=>x.buyer===walletOwner()).sort((a,b)=>(a.created||'').localeCompare(b.created||'')||a.code.localeCompare(b.code));
 const ticketSalesAvailable=T=>T.status!=='complete'&&!eventEnded(T);
 const tixOn=T=>!!T.tix?.on&&ticketSalesAvailable(T);
-const tixLeft=(T,sold=tTix(T.id).length)=>T.tix?.cap?Math.max(0,+T.tix.cap-sold):Infinity;
+const tixLeft=(T,sold=T.sold??tTix(T.id).length)=>T.tix?.cap?Math.max(0,+T.tix.cap-sold):Infinity;
 const admissionSoldOut='<span class="pill ticket-sold-out">Admission sold out</span>';
 const newCode=(used=new Set(Object.values(S.tix).map(ticket=>ticket.code)))=>{let c;do{c=Array.from({length:8},()=>ticketAlphabet[Math.floor(Math.random()*ticketAlphabet.length)]).join('');c=c.slice(0,4)+'-'+c.slice(4)}while(used.has(c));return c};
 const normCode=value=>{
@@ -5480,10 +5504,10 @@ function buyModal(T){if(!T||!canStartPurchase(T.id))return;if(!tixOn(T))return t
   const sh=modal(`<header class="checkout-heading"><h3>Tickets · ${esc(T.name)}</h3>
     <p class="muted">${esc(tRange(T))}${T.city?' · '+esc(T.city):''}</p></header>
     <form id="ticket-checkout" novalidate><div class="form-scroll">
-    <p class="muted checkout-terms">One admission on any tournament day. Tickets stay in this browser.</p>
+    <p class="muted checkout-terms">One admission on any tournament day. ${hosted?'Keep your ticket code for check-in.':'Tickets stay in this browser.'}</p>
     <div class="row sp checkout-quantity"><span><b>Admission</b><br><span class="muted" id="checkout-unit-price"></span></span><span class="qty" role="group" aria-label="Number of tickets"><button type="button" class="mini" id="qm" aria-label="One fewer">−</button><b id="qn" aria-live="polite">1</b><button type="button" class="mini" id="qp" aria-label="One more">+</button></span></div>
-    <label>Name on the tickets<input id="bn" autocomplete="name" value="${me?esc(nm(me)):''}"></label><label>Demo email<input id="be" type="email" autocomplete="email" placeholder="you@example.com"></label></div>
-    <footer class="schedule-builder-actions checkout-actions"><div class="checkout-summary" id="sum"><div id="checkout-lines"></div><div class="row sp tot"><span>Demo checkout</span><strong id="checkout-total" role="status"></strong></div></div>
+    <label>Name on the tickets<input id="bn" autocomplete="name" value="${me?esc(nm(me)):''}"></label><label>${hosted?'Email':'Demo email'}<input id="be" type="email" autocomplete="email" placeholder="you@example.com"></label></div>
+    <footer class="schedule-builder-actions checkout-actions"><div class="checkout-summary" id="sum"><div id="checkout-lines"></div><div class="row sp tot"><span>${hosted?'Order total':'Demo checkout'}</span><strong id="checkout-total" role="status"></strong></div></div>
     <p class="err" id="ferr" role="alert"></p><div class="row end"><button class="ghost" type="button" data-checkout-close>Cancel</button><button class="pri" id="pay" type="submit"></button></div></footer></form>`);
   sh.classList.add('pinned-form');
   const pay=sh.querySelector('#pay'),err=sh.querySelector('#ferr'),less=sh.querySelector('#qm'),more=sh.querySelector('#qp');
@@ -5507,7 +5531,7 @@ function buyModal(T){if(!T||!canStartPurchase(T.id))return;if(!tixOn(T))return t
     unitPrice.textContent=`${money(price)} each`;
     lines.innerHTML=`<div class="row sp"><span>${q} × Admission</span><span>${money(q*price)}</span></div><div class="row sp"><span>Service fee <small>(${feeLabel} each)</small></span><span>${money(q*f)}</span></div>`;
     if(total.textContent!==summary)total.textContent=summary;
-    pay.disabled=processing||Boolean(blocked);pay.textContent=processing?'Processing…':blocked||`Pay ${amount}`;};
+    pay.disabled=processing||Boolean(blocked);pay.textContent=processing?'Processing…':blocked||(hosted&&!price?'Get tickets':`Pay ${amount}`);};
   less.onclick=()=>{q--;err.textContent='';draw()};
   more.onclick=()=>{q++;err.textContent='';draw()};
   draw();
@@ -5516,12 +5540,14 @@ function buyModal(T){if(!T||!canStartPurchase(T.id))return;if(!tixOn(T))return t
     if(processing||blocked)return;
     const name=sh.querySelector('#bn').value.trim(),em=sh.querySelector('#be').value.trim();
     if(!name)return presentFormIssue(sh,{message:'Add the name for the tickets.',field:'#bn'});
-    if(!/^\S+@\S+\.\S+$/.test(em))return presentFormIssue(sh,{message:'Enter a demo email.',field:'#be'});
+    if(!/^\S+@\S+\.\S+$/.test(em))return presentFormIssue(sh,{message:hosted?'Enter your email.':'Enter a demo email.',field:'#be'});
     const quantity=q,quotedPrice=price,buyer=walletOwner(),order=rid(),fee=serviceFee(quotedPrice),created=nowS();
     processing=true;err.textContent='';
     const ready=waitForDialogSave(sh,pay,'Processing…');
     try{
-      await store.editMany('tix',(tickets,{tours})=>{
+      if(hosted){
+        if(await store.checkout({tour:T.id,quantity,name,email:em,price:quotedPrice}))return;
+      }else await store.editMany('tix',(tickets,{tours})=>{
         const event=tours[T.id];
         if(!event||!tixOn(event)){blocked='Sales closed';throw new Error('Ticket sales are closed.');}
         const available=tixLeft(event,Object.values(tickets).filter(ticket=>ticket.tour===T.id).length);
@@ -5574,25 +5600,25 @@ function tMyTix(T){const ts=myTix(T.id);
   if(!ts.length)return `<div class="card empty"><h3>No tickets yet</h3>${action}</div>`;
   const used=ts.filter(x=>x.status==='used').length;
   const closed=doorClosedMessage(T),ended=eventEnded(T);
-  const guidance=closed||'Scan the QR or enter the code at Door check-in in this browser.';
+  const guidance=closed||(hosted?'Show this code at the door.':'Scan the QR or enter the code at Door check-in in this browser.');
   return `<div class="card" data-ticket-wallet="${esc(T.id)}"><div class="row sp"><div><h2 style="margin:0">Your tickets</h2><p class="muted" style="margin:4px 0 0">${esc(guidance)} ${used?`${used} of ${ts.length} already used.`:''}</p></div>${action}</div>
   <div class="tixgrid">${ts.map((x,i)=>{
     const admitted=x.status==='used';
     const next=!closed&&admitted&&(ts.slice(i+1).find(ticket=>ticket.status!=='used')||ts.find(ticket=>ticket.status!=='used'));
     const status=admitted?`Used ${fmtWhen(x.usedAt)}`:ended?'Unused · Event ended':closed?'Unused · Check-in closed':'';
-    return `<div class="tix${admitted?' used':closed?' unavailable':''}" role="group" tabindex="-1" aria-label="${admitted?'Used ticket':'Ticket'} ${esc(x.code)}" data-id="${esc(x.id)}" data-order="${esc(x.order)}"><div class="tix-top"><b>${esc(T.name)}</b><span>${esc(tRange(T))} · Demo ticket</span></div><div><div class="tix-code-label">${admitted?'Used ticket code':status?'Ticket code':'Code for check-in in this browser'}</div><div class="tix-code">${esc(x.code)}</div></div><div class="tix-meta"><span>Admission · ${i+1} of ${ts.length}</span><span>${esc(x.holder)}</span></div>
+    return `<div class="tix${admitted?' used':closed?' unavailable':''}" role="group" tabindex="-1" aria-label="${admitted?'Used ticket':'Ticket'} ${esc(x.code)}" data-id="${esc(x.id)}" data-order="${esc(x.order)}"><div class="tix-top"><b>${esc(T.name)}</b><span>${esc(tRange(T))}${hosted?'':' · Demo ticket'}</span></div><div><div class="tix-code-label">${admitted?'Used ticket code':status?'Ticket code':hosted?'Code for check-in':'Code for check-in in this browser'}</div><div class="tix-code">${esc(x.code)}</div></div><div class="tix-meta"><span>Admission · ${i+1} of ${ts.length}</span><span>${esc(x.holder)}</span></div>
     ${next?`<div class="tix-actions"><span class="tix-st" title="${esc(fmtWhen(x.usedAt))}">Used</span><button class="btn" type="button" data-act="tNextTicket" data-id="${esc(next.id)}">Next ticket</button></div>`:
       status?`<div class="tix-st">${esc(status)}</div>`:''}${ended||admitted?'':`<details class="tix-qr-disclosure" data-keep-open><summary>QR code</summary><div class="tix-qr" aria-hidden="true">${qrSVG(x.code)}</div></details>`}</div>`;
   }).join('')}</div></div>`}
 
 function tTixAdmin(T){const t=T.tix||{},ts=tTix(T.id),used=ts.filter(x=>x.status==='used').length,face=ts.reduce((n,x)=>n+(+x.price||0),0),fees=ts.reduce((n,x)=>n+(+x.fee||0),0);
   const canSell=ticketSalesAvailable(T);
-  if(!t.price&&!t.on)return canSell?`<div class="card"><h2>Sell tickets online</h2><p class="muted">Set a ticket price and capacity. Buyers pay ${feeLabel} per ticket. You keep the admission price. Team registration has no surcharge.</p><button class="pri" data-act="tTixSet" data-id="${T.id}">Set up tickets</button></div>`:'<div class="card"><h2>Tickets</h2><p class="muted">No tickets were sold.</p></div>';
+  if(!T.tix&&!t.price&&!t.on)return canSell?`<div class="card"><h2>Sell tickets online</h2><p class="muted">Set a ticket price and capacity. Buyers pay ${feeLabel} per paid ticket. You keep the admission price. Team registration has no surcharge.</p><button class="pri" data-act="tTixSet" data-id="${T.id}">Set up tickets</button></div>`:'<div class="card"><h2>Tickets</h2><p class="muted">No tickets were sold.</p></div>';
   const orders={};ts.forEach(x=>(orders[x.order]=orders[x.order]||[]).push(x));const ol=Object.values(orders).sort((a,b)=>(b[0].created||'').localeCompare(a[0].created||''));
   const left=tixLeft(T,ts.length),onSale=tixOn(T)&&left>0;
   const sale=!canSell?'Sales closed':onSale?'On sale':left===0?'Sold out':'Not on sale';
   const actions=canSell?`<span class="row"><button class="btn sm" data-act="tTixSet" data-id="${T.id}">Ticket settings</button><button class="${t.on?'btn':'pri'} sm" data-act="tTixToggle" data-id="${T.id}" data-state="${t.on?'paused':'on'}">${t.on?'Pause sales':'Start selling'}</button></span>`:'';
-  return `<div class="card"><div class="row sp"><div><h2 style="margin:0">Tickets</h2><p class="muted" style="margin:4px 0 0">Demo payments · ${money(t.price)} admission${canSell&&t.cap&&left>0?` · ${left} remaining`:''} · <b class="ticket-sale" style="color:var(${onSale?'--ok':'--bad'})">${sale}</b></p></div>${actions}</div>
+  return `<div class="card"><div class="row sp"><div><h2 style="margin:0">Tickets</h2><p class="muted" style="margin:4px 0 0">${hosted?'':'Demo payments · '}${money(t.price)} admission${canSell&&t.cap&&left>0?` · ${left} remaining`:''} · <b class="ticket-sale" style="color:var(${onSale?'--ok':'--bad'})">${sale}</b></p></div>${actions}</div>
   <div class="tstats"><div><b>${ts.length}${t.cap?`<small class="muted" style="font-size:18px">/${esc(t.cap)}</small>`:''}</b><span>Tickets sold</span></div><div><b>${money(face)}</b><span>Tournament revenue</span></div><div><b>${used}</b><span>Checked in at the door${ts.length?` · ${Math.round(used/ts.length*100)}%`:''}</span></div><div><b>${money(fees)}</b><span>Service fees</span></div></div>
   ${t.cap?`<div class="prog" style="margin-top:12px"><i style="width:${Math.min(100,Math.round(ts.length/t.cap*100))}%"></i></div>`:''}</div>
   <div class="card"><div class="row sp"><h3 style="margin:0">Orders · ${ol.length}</h3></div>${ol.length?`<div class="scroll" style="margin-top:8px"><table class="stack"><thead><tr><th>Name</th><th class="n">Tickets</th><th class="n">Paid</th><th>Bought</th><th class="n">Checked in</th></tr></thead><tbody>${ol.slice(0,200).map(o=>`<tr><td><b>${esc(o[0].holder)}</b></td><td class="n">${o.length}</td><td class="n">${money(o.reduce((n,x)=>n+(+x.price||0)+(+x.fee||0),0))}</td><td>${esc(fmtWhen(o[0].created))}</td><td class="n">${o.filter(x=>x.status==='used').length}/${o.length}</td></tr>`).join('')}</tbody></table></div>`:`<p class="muted">No tickets sold yet. Fans see a <b>Buy tickets</b> button on this tournament${t.on?'':' once sales are on'}.</p>`}</div>`}
@@ -5602,7 +5628,7 @@ function editTicketSettings(event){
   const settings=tickets=>({price:+tickets?.price||0,cap:+tickets?.cap||'',on:Boolean(tickets?.on)});
   const baseline=settings(event.tix);
   const fields=[
-    {k:'price',label:'Admission price ($)',type:'number',min:0,step:0.01,value:baseline.price||10,req:1},
+    {k:'price',label:'Admission price ($)',type:'number',min:0,step:0.01,value:event.tix?baseline.price:10,req:1},
     {k:'cap',label:'Tickets available (blank = no limit)',type:'number',min:1,value:baseline.cap},
     {k:'on',label:'On sale now',type:'check',value:baseline.price?baseline.on:true},
   ];
@@ -5610,7 +5636,7 @@ function editTicketSettings(event){
   let conflicts=[];
   const sheet=form('Ticket settings',fields,async draft=>{
     const desired=settings({...draft,price:Math.round(+draft.price*100)/100});
-    if(desired.price<=0)return 'Set a price above $0.';
+    if(desired.price<0||(!hosted&&!desired.price))return 'Set a price above $0.';
     if(desired.cap!==''&&(!Number.isSafeInteger(desired.cap)||desired.cap<1))return 'Enter a whole number of tickets.';
     await store.editMany('tours',(tours,{tix})=>{
       const current=tours[event.id];
@@ -5629,7 +5655,7 @@ function editTicketSettings(event){
     const current=S.tours[event.id];
     announce(tixOn(current)&&tixLeft(current)>0?'Tickets are on sale.':'Ticket settings saved.');
   },{
-    intro:`Buyers pay ${feeLabel} per ticket. You keep the admission price. Team registration has no surcharge.`,
+    intro:`Buyers pay ${feeLabel} per paid ticket. You keep the admission price. Team registration has no surcharge.`,
     left:'<button type="button" class="btn" id="review-ticket-settings" hidden>Review changes</button>',
     pinnedActions:true,confirmCancel:true,
     onError(error){
@@ -5677,7 +5703,7 @@ function tDoor(T){const ts=tTix(T.id),used=ts.filter(x=>x.status==='used'),q=sea
   const fallback=!r?.ok&&!doorFromName&&!closed?'<button type="button" class="btn sm" data-act="tFindTicket">Find by name</button>':'';
   const outcome=r?`<div class="dres ${r.ok?'ok':'bad'}"><div class="door-result-heading"><b>${esc(r.t)}</b>${fallback}</div><span>${esc(r.s)}</span></div>`:'';
   return `<div class="card door"><div class="row sp"><h2 style="margin:0">Door check-in</h2><span class="cond" style="font-size:28px">${used.length}<small class="muted" style="font-size:18px"> / ${ts.length} in</small></span></div>
-  ${closed?`<p class="muted" style="margin-bottom:0">${esc(closed)}</p>`:`<div class="scan-entry"><p id="door-demo" class="muted door-hint">Demo tickets in this browser</p><button type="button" class="btn" data-act="scanTicket">${icon('scan')} Scan QR code</button></div><form id="dform" class="dform" data-tournament="${esc(T.id)}"${checking?' aria-busy="true"':''} novalidate><label for="dcode">Ticket code</label><div class="row door-code"><input id="dcode" value="${esc(code)}" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345" inputmode="text" aria-describedby="door-demo${!r||doorFromName||r.invalid?' door-result':''}"${r?.invalid?' aria-invalid="true"':''}${checking?' readonly':''} required><button class="pri"${checking?' aria-disabled="true"':''}>${checking?'Checking…':'Check in'}</button></div></form>
+  ${closed?`<p class="muted" style="margin-bottom:0">${esc(closed)}</p>`:`<div class="scan-entry"><p id="door-demo" class="muted door-hint">${hosted?'Scan a ticket or enter its code':'Demo tickets in this browser'}</p><button type="button" class="btn" data-act="scanTicket">${icon('scan')} Scan QR code</button></div><form id="dform" class="dform" data-tournament="${esc(T.id)}"${checking?' aria-busy="true"':''} novalidate><label for="dcode">Ticket code</label><div class="row door-code"><input id="dcode" value="${esc(code)}" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345" inputmode="text" aria-describedby="door-demo${!r||doorFromName||r.invalid?' door-result':''}"${r?.invalid?' aria-invalid="true"':''}${checking?' readonly':''} required><button class="pri"${checking?' aria-disabled="true"':''}>${checking?'Checking…':'Check in'}</button></div></form>
   <div id="door-result">${r&&!doorFromName?outcome:'<p class="muted door-hint">Enter the 8-character code shown on the ticket.</p>'}</div>`}</div>
   <div class="grid"><div class="card"><h3>Find a ticket by name</h3><label class="vh" for="dq">Name or ticket code</label>
   <input id="dq" type="search" data-ctl="dq" value="${esc(ctx.dq||'')}" placeholder="Name or part of a code" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);min-height:44px">
@@ -6041,15 +6067,22 @@ addEventListener('online',()=>{
 
 async function start(){
   try{
-    store=await openPrototypeStore((collection,records)=>{
+    const open=hosted?(await import('./hosted-store.js')).openHostedStore:openPrototypeStore;
+    store=await open((collection,records)=>{
       S[collection]=records;
       queue();
     },error=>toast(errMsg(error)));
+    if(hosted){
+      account=store.account;
+      me=account?.id||'';
+      viewAs='';
+      tab=account?.role==='scorekeeper'?'gameDay':'tours';
+    }
     awaitingConnection=navigator.onLine===false;
     const params=new URL(location.href).searchParams;
     const linkedGame=params.get('game'),linkedEvent=params.get('event');
     const screen=params.get('screen');
-    const demo=demoAccounts.find(candidate=>candidate.username===params.get('signin'));
+    const demo=!hosted&&demoAccounts.find(candidate=>candidate.username===params.get('signin'));
     if(demo){
       account=demo;me=demo.id;viewAs='';ctx.showSample=true;
       writeDemoSession(demo);
@@ -6070,6 +6103,19 @@ async function start(){
     }else if(screen==='history'&&account?.children?.length)tab='playerHistory';
     render();
     saveCurrentView();
+    if(hosted&&params.has('cancelled'))toast('Checkout cancelled. Unpaid holds expire in about 30 minutes.');
+    if(hosted&&params.has('order')&&linkedEvent){
+      const order=params.get('order'),team=params.get('tab')==='teams';
+      let attempts=0;
+      const confirmOrder=()=>{
+        if(ctx.tp!==linkedEvent)return;
+        const paid=team?tTeams(linkedEvent).some(t=>t.payments?.some(p=>p.note===order)):myTix(linkedEvent).some(t=>t.order===order);
+        if(paid){ctx.tt=team?'teams':'mytix';render();saveCurrentView();toast(team?'Entry fee paid.':'Tickets ready.')}
+        else if(++attempts<30)setTimeout(confirmOrder,1500);
+        else toast('Confirmation pending. Check this event again before paying.');
+      };
+      confirmOrder();
+    }
     if(screen==='setup' && role()==='admin' && !linkedGame && !linkedEvent)tourWizard();
     if(guestInvitation(linkedEvent,params)){
       $('#main [data-guest-only="true"]')?.focus({preventScroll:true});
@@ -6084,7 +6130,7 @@ async function start(){
 
 start().then(()=>{
   // The shell can reopen offline. IndexedDB still owns the saved schedule and demo changes.
-  navigator.serviceWorker?.register('./sw.js').catch(()=>{});
+  if(!hosted)navigator.serviceWorker?.register('./sw.js').catch(()=>{});
 });
 
 // The chart is replaced on game changes, so keep its interactions delegated.

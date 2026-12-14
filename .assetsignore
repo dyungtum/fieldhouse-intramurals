@@ -5,3 +5,7 @@ wrangler.jsonc
 
 .github
 server
+
+.env*
+*.db*
+*.sqlite*

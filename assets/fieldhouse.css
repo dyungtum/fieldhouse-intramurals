@@ -613,3 +613,31 @@ main:has(> .fan-view) { padding-top: 0; }
 .event-cover:not(.rim,.ball) {
   background: linear-gradient(105deg, #101c32 40%, #101c3230), url('court.svg') right center / auto 112% no-repeat, #172d4b;
 }
+.sheet.wide.tour-setup-sheet { width: min(900px,100%); }
+.sheet.wide.shared-builder { width: min(960px,100%); }
+.sheet.wide.shared-builder:has(#shared-preview) { width: min(660px,100%); }
+.shared-builder .schedule-builder-body > section > h4 {
+  position: sticky;
+  top: -8px;
+  z-index: 1;
+  padding: 10px 0;
+  margin: 8px 0 0;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+}
+.shared-builder .court-agenda { margin-top: 0; }
+@media(min-width: 780px) {
+  .shared-builder .court-agenda-game { align-items: center; gap: 16px; padding-block: 14px; }
+  .shared-builder .court-agenda-time { font-weight: 620; font-variant-numeric: tabular-nums; }
+  .shared-builder .court-agenda-teams {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr 1fr;
+    grid-template-rows: auto auto;
+    column-gap: 22px;
+    align-items: center;
+  }
+  .shared-builder .court-agenda-teams .agenda-event { grid-area: 1/1/3/2; font-size: 14px; margin: 0; }
+  .shared-builder .court-agenda-teams > span { grid-column: 2; }
+  .shared-builder .court-agenda-teams .agenda-venue { grid-area: 1/3/3/4; }
+  .shared-builder .fixture-change { grid-column: 2/4; }
+}
