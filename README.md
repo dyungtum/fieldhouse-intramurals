@@ -1,5 +1,7 @@
 # Fieldhouse
 
+**Design rules:** see [DESIGN.md](DESIGN.md) for colors, fonts, buttons and badges. AI assistants are pointed there by [AGENTS.md](AGENTS.md).
+
 A prototype for running sports competitions in two modes:
 
 - **Tournaments**, for tournament directors running weekend events. Coaches register and pay for whole teams, fans buy tickets in the browser, and staff check them in at the door.
