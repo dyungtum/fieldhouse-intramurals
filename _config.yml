@@ -1,0 +1,6 @@
+# Keep the optional HTTP API and local tests out of the public static site.
+exclude:
+  - server
+  - tests
+  - README.md
+  - wrangler.jsonc

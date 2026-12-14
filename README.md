@@ -45,6 +45,8 @@ A game keeps its opening score, tracked shots, team adjustments, and correction 
 
 Roles: **Director**, **Staff** (door check-in and scoring) and **Fan / coach**.
 
+In the static demo, open a tournament as **Organizer** and choose **Fan / coach** from the account menu. You can preview registration and ticket checkout without saving a draft, adding a team or issuing tickets. The preview checks the current fee and remaining spots. Use the **Tournament guest** account to save a practice registration or ticket.
+
 **Setup.** A six-step wizard: event dates, divisions with team limits and pool sizes, game rules (time per game — how often a game starts on a court, turnover included — rest between games, games per day, bracket format — Gold and Silver, everyone, top 2 per pool, or pool play only — and guaranteed pool games per team), venues with court counts and hours for each day, and the entry fee. The Game rules and Courts & hours steps show whether the courts can fit the estimated games, with the slots to spare or the shortfall. A tournament without enough court time can still be saved, but its page shows a warning to the director and team registration can't open until it's fixed. Registration can't be set to close on a past date; directors close or reopen it from the tournament page instead. A new tournament's setup can be saved part-way with **Save and finish later** (closing the wizard also keeps the draft). The Tournaments page then offers **Continue “name”**, which reopens the wizard at the same step. **Start over** deletes the draft. Drafts are kept in that browser until there is a backend. Review estimates the court time needed at the division limits. If estimated demand exceeds the available slots, the director can save the event with registration closed and open it after adjusting the setup.
 
 **Registration and entry fees.** Coaches register a team into a division, enter the roster one player per row (jersey number and name; Enter moves to the next box, and blank rows are ignored) and try simulated checkout. An unsubmitted registration, roster included, is kept as a draft in that tab. Directors see collected and outstanding demo fees and can record payments of any amount, including partial payments, by cash, check, card in person or other, with an optional note. Teams show as **Paid**, **Partial** (with the balance due) or **Unpaid**, and coaches see and can pay just the remaining balance. Each payment can be undone from the confirmation message or removed later. Heads-up warnings on **Event info** link to a filtered list of teams that owe fees or have no roster, with a button to copy those coaches' emails. Selecting a team, in the Teams list or the pool standings, opens its page: record, pool place, roster and every game with results. Directors also see the coach's contact details and entry fee there, and can record payments, edit or remove the team. Fee changes apply to new registrations. Existing teams keep the fee recorded at registration.
@@ -116,11 +118,13 @@ python3 -m http.server 3000
 | `src/prototype-store.js` | Loads sample records and saves browser edits and PDFs |
 | `data/prototype.json` | Versioned, fictional sample data |
 
-Run the scoring, tournament, access and ticket checks with Node.js 22 or later.
+Run the scoring, tournament, access and ticket checks with Node.js 24.2 or later.
 
 ```sh
 node --test
 ```
+
+For the optional guest preview regression check, serve the static demo locally with `python3 -m http.server 3000 --bind 127.0.0.1`. With Playwright and Chromium available, run `node tests/guest-preview.cjs` in a second terminal. Set `CHROMIUM_PATH` to use a system Chromium installation.
 
 ## Update the sample data
 
@@ -142,3 +146,25 @@ Scores, registrations, tickets and other demo edits are stored in IndexedDB in t
 - Court cameras feeding the scorekeeper’s play log, with manual review and corrections
 - Rainout and schedule-change notifications
 - Sign-in with school accounts (SSO) for intramurals
+
+## Reviewing a change
+
+Cloudflare's existing Workers Builds integration posts a preview on each branch PR. In the PR description put the affected screen on a line starting with `Review screen: ` followed by a query string. The GitHub workflow pairs the current build with a **See it here** link. It runs only trusted base code. A new build refreshes the same comment.
+
+- `?event=demo-river-city&signin=organizer&tab=teams` opens the director’s team list.
+- `?event=demo-hoops-classic&signin=organizer&tab=door` opens check-in. Other event tabs include `board`, `divs`, `stats`, `teams`, `tickets`, and `info`. Unavailable tabs fall back to the role’s normal event view.
+- `?signin=organizer&screen=setup` opens tournament setup. Use `screen=tournaments` for the directory or `?signin=parent&screen=history` for player history.
+
+The static demo supports these links on previews and Pages. The optional username selects one of the public fictional accounts in the current tab and is removed from the URL immediately. Never include passwords in links.
+
+### Director scheduling
+
+In **Tournaments → New tournament → Divisions**, enable **Create a separate tournament for each division** to reuse the dates, venues and rules. Add teams to each event. Choose **Shared courts** on the tournament list to preview and save the schedules together. Identical venue and court names refer to the same physical court. Use distinct names for different locations. Existing games keep their times. Scheduling also checks coach email addresses for known matchups. Future bracket winners are unknown, so review those assignments when teams advance.
+
+**Bracket only** uses single elimination, including byes. The initial seed order follows team names. **Pool + first bracket game** counts one guaranteed game only when every team advances. Pool-only guarantees retain the round-robin draw. Estimates flag problems with rest and daily limits. Check the actual draw before saving, especially for odd pools and different tournament formats sharing a venue. The scheduler searches for open slots in chronological order and cannot guarantee an optimal arrangement.
+
+## Optional hosted pilot
+
+GitHub Pages still runs the free browser demo. The [hosted setup guide](server/README.md) covers the same tournament screens with staff sign-in, shared SQLite data, guest registration, Stripe Connect checkout, emailed ticket codes and cross-device check-in. The server runs separately from Pages. No provider accounts or credentials are included.
+
+Run the test suite with `node --test` on Node.js 24.2 or newer.

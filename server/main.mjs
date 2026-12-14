@@ -1,0 +1,94 @@
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {extname} from 'node:path';
+import {openDatabase,session,authenticate} from './accounts.mjs';
+import {requireValue,register,snapshot,transaction,update} from './store.mjs';
+import {checkout,webhook} from './checkout.mjs';
+
+const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp','.png':'image/png'};
+const send=(res,obj,code=200)=>{
+  res.writeHead(code,{'Content-Type':'application/json'});
+  res.end(JSON.stringify(obj));
+};
+async function body(req){
+  const parts=[];
+  let length=0;
+  for await(const chunk of req){
+    length+=chunk.length;
+    requireValue(length<=2_000_000,'Request too large.',413);
+    parts.push(chunk);
+  }
+  return Buffer.concat(parts).toString();
+}
+async function serve(res,path){
+  if(path==='/')path='/index.html';
+  const type=types[extname(path)];
+  requireValue(type&&(path==='/index.html'||/^\/(assets|src)\/[\w./-]+$/.test(path))&&!path.includes('..'),'Not found.',404);
+  let file=await readFile(new URL('..'+path,import.meta.url)).catch(()=>null);
+  requireValue(file,'Not found.',404);
+  if(path==='/index.html')file=file.toString().replace('<head>','<head><meta name="fieldhouse-api" content="/api">');
+  res.writeHead(200,{'Content-Type':type});
+  res.end(file);
+}
+export function makeServer(db,env){
+  const origin=new URL(env.PUBLIC_ORIGIN);
+  const secure=origin.protocol==='https:';
+  if(origin.origin!==env.PUBLIC_ORIGIN||(!secure&&!['127.0.0.1','localhost'].includes(origin.hostname)))
+    throw Error('Use an HTTPS origin without a trailing slash, or HTTP on localhost.');
+  const rates=new Map();
+  function throttle(req,key,limit){
+    const bucket=key+req.socket.remoteAddress,time=Date.now();
+    for(const [k,v] of rates)if(v.until<time)rates.delete(k);
+    if(!rates.has(bucket))rates.set(bucket,{count:0,until:time+60000});
+    requireValue(++rates.get(bucket).count<=limit,'Too many attempts. Retry in a minute.',429);
+  }
+  return createServer(async(req,res)=>{
+    try{
+      res.setHeader('Cache-Control','no-store');
+      res.setHeader('Referrer-Policy','no-referrer');
+      res.setHeader('X-Content-Type-Options','nosniff');
+      res.setHeader('Content-Security-Policy',"default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:");
+      const path=new URL(req.url,origin).pathname;
+      if(!path.startsWith('/api/'))return await serve(res,path);
+      if(path==='/api/webhook'&&req.method==='POST'){
+        await webhook(db,await body(req),req.headers['stripe-signature'],env);
+        return send(res,{ok:true});
+      }
+      if(req.method==='GET'&&path==='/api/state'){
+        const user=session(db,req,res,secure);
+        const state=snapshot(db,user);
+        return send(res,state);
+      }
+      requireValue(req.method==='POST'&&req.headers.origin===origin.origin&&req.headers['content-type']==='application/json');
+      const input=JSON.parse(await body(req));
+      if(path==='/api/login'){
+        throttle(req,'login',10);
+        requireValue(typeof input.username==='string'&&typeof input.password==='string'&&input.password.length<500&&
+          authenticate(db,input.username,input.password),'Incorrect username or password.',401);
+        session(db,req,res,secure,input.username);
+        return send(res,{ok:true});
+      }
+      if(path==='/api/logout'){
+        session(db,req,res,secure,null);
+        return send(res,{ok:true});
+      }
+      const user=session(db,req,res,secure);
+      if(path==='/api/update')update(db,user,input);
+      else if(path==='/api/register'){
+        throttle(req,'registration',30);
+        transaction(db,data=>register(data,user,input));
+      }else if(path==='/api/checkout'){
+        throttle(req,'checkout',30);
+        return send(res,await checkout(db,user,input,env));
+      }else requireValue(false,'Not found.',404);
+      send(res,snapshot(db,user));
+    }catch(e){
+      if(!e.status)console.error('Request error',e.name,e.code||'');
+      send(res,{error:e.status?e.message:'Unable to process this request.'},e.status||500);
+    }
+  });
+}
+if(import.meta.main){
+  const server=makeServer(openDatabase(process.env.FIELDHOUSE_DB),process.env);
+  server.listen(Number(process.env.PORT||3000),process.env.BIND||'127.0.0.1',()=>console.log('Fieldhouse listening on '+process.env.PUBLIC_ORIGIN));
+}

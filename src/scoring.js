@@ -250,6 +250,25 @@ export function playerLines(game, side, roster) {
   })).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
 }
 
+// A tie keeps the last leader until the other team takes the lead.
+// The initial 0–0 is not a tie during play.
+export function leadSummary(points) {
+  let leader=0,changes=0,ties=0;
+  const largest={home:0,away:0};
+  for(const [i,{home,away}] of points.entries()){
+    const delta=home-away;
+    largest.home=Math.max(largest.home,delta);
+    largest.away=Math.max(largest.away,-delta);
+    if(!delta){
+      if(i)ties++;
+      continue;
+    }
+    if(leader&&leader!==Math.sign(delta))changes++;
+    leader=Math.sign(delta);
+  }
+  return {changes,ties,largest};
+}
+
 // Score changes in recording order. Never send player details to the public chart.
 export function scoreProgression(game) {
   const score = { ...scoringState(game).opening };

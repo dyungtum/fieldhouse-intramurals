@@ -2,3 +2,10 @@
 tests
 README.md
 wrangler.jsonc
+
+.github
+server
+
+.env*
+*.db*
+*.sqlite*

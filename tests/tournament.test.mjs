@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { changeScore, playerLines, scoreProgression, scoreSnapshot, scoringEvents } from '../src/scoring.js';
+import { changeScore, leadSummary, playerLines, scoreProgression, scoreSnapshot, scoringEvents } from '../src/scoring.js';
 import { tournamentTotals, statsPanel } from '../src/tournament-stats.js';
 import { serviceFee, ticketCode } from '../src/tickets.js';
 
@@ -72,4 +72,11 @@ test('scanner accepts only complete Fieldhouse QR codes from the ticket alphabet
   for (const value of [null,'ABCD-2345','FH-ABCD-234','FH-ABCD-2345x','FH-01IL-ABCD','https://example.org/FH-ABCD-2345']) {
     assert.equal(ticketCode(value),'');
   }
+});
+
+test('game flow separates ties from changes of lead and excludes the opening tie',()=>{
+  const series=[[0,0],[2,0],[2,2],[4,2],[4,5],[4,7],[7,7],[9,7]];
+  const points=series.map(([home,away])=>({home,away}));
+  assert.deepEqual(leadSummary(points),{changes:2,ties:2,largest:{home:2,away:3}});
+  assert.deepEqual(leadSummary(points.slice(0,2)),{changes:0,ties:0,largest:{home:2,away:0}});
 });

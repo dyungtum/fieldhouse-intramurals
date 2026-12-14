@@ -1,0 +1,25 @@
+name: Fieldhouse preview links
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+  issue_comment:
+    types: [created, edited]
+permissions:
+  contents: read
+  pull-requests: write
+  issues: read
+concurrency:
+  group: fieldhouse-review-${{ github.event.number || github.event.issue.number }}
+  cancel-in-progress: true
+jobs:
+  link:
+    if: github.event_name == 'pull_request' || (github.event.issue.pull_request && github.event.comment.user.login == 'cloudflare-workers-and-pages[bot]')
+    runs-on: ubuntu-latest
+    steps:
+      # Only execute the default branch's script. No PR checkout, build or interpolation.
+      - name: Publish the review link
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/contents/.github/review.mjs?ref=main" --jq .content | base64 -d > review.mjs
+          node review.mjs

@@ -1,11 +1,12 @@
-import { crest, icon } from './identity.js';
+import { arenaMark, crest, icon } from './identity.js';
 import { canScore, canSeeTournamentStats } from './demo-auth.js';
-import { ScoreConflictError, ScoreMatchupError, periodLabel, periodScores, playerLines, playerStats, statNames, isStat, rosterFor, scoreProgression, scoreSnapshot, scoringEvents, scoringState, pointsFor, shotValues, sides } from './scoring.js';
+import { ScoreConflictError, ScoreMatchupError, periodLabel, periodScores, playerLines, playerStats, statNames, isStat, rosterFor, leadSummary, scoreProgression, scoreSnapshot, scoringEvents, scoringState, pointsFor, shotValues, sides } from './scoring.js';
 
 const showcase = 'demo-hoops-classic';
 const unassignedId = '__unassigned';
 const unassignedPlayer = side => ({ id: unassignedId, side, name: 'Unassigned shooter', number: '' });
-const statusLabel = { scheduled: 'Scheduled', live: 'Demo live', final: 'Final', forfeit: 'Forfeit' };
+const hosted=typeof document!=='undefined'&&!!document.querySelector('meta[name=fieldhouse-api]');
+const statusLabel = { scheduled: 'Scheduled', live: hosted?'Live':'Demo live', final: 'Final', forfeit: 'Forfeit' };
 const shotLabel = { 1: 'Free throw', 2: '2-pointer', 3: '3-pointer' };
 const typeNames = { 1: 'Free throws', 2: 'Two-pointers', 3: 'Three-pointers' };
 const signedPoints = points => points < 0 ? `−${Math.abs(points)}` : points > 0 ? `+${points}` : '—';
@@ -77,7 +78,7 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
   };
   const canOpen = game => visible(game) && isBasketball(game) && records.tours[game.tour] &&
     (visibleTournament(game.tour) || canSeeTournamentStats(account(), game.tour) || game.tour === showcase);
-  const canOpenLink = game => game?.tour === showcase && canOpen(game) && !records.tours[game.tour].archive;
+  const canOpenLink = game => !!game && (hosted || game.tour === showcase) && canOpen(game) && !records.tours[game.tour].archive;
   const canShare = game => canOpenLink(game) && publishedGame(game);
   const status = game => game.status === 'live' && usingSavedSchedule() ? 'Saved schedule' : statusLabel[game.status] || 'Scheduled';
   const gameName = game => `${teamName(game.home)} vs ${teamName(game.away)}`;
@@ -128,7 +129,7 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
         : '<span class="gd-state gd-state-saved">Saved schedule</span>';
     }
     if (game.status === 'live') {
-      return `<span class="gd-state live" title="Scores update in this browser">Demo live</span>`;
+      return `<span class="gd-state live" title="${hosted?'Scores refresh automatically':'Scores update in this browser'}">${statusLabel.live}</span>`;
     }
     return `<span class="gd-state">${esc(status(game))}</span>`;
   }
@@ -227,6 +228,7 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
       const date = game.when && !scheduled ? formatDate(game.when) : '';
       return `<section id="game-scoreboard" class="gd-board match-banner" aria-label="Scoreboard" tabindex="-1">
         <div class="gd-arena">
+          ${sides.map(side=>arenaMark(game[side])).join('')}
           <div class="match-event">${icon('trophy')}${eventHeading}</div>
           ${matchup}
           <div class="match-meta">${date ? `<span>${icon('games')}${esc(date)}</span>` : ''}
@@ -378,7 +380,8 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
         records.tours[game.tour]?.name, records.leagues[game.league]?.name, date, status(game), statusLabel[game.status]].join(' '));
       const match = matchesSearch(search, terms);
       if (match) shown++;
-      const teamRow = (key, points) => `<span class="gd-fixture-team">${crest(game[key],teamName(game[key]))}<b>${esc(teamName(game[key]))}</b> ${
+      const trailing = key => game.status === 'final' && (key==='home' ? game.hs<game.as : game.as<game.hs);
+      const teamRow = (key, points) => `<span class="gd-fixture-team${trailing(key)?' trailing':''}">${crest(game[key],teamName(game[key]))}<b>${esc(teamName(game[key]))}</b> ${
         game.status === 'scheduled' ? '' : game.status === 'forfeit' ? `<span>${game[key] === game.forfeit ? 'Forfeited' : 'Win'}</span>` :
           `<span class="gd-fixture-score">${esc(points ?? 0)}</span>`}</span>`;
       return `<li${searchable ? ` data-game-search="${esc(search)}"${match ? '' : ' hidden'}` : ''}>
@@ -599,6 +602,7 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
     const points = scoreProgression(game);
     const last = points.length - 1;
     if (last < 2) return '';
+    const {changes,ties,largest} = leadSummary(points);
     const margins = points.map(p => p.home - p.away);
     const values = points.flatMap(({ home, away }) => [home, away]);
     const low = Math.min(...values);
@@ -652,6 +656,11 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
         ${showLead ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${bars()}</svg>` : lines()}
         <span class="crosshair" aria-hidden="true"><b>${esc(labels[last])}</b></span>
       </div>
+      ${points[0].home || points[0].away ? '' : `<dl class="game-splits">
+        <div><dt>Lead changes</dt><dd>${changes}</dd></div>
+        <div><dt>Times tied</dt><dd>${ties}</dd></div>
+        <div><dt>Largest lead</dt><dd>${sides.map(key=>`<span>${crest(game[key],teamName(game[key]))}<span class="vh">${esc(teamName(game[key]))} </span>${largest[key]}</span>`).join('')}</dd></div>
+      </dl>`}
     </section>`;
   }
 
@@ -1277,7 +1286,7 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
       if (!game || !canShare(game)) return;
       const url = new URL(location.pathname, location.origin);
       url.searchParams.set('game', game.id);
-      shareLink('Share game',gameName(game),'Game link',url,'Anyone with the link can open the published matchup. Changes made in this browser stay here.');
+      shareLink('Share game',gameName(game),'Game link',url,hosted?'Anyone with this link can follow the score.':'Anyone with the link can open the published matchup. Changes made in this browser stay here.');
     },
     gdLedger: () => {
       const game = currentGame();
