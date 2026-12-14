@@ -13,7 +13,26 @@ Both modes share scheduling, brackets, game sheets and standings. The basketball
 
 ## Dual-camera enclosure
 
-Drag to rotate the prototype. Scroll to zoom.
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/hardware/enclosure.jpg">
+  <img src="docs/hardware/enclosure.webp" width="960" alt="The Fieldhouse dual-camera enclosure rotates and opens to show the two angled cameras, Raspberry Pi 5 and rear cover.">
+</picture>
+
+To rotate the full-color model and separate the parts, open [camera.html](docs/hardware/camera.html), select **Download raw file**, then open the saved file in a browser.
+
+<details>
+<summary>Inspect the enclosure, electronics and rear cover</summary>
+
+![Two fisheye lenses and the underside USB-C port](docs/hardware/enclosure.jpg)
+![Separated enclosure with the Pi 5, camera modules and port](docs/hardware/interior.jpg)
+![Rear fan grille and cable guides](docs/hardware/rear.jpg)
+
+</details>
+
+<details>
+<summary>Rotate the monochrome model on GitHub</summary>
+
+Drag to rotate. Scroll to zoom.
 
 ```stl
 solid Fieldhouse
@@ -14986,7 +15005,7 @@ endfacet
 endsolid Fieldhouse
 ```
 
-For the full-color view, open [camera.html](docs/hardware/camera.html), choose **Download raw file**, then open the file in your browser. Use **Exploded** to separate the parts or **Hardware** to hide the electronics.
+</details>
 
 ## Try game day
 
