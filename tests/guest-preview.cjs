@@ -53,7 +53,7 @@ async function check(browser, width, colorScheme) {
 
   await visit(river);
   assert.equal(await page.inputValue('#tour-view'), 'info');
-  assert.equal(await page.locator('[data-act=tRegister]').count(), 2);
+  assert.equal(await page.locator('[data-act=tRegister]').count(), 1);
   await visit(classic);
   assert.equal(await page.inputValue('#tour-view'), 'board');
   assert.equal(await page.locator('[data-act=tRegister]').count(), 0);
@@ -66,7 +66,7 @@ async function check(browser, width, colorScheme) {
   assert.equal(new URL(page.url()).searchParams.get('tab'), 'info');
   await page.reload();
   await page.locator('.tour-signup').waitFor();
-  assert.equal(await page.locator('[data-act=tRegister]').count(), 2);
+  assert.equal(await page.locator('[data-act=tRegister]').count(), 1);
   assert.match(await page.innerText('.tour-signup'), /\$60 per team · Register by/);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 

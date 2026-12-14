@@ -1,0 +1,94 @@
+// Run in Chromium against the static sample data. Scoring writes stay in the test context.
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const base = process.env.FIELDHOUSE_TEST_URL || 'http://127.0.0.1:3000/';
+
+async function check(browser, width, height) {
+  const page = await browser.newPage({
+    viewport: { width, height }, serviceWorkers: 'block', reducedMotion: 'reduce',
+    colorScheme: width === 320 || width === 820 ? 'dark' : 'light'
+  });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.setDefaultTimeout(8000);
+  const plot = page.locator('.plot');
+  const index = async () => Number(await plot.getAttribute('aria-valuenow'));
+  await page.goto(base);
+  assert.equal(await page.locator('meta[name=fieldhouse-api]').count(), 0, 'Only run against the static demo');
+  const end = Number(await plot.getAttribute('aria-valuemax'));
+  assert.ok(end > 2);
+  const readout = page.locator('.play-reader');
+  assert.match(await readout.innerText(), /Last score/);
+  assert.doesNotMatch(await plot.getAttribute('data-steps'), /Ellis|Vale/);
+  await readout.getByLabel('Previous scoring play').click();
+  assert.equal(await index(), end - 1);
+  const score = await readout.locator('strong').textContent();
+  await page.click('[data-act=gdFlow][data-id=lead]');
+  assert.equal(await index(), end - 1);
+  assert.equal(await readout.locator('strong').textContent(), score);
+  await plot.press('Home');
+  assert.equal(await index(), 0);
+  assert.equal(await readout.getByLabel('Previous scoring play').getAttribute('aria-disabled'), 'true');
+  await readout.getByLabel('Next scoring play').click();
+  assert.equal(await index(), 1);
+  await plot.press('End');
+  assert.equal(await index(), end);
+  assert.equal(await readout.getByLabel('Next scoring play').getAttribute('aria-disabled'), 'true');
+
+  await page.goto(base + '?signin=parent&screen=history');
+  const history = page.locator('.player-recent button');
+  await history.first().waitFor();
+  assert.equal(await history.count(), 3);
+  for (const game of await history.all()) {
+    const points = await game.locator('b').textContent();
+    await game.click();
+    assert.equal(await game.getAttribute('aria-current'), 'true');
+    assert.equal(await page.locator('[data-child-points]').textContent(), points);
+  }
+
+  await page.goto(base + '?signin=scorekeeper');
+  const make = page.locator('[data-act=gdRecord][data-id=made]');
+  const edit = page.locator('.gd-controls [data-act=gdEdit]:visible');
+  await make.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  for (const control of [make, edit]) {
+    const rect = await control.boundingBox();
+    assert.ok(rect.y >= 0 && rect.y + rect.height <= height, 'Scoring action below the fold at ' + width);
+  }
+  if (width <= 960) {
+    await page.click('.gd-compact-ledger');
+    await page.locator('.gd-quarter-dialog').waitFor();
+    await page.keyboard.press('Escape');
+    await page.click('.gd-compact-latest');
+    await page.locator('#gd-log-plays').waitFor();
+    await page.keyboard.press('Escape');
+  }
+  if (height >= 700) await page.locator('[data-act=gdJersey]').first().click();
+  else await page.selectOption('#gdPlayer', {label:'#12 Alex Ellis'});
+  const pointsFor = name => page.locator('.gd-team-stats tr').filter({hasText:name}).locator('td').first();
+  const home = page.locator('#game-scoreboard .home strong');
+  const total = Number(await home.textContent());
+  const original = Number(await pointsFor('Alex Ellis').textContent());
+  const other = Number(await pointsFor('Jordan Vale').textContent());
+  await make.click();
+  await home.filter({hasText:String(total+2)}).waitFor();
+  assert.equal(Number(await pointsFor('Alex Ellis').textContent()), original + 2);
+  await edit.click();
+  await page.selectOption('#modal [name=person]', {label:'#4 Jordan Vale'});
+  await page.selectOption('#modal [name=value]', '3');
+  await page.getByRole('button', {name:'Save correction'}).click();
+  await home.filter({hasText:String(total+3)}).waitFor();
+  assert.equal(Number(await pointsFor('Alex Ellis').textContent()), original);
+  assert.equal(Number(await pointsFor('Jordan Vale').textContent()), other + 3);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  assert.deepEqual(errors, []);
+  await page.close();
+  console.log('Passed game flow, player history and scoring corrections at ' + width + 'px');
+}
+
+(async () => {
+  const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+  try {
+    for (const [width, height] of [[320,568],[390,844],[820,768],[1440,950]]) await check(browser, width, height);
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });

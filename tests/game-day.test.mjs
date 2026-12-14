@@ -27,6 +27,18 @@ function gameDay(t, role) {
   });
 }
 
+test('visitors can explore scoring plays without seeing the most recent shooter', t => {
+  const html = gameDay(t).view();
+  assert.match(html, /Previous scoring play/);
+  assert.match(html, /Last score · Q2/);
+  assert.match(html, /Summit Select scored 3/);
+  assert.match(html, /Next scoring play" aria-disabled="true"/);
+  assert.doesNotMatch(html, /Ellis|Vale|Missed 3-pointer/);
+  const rail = html.slice(html.indexOf('Other games'));
+  assert.match(rail, /demo-pool-result/);
+  assert.doesNotMatch(rail, /demo-pool-second/);
+});
+
 test('the public lead chart identifies ties and leaders without exposing individual players', t => {
   const day = gameDay(t);
   assert.match(day.view(), /<polyline/);
@@ -48,13 +60,15 @@ test('player history labels each stat and keeps previous tournaments separate', 
   assert.equal((header.match(/<th /g) || []).length, 5);
   assert.match(header, /Period.*PTS.*REB.*AST.*Shots/s);
   assert.match(report, /data-child-points>8</);
+  const recent = [...report.matchAll(/data-b="recent" data-id="([^"]+)"/g)].map(match => match[1]);
+  assert.deepEqual(recent, ['demo-invitational-final', 'demo-pool-result', 'demo-pool-second']);
   assert.equal((report.match(/<i class="(hit|miss)">/g) || []).length, 6);
   day.actions.gdHistory({id: 'demo-invitational-final'});
   assert.match(day.history(), /data-child-points>9</);
 });
 
 test('a tournament guest cannot open a linked player report', t => {
-  assert.doesNotMatch(gameDay(t, 'guest').history(), /Alex Ellis/);
+  assert.doesNotMatch(gameDay(t, 'guest').history(), /Alex Ellis|player-recent/);
 });
 
 test('the scorekeeper remembers each team’s shooter and ignores stale jersey shortcuts', t => {

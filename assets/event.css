@@ -20,8 +20,7 @@
 .event-hub .tour-heading-row .pill:not(.ok) { color: var(--ink); }
 .event-hub .tour-tabs { gap: 26px; }
 .event-hub .tour-tabs button[aria-selected=true] { border-color: var(--brand); border-width: 3px; }
-.agenda-live { white-space: nowrap; margin-left: 4px; color: light-dark(#bb1226,#ff9096); font-weight: 600; }
-.agenda-live::before { content: ''; display: inline-block; width: 6px; height: 6px; background: currentColor; border-radius: 50%; vertical-align: 2px; margin-right: 5px; }
+.agenda-live { text-wrap: balance; margin-left: 4px; color: var(--signal); font-weight: 600; }
 @media (max-width: 800px) {
   .event-hub:is(.rim,.ball) .event-title { background-size: cover,auto 110%; background-image: linear-gradient(90deg,#08101eee,#08101eb0 65%,#08101e33),var(--cover); }
 }
@@ -180,10 +179,20 @@ main:has(> .tour-heading) { padding-top: 0; }
   [data-tour-schedule]:has(.tour-schedule-filters .tour-filter:only-child) .schedule-options { padding-right: 238px; }
   [data-tour-schedule] .tour-schedule-filters:has(.tour-filter:only-child) { position: absolute; top: 23px; right: 24px; margin: 0; width: 220px; }
 }
+/* Mirror the game scoreboard on wide court schedules. Keep a stacked pair on phones. */
 @media(min-width: 800px) {
-  .tour-panel .court-agenda-teams { grid-template-columns: minmax(0,1fr) minmax(160px,35%); column-gap: 28px; }
-  .tour-panel .court-agenda-teams > span { grid-column: 1; }
-  .tour-panel .court-agenda-teams .agenda-venue { grid-row: 1/3; grid-column: 2; align-self: center; border-left: 1px solid var(--line); padding: 8px 0 8px 24px; }
+  .tour-panel .court-agenda-teams {
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(145px,24%);
+    column-gap: 20px;
+  }
+  .tour-panel .court-agenda-teams > span {
+    gap: 16px; margin: 0; justify-content: flex-end; text-align: right; overflow-wrap: anywhere;
+  }
+  .tour-panel .court-agenda-teams > span + span { margin-top: 0; flex-direction: row-reverse; text-align: left; }
+  .tour-panel .court-agenda-teams > span:first-of-type b { flex-direction: row-reverse; }
+  .tour-panel .court-agenda-teams .club { width: 36px; height: 36px; }
+  .tour-panel .court-agenda-teams strong { min-width: 2ch; font: 700 32px/1 var(--display); }
+  .tour-panel .court-agenda-teams .agenda-venue { align-self: center; padding-left: 16px; }
   .tour-panel .court-agenda-teams > .fixture-change { grid-column: 1 / -1; }
 }
 @media(max-width: 799px) {
@@ -227,20 +236,15 @@ main:has(> .tour-heading) { padding-top: 0; }
 .event-hub .event-links [data-act=tShare] { color: #fff; background: #0a1323c4; padding-inline: 12px; border-radius: 8px; font-size: 13px; }
 .event-links .ui-icon { width: 16px; }
 .event-links button:hover { text-decoration: underline; }
-.tour-signup {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: 12px 20px; margin: 12px 0 4px; padding: 16px; border-radius: 12px;
-  background: var(--brand-soft);
-  border: 1px solid color-mix(in srgb, var(--brand) 32%, var(--card));
-}
-.tour-signup h3 { margin: 0; }
-.tour-signup p { margin: 3px 0 0; color: var(--mut); }
-.tour-signup button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-@media (max-width: 540px) {
-  .tour-signup button { width: 100%; }
+.tour-signup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.tour-signup small { color: white; }
+@media (max-width: 580px) {
+  .tour-signup { flex-direction: column-reverse; align-items: start; }
 }
 .event-facts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4vw; }
 .event-facts h3 { display: flex; align-items: center; gap: 8px; margin: 24px 0 10px; }
+.tour-event-info:has(h2.vh) .event-facts > div:first-child h3:first-child { margin-top: 0; }
+@media(min-width:681px) { .tour-event-info:has(h2.vh) .event-facts h3:first-child { margin-top: 0; } }
 .event-facts h3 .ui-icon { width: 18px; color: var(--mut); }
 .event-facts dl { margin: 0; font-size: 14px; }
 .event-facts dl > div { display: grid; grid-template-columns: minmax(0,37%) 1fr; gap: 12px; border-top: 1px solid var(--line); padding-block: 11px; }

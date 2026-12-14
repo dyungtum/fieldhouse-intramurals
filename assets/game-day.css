@@ -131,7 +131,6 @@ button.gd-board-event { width: 100%; padding: 0; border: 0; background: none; te
 .gd-state.live, .gd-board .gd-state.live { color: #ff9976; background: #382c32; }
 .gd-state.gd-state-saved { color: light-dark(#6e481a, #f9deab); background: light-dark(#f5e8d3, #3c352d); }
 .gd-board .gd-state-saved { color: #f9deab; background: #3c352d; }
-.gd-state.live::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .gd-scoreline {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -298,7 +297,7 @@ button.gd-board-event { width: 100%; padding: 0; border: 0; background: none; te
 
 .gd-history-layout { grid-template-columns: minmax(222px, 1fr) minmax(0, 2.1fr); }
 .gd-history-game { gap: 4px; padding-block: 12px; }
-.gd-history-game[aria-current] { background: light-dark(#fff5ee,#292632); box-shadow: inset 4px 0 var(--brand); }
+.gd-history-game[aria-current] { background: var(--gd-soft); }
 .gd-history-game span, .gd-history-game small { color: var(--gd-subtle); }
 .gd-player-game table { margin-bottom: 14px; }
 .gd-player-game .gd-play-list { margin-top: 7px; }
@@ -626,16 +625,15 @@ main:has(.gd-short-scorekeeper) { padding-top: 8px; }
   background: transparent;
   cursor: pointer;
   color: var(--gd-subtle);
-  font-size: 12px;
-  line-height: 1.25;
+  font-size: 13px;
+  line-height: 1.4;
 }
 .gd-short-scorekeeper .gd-compact-latest > * {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.gd-short-scorekeeper .gd-compact-latest b { color: var(--gd-text); }
-.gd-short-scorekeeper .gd-compact-latest { line-height: 1.15; }
+.gd-short-scorekeeper .gd-compact-latest b { color: var(--gd-text); font-size: 15px; }
 .gd-short-scorekeeper .gd-play-log-label { color: var(--gd-text); text-decoration: underline; text-underline-offset: 2px; }
 .gd-play-log .gd-field { margin: 8px 0; }
 .gd-play-log .gd-play-list { max-height: 49dvh; }
@@ -752,7 +750,22 @@ button:not(:disabled):active { filter: brightness(.92); }
   background: linear-gradient(#060c1b40, #060c1b20 55%, #060b19e6), #0a1223 url(arena.webp) center/100% 100% no-repeat;
   text-shadow: 0 2px 8px #0008;
 }
+.gd-short-scorekeeper .gd-board {
+  background: linear-gradient(#061124c9,#061124a6), #0a1223 url(arena.webp) center 42%/cover;
+  padding-bottom: 10px;
+}
 .gd-short-scorekeeper .gd-arena { background: none; text-shadow: none; }
+.gd-short-scorekeeper .gd-controls .gd-control-foot {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 4px 10px;
+  padding-top: 8px;
+}
+.gd-short-scorekeeper .gd-control-foot button { min-height: 44px; }
+@media (min-width: 600px) {
+  .gd-short-scorekeeper .gd-controls .gd-control-foot { grid-template-columns: repeat(4,1fr); }
+  .gd-short-scorekeeper .gd-score-team strong { font-size: 64px; }
+}
 .gd-page:not(.gd-short-scorekeeper) .gd-arena {
   container-type: inline-size; padding: 12px 20px 28px; color: white;
 }
@@ -765,7 +778,9 @@ button:not(:disabled):active { filter: brightness(.92); }
 .gd-center { align-self: center; display: grid; justify-items: center; gap: 6px; }
 .gd-board .gd-center .gd-score-period { margin: 0; font: 600 24px/1.1 "Barlow Condensed",sans-serif; color: white; }
 .gd-center .gd-state { font: 700 13px/1.4 var(--sans); text-transform: uppercase; letter-spacing: .04em; border-radius: 5px; }
-.gd-board .gd-center .gd-state.live { color: white; background: #ce2231; text-shadow: none; }
+.gd-board .gd-center .gd-state.live, .gd-short-scorekeeper .gd-board .gd-state.live {
+  color-scheme: light; color: white; background: var(--bad); text-shadow: none;
+}
 .gd-page:not(.gd-short-scorekeeper) .gd-scoreline { padding: 26px 0 0; gap: 3cqw; }
 .gd-page:not(.gd-short-scorekeeper) .gd-score-team:not(.gd-forfeit-team) {
   grid-template-columns: 1fr auto; grid-template-rows: auto 1fr; gap: 6px 1cqw; align-items: center;
@@ -835,13 +850,12 @@ button:not(:disabled):active { filter: brightness(.92); }
 .gd-fixtures .gd-fixture-list { margin: 0; border-top: 1px solid var(--gd-outline); }
 .gd-fixtures .gd-fixture-search, .gd-fixtures .gd-fixture-empty { margin: 0 16px 12px; }
 .gd-fixture { grid-template-columns: minmax(0,1fr); row-gap: 8px; padding: 14px 20px; border-radius: 0; }
-.gd-fixture[aria-current] { background: light-dark(#fff5ee, #292632); box-shadow: inset 4px 0 var(--brand); }
+.gd-fixture[aria-current] { background: var(--gd-soft); }
 .gd-fixture:focus-visible { outline-offset: -3px; }
 .gd-fixture-context span { color: var(--gd-subtle); font-size: 13px; }
 .gd-fixture-context { display: flex; flex-wrap: wrap; gap: 4px 8px; grid-row: 1; justify-content: space-between; align-items: baseline; }
 .gd-fixture-state { text-transform: uppercase; font-size: 12px; font-weight: 700; letter-spacing: .035em; }
 .gd-fixture-state.live { color: light-dark(#b61628,#ff98a0); font-weight: 700; }
-.gd-fixture-state.live::before { content: ''; display:inline-block; width: 6px; height: 6px; margin: 0 6px 2px 0; border-radius: 50%; background: currentColor; }
 .gd-fixture-location { font-size: 13px; color: var(--mut); }
 .gd-fixture-team { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; font-size: 16px; gap: 10px; }
 .gd-fixture-teams { display: grid; gap: 5px; line-height: 1.35; overflow-wrap: anywhere; }
@@ -878,9 +892,7 @@ button:not(:disabled):active { filter: brightness(.92); }
 .plot .away { color: var(--away); stroke: currentColor; }
 .plot .endpoint { position: absolute; left: 100%; transform: translate(-50%,-50%); background: currentColor; width: 9px; height: 9px; border-radius: 50%; }
 .plot .endpoint.away { border-radius: 1px; }
-.crosshair { position: absolute; top: 0; left: 100%; bottom: 0; border-left: 1px dashed var(--mut); display: none; }
-.crosshair b { position: absolute; top: 15%; left: 0; white-space: nowrap; transform: translateX(-100%); background: var(--ink); color: var(--card); padding: 6px 8px; border-radius: 4px; font-size: 14px; font-variant-numeric: tabular-nums; }
-.plot:is(:hover,:focus) .crosshair { display: block; }
+.crosshair { position: absolute; top: 0; left: 100%; bottom: 0; border-left: 1px solid var(--mut); }
 @media (max-width:680px) {
   .plot { height: 116px; margin-left: 22px; }
   .flow-key { font-size: 13px; column-gap: 10px; }

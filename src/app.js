@@ -254,12 +254,14 @@ function modal(html){
   const feedback=$('#toast');
   if(feedback)feedback.hidden=true;
   const overlay=$('#modal');
-  if(overlay.hidden)modalFocus=document.activeElement;
+  const opening=overlay.hidden;
+  if(opening)modalFocus=document.activeElement;
   overlay.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" tabindex="-1">${html}</div>`;
   overlay.hidden=false;
   $('#main').inert=true;
   $('.top').inert=true;
   const sheet=overlay.firstChild;
+  if(opening)sheet.classList.add('opening');
   const heading=sheet.querySelector('h2,h3');
   if(heading){
     if(!heading.id)heading.id='fh-dialog-title';
@@ -936,7 +938,7 @@ const gameDay=createGameDay({
   savedScheduleFreshness,
   startsLater:game=>game.when>nowS(),
   visible:game=>ctx.showSample!==false||!hidSample('games',game),
-  esc, formatDate:fmtWhen, draw:render, patchChildren:updateLiveChildren, openForm:form, openDialog:modal, closeDialog:closeM, resumeDialog:resumeModal, confirm:confirmM,
+  esc, formatDate:fmtWhen, shortDate:fmtDate, draw:render, patchChildren:updateLiveChildren, openForm:form, openDialog:modal, closeDialog:closeM, resumeDialog:resumeModal, confirm:confirmM,
   fail:error=>toast(errMsg(error)),
   save:async(id,command)=>{
     if(!canScore(gameDayAccount()))throw new Error('Sign in as a scorekeeper to make changes.');
@@ -1260,7 +1262,15 @@ function render(){
       const next=template.content.firstElementChild;
       const [attribute,surface]=liveSurface||[];
       const updated=attribute&&template.content.querySelector(`[${attribute}]`);
-      if(gameView&&next?.dataset.gameDayView===gameView&&next.dataset.viewAccount===shown.dataset.viewAccount)updateLiveMarkup(shown,next);
+      if(gameView&&next?.dataset.gameDayView===gameView&&next.dataset.viewAccount===shown.dataset.viewAccount){
+        // Keep the same scoring play when switching chart modes. New scores follow the latest play.
+        const plot=shown.querySelector('.plot');
+        const selected=Number(plot?.getAttribute('aria-valuenow'));
+        const steps=plot?.getAttribute('aria-valuemax');
+        updateLiveMarkup(shown,next);
+        const updatedPlot=shown.querySelector('.plot');
+        if(steps && updatedPlot?.getAttribute('aria-valuemax')===steps)inspectScore(updatedPlot,selected);
+      }
       else if(updated&&updated.getAttribute(attribute)===surface.getAttribute(attribute))updateLiveChildren(main,template.content);
       else main.replaceChildren(template.content);
     }else main.innerHTML=content;
@@ -3770,7 +3780,7 @@ function eventPreview(T,registration,live){
     const team=(id,score)=>`<span class="preview-side">${crest(id,tName(id))}<span>${esc(tName(id))}</span><b>${esc(score??0)}</b></span>`;
     return `<button type="button" class="event-preview matchup-preview" data-act="gdOpen" data-id="${esc(live.id)}">
       <span class="preview-clock"><span class="preview-status">${showingSavedSchedule()?'Saved':T.sample?'Live':liveScheduleLabel()}</span>
-        ${/^basketball$/i.test(S.sports[T.sport]?.name?.trim())?periodLabel(scoringState(live).period):''}</span>
+        ${/^basketball$/i.test(S.sports[T.sport]?.name?.trim())?esc(periodLabel(scoringState(live).period)):''}</span>
       <span>${team(live.home,live.hs)}${team(live.away,live.as)}</span>${icon('right')}</button>`;
   }
   if(!['open','full'].includes(registration))return '';
@@ -3778,31 +3788,43 @@ function eventPreview(T,registration,live){
   if(!divisions.length||divisions.some(d=>!+d.maxTeams))return '';
   const remaining=divisions.reduce((n,d)=>n+spotsLeft(d),0),capacity=tCap(T);
   return `<div class="event-preview capacity-preview">
-    <div><b>${remaining?pl1(remaining,'spot')+' left':'Full'}</b><span>${capacity-remaining} of ${capacity} teams</span></div>
-    <progress value="${capacity-remaining}" max="${capacity}" aria-label="Teams registered"></progress>
+    <strong>${remaining}</strong><span>${remaining===1?'spot':'spots'} left<small>${capacity-remaining} of ${capacity} teams registered</small></span>
   </div>`;
+}
+function registrationQuote(T){
+  const price=+T.fee ? `${money(T.fee)} per team` : 'Free team registration';
+  return T.regClose ? `${price} · Register by ${esc(fmtDate(T.regClose))}` : price;
 }
 function tourCard(T){const ts=tTeams(T.id),n=tNext(T),A=role()==='admin',reg=tournamentRegistration(T),mine=ts.filter(mineT),title=`tournament-${esc(T.id)}`,divisions=tDivs(T.id).length;
   const canStart=canStartPurchase(T.id),selling=canStart&&tixOn(T),available=selling&&tixLeft(T)>0;
   const viewLabel=A?'Open tournament':tournamentHasSchedule(T.id)?'View schedule':'View event';
-  const registration=reg==='open'?`${+T.fee?`${money(T.fee)} per team`:'Free team registration'}${T.regClose?' · Register by '+esc(fmtDate(T.regClose)):''}`:'';
+  const registration=reg==='open'?registrationQuote(T):'';
   const admissions=selling?(available?ticketQuote(T):'Admission sold out'):'';
   const phase=tStage(T),status=reg==='open'?'Registration open':reg==='full'?'Registration full':phase==='complete'&&T.status!=='complete'?'Results final':phase==='registration'?'Registration closed':TST[phase];
   const next=n.t===status?'':n.t.startsWith(status+' · ')?n.t.slice(status.length+3):n.t;
   const detail=A?esc(next):mine.length?`Your team${mine.length>1?'s':''} <b>${mine.map(team=>esc(team.name)).join(', ')}</b>`:registration||admissions;
   const live=tGames(T.id).find(g=>g.status==='live'&&gameDay.canOpen(g));
   const artwork=T.id==='demo-hoops-classic'?'rim':T.id==='demo-river-city'?'ball':'';
+  const venue=T.venues?.length>1?T.venues.length+' venues':T.venues?.[0]?.name||T.city||'Venue TBD';
+  const register=canStart&&reg==='open';
   return `<article class="card tcard" aria-labelledby="${title}">
     <div class="event-cover ${artwork}">
-      <div class="event-date">${icon('games')}<strong>${esc(tRange(T))}</strong></div>
+      <div class="event-date">${esc(tRange(T))}${T.sample?'<small>Demo</small>':''}</div>
       <h2 id="${title}">${esc(T.name)}</h2>
+      <p>${esc(venue)}</p>
     </div>
-    <div class="event-entry"><div class="event-name"><span class="event-phase${reg==='open'?' open':''}">${status}</span>${T.sample?'<small class="muted">Demo</small>':''}</div>
-      <p class="muted">${icon('pin')}${esc(T.venues?.length>1?T.venues.length+' venues':T.venues?.[0]?.name||T.city||'Venue TBD')}</p>
-      <p class="muted">${icon('people')}${divisions} division${divisions===1?'':'s'} · ${ts.length} team${ts.length===1?'':'s'}</p></div>
-    ${eventPreview(T,reg,live)}
-    <div class="event-details">${detail?`<p>${detail}</p>`:''}</div>
-    <div class="row event-actions"><button class="${A?'btn':'pri'} sm" data-act="tOpen" data-id="${esc(T.id)}" aria-describedby="${title}">${viewLabel}${icon('arrow')}</button>${available?purchaseButton(T,'ticket','Buy tickets',title):''}${canStart&&reg==='open'?purchaseButton(T,'entry','Register a team',title):''}</div></article>`}
+    <div class="event-entry">
+      <div class="event-name"><strong>${status}</strong><span>${pl1(divisions,'division')} · ${pl1(ts.length,'team')}</span></div>
+      ${eventPreview(T,reg,live)}
+      ${detail?`<p class="event-details">${detail}</p>`:''}
+      <div class="event-actions">
+        <button class="${A||register?'btn':'pri'} sm" data-act="tOpen" data-id="${esc(T.id)}" aria-describedby="${title}">${viewLabel}</button>
+        ${available?purchaseButton(T,'ticket','Buy tickets',title):''}
+        ${register?purchaseButton(T,'entry','Register a team',title):''}
+      </div>
+    </div>
+  </article>`;
+}
 
 function directory(events){
   const options=[
@@ -3878,7 +3900,9 @@ function tourPage(T){
   }
   if(admin&&ctx.tt==='board'&&games.some(game=>!done(game)))actions.push(`<button class="btn" data-act="tLate" data-id="${esc(T.id)}">Running late</button>`);
   const canStart=canStartPurchase(T.id);
-  if(canStart&&registration==='open')actions.push(purchaseButton(T,'entry','Register a team'));
+  if(canStart&&registration==='open')actions.push(`<div class="tour-signup">
+    ${purchaseButton(T,'entry','Register a team')}<small>${registrationQuote(T)}</small>
+  </div>`);
   if(canStart&&ctx.tt!=='mytix'&&tixOn(T)){
     actions.push(tixLeft(T)>0?purchaseButton(T,'ticket',tickets.length?'Buy more tickets':'Buy tickets','',registration==='open'):admissionSoldOut);
   }
@@ -3954,12 +3978,13 @@ function courtAgenda(games,emptyMessage,previewBrackets,previewTime,shared=false
     const score=game.status==='live'||game.status==='final';
     const status=game.status==='forfeit'?forfeitSummary(game):game.status==='live'?liveScheduleLabel():done(game)?'Final':gTag(game,brackets);
     const live=game.status==='live'&&!showingSavedSchedule();
+    const period=live&&game.scoring&&/^basketball$/i.test(S.sports[S.leagues[game.league]?.sport||S.tours[game.tour]?.sport]?.name?.trim())?periodLabel(scoringState(game).period):'';
     const highlight=score||game.status==='forfeit';
     const venue=esc(game.location||'Court TBD');
     const change=previewBrackets?'':previousScheduleText(game,true);
     return `<li><${tag} class="court-agenda-game"${action?` type="button" data-act="${action}" data-id="${esc(game.id)}" data-schedule-version="${esc(scheduleVersion(game))}"`:''}>
     <span class="court-agenda-time">${game.when?esc(hm(game.when.slice(11))):'Time TBD'}
-      ${highlight?`<span class="${live?'agenda-live':'agenda-result'}">${esc(status)}</span>`:''}
+      ${highlight?`<span class="${live?'agenda-live':'agenda-result'}">${esc(status)}${period?' '+esc(period):''}</span>`:''}
     </span>
       <span class="court-agenda-teams">
         ${shared?`<small class="agenda-event">${esc(S.tours[game.tour]?.name)}</small>`:''}
@@ -4228,16 +4253,10 @@ function tInfo(T){
     const day=tournamentHours(T,date);
     return detail(esc(dayName(date)),esc(hm(day.start))+'–'+esc(hm(day.end)));
   });
-  const signUp=registration==='open'&&canStartPurchase(T.id)?`
-    <div class="tour-signup">
-      <div><h3>Registration is open</h3>
-        <p>${+T.fee?`${money(T.fee)} per team`:'Free to enter'}${T.regClose?` · Register by ${esc(fmtDate(T.regClose))}`:''}</p>
-      </div>
-      ${purchaseButton(T,'entry','Register a team')}
-    </div>`:'';
+  const signUp=registration==='open'&&canStartPurchase(T.id);
   const format=T.bracket==='only'?'Single elimination':T.bracket==='none'?'Pool play only':'Pool play to bracket';
   return `<section class="card tour-event-info">
-    <div class="row sp"><h2>Event info</h2>${A?`<button class="btn" data-act="tEdit" data-id="${esc(T.id)}">Edit tournament</button>`:''}</div>${signUp}
+    <div class="row sp"><h2${A?'':' class="vh"'}>Event info</h2>${A?`<button class="btn" data-act="tEdit" data-id="${esc(T.id)}">Edit tournament</button>`:''}</div>
     <div class="event-facts">
       <div>
         <h3>${icon('pin')}Venue & hours</h3>
@@ -5707,9 +5726,9 @@ function tTixAdmin(T){const t=T.tix||{},ts=tTix(T.id),used=ts.filter(x=>x.status
   const left=tixLeft(T,ts.length),onSale=tixOn(T)&&left>0;
   const sale=!canSell?'Sales closed':onSale?'On sale':left===0?'Sold out':'Not on sale';
   const actions=canSell?`<span class="row"><button class="btn sm" data-act="tTixSet" data-id="${T.id}">Ticket settings</button><button class="${t.on?'btn':'pri'} sm" data-act="tTixToggle" data-id="${T.id}" data-state="${t.on?'paused':'on'}">${t.on?'Pause sales':'Start selling'}</button></span>`:'';
-  return `<div class="card"><div class="row sp"><div><h2 style="margin:0">Tickets</h2><p class="muted" style="margin:4px 0 0">${hosted?'':'Demo payments · '}${money(t.price)} admission${canSell&&t.cap&&left>0?` · ${left} remaining`:''} · <b class="ticket-sale" style="color:var(${onSale?'--ok':'--bad'})">${sale}</b></p></div>${actions}</div>
+  return `<div class="card ticket-sales"><div class="row sp"><div><h2 style="margin:0">Tickets</h2><p class="muted" style="margin:4px 0 0">${hosted?'':'Demo payments · '}${money(t.price)} admission${canSell&&t.cap&&left>0?` · ${left} remaining`:''} · <b class="ticket-sale" style="color:var(${onSale?'--ok':'--bad'})">${sale}</b></p></div>${actions}</div>
   <div class="tstats"><div><b>${ts.length}${t.cap?`<small class="muted" style="font-size:18px">/${esc(t.cap)}</small>`:''}</b><span>Tickets sold</span></div><div><b>${money(face)}</b><span>Tournament revenue</span></div><div><b>${used}</b><span>Checked in at the door${ts.length?` · ${Math.round(used/ts.length*100)}%`:''}</span></div><div><b>${money(fees)}</b><span>Service fees</span></div></div>
-  ${t.cap?`<div class="prog" style="margin-top:12px"><i style="width:${Math.min(100,Math.round(ts.length/t.cap*100))}%"></i></div>`:''}</div>
+  </div>
   <div class="card"><div class="row sp"><h3 style="margin:0">Orders · ${ol.length}</h3></div>${ol.length?`<div class="scroll" style="margin-top:8px"><table class="stack"><thead><tr><th>Name</th><th class="n">Tickets</th><th class="n">Paid</th><th>Bought</th><th class="n">Checked in</th></tr></thead><tbody>${ol.slice(0,200).map(o=>`<tr><td><b>${esc(o[0].holder)}</b></td><td class="n">${o.length}</td><td class="n">${money(o.reduce((n,x)=>n+(+x.price||0)+(+x.fee||0),0))}</td><td>${esc(fmtWhen(o[0].created))}</td><td class="n">${o.filter(x=>x.status==='used').length}/${o.length}</td></tr>`).join('')}</tbody></table></div>`:`<p class="muted">No tickets sold yet. Fans see a <b>Buy tickets</b> button on this tournament${t.on?'':' once sales are on'}.</p>`}</div>`}
 
 function editTicketSettings(event){
@@ -6224,27 +6243,32 @@ start().then(()=>{
 
 // The chart is replaced on game changes, so keep its interactions delegated.
 function inspectScore(plot, index) {
-  const labels = JSON.parse(plot.dataset.labels);
-  const selected = Math.max(0, Math.min(index, labels.length - 1));
+  const selected = Math.max(0, Math.min(index, Number(plot.getAttribute('aria-valuemax'))));
+  if (selected === Number(plot.getAttribute('aria-valuenow'))) return;
+  const steps = JSON.parse(plot.dataset.steps);
+  const { phase, score, detail, label } = steps[selected];
   plot.setAttribute('aria-valuenow', selected);
-  plot.setAttribute('aria-valuetext', labels[selected]);
+  plot.setAttribute('aria-valuetext', label);
+  const reader = plot.parentElement.querySelector('.play-reader');
+  reader.querySelector('[data-phase]').textContent = phase;
+  reader.querySelector('[data-result]').textContent = score;
+  reader.querySelector('[data-detail]').textContent = detail;
+  reader.querySelector('[data-step="-1"]').setAttribute('aria-disabled', selected === 0);
+  reader.querySelector('[data-step="1"]').setAttribute('aria-disabled', selected === steps.length-1);
   const line = plot.querySelector('.crosshair');
-  const ratio = selected / (labels.length - 1);
-  // The score chart uses a 100 × 100 viewBox. Snap both markers to the same play.
-  let sum = 0;
-  const markers = line.querySelectorAll('.endpoint');
-  markers.forEach(marker => {
+  line.style.left = 100 * selected / (steps.length-1) + '%';
+  for (const marker of line.querySelectorAll('.endpoint')) {
     const side = marker.classList.contains('home') ? 'home' : 'away';
     const y = plot.querySelector('polyline.' + side).points.getItem(selected).y;
     marker.style.top = y + '%';
-    sum += y;
-  });
-  line.toggleAttribute('data-low', markers.length > 0 && sum < 100);
-  line.style.left = ratio * 100 + '%';
-  const label = line.querySelector('b');
-  label.style.transform = `translateX(-${ratio * 100}%)`;
-  label.textContent = labels[selected];
+  }
 }
+document.addEventListener('click', event => {
+  const button = event.target.closest('.play-reader [data-step]');
+  if (!button) return;
+  const plot = button.closest('.game-flow').querySelector('.plot');
+  inspectScore(plot, Number(plot.getAttribute('aria-valuenow')) + Number(button.dataset.step));
+});
 function pointAtScore(event) {
   const plot = event.target.closest('.plot');
   if (!plot) return;

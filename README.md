@@ -126,7 +126,7 @@ Run the scoring, tournament, access and ticket checks with Node.js 24.2 or later
 node --test
 ```
 
-For the optional guest preview regression check, serve the static demo locally with `python3 -m http.server 3000 --bind 127.0.0.1`. With Playwright and Chromium available, run `node tests/guest-preview.cjs` in a second terminal. Set `CHROMIUM_PATH` to use a system Chromium installation.
+For browser regression checks, serve the static demo locally with `python3 -m http.server 3000 --bind 127.0.0.1`. With Playwright and Chromium available, run `node tests/guest-preview.cjs` for guest access and checkout. Run `node tests/game-day-ui.cjs` to check the scoring timeline, linked history and score corrections at four screen sizes. Set `CHROMIUM_PATH` to use a system Chromium installation.
 
 ## Update the sample data
 
