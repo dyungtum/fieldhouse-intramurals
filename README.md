@@ -152,3 +152,9 @@ Cloudflare's existing Workers Builds integration posts a preview on each branch 
 - `?signin=organizer&screen=setup` opens tournament setup. Use `screen=tournaments` for the directory or `?signin=parent&screen=history` for player history.
 
 The static demo supports these links on previews and Pages. The optional username selects one of the public fictional accounts in the current tab and is removed from the URL immediately. Never include passwords in links.
+
+### Director scheduling
+
+In **Tournaments → New tournament → Divisions**, enable **Create a separate tournament for each division** to reuse the dates, venues and rules. Add teams to each event. Choose **Shared courts** on the tournament list to preview and save the schedules together. Identical venue and court names refer to the same physical court. Use distinct names for different locations. Existing games keep their times. Scheduling also checks coach email addresses for known matchups. Future bracket winners are unknown, so review those assignments when teams advance.
+
+**Bracket only** uses single elimination, including byes. The initial seed order follows team names. **Pool + first bracket game** counts one guaranteed game only when every team advances. Pool-only guarantees retain the round-robin draw. Estimates flag problems with rest and daily limits. Check the actual draw before saving, especially for odd pools and different tournament formats sharing a venue. The scheduler searches for open slots in chronological order and cannot guarantee an optimal arrangement.

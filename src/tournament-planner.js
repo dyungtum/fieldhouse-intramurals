@@ -1,0 +1,96 @@
+export const includesBracket = t => ['all','gold'].includes(t.bracket) && t.basis === 'total';
+export const poolTarget = t => t.bracket === 'only' ? 0 : Math.max(1,(+t.guarantee || 3) - Number(includesBracket(t)));
+
+export function bracketDefs(T,N,np) {
+  const mk=(id,name,teams)=>({id,name,teams});
+  if(N<2||T.bracket==='none')return [];
+  if(T.bracket==='gold'&&N>=6)return [mk('gold','Gold bracket',Math.ceil(N/2)),mk('silver','Silver bracket',Math.floor(N/2))];
+  if(T.bracket==='top2')return [mk('champ','Championship',Math.min(N,np>1?2*np:4))];
+  return [mk('champ','Championship',N)];
+}
+
+// A ring gives everyone two opponents per distance. For odd targets, pair
+// opposite teams. With odd team count, one team must play an extra game.
+export function targetPairs(ids,k) {
+  const n=ids.length, pairs=[];
+  if(k<1||k>=n)throw new RangeError('Not enough teams for that many distinct opponents.');
+  for(let d=1;d<=Math.floor(k/2);d++){
+    for(let i=0;i<n;i++)pairs.push([ids[i],ids[(i+d)%n]]);
+  }
+  if(k%2)for(let i=0;i<Math.ceil(n/2);i++)pairs.push([ids[i],ids[i+Math.floor(n/2)]]);
+  return pairs;
+}
+
+export function estGames(event,n,poolSize){
+  if(n<2)return 0;
+  if(event.bracket==='only')return n-1;
+  const pools=Math.max(1,Math.round(n/Math.max(2,+poolSize||4)));
+  const large=n%pools,small=Math.floor(n/pools);
+  const k=Math.min(poolTarget(event),n-1);
+  const sum=f=>(pools-large)*f(small)+large*f(small+1);
+  const playoffs=bracketDefs(event,n,pools).reduce((total,b)=>total+b.teams-1,0);
+  if(includesBracket(event))return playoffs+(small>k?sum(size=>Math.ceil(size*k/2)):Math.ceil(n*k/2));
+  return playoffs+sum(size=>size*(size-1)/2)+Math.ceil(sum(size=>size*Math.max(0,k-size+1))/2);
+}
+
+const minutes=time=>Number(time.slice(0,2))*60+Number(time.slice(3));
+export function feasibility(event,divisions){
+  const len=+event.gameLen||50,step=len+(+event.buffer||0),max=+event.maxPerDay||3;
+  const gap=Math.ceil((len+(+event.minRest||0))/step)*step;
+  const days=(event.days||[]).map(d=>Math.max(0,1+Math.floor((minutes(d.end)-minutes(d.start)-len)/gap)));
+  const limit=days.reduce((s,n)=>s+Math.min(max,n),0);
+  const only=event.bracket==='only',target=poolTarget(event);
+  const sum=days.reduce((s,n)=>s+n,0);
+  const playoffs=only?limit:event.bracketStart==='last'?days.at(-1):sum;
+  const warnings=[];
+  if(!only&&target>limit)warnings.push(`At most ${limit} pool games per team fit with these hours, rest and daily limit. You need ${target}.`);
+  for(const d of divisions){
+    const n=+d.maxTeams;
+    if(!n)continue;
+    if(target>=n)warnings.push(`${d.name} needs at least ${target+1} teams for ${target} different opponents.`);
+    const np=Math.max(1,Math.round(n/(+d.poolSize||4)));
+    const rounds=Math.max(0,...bracketDefs(event,n,np).map(b=>Math.ceil(Math.log2(b.teams))));
+    if(rounds>playoffs)warnings.push(`${d.name} needs ${rounds} bracket rounds. Only ${playoffs} fit with these hours and rest rules.`);
+    else if(rounds && rounds+target>sum && target<=limit)warnings.push(`A finalist in ${d.name} may need ${rounds+target} games. Only ${sum} fit with the current rest time.`);
+  }
+  return warnings;
+}
+
+const normalize=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+const duration=t=>(+t.gameLen||50)+(+t.buffer||0);
+const start=when=>Date.parse(when+'Z')/60000;
+const coach=t=>normalize(t?.email)||t?.coach;
+export function reservations(tours,games,teams){
+  const index=new Map();
+  const resources=(location,ids)=>['court:'+normalize(location),...ids.map(id=>coach(teams[id])).filter(Boolean).map(k=>'coach:'+k)];
+  for(const g of games){
+    if(!tours[g.tour]||!g.when||!g.location)continue;
+    const at=start(g.when);
+    for(const key of resources(g.location,[g.home,g.away])){
+      if(!index.has(key))index.set(key,[]);
+      index.get(key).push({at,end:at+duration(tours[g.tour]),id:g.tour});
+    }
+  }
+  return (event,when,location,...ids)=>{
+    const at=start(when),end=at+duration(event);
+    for(const key of resources(location,ids)){
+      const clash=index.get(key)?.find(b=>b.id!==event.id&&b.at<end&&at<b.end);
+      if(clash)return `${key.startsWith('coach:')?'A coach':location} is already booked for ${tours[clash.id].name} at this time.`;
+    }
+  };
+}
+
+// Evaluate in the write transaction, including edits in other tabs. Existing
+// conflicts must never prevent saving a score or checking someone in.
+export function checkBookings(before,after){
+  const games=Object.values(after.games);
+  const conflict=reservations(after.tours,games,after.teams);
+  for(const g of games){
+    const event=after.tours[g.tour],old=before.games[g.id];
+    if(!event||!g.when||!g.location)continue;
+    if(old&&old.when===g.when&&old.location===g.location&&duration(before.tours[old.tour]||{})===duration(event)
+      && ['home','away'].every(side=>coach(before.teams[old[side]])===coach(after.teams[g[side]])))continue;
+    const message=conflict(event,g.when,g.location,g.home,g.away);
+    if(message)throw new Error(message);
+  }
+}
