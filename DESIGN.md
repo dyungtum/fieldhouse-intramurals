@@ -1,0 +1,127 @@
+# Fieldhouse design rules
+
+How Fieldhouse should look and feel. **Read this before building or changing any screen.** It is written for people and for AI coding assistants alike. Match these rules instead of inventing new colors, fonts or components.
+
+The visual reference is [`docs/style-guide.png`](docs/style-guide.png). Where the picture and this file disagree, this file wins.
+
+## The feel
+
+Game night at a gym: a dark navy arena, bright orange energy, clean white cards. Confident and sporty, never cluttered. Score and team names are the heroes. Everything else stays quiet.
+
+## Colors
+
+Use the CSS variables, never raw hex codes, so light and dark mode both work. The variables live in `assets/fieldhouse.css` and `assets/styles.css`.
+
+| Name | Hex | Variable | Use it for |
+|---|---|---|---|
+| Stadium | `#0C1628` | `--stadium` | The top bar, event headers, scoreboards. Looks the same in light and dark mode. |
+| Orange | `#FF6035` | `--brand` | The brand accent: the selected tab underline, the logo, and **one** main money action per screen (Buy tickets, Register a team). |
+| Home | `#2262E9` | `--home` | The home team (left side of a scoreboard). |
+| Away | `#DB334D` | `--away` | The away team (right side of a scoreboard). |
+| Ink | `#111B2C` | `--ink` | Main text. |
+| Secondary | `#586578` | `--mut` | Labels, hints, supporting text. |
+
+**Surfaces**
+
+| | Light | Dark | Variable |
+|---|---|---|---|
+| Page background | `#F2F4F8` | `#0A101C` | `--bg` |
+| Cards | `#FFFFFF` | `#131D2D` | `--card` |
+| Lines and borders | `#E0E5EC` | `#2B374B` | `--line` |
+
+**Status colors:** `--ok` (green) for Paid, done and success. `--bad` (red) for errors, Unpaid and warnings that block something. `--hot` for urgent attention, such as LIVE.
+
+Rules:
+- Orange is for attention, not decoration. Don't use it for large backgrounds or body text.
+- Home blue and Away red only mean "home team" and "away team." Don't reuse them for other meanings.
+- Red only means something is wrong or live. Never use it for a normal button.
+
+## Typography
+
+| Font | Weights | Use it for |
+|---|---|---|
+| **Barlow Condensed** (`--display`) | Bold 700 (Semibold 600 at most) | Headlines, scores, event titles, team names on scoreboards. Usually uppercase. |
+| **Inter** (`--sans`) | Regular 400, Semibold 600 | Everything else: navigation, tables, forms, buttons, body text. |
+
+Rules:
+- Barlow Condensed is for branding, scores and event titles only. Card headings and form labels use Inter.
+- Body text is 15px. Never go below 13px for anything a person has to read.
+- Score numbers use tabular figures (`font-variant-numeric: tabular-nums`) so they don't jump as they change.
+- Both fonts are bundled in `assets/fonts`. Don't load fonts from the internet.
+
+## Buttons
+
+| Kind | Class | Looks like | Use it for |
+|---|---|---|---|
+| Primary | `pri` | Navy (`--action`), white text | The main next step on a screen: Save, Next, View schedule. |
+| Money action | `pri` inside an event header | Orange, dark text | Buy tickets, Register a team. One per screen. |
+| Secondary | `btn` | White, thin border | Other actions: Share, Back, Edit. |
+| Quiet | `ghost` | Text only | Low-priority actions: Remove, Start over, Show all. |
+
+Rules:
+- One primary button per area. If two buttons compete, one becomes secondary.
+- Button text is a short verb phrase: "Record payment," not "Click here."
+- An icon goes before the text, with a small gap (`gap: 8px`).
+- A destructive action, such as removing a team, asks for confirmation or offers Undo.
+
+## Badges (pills)
+
+Small rounded labels for status: `<span class="pill ...">`.
+
+| Badge | Class | Example |
+|---|---|---|
+| Live | `pill hot` | ● LIVE |
+| Good | `pill ok` | Paid |
+| Problem | `pill bad` | Unpaid |
+| Partial | `pill partial` | Partial · $20 due |
+| Neutral | `pill` | Pool play |
+
+Keep badge text to one or two words. A badge reports status; it isn't a button.
+
+## Icons
+
+- One line-icon set lives in `src/identity.js`. Call it with `icon('name')`.
+- Available icons: overview, list, stats, timeline, check, close, people, user, arrow, right, scan, ticket, family, whistle, games, trophy, court, share, pin, lock.
+- Icons are 20px and use the text color (`currentColor`). Add a new icon to `identity.js` in the same thin outline style rather than pulling one from another library.
+
+## Layout and cards
+
+- Content sits in white cards (`.card`) with 14px rounded corners and a very soft shadow, on the light gray page background.
+- Leave room. Lean toward more space between sections rather than less.
+- Tables stack into rows on phones (the `table.stack` pattern).
+- Event headers and scoreboards use the dark Stadium background with a court or arena photo. Text on them is white.
+
+## Scoreboard
+
+The game header in the style guide is the signature piece:
+- Dark Stadium background, home team on the left in blue and away team on the right in red.
+- Team crest above each team name, with the team name in uppercase Barlow Condensed.
+- A large Barlow Condensed score in the middle, with the LIVE badge and the period (Q2) between the two scores.
+- A quiet details line underneath: date and time, court, division.
+
+## Writing
+
+- Plain words a coach or parent understands. "Registration closes Dec 30," not "Reg. deadline: 12/30."
+- Sentence case for headings and buttons ("Record payment"). Uppercase only in Barlow Condensed display text.
+- Say what happened and what to do next: "Short by 2 slots. Add courts or hours." Don't stop at "Error."
+- Prices always show the dollar sign: $60.
+
+## Accessibility
+
+- Everything that can be clicked can also be reached and used with the keyboard, and shows a visible focus ring.
+- Buttons and tap targets are at least 44px tall on phones.
+- Text and its background have enough contrast to read in both light and dark mode.
+- Don't rely on color alone. Pair a status color with a word, such as "Paid" or "Unpaid."
+- Respect "reduce motion" settings for animations.
+
+## Checklist before opening a pull request
+
+- [ ] Colors come from the variables above. No new hex codes.
+- [ ] Only Barlow Condensed and Inter are used.
+- [ ] At most one orange action per screen.
+- [ ] Checked in light **and** dark mode, on a phone-width screen and a desktop.
+- [ ] New buttons, badges and icons reuse the existing classes.
+
+## Known inconsistencies to clean up
+
+A few spots use hard-coded oranges instead of `--brand`: `#ff744a` and `#ff936d` for the event header button, and `#fa5b2c` for the event tab underline, in `assets/event.css` and `assets/fieldhouse.css`. Move these to `--brand` (plus a hover shade) when those files are next touched.
