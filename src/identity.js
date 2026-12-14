@@ -30,6 +30,10 @@ const clubs = new Map([
   ['demo-select', 'summit'], ['demo-storm', 'storm'],
   ['demo-rush', 'rush'], ['demo-archive-rush', 'rush'],
 ]);
+export function arenaMark(id) {
+  const club = clubs.get(id);
+  return `<span class="arena-mark" aria-hidden="true">${club ? `<img src="./assets/${club}.svg" alt="">` : ''}</span>`;
+}
 export function crest(id, name) {
   const club = clubs.get(id);
   if (club) return `<img class="club" alt="" src="./assets/${club}.svg" width="24" height="24">`;
