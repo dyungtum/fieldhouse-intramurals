@@ -4354,12 +4354,14 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
   const inp=(k,label,type='text',x='')=>`<label>${label}<input data-k="${k}" type="${type}" value="${esc(w[k]??'')}"${x}></label>`;
   const fake=()=>({...w,venues:w.venues.map(v=>({name:v.name||'Venue',courts:Array.from({length:Math.min(20,+v.courts)||0},(_,i)=>'Court '+(i+1))}))});
   const capacity=()=>tournamentCapacity(fake(),w.divs,edit?tTeams(T.id):[]);
-  const gBox=()=>{const g=guaranteeParts(w);return `<div class="gsum"><div class="gsum-row"><span>Pool play games</span><b>${g.pool}</b></div>${w.bracket==='none'?'':`<div class="gsum-row"><span>Guaranteed bracket games</span><b>${g.bracket}</b></div>`}<div class="gsum-row total"><span>Total guaranteed</span><b>${pl1(g.total,'game')}</b></div><p class="hint" style="margin:6px 0 0">${esc(g.note)}</p></div>`};
+  const gBox=()=>{const g=guaranteeParts(w);
+    if(w.bracket==='only')return `<div class="gsum"><div class="gsum-row total"><span>Single elimination</span><b>1 game</b></div><p class="hint">Teams start in alphabetical order. Use Arrange teams to change seeds before play begins.</p></div>`;
+    return `<div class="gsum"><div class="gsum-row"><span>Pool play games</span><b>${g.pool}</b></div>${w.bracket==='none'?'':`<div class="gsum-row"><span>Guaranteed bracket games</span><b>${g.bracket}</b></div>`}<div class="gsum-row total"><span>Total guaranteed</span><b>${pl1(g.total,'game')}</b></div><p class="hint" style="margin:6px 0 0">${esc(g.note)}</p></div>`};
   const capBox=()=>{
     const alerts=feasibility(w,w.divs),estimate=capacity(),{needed,slots,over}=estimate,gap=Math.abs(slots-needed);
     const registered=edit?tTeams(T.id):[],teams=w.divs.reduce((n,d)=>n+Math.max(2,+d.maxTeams||0,registered.filter(t=>t.league===d.id).length),0);
-    const head=`With ${teams} teams (every division full), guaranteeing ${guaranteeParts(w).text} per team takes ${needed.toLocaleString()} ${needed===1?'game':'games'}, bracket games included. You have ${slots.toLocaleString()} court ${slots===1?'slot':'slots'}.`;
-    const status=over?`Short by ${gap.toLocaleString()} ${gap===1?'slot':'slots'}`:gap?`${gap.toLocaleString()} ${gap===1?'slot':'slots'} to spare`:'Exactly enough, with no slots to spare';
+    const head=`${teams} teams · ${pl1(needed,'game')} · ${pl1(slots,'court slot')}`;
+    const status=!over&&alerts.length?'Check team limits':over?`Short by ${gap.toLocaleString()} ${gap===1?'slot':'slots'}`:gap?`${gap.toLocaleString()} ${gap===1?'slot':'slots'} to spare`:'Exactly enough, with no slots to spare';
     const copy=over
       ?edit?'Add court time or lower the team limits.':'Registration will stay closed. Add court time or lower the team limits before opening it.'
       :alerts.length?'':'The schedule also checks coach availability and existing bookings.';
@@ -4840,6 +4842,15 @@ function scheduleConflict(T,games,proposed,teams){
   const scheduled=games.map(game=>proposed.get(game.id)||game).filter(game=>game.when)
     .map(game=>({game,day:game.when.slice(0,10),at:Date.parse(game.when+'Z')/60000,
       coaches:[teams[game.home],teams[game.away]].filter(Boolean).map(team=>[coachKey(team),team])}));
+  if(T.bracket==='only'){
+    const paths=new Map();
+    for(const {game,day} of [...scheduled].sort((a,b)=>a.game.round-b.game.round)){
+      const prefix=game.league+'|'+bkey(game)+'|'+day+'|';
+      const gamesToday=1+Math.max(...[0,1].map(i=>paths.get(prefix+(game.round-1)+'|'+(2*game.slot+i))||0));
+      if(gamesToday>maxPerDay)return `A finalist could play more than ${pl1(maxPerDay,'game')} on ${dayName(day)}.`;
+      paths.set(prefix+game.round+'|'+game.slot,gamesToday);
+    }
+  }
   const poolCount=new Map();
   const teamDay=(id,day)=>JSON.stringify([id,day]);
   for(const {game,day} of scheduled){
