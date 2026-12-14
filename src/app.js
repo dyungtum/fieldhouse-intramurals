@@ -5,7 +5,7 @@ import { crest, icon } from './identity.js';
 import { collections, openPrototypeStore } from './prototype-store.js';
 import { authenticateDemo, canScore, canSeeTournamentStats, demoAccounts, readDemoSession, writeDemoSession } from './demo-auth.js';
 import * as gameDayModule from './game-day.js';
-import { changeScore, checkScoreMatchup, rosterFor, statNames } from './scoring.js';
+import { changeScore, checkScoreMatchup, periodLabel, rosterFor, scoringState, statNames } from './scoring.js';
 
 const { createGameDay, searchText, matchupTeamLabels }=gameDayModule;
 const $=s=>document.querySelector(s);
@@ -3761,15 +3761,16 @@ function previewDone(title,...lines){
     ${lines.map(line=>`<p>${esc(line)}</p>`).join('')}
     <div class="row end"><button class="pri" type="button" data-act="close">Done</button></div>`);
 }
-function purchaseButton(T,intent,label,title=''){
+function purchaseButton(T,intent,label,title='',secondary=false){
   const action=intent==='ticket'?'tBuy':'tRegister';
-  return `<button type="button" class="${title?'btn sm':'pri'}" data-act="${action}" data-id="${esc(T.id)}"${title?` aria-describedby="${title}"`:''}>${icon(intent==='ticket'?'ticket':'people')}${label}</button>`;
+  return `<button type="button" class="${title?'btn sm':secondary?'btn':'pri'}" data-act="${action}" data-id="${esc(T.id)}"${title?` aria-describedby="${title}"`:''}>${icon(intent==='ticket'?'ticket':'people')}${label}</button>`;
 }
 function eventPreview(T,registration,live){
   if(live){
     const team=(id,score)=>`<span class="preview-side">${crest(id,tName(id))}<span>${esc(tName(id))}</span><b>${esc(score??0)}</b></span>`;
     return `<button type="button" class="event-preview matchup-preview" data-act="gdOpen" data-id="${esc(live.id)}">
-      <span class="preview-status">${showingSavedSchedule()?'Saved':T.sample?'Live':liveScheduleLabel()}</span>
+      <span class="preview-clock"><span class="preview-status">${showingSavedSchedule()?'Saved':T.sample?'Live':liveScheduleLabel()}</span>
+        ${/^basketball$/i.test(S.sports[T.sport]?.name?.trim())?periodLabel(scoringState(live).period):''}</span>
       <span>${team(live.home,live.hs)}${team(live.away,live.as)}</span>${icon('right')}</button>`;
   }
   if(!['open','full'].includes(registration))return '';
@@ -3832,12 +3833,16 @@ V.tours=()=>{const A=role()==='admin',T=S.tours[ctx.tp];if(tournamentVisible(T))
       ${hosted?'':`<button class="btn" data-act="${ctx.showSample===false?'toggleSamples':'demoTour'}">${ctx.showSample===false?'Show sample tournaments':'Load sample tournament'}</button>`}</div>`:''}</section>`;
   return `<div class="gd-heading directory-heading"><h1 tabindex="-1">Tournaments</h1>${A?`<div class="row director-actions">${ts.filter(t=>!t.sample).length>=2?`<button class="btn sm" data-act="tShared">${icon('games')}Shared courts</button>`:''}<button class="pri sm" data-act="tNew">${newTourLabel()}</button></div>`:''}</div>${directory(ts)}${A&&!hosted&&!isSample('tours').length?`<div class="row tour-index-sample"><button class="btn sm" data-act="demoTour">Load a sample tournament</button></div>`:''}`};
 
-// Directors see a clear warning when the courts can't fit the games. Registration can't open until it's fixed.
+// Existing events can still have registration open when the estimated field no longer fits.
 function capacityAlert(T,teams,games,admin){
   if(!admin||tournamentHasSchedule(T.id,games)||eventEnded(T)||T.status==='complete')return '';
   const c=tournamentCapacity(T,tDivs(T.id),teams);if(!c.over)return '';
   const gap=c.needed-c.slots;
-  return `<div class="cap-alert" role="alert"><div><h2>Not enough court time: short by ${gap} ${gap===1?'slot':'slots'}</h2><p>With every division full, this tournament needs ${c.needed} games but has ${c.slots} court slots. <b>Team registration can’t open until this is fixed.</b> Add courts or hours, shorten the time per game, or lower the team limits or guaranteed games.</p></div><div class="row"><button class="pri" data-act="tEdit" data-id="${esc(T.id)}" data-b="courts">Edit courts & hours</button><button class="btn" data-act="tEdit" data-id="${esc(T.id)}" data-b="rules">Edit game rules</button><button class="btn" data-act="tEdit" data-id="${esc(T.id)}" data-b="divs">Edit divisions</button></div></div>`;
+  const registration=tReg(T)==='open'?'Registration is open.':'Registration is closed.';
+  return `<div class="cap-alert" role="alert"><div>
+    <h2>Short by ${pl1(gap,'court slot')}</h2>
+    <p><b>${registration}</b> At full capacity, ${c.needed} games must fit into ${c.slots} slots. Add court time, shorten games or reduce team limits.</p>
+  </div><div class="row"><button class="pri" data-act="tEdit" data-id="${esc(T.id)}" data-b="courts">Edit courts & hours</button><button class="btn" data-act="tEdit" data-id="${esc(T.id)}" data-b="rules">Edit game rules</button><button class="btn" data-act="tEdit" data-id="${esc(T.id)}" data-b="divs">Edit divisions</button></div></div>`;
 }
 function tourPage(T){
   const R=role(),admin=R==='admin',staff=R==='official'&&md()==='tour';
@@ -3875,7 +3880,7 @@ function tourPage(T){
   const canStart=canStartPurchase(T.id);
   if(canStart&&registration==='open')actions.push(purchaseButton(T,'entry','Register a team'));
   if(canStart&&ctx.tt!=='mytix'&&tixOn(T)){
-    actions.push(tixLeft(T)>0?purchaseButton(T,'ticket',tickets.length?'Buy more tickets':'Buy tickets'):admissionSoldOut);
+    actions.push(tixLeft(T)>0?purchaseButton(T,'ticket',tickets.length?'Buy more tickets':'Buy tickets','',registration==='open'):admissionSoldOut);
   }
   const share=store.hasPublishedTournament(T.id) && (ctx.tt==='info'||(!admin&&!staff));
   if(localGuestAccess)actions.push(guestTabLink(T));
@@ -4086,7 +4091,7 @@ function revealFirstCourtGame(board=$('#court-board')){
   else if(game.left<railEnd)board.scrollLeft+=game.left-railEnd;
 }
 
-function poolCard(L,p,rows){return `<div class="pool"><h4>Pool ${esc(p)}</h4><table><thead><tr><th>Team</th><th class="n">W</th><th class="n">L</th><th class="n">Diff</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td><b>${i+1}.</b> ${crest(r.t.id)}<button class="team-link" type="button" data-act="tTeam" data-id="${esc(r.t.id)}">${esc(r.t.name)}</button>${mineT(r.t)?' <span class="pill">Your team</span>':''}</td><td class="n">${r.w}</td><td class="n">${r.l}</td><td class="n">${r.diff>0?'+':''}${r.diff}</td></tr>`).join('')}</tbody></table></div>`}
+function poolCard(L,p,rows){return `<div class="pool"><h4>Pool ${esc(p)}</h4><table><thead><tr><th>Team</th><th class="n">W</th><th class="n">L</th><th class="n">Diff</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td><span class="pool-team"><b>${i+1}.</b> ${crest(r.t.id)}<button class="team-link" type="button" data-act="tTeam" data-id="${esc(r.t.id)}">${esc(r.t.name)}</button></span>${mineT(r.t)?' <span class="pill">Your team</span>':''}</td><td class="n">${r.w}</td><td class="n">${r.l}</td><td class="n">${r.diff>0?'+':''}${r.diff}</td></tr>`).join('')}</tbody></table></div>`}
 function tDivView(T){const filters=divChips(T),ds=tDivs(T.id).filter(l=>!ctx.tdiv||l.id===ctx.tdiv),A=role()==='admin';
   return `${filters}${ds.map(L=>{const ts=lgTeams(L.id),gs=lgGames(L.id),rows=rankTeams(ts,gs),pools=[...new Set(ts.map(t=>t.pool).filter(Boolean))].sort(),cr=gs.filter(g=>g.cross).length,pd=poolsDone(L.id);
     return `<div class="card"><div class="row sp"><div class="dhead"><i style="background:${dColor(L.id)}"></i><h2 style="margin:0">${esc(L.name)}</h2></div><span class="muted">${ts.length}${L.maxTeams?'/'+esc(L.maxTeams):''} teams${pools.length?` · ${pools.length} pool${pools.length>1?'s':''}`:''}</span></div>
@@ -4245,8 +4250,7 @@ function tInfo(T){
         <h3>${icon('people')}Teams</h3>
         <dl>
           ${detail('Divisions',capacities.join('<br>')||'None')}
-          ${detail('Registration',registrationLabel)}
-          ${detail('Entry fee',+T.fee?money(T.fee)+' per team':'Free')}
+          ${signUp?'':detail('Registration',registrationLabel)+detail('Entry fee',+T.fee?money(T.fee)+' per team':'Free')}
         </dl>
       </div>
       <div>
@@ -4762,7 +4766,7 @@ function teamForm(T,t){
     }
   },{
     sub:preview?'Preview registration':isNew?(A?'Add team':'Register team'):'Save',
-    intro:isNew&&!A?`<span class="registration-event">${esc(T.name)}</span><span id="registration-fee-quote">${feeTerms(quotedFee)}</span>${preview?'<small>Preview only. No team will be saved.</small>':hosted?'':'<small>Demo registration. Use fictional details.</small>'}`:'',
+    intro:isNew&&!A?`<span class="registration-event">${esc(T.name)}</span><span id="registration-fee-quote">${feeTerms(quotedFee)}</span>${preview?'<small>Preview only. No team will be saved.</small>':hosted?'':'<small>Use fictional details for this demo.</small>'}`:'',
     left:isNew?'':'<button type="button" class="btn" id="review-team-edits" hidden>Review changes</button>',
     pinnedActions:true,confirmCancel:true,trackExtraFields:!draftKey,onCancel:()=>clearTeamDraft(draftKey),
     onError(error){
@@ -5551,7 +5555,7 @@ Object.assign(A,{
    One ticket type per tournament: T.tix = {on, price, cap}. Each ticket admits its holder once, on any event day.
    Each ticket is its own doc in "tix" so the door can mark it used: {tour, order, code, holder, buyer, price, fee, status:'valid'|'used', usedAt, usedBy, created}.
    The fan pays face value plus a Fieldhouse service fee; the director keeps face value. Payments are simulated until a processor is connected. */
-const ticketQuote=T=>`${money(+T.tix.price+serviceFee(+T.tix.price))} per ticket incl. fees`;
+const ticketQuote=T=>`${money(+T.tix.price+serviceFee(+T.tix.price))} per ticket including fees`;
 const tTix=tid=>arr('tix').filter(x=>x.tour===tid);
 const myTix=tid=>tTix(tid).filter(x=>x.buyer===walletOwner()).sort((a,b)=>(a.created||'').localeCompare(b.created||'')||a.code.localeCompare(b.code));
 const ticketSalesAvailable=T=>T.status!=='complete'&&!eventEnded(T);
@@ -5576,9 +5580,9 @@ function buyModal(T){if(!T||!canStartPurchase(T.id))return;if(!tixOn(T))return t
   const preview=guestPreview();
   let price=+T.tix.price||0,max=Math.min(10,left),q=1;
   const sh=modal(`<header class="checkout-heading"><h3>Tickets · ${esc(T.name)}</h3>
-    <p class="muted">${esc(tRange(T))}${T.city?' · '+esc(T.city):''}</p></header>
+    <p class="muted">${esc(tRange(T))}${T.venues?.length===1?' · '+esc(T.venues[0].name):T.city?' · '+esc(T.city):''}</p></header>
     <form id="ticket-checkout" novalidate><div class="form-scroll">
-    <p class="muted checkout-terms">One admission on any tournament day. ${preview?'Preview only. No tickets will be issued.':hosted?'Keep your ticket code for check-in.':'Tickets stay in this browser.'}</p>
+    <p class="muted checkout-terms">Each ticket admits one person on one tournament day. ${preview?'Preview only. No tickets will be issued.':hosted?'Keep your ticket code for check-in.':'Tickets stay in this browser.'}</p>
     <div class="row sp checkout-quantity"><span><b>Admission</b><br><span class="muted" id="checkout-unit-price"></span></span><span class="qty" role="group" aria-label="Number of tickets"><button type="button" class="mini" id="qm" aria-label="One fewer">−</button><b id="qn" aria-live="polite">1</b><button type="button" class="mini" id="qp" aria-label="One more">+</button></span></div>
     <label>Name on the tickets<input id="bn" autocomplete="name" value="${me&&!preview?esc(nm(me)):''}"></label><label>${hosted?'Email':'Demo email'}<input id="be" type="email" autocomplete="email" placeholder="you@example.com"></label></div>
     <footer class="schedule-builder-actions checkout-actions"><div class="checkout-summary" id="sum"><div id="checkout-lines"></div><div class="row sp tot"><span>${hosted?'Order total':'Demo checkout'}</span><strong id="checkout-total" role="status"></strong></div></div>
@@ -6226,6 +6230,16 @@ function inspectScore(plot, index) {
   plot.setAttribute('aria-valuetext', labels[selected]);
   const line = plot.querySelector('.crosshair');
   const ratio = selected / (labels.length - 1);
+  // The score chart uses a 100 × 100 viewBox. Snap both markers to the same play.
+  let sum = 0;
+  const markers = line.querySelectorAll('.endpoint');
+  markers.forEach(marker => {
+    const side = marker.classList.contains('home') ? 'home' : 'away';
+    const y = plot.querySelector('polyline.' + side).points.getItem(selected).y;
+    marker.style.top = y + '%';
+    sum += y;
+  });
+  line.toggleAttribute('data-low', markers.length > 0 && sum < 100);
   line.style.left = ratio * 100 + '%';
   const label = line.querySelector('b');
   label.style.transform = `translateX(-${ratio * 100}%)`;

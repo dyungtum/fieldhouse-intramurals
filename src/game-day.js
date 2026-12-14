@@ -628,13 +628,15 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
       return `<rect class="${lead>0?'home':'away'}" x="${x(i)-width/2}" y="${Math.min(50,y(lead))}"
         width="${width}" height="${Math.abs(y(lead)-50)}"/>`;
     }).join('');
+    const markers = () => sides.map(key =>
+      `<span class="endpoint ${key}" style="top:${y(total[key])}%"></span>`).join('');
     const lines = () => `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <defs>${sides.map(key=>`<linearGradient class="${key}" id="area-${key}" x1="0" y1="0" x2="0" y2="1">
             <stop stop-color="currentColor" stop-opacity=".11"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient>`).join('')}</defs>
           ${sides.map(key=>`<polygon fill="url(#area-${key})" stroke="none" points="0,100 ${path(key)} 100,100"/>`).join('')}
           ${sides.map(key => `<polyline class="${key}" vector-effect="non-scaling-stroke" points="${path(key)}"/>`).join('')}
         </svg>
-        ${sides.map(key=>`<span class="endpoint ${key}" style="top:${y(total[key])}%"></span>`).join('')}`;
+        ${markers()}`;
     return `<section class="gd-panel game-flow${showLead?' showing-lead':''}" aria-labelledby="flow-title">
       <div class="flow-heading"><h2 id="flow-title">Game flow</h2>
         <div class="flow-mode" role="group" aria-label="Game flow chart">
@@ -654,7 +656,9 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
           return `<span class="interval" style="left:${x(start)}%;width:${width}%"><b>${periodLabel(period)}</b></span>`;
         }).join('')}
         ${showLead ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${bars()}</svg>` : lines()}
-        <span class="crosshair" aria-hidden="true"><b>${esc(labels[last])}</b></span>
+        <span class="crosshair" aria-hidden="true"${!showLead && y(total.home)+y(total.away)<100?' data-low':''}>
+          ${showLead?'':markers()}<b>${esc(labels[last])}</b>
+        </span>
       </div>
       ${points[0].home || points[0].away ? '' : `<dl class="game-splits">
         <div><dt>Lead changes</dt><dd>${changes}</dd></div>
@@ -700,8 +704,10 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
     const tabs = hasStats ? sections.map(([key,title]) => {
       if (key === 'teams' && game.status === 'forfeit') return '';
       const locked = !canSee && (key === 'box' || key === 'plays');
+      const brief = {teams:'Stats', plays:'Plays'}[key];
+      const label = brief ? `<span class="long-tab">${title}</span><span class="short-tab">${brief}</span>` : title;
       return `<button type="button" data-act="gdSection" data-id="${key}" aria-pressed="${current===key}"
-        ${locked ? 'aria-haspopup="dialog"' : ''}>${title}${locked ? icon('lock')+'<span class="vh"> · Tournament account required</span>' : ''}</button>`;
+        ${locked ? 'aria-haspopup="dialog"' : ''}>${label}${locked ? icon('lock')+'<span class="vh"> · Tournament account required</span>' : ''}</button>`;
     }).join('') : '';
     const ledger = current === 'summary' ? lineScore(game) : '';
     const panel = current === 'teams' ? comparison(game)
@@ -764,7 +770,7 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
     const heading = `<div class="gd-heading"><h1 tabindex="-1">${esc(viewTitle())}</h1>${saved || picker || share ? `<div class="gd-heading-actions">${saved}${share}${picker}</div>` : ''}</div>`;
     if (!game) return `<div class="gd-page">${heading}
       <section class="gd-panel gd-access"><p>No basketball games are scheduled.</p>
-        ${account()?.role === 'organizer' ? '<button type="button" class="btn" data-act="tOpen">Open tournaments</button>' : ''}
+        <button type="button" class="btn" data-act="tOpen">Browse tournaments</button>
       </section></div>`;
     open(game.id);
     const isShort = usesShortScorekeeper(game);
@@ -870,9 +876,9 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
       <p class="player-tournament">${esc(records.tours[game.tour]?.name || 'Tournament')}${forfeited ? ` · ${esc(teamName(forfeitWinner(game)))} won` : ''}</p>
       ${forfeited ? '<p class="gd-note">Plays recorded before the forfeit.</p>' : ''}
       <dl class="player-totals">
-        <div><dt>Points</dt><dd data-child-points>${stats.points}</dd></div>
-        <div><dt>Rebounds</dt><dd>${stats.rebounds}</dd></div>
-        <div><dt>Assists</dt><dd>${stats.assists}</dd></div>
+        <div><dt aria-label="Points"><span class="long-stat">Points</span><span class="short-stat">PTS</span></dt><dd data-child-points>${stats.points}</dd></div>
+        <div><dt aria-label="Rebounds"><span class="long-stat">Rebounds</span><span class="short-stat">REB</span></dt><dd>${stats.rebounds}</dd></div>
+        <div><dt aria-label="Assists"><span class="long-stat">Assists</span><span class="short-stat">AST</span></dt><dd>${stats.assists}</dd></div>
         <div><dt aria-label="Field goal percentage">FG%</dt><dd>${percentage(fieldGoals('makes'), fieldGoals('attempts'))}</dd></div>
         <div><dt aria-label="Free throw percentage">FT%</dt><dd>${percentage(stats.byValue[1].makes, stats.byValue[1].attempts)}</dd></div>
       </dl>

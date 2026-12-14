@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fieldhouse | Game day</title>
 <meta name="description" content="Run games and tournaments, follow live scores, and see player history in Fieldhouse.">
-<meta name="theme-color" content="#0b1120">
+<meta name="theme-color" content="#0c1628">
 <link rel="icon" type="image/svg+xml" href="./assets/mark.svg">
 <link rel="preload" href="./assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="./assets/fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
@@ -19,20 +19,19 @@
 <header class="top"><div class="mast"><div class="bar"><button type="button" class="brand" data-act="tab" data-id="gameDay" aria-label="Fieldhouse game day"><img src="./assets/mark.svg" width="39" height="32" alt=""><span>Fieldhouse</span></button><div class="who" id="who"></div></div><nav id="nav" aria-label="Workspace"></nav></div></header>
 
 <main id="main">
-  <div class="gd-page">
-    <div class="gd-heading"><h1>Game day</h1></div>
-    <div class="gd-layout">
-      <section class="gd-board gd-loading" aria-label="Loading scoreboard" aria-busy="true">
-        <p role="status">Loading games…</p>
-        <div aria-hidden="true"></div>
-      </section>
+  <section class="gd-loading" aria-busy="true" aria-label="Loading Fieldhouse">
+    <div class="loading-arena">
+      <p role="status">Loading Fieldhouse…</p>
     </div>
-  </div>
+    <div class="loading-tabs" aria-hidden="true"></div>
+    <div class="loading-panels" aria-hidden="true"><div></div><div></div></div>
+  </section>
 </main>
 
 <template id="startup-failure">
   <section class="gd-panel gd-load-error" aria-labelledby="startup-error-title">
     <h2 id="startup-error-title" tabindex="-1">Fieldhouse didn’t load</h2>
+    <p>Check your connection and reload the page.</p>
     <a class="pri gd-retry-link" href="">Try again</a>
   </section>
 </template>
