@@ -2,3 +2,6 @@
 tests
 README.md
 wrangler.jsonc
+
+.github
+server

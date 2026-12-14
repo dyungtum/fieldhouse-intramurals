@@ -142,3 +142,13 @@ Scores, registrations, tickets and other demo edits are stored in IndexedDB in t
 - Court cameras feeding the scorekeeper’s play log, with manual review and corrections
 - Rainout and schedule-change notifications
 - Sign-in with school accounts (SSO) for intramurals
+
+## Reviewing a change
+
+Cloudflare's existing Workers Builds integration posts a preview on each branch PR. In the PR description put the affected screen on a line starting with `Review screen: ` followed by a query string. The GitHub workflow pairs the current build with a **See it here** link. It runs only trusted base code. A new build refreshes the same comment.
+
+- `?event=demo-river-city&signin=organizer&tab=teams` opens the director’s team list.
+- `?event=demo-hoops-classic&signin=organizer&tab=door` opens check-in. Other event tabs include `board`, `divs`, `stats`, `teams`, `tickets`, and `info`. Unavailable tabs fall back to the role’s normal event view.
+- `?signin=organizer&screen=setup` opens tournament setup. Use `screen=tournaments` for the directory or `?signin=parent&screen=history` for player history.
+
+The static demo supports these links on previews and Pages. The optional username selects one of the public fictional accounts in the current tab and is removed from the URL immediately. Never include passwords in links.

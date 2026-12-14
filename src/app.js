@@ -44,6 +44,10 @@ function gameRoute(id,{push=false,view}={}){
   else url.searchParams.delete('game');
   if(view){
     const event=view.tab==='tours'?view.tournament?.tp:'';
+    url.searchParams.delete('signin');
+    url.searchParams.delete('screen');
+    if(event && view.tournament.tt && store?.hasPublishedTournament(event))url.searchParams.set('tab',view.tournament.tt);
+    else url.searchParams.delete('tab');
     if(event!==url.searchParams.get('event'))url.searchParams.delete('demo');
     if(event&&(store?.hasPublishedTournament(event)||url.searchParams.get('event')===event))url.searchParams.set('event',event);
     else url.searchParams.delete('event');
@@ -5894,17 +5898,29 @@ async function start(){
     awaitingConnection=navigator.onLine===false;
     const params=new URL(location.href).searchParams;
     const linkedGame=params.get('game'),linkedEvent=params.get('event');
+    const screen=params.get('screen');
+    const demo=demoAccounts.find(candidate=>candidate.username===params.get('signin'));
+    if(demo){
+      account=demo;me=demo.id;viewAs='';ctx.showSample=true;
+      writeDemoSession(demo);
+      tab=demo.workspace==='im'?(demo.role==='official'?'work':'home'):'gameDay';
+    }
     if(linkedGame!==null){
       tab='gameDay';
       gameDay.followLink(linkedGame);
-    }else if(linkedEvent!==null&&linkedEvent){
-      if(tab!=='tours'||ctx.tp!==linkedEvent){
-        Object.assign(ctx,{tp:linkedEvent,tt:'',tday:'',tdiv:'',tCourt:'',tScheduleQuery:'',tTeamQuery:''});
+    }else if(linkedEvent){
+      if(tab!=='tours'||ctx.tp!==linkedEvent||demo){
+        Object.assign(ctx,{tp:linkedEvent,tt:'',tday:'',tdiv:'',tCourt:'',tf:'',tScheduleQuery:'',tTeamQuery:''});
       }
+      // tourPage validates the requested tab against this account's available views.
+      if(params.has('tab'))ctx.tt=params.get('tab');
       tab='tours';
-    }
+    }else if(screen==='tournaments'||screen==='setup'){
+      tab='tours';ctx.tp='';ctx.tt='';
+    }else if(screen==='history'&&account?.children?.length)tab='playerHistory';
     render();
     saveCurrentView();
+    if(screen==='setup' && role()==='admin' && !linkedGame && !linkedEvent)tourWizard();
     if(guestInvitation(linkedEvent,params)){
       $('#main [data-guest-only="true"]')?.focus({preventScroll:true});
       signIn({id:linkedEvent,guestOnly:true});
