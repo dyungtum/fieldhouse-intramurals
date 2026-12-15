@@ -3727,8 +3727,13 @@ function planTour(T,divs,teams,o={}){
     const target=Math.min(gu,ts.length-1);
     if(target<gu)warn.push(`${L.name} can schedule ${target} pool game${target===1?'':'s'} per team with ${ts.length} teams. The target is ${gu}.`);
     const ps=Math.max(2,+L.poolSize||4),np=Math.max(1,Math.round(ts.length/ps)),P=Array.from({length:np},(_,i)=>String.fromCharCode(65+i));
-    const keep=!o.redraw&&ts.every(t=>t.pool&&P.includes(t.pool));
-    if(keep)ts.forEach(t=>pools[t.id]=t.pool);else{const sh=[...ts].sort(()=>Math.random()-.5);sh.forEach((t,i)=>{const r=Math.floor(i/np),k=i%np;pools[t.id]=P[r%2?np-1-k:k]})}
+    const placed=t=>t.pool&&P.includes(t.pool);
+    if(!o.redraw&&ts.some(placed)){
+      // Keep pools the director set; put everyone else in whichever pool is smallest.
+      const size=Object.fromEntries(P.map(p=>[p,0]));
+      ts.filter(placed).forEach(t=>{pools[t.id]=t.pool;size[t.pool]++});
+      [...ts.filter(t=>!placed(t))].sort(()=>Math.random()-.5).forEach(t=>{const p=P.reduce((a,b)=>size[b]<size[a]?b:a);pools[t.id]=p;size[p]++});
+    }else{const sh=[...ts].sort(()=>Math.random()-.5);sh.forEach((t,i)=>{const r=Math.floor(i/np),k=i%np;pools[t.id]=P[r%2?np-1-k:k]})}
     if(includesBracket(T)){
       const groups=P.map(p=>ts.filter(t=>pools[t.id]===p).map(t=>t.id));
       const draws=groups.every(g=>g.length>target)?groups:[groups.flat()];
@@ -4219,6 +4224,25 @@ function testTeamsTool(T){
   return `<div class="test-tool" role="note"><span><b>🧪 Testing only</b> Make up teams to try the scheduler. Not part of the real app.</span>
     <span class="row"><button class="btn sm" type="button" data-act="tTestTeams" data-id="${esc(T.id)}" data-n="1">Add 1 test team</button>${open>1?`<button class="btn sm" type="button" data-act="tTestTeams" data-id="${esc(T.id)}" data-n="all">Fill every division (${open})</button>`:''}</span></div>`;
 }
+// Directors can place teams in pools by hand before the schedule is built. Unplaced teams are filled in when it's built.
+const poolLetters=(division,count)=>{const ps=Math.max(2,+division.poolSize||4),np=Math.max(1,Math.round(count/ps));return Array.from({length:np},(_,i)=>String.fromCharCode(65+i))};
+function tPoolsCard(T,all,scheduled){
+  if(T.bracket==='only')return '';
+  const groups=tDivs(T.id).map(d=>({d,teams:all.filter(t=>t.league===d.id).sort((a,b)=>a.name.localeCompare(b.name))})).filter(g=>g.teams.length>=2);
+  if(!groups.length)return '';
+  const body=groups.map(({d,teams})=>{
+    const letters=poolLetters(d,teams.length),cols=[...letters.map(p=>[p,`Pool ${p}`]),['','Not placed yet']];
+    const col=([p,label])=>{const members=teams.filter(t=>(letters.includes(t.pool)?t.pool:'')===p);if(!p&&!members.length)return '';
+      return `<div class="pool-pick-col${p?'':' unplaced'}"><h4>${label}<small>${pl1(members.length,'team')}</small></h4>${members.map(t=>`<div class="pool-pick-team">${crest(t.id,t.name)}<span>${esc(t.name)}</span>${scheduled?'':`<select data-ctl="teamPool" data-id="${esc(t.id)}" aria-label="Pool for ${esc(t.name)}"><option value="">Not placed</option>${letters.map(l=>`<option value="${l}"${t.pool===l?' selected':''}>Pool ${l}</option>`).join('')}</select>`}</div>`).join('')||'<p class="muted">No teams yet.</p>'}</div>`};
+    return `<div class="pool-division"><div class="row sp"><h3>${esc(d.name)} <small class="muted">${pl1(teams.length,'team')} · ${pl1(letters.length,'pool')}</small></h3>${scheduled?'':`<div class="row"><button class="btn sm" type="button" data-act="tPoolDraw" data-id="${esc(d.id)}">Draw randomly</button><button class="ghost sm" type="button" data-act="tPoolDraw" data-id="${esc(d.id)}" data-b="clear">Clear</button></div>`}</div>
+      <div class="pool-pick-cols">${cols.map(col).join('')}</div></div>`;
+  }).join('');
+  return `<section class="card tour-pools"><div><h2>Pools</h2><p class="muted">${scheduled?'Pools are set by the schedule.':'Place teams in pools yourself, or leave them for the schedule builder. Teams not placed yet go into the smallest pool when you build the schedule. The number of pools follows each division’s pool size and team count.'}</p></div>${body}</section>`;
+}
+const saveTeamPools=(division,assign)=>run(async()=>{
+  if(tournamentHasSchedule(S.leagues[division]?.tour))throw new Error('Pools are set once the schedule is saved.');
+  await store.editMany('teams',teams=>{const out={};Object.values(teams).filter(t=>t.league===division).forEach(t=>{const pool=assign(t);if((t.pool||'')!==pool)out[t.id]={...t,pool}});return out});
+});
 function tTeamsAdmin(T){
   if(ctx.tf&&!TEAM_FILTERS[ctx.tf])ctx.tf='';
   const all=tTeams(T.id),divisionFilter=ctx.tf?'':divChips(T),teams=all.filter(t=>(!ctx.tdiv||t.league===ctx.tdiv)&&teamFilterMatch(T,t)),filter=TEAM_FILTERS[ctx.tf];
@@ -4252,6 +4276,7 @@ function tTeamsAdmin(T){
   ${dense?'':divisionFilter}
   ${filter?`<section class="card team-filter-note" aria-live="polite"><div><h2>${esc(filter.label)}</h2><p class="muted">${teams.length?`Showing ${teams.length} of ${all.length} teams. ${filter.hint}`:'All caught up. No teams match.'}</p></div>
     <div class="row">${teams.length?`<button class="btn" type="button" data-act="tCopyCoachEmails" data-id="${esc(T.id)}">Copy coach emails</button>`:''}<button class="pri" type="button" data-act="tTeamFilter" data-id="">Show all teams</button></div></section>`:''}
+  ${filter?'':tPoolsCard(T,all,scheduled)}
   <section class="card tour-team-list" data-tour-roster="${esc(T.id)}"><div class="row sp"><h2>Teams</h2>${foldRegistration?addTeam:''}</div>
   ${dense?`<div class="tour-team-filters"><label class="tour-filter"><span>Find a team</span>
     <input id="tour-team-query" data-ctl="tourTeamQuery" type="search" autocomplete="off" placeholder="Team or coach" value="${esc(query)}" aria-controls="tour-team-results"></label>${divisionFilter}</div>
@@ -5545,6 +5570,11 @@ Object.assign(A,{
   tEdit:d=>tourWizard(S.tours[d.id],d.b),
   tRegister:d=>{const T=S.tours[d.id];if(!canStartPurchase(d.id)||!T)return;const registration=tournamentRegistration(T);if(registration!=='open')return toast(registration==='full'?'All divisions are full.':'Registration is closed.');teamForm(T)},
   tAddTeam:d=>teamForm(S.tours[d.id]),
+  tPoolDraw:d=>{const L=S.leagues[d.id];if(!L)return;
+    if(d.b==='clear')return saveTeamPools(L.id,()=>'');
+    const ts=lgTeams(L.id),letters=poolLetters(L,ts.length),order=[...ts].sort(()=>Math.random()-.5),np=letters.length,pick={};
+    order.forEach((t,i)=>{const r=Math.floor(i/np),k=i%np;pick[t.id]=letters[r%2?np-1-k:k]});
+    return saveTeamPools(L.id,t=>pick[t.id]||'');},
   tTestTeams:d=>run(async()=>{let added=0;
     await store.editMany('teams',teams=>{
       const out={},taken=new Set(Object.values(teams).map(t=>t.name.toLowerCase()));
@@ -6128,6 +6158,7 @@ document.addEventListener('click',e=>{
 },true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.info-tip.open').forEach(t=>t.classList.remove('open'))});
 document.addEventListener('change',e=>{const c=e.target.dataset?.ctl;if(!c)return;
+  if(c==='teamPool'){const t=S.teams[e.target.dataset.id];if(t)saveTeamPools(t.league,x=>x.id===t.id?e.target.value:(x.pool||''));return}
   if(c==='workspaceView'){A.tab({id:e.target.value});$('#nav select')?.focus({preventScroll:true});return}
   if(c==='leagueView'){A.ltab({tab:e.target.value});return}
   if(c==='tourView'){A.ttab({tab:e.target.value,focus:false});return}

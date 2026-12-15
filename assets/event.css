@@ -308,3 +308,20 @@ main:has(> .tour-heading) { padding-top: 0; }
 .event-facts dd .pill { vertical-align: 1px; }
 @media(max-width:900px) { .info-highlights { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media(max-width:680px) { .event-facts { gap: 14px; } .event-facts > div { gap: 14px; } .info-block { padding-inline: 14px; } }
+
+/* Pools on the Teams tab */
+.tour-pools h2 { margin: 0; }
+.tour-pools > div > p { margin: 4px 0 0; }
+.pool-division { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.pool-division h3 { margin: 0; font-size: 17px; }
+.pool-division h3 small { font-size: 13px; font-weight: 450; margin-left: 6px; }
+.pool-pick-cols { display: grid; grid-template-columns: repeat(auto-fill,minmax(270px,1fr)); gap: 12px; margin-top: 12px; }
+.pool-pick-col { padding: 10px 12px; border-radius: 12px; background: var(--gd-soft); }
+.pool-pick-col.unplaced { background: transparent; border: 1px dashed var(--line); }
+.pool-pick-col h4 { display: flex; justify-content: space-between; align-items: baseline; margin: 2px 0 8px; font: 700 20px/1.1 var(--display); }
+.pool-pick-col h4 small { font: 450 12px var(--sans); color: var(--mut); }
+.pool-pick-team { display: grid; grid-template-columns: 24px minmax(0,1fr) 104px; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; font-weight: 600; }
+.pool-pick-team:first-of-type { border-top: 0; }
+.pool-pick-team > span:not(.club) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pool-pick-team .club { width: 24px; height: 24px; }
+.pool-pick-team select { width: 104px; padding: 4px 6px; border-radius: 8px; font-size: 13px; }
