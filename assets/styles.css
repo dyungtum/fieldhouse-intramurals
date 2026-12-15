@@ -773,6 +773,8 @@ button.court-agenda-game { cursor: pointer; }
 
 .schedule-builder-layout { display: grid; gap: 16px; }
 .schedule-builder-summary { margin-block: 4px 12px; font-weight: 600; }
+.schedule-builder-summary b { display: block; font-size: 17px; }
+.schedule-builder-summary span { display: block; margin-top: 4px; color: var(--mut); font-weight: 450; }
 .schedule-preview-notice { align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; margin: 0 0 12px; padding: 6px 8px 6px 10px; }
 .schedule-preview-notice:not([hidden]) { display: flex; }
 .schedule-preview-notice > div { flex: 1 1 72px; }
