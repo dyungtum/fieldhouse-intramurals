@@ -154,6 +154,9 @@ button.bk-m:focus-visible{outline:2px solid var(--gd-focus);outline-offset:-3px}
 .bk-t strong{font:700 20px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
 .bk-t.w{font-weight:700;color:var(--hotink)}
 .bk-t.me{background:light-dark(#fff1ec,#2a1a14)}
+/* Game labels read as small headers; team rows read as white slots, so the two never look alike. */
+.bk-m{background:var(--card)}.bk-w{text-transform:uppercase;letter-spacing:.07em;font-size:11px}.bk-w b{color:var(--mut);font-weight:700}
+
 .bk-meta{display:grid;align-content:center;line-height:1.15;padding-inline:10px;border-top:1px solid var(--line);font-size:13px;color:var(--mut)}
 .bk-meta span{white-space:nowrap}
 .bk-c{position:absolute;display:grid;align-content:center;min-height:64px;border:1px solid var(--line);border-radius:10px;padding:6px 12px;background:var(--bg);color:var(--mut)}

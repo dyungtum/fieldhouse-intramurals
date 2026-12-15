@@ -531,7 +531,7 @@ function bracketCard(lid,b,multi,st,withSetup){
   const matchRow=(game,side,winner)=>{
     const id=game[side],seed=game[side==='home'?'hSeed':'aSeed'];
     const score=game.status==='forfeit'&&game.forfeit===id?'FF':game.status==='final'||game.status==='live'?(side==='home'?game.hs:game.as):null;
-    return `<span class="bk-t${id&&winner===id?' w':''}${id&&mine.has(id)?' me':''}">
+    return `<span class="bk-t${id?'':' tbd'}${id&&winner===id?' w':''}${id&&mine.has(id)?' me':''}">
       <span>${id&&seed?`<i aria-hidden="true">${esc(seed)}</i>`:''}${esc(teamLabel(game,side,b))}</span>${score!=null?`<strong>${esc(score)}</strong>`:''}</span>`;
   };
   for(let r=1;r<=R;r++){
