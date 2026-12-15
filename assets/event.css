@@ -281,6 +281,9 @@ main:has(> .tour-heading) { padding-top: 0; }
   .event-hub .event-links { padding-block: 4px; }
 }
 
+/* Testing-only tool (remove before launch). */
+.test-tool { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: 14px; padding: 10px 14px; border: 1px dashed var(--line); border-radius: 12px; font-size: 13px; color: var(--mut); }
+.test-tool b { color: var(--ink); margin-right: 6px; }
 /* Event info: key facts up top, then each group in its own outlined panel. */
 .info-highlights { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; margin: 14px 0 22px; }
 .info-highlights > div { display: flex; flex-direction: column; gap: 3px; padding: 14px 16px; border-radius: 12px; background: var(--gd-soft); }

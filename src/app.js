@@ -4184,6 +4184,18 @@ function guestTabLink(event){
 }
 const TEAM_FILTERS={owing:{label:'Teams that owe entry fees',hint:'Open a team to record a payment, full or partial, or copy the coaches’ emails to send a reminder.'},noroster:{label:'Teams with no roster',hint:'Open a team to add players yourself, or copy the coaches’ emails and ask them to add players with jersey numbers.'}};
 const teamFilterMatch=(event,team)=>ctx.tf==='owing'?entryDue(event,team)>0:ctx.tf==='noroster'?!(team.roster||[]).length:true;
+// TESTING ONLY: lets a director fill a tournament with made-up teams to try the scheduler.
+// It's hidden on the real hosted app. Delete this block (and A.tTestTeams) before launch.
+const TEST_PLACES=['Lakeside','Summit','River City','Northside','Prairie','Harbor','Oak Grove','Westfield','Cedar','Bayview','Eastgate','Pine Ridge','Granite','Riverbend','Maple','Sunset'];
+const TEST_MASCOTS=['Lightning','Select','Hawks','Rush','Storm','Wolves','Blaze','Titans','Comets','Falcons','Bulldogs','Jets','Knights','Panthers','Vipers','Rockets'];
+const TEST_FIRST=['Ava','Nia','Jordan','Malik','Sofia','Eli','Kai','Maya','Leo','Zoe','Omar','Ivy','Theo','Lena','Cruz','Remy'];
+const TEST_LAST=['Lane','Park','Brooks','Diaz','Reed','Kim','Hayes','Cole','Nguyen','Price','Ford','Shaw','Ruiz','Webb','Bell','Ross'];
+const pick=list=>list[Math.floor(Math.random()*list.length)];
+function testTeamsTool(T){
+  const open=tDivs(T.id).reduce((n,d)=>n+(+d.maxTeams?spotsLeft(d):0),0);
+  return `<div class="test-tool" role="note"><span><b>🧪 Testing only</b> Make up teams to try the scheduler. Not part of the real app.</span>
+    <span class="row"><button class="btn sm" type="button" data-act="tTestTeams" data-id="${esc(T.id)}" data-n="1">Add 1 test team</button>${open>1?`<button class="btn sm" type="button" data-act="tTestTeams" data-id="${esc(T.id)}" data-n="all">Fill every division (${open})</button>`:''}</span></div>`;
+}
 function tTeamsAdmin(T){
   if(ctx.tf&&!TEAM_FILTERS[ctx.tf])ctx.tf='';
   const all=tTeams(T.id),divisionFilter=ctx.tf?'':divChips(T),teams=all.filter(t=>(!ctx.tdiv||t.league===ctx.tdiv)&&teamFilterMatch(T,t)),filter=TEAM_FILTERS[ctx.tf];
@@ -4207,6 +4219,7 @@ function tTeamsAdmin(T){
         `<button class="btn" data-act="tRegToggle" data-id="${esc(T.id)}" data-state="${open?'closed':'open'}">${registrationAction}</button>`}</div>`}
     </div>
   ${capacity?.over?'<p class="muted tournament-capacity-note">Closed until there’s enough court time. See the warning above.</p>':''}
+  ${hosted||scheduled||ended?'':testTeamsTool(T)}
   ${hasFees?`<div class="tour-fees"><div><h3>Entry fees</h3><span class="muted">${hosted?'':'Demo payments · '}${fee?`${money(fee)} for new teams`:'New teams register free'}</span></div>
     <dl><div><dt>Collected</dt><dd>${money(collected)}</dd></div><div><dt>Outstanding</dt><dd>${money(due)}</dd></div></dl>
   </div>`:''}</section>`;
@@ -5512,6 +5525,27 @@ Object.assign(A,{
   tEdit:d=>tourWizard(S.tours[d.id],d.b),
   tRegister:d=>{const T=S.tours[d.id];if(!canStartPurchase(d.id)||!T)return;const registration=tournamentRegistration(T);if(registration!=='open')return toast(registration==='full'?'All divisions are full.':'Registration is closed.');teamForm(T)},
   tAddTeam:d=>teamForm(S.tours[d.id]),
+  tTestTeams:d=>run(async()=>{let added=0;
+    await store.editMany('teams',teams=>{
+      const out={},taken=new Set(Object.values(teams).map(t=>t.name.toLowerCase()));
+      const divisions=tDivs(d.id).map(l=>({l,left:+l.maxTeams?Math.max(0,+l.maxTeams-Object.values(teams).filter(t=>t.league===l.id).length):99}));
+      const want=d.n==='all'?divisions.reduce((n,x)=>n+(+x.l.maxTeams?x.left:0),0):1;
+      while(added<want){
+        const slot=divisions.filter(x=>x.left>0).sort((a,b)=>b.left-a.left)[0];if(!slot)break;
+        let name='';for(let i=0;i<40&&(!name||taken.has(name.toLowerCase()));i++)name=`${pick(TEST_PLACES)} ${pick(TEST_MASCOTS)}`;
+        if(taken.has(name.toLowerCase()))name+=` ${added+2}`;taken.add(name.toLowerCase());
+        const numbers=new Set();while(numbers.size<5+Math.floor(Math.random()*4))numbers.add(Math.floor(Math.random()*35)+1);
+        const coach=`${pick(TEST_FIRST)} ${pick(TEST_LAST)}`,id=rid();
+        out[id]={name,club:'',league:slot.l.id,coachName:coach,email:coach.toLowerCase().replace(/ /g,'.')+'@test.example',phone:'',notBefore:'',
+          roster:[...numbers].map(number=>({playerId:rid(),num:String(number),name:`${pick(TEST_FIRST)} ${pick(TEST_LAST)}`})),
+          tour:d.id,coach:null,entryFee:+S.tours[d.id].fee||0,paid:'',pool:'',members:[],invites:[],requests:[],visibility:'private',created:nowS(),testTeam:true};
+        slot.left--;added++;
+      }
+      if(!added)throw new Error('Every division is full. Raise a team limit to add more.');
+      return out;
+    });
+    toast(`Added ${added} test ${added===1?'team':'teams'}.`);
+  }),
   tEditTeam:d=>{const t=S.teams[d.id];teamForm(S.tours[t.tour],t)},
   tDelTeam:d=>{const team=S.teams[d.id];if(!team)return;if(arr('games').some(g=>g.home===d.id||g.away===d.id))return toast(teamOnScheduleMessage(team));confirmM(`Remove ${team.name}?`,()=>removeUnscheduledTeam(team),{summary:entryPaid(S.tours[team.tour]||{},team)>0?`This team has paid ${money(entryPaid(S.tours[team.tour]||{},team))}. Arrange any refund separately.`:'',submitLabel:'Remove team'})},
   tPay:d=>payModal(d.id),
