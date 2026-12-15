@@ -76,13 +76,21 @@ Small rounded labels for status: `<span class="pill ...">`.
 | Partial | `pill partial` | Partial · $20 due |
 | Neutral | `pill` | Pool play |
 
-Keep badge text to one or two words. A badge reports status; it isn't a button.
+Keep badge text to one or two words. A badge reports status; it isn't a button. On the dark event header, badges use the see-through light style so they stay readable.
 
 ## Icons
 
 - One line-icon set lives in `src/identity.js`. Call it with `icon('name')`.
 - Available icons: overview, list, stats, timeline, check, close, people, user, arrow, right, scan, ticket, family, whistle, games, trophy, court, share, pin, lock.
 - Icons are 20px and use the text color (`currentColor`). Add a new icon to `identity.js` in the same thin outline style rather than pulling one from another library.
+
+## Keep screens short: info bubbles
+
+Fieldhouse should look clean and professional, so screens don't carry paragraphs of explanation.
+- Keep the key fact on screen, as a short heading plus numbers. For example: **Not enough court time** · 19 games needed · 18 court slots · 3 won't fit.
+- Put the *why* and *how to fix it* in an **info bubble**: a small ⓘ button right after the heading. It opens on hover, keyboard focus or tap. In code: `infoTip(text, label)`.
+- One bubble per heading, a few sentences at most.
+- Don't hide things people must act on, such as a warning before a risky action or a price. Those stay on screen.
 
 ## Layout and cards
 
@@ -121,6 +129,7 @@ The game header in the style guide is the signature piece:
 - [ ] At most one orange action per screen.
 - [ ] Checked in light **and** dark mode, on a phone-width screen and a desktop.
 - [ ] New buttons, badges and icons reuse the existing classes.
+- [ ] Explanations sit in an info bubble, not in a paragraph on screen.
 
 ## Known inconsistencies to clean up
 

@@ -17,7 +17,9 @@
 .event-hub .tour-head-actions .pri { background: var(--brand); color: var(--stadium); font-weight: 700; border-color: transparent; }
 .event-hub .tour-head-actions button.pri:hover:not(:disabled) { background: var(--brand-hover); }
 .event-hub .tour-head-actions small { font-size: 15px; font-weight: 500; }
-.event-hub .tour-heading-row .pill:not(.ok) { color: var(--ink); }
+/* Status badges on the dark event header: light text on a see-through chip so they stay readable. */
+.tour-heading .tour-heading-row .pill { color: #fff; background: #ffffff21; border: 1px solid #ffffff4d; }
+.tour-heading .tour-heading-row .pill.ok { background: #1f6b4f; border-color: #2f8a68; }
 .event-hub .tour-tabs { gap: 26px; }
 .event-hub .tour-tabs button[aria-selected=true] { border-color: var(--brand); border-width: 3px; }
 .agenda-live { text-wrap: balance; margin-left: 4px; color: var(--signal); font-weight: 600; }
