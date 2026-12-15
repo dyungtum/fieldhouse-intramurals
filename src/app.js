@@ -3696,9 +3696,14 @@ function scheduleFit(event,divisions,teams=[]){
 // Info bubble: an (i) button next to a heading. Hover, focus or tap shows the details, so screens stay short.
 // Use it for explanations and how-to text; keep the key fact itself on screen.
 const infoTip=(text,label='More info')=>`<span class="info-tip"><button type="button" class="info-tip-btn" aria-label="${esc(label)}" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.5v.01"/></svg></button><span class="info-tip-body" role="tooltip">${text}</span></span>`;
-const fitStats=f=>`<div class="fit-stats"><span><b>${f.needed}</b> games needed</span><span><b>${f.slots}</b> court slots</span><span class="short"><b>${f.short}</b> won’t fit</span></div>`;
-const fitLine=f=>`A full field of ${pl1(f.teams,'team')} needs ${pl1(f.needed,'game')}. You have ${pl1(f.slots,'court slot')}.`;
-const fitWhy=f=>f.needed>f.slots?(f.short>f.needed-f.slots?'There are more games than court slots, and bracket games also have to wait for earlier rounds and team rest.':'There are more games than court slots.'):'There are enough slots in total, but bracket games have to wait for earlier rounds and team rest, so the open slots come too early or after the day ends.';
+// Numbers shown to directors always add up: games needed − game times you can use = games short.
+// "Usable" means a court slot a game can actually be placed in; some slots come too early or too late for bracket games.
+const fitStats=f=>`<div class="fit-stats"><span><b>${f.needed}</b> games needed</span><span><b>${f.placed}</b> game times available</span><span class="short"><b>${f.short}</b> short</span></div>`;
+const fitLine=f=>`A full field of ${pl1(f.teams,'team')} needs ${pl1(f.needed,'game')}, but your courts, hours and rules only have room for ${f.placed}.`;
+const fitWhy=f=>{const unusable=f.slots-f.placed;
+  return unusable>0
+    ?`You have ${pl1(f.slots,'court slot')}, but ${unusable===1?'1 comes':unusable+' come'} too early or too late to use. Bracket games have to wait until the earlier round is done and teams have rested, so they can’t go in those slots.`
+    :`You have ${pl1(f.slots,'court slot')}, and every one is used.`};
 const fitFix='Add hours or another day, shorten the time per game or rest, or lower the team limits.';
 function courtCapacitySummary({needed,slots}){
   return `${needed.toLocaleString()} estimated ${needed===1?'game':'games'} · ${slots} court ${slots===1?'slot':'slots'}`;
@@ -3886,7 +3891,7 @@ function capacityAlert(T,teams,games,admin){
   if(!admin||tournamentHasSchedule(T.id,games)||eventEnded(T)||T.status==='complete')return '';
   const f=scheduleFit(T,tDivs(T.id),teams);if(!f.over)return '';
   const open=tReg(T)==='open';
-  const tip=`Checked with a full field of ${pl1(f.teams,'team')}. ${fitWhy(f)} ${open?'Registration is open, so teams can sign up for games that can’t be played. ':''}To fix it: ${fitFix.charAt(0).toLowerCase()+fitFix.slice(1)}`;
+  const tip=`${fitLine(f)} ${fitWhy(f)} ${open?'Registration is open, so teams can sign up for games that can’t be played. ':''}To fix it: ${fitFix.charAt(0).toLowerCase()+fitFix.slice(1)}`;
   return `<div class="cap-alert" role="alert"><div>
     <h2>Not enough court time ${infoTip(esc(tip),'Why, and how to fix it')}</h2>
     ${fitStats(f)}
@@ -4497,9 +4502,9 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
     const alerts=feasibility(w,w.divs),f=scheduleFit({...fake(),id:edit?T.id:'wizard-draft'},w.divs,edit?tTeams(T.id):[]),{needed,slots,over}=f,spare=slots-needed;
     const status=!over&&alerts.length?'Check team limits':over?`Short: ${pl1(f.short,'game')} won’t fit`:spare>0?`Everything fits · ${pl1(spare,'slot')} to spare`:'Everything fits, with no slots to spare';
     const copy=over
-      ?`${fitWhy(f)} ${fitFix}${edit?'':' Registration starts closed until it fits, and you’ll be warned if you open it anyway.'}`
+      ?`${fitLine(f)} ${fitWhy(f)} ${fitFix}${edit?'':' Registration starts closed until it fits, and you’ll be warned if you open it anyway.'}`
       :alerts.length?'':'Checked by building a test schedule with every division full. Coach availability and other bookings can still use up slots.';
-    return `<div class="cap${over?' over':''}"><b>${esc(status)}${copy?' '+infoTip(esc(copy)):''}</b><span style="font-size:14px">${f.needed} games needed · ${f.slots} court slots · full field of ${f.teams} teams</span><div class="prog"><i style="width:${slots?Math.min(100,Math.round(needed/slots*100)):100}%"></i></div>${alerts.map(a=>`<strong class="capacity-warning">${esc(a)}</strong>`).join('')}</div>`;
+    return `<div class="cap${over?' over':''}"><b>${esc(status)}${copy?' '+infoTip(esc(copy)):''}</b><span style="font-size:14px">${over?`${f.needed} games needed · ${f.placed} game times available · ${f.short} short`:`${f.needed} games needed · ${f.slots} court slots`} · full field of ${f.teams} teams</span><div class="prog"><i style="width:${slots?Math.min(100,Math.round(needed/slots*100)):100}%"></i></div>${alerts.map(a=>`<strong class="capacity-warning">${esc(a)}</strong>`).join('')}</div>`;
   };
   const body=k=>{
     if(k==='event')return `<div class="two event-fields">${inp('name','Tournament name','text',' placeholder="Winter Hoops Classic" required')}${inp('city','City or host site','text',' placeholder="Springfield, IL"')}${inp('start','First day','date')}${inp('end','Last day','date')}</div><p class="hint">Up to seven days. You set game hours for each day on the Courts step.</p>`;
@@ -5280,7 +5285,7 @@ function genModal(T,redraw){
   const count=scheduled===1?'game':'games';
   const total=P.games.length;
   const summary=remaining
-    ?`<b>Not every game fits ${infoTip(`${scheduled} ${count} have a time and court. ${esc(fitWhy({needed:total,slots:P.slots,short:remaining}))} ${fitFix}`,'Why, and how to fix it')}</b>${fitStats({needed:total,slots:P.slots,short:remaining})}`
+    ?`<b>Not every game fits ${infoTip(`${scheduled} ${count} have a time and court. ${esc(fitWhy({needed:total,slots:P.slots,placed:scheduled}))} ${fitFix}`,'Why, and how to fix it')}</b>${fitStats({needed:total,placed:scheduled,short:remaining})}`
     :scheduled?`<b>All ${pl1(total,'game')} fit.</b><span>${P.used} of ${pl1(P.slots,'court slot')} used · ${pl1(P.slots-P.used,'slot')} to spare.</span>`:'No games fit the current settings.';
   const sh=modal(`<header class="row sp schedule-builder-heading"><h3 style="margin:0">Build the schedule</h3><button class="ghost" data-act="close">Close</button></header>
     <div class="schedule-builder-body">
