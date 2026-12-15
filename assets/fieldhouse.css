@@ -443,6 +443,7 @@ main:has(.tour-index) > .directory-heading h1, .gd-page:has(.scoring-layout) > .
 .capacity-preview strong { font: 700 56px/1 var(--display); }
 .capacity-preview span { font-weight: 600; }
 .capacity-preview small { display: block; font-weight: 450; margin-top: 3px; }
+.capacity-division b { color: var(--ink); font-weight: 600; }
 .event-details { margin: auto 0 0; font-size: 14px; color: var(--mut); }
 .event-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .event-actions button { min-height: 44px; flex: 1 1 auto; }

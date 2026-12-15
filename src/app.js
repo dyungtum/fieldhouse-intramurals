@@ -3786,14 +3786,22 @@ function eventPreview(T,registration,live){
   if(!['open','full'].includes(registration))return '';
   const divisions=tDivs(T.id);
   if(!divisions.length||divisions.some(d=>!+d.maxTeams))return '';
-  const remaining=divisions.reduce((n,d)=>n+spotsLeft(d),0),capacity=tCap(T);
+  const remaining=divisions.reduce((n,d)=>n+spotsLeft(d),0);
+  // Each division and how full it is, so coaches can see where there's room.
+  const rows=divisions.map(d=>{const filled=+d.maxTeams-spotsLeft(d);return `<small class="capacity-division"><b>${esc(d.name)}</b> ${filled} of ${esc(d.maxTeams)} spots filled${spotsLeft(d)?'':' · Full'}</small>`}).join('');
   return `<div class="event-preview capacity-preview">
-    <strong>${remaining}</strong><span>${remaining===1?'spot':'spots'} left<small>${capacity-remaining} of ${capacity} teams registered</small></span>
+    <strong>${remaining}</strong><span>${remaining===1?'spot':'spots'} left${rows}</span>
   </div>`;
 }
 function registrationQuote(T){
   const price=+T.fee ? `${money(T.fee)} per team` : 'Free team registration';
   return T.regClose ? `${price} · Register by ${esc(fmtDate(T.regClose))}` : price;
+}
+// While teams are still signing up, show the size of the field ("Up to 8 teams") rather than how many have joined so far.
+function fieldSize(T,reg,divisions,teams){
+  const cap=tCap(T),capped=divisions&&tDivs(T.id).every(d=>+d.maxTeams);
+  if(capped&&['open','full'].includes(reg))return `Up to ${cap} teams`;
+  return `${pl1(divisions,'division')} · ${pl1(teams,'team')}`;
 }
 function tourCard(T){const ts=tTeams(T.id),n=tNext(T),A=role()==='admin',reg=tournamentRegistration(T),mine=ts.filter(mineT),title=`tournament-${esc(T.id)}`,divisions=tDivs(T.id).length;
   const canStart=canStartPurchase(T.id),selling=canStart&&tixOn(T),available=selling&&tixLeft(T)>0;
@@ -3814,7 +3822,7 @@ function tourCard(T){const ts=tTeams(T.id),n=tNext(T),A=role()==='admin',reg=tou
       <p>${esc(venue)}</p>
     </div>
     <div class="event-entry">
-      <div class="event-name"><strong>${status}</strong><span>${pl1(divisions,'division')} · ${pl1(ts.length,'team')}</span></div>
+      <div class="event-name"><strong>${status}</strong><span>${fieldSize(T,reg,divisions,ts.length)}</span></div>
       ${eventPreview(T,reg,live)}
       ${detail?`<p class="event-details">${detail}</p>`:''}
       <div class="event-actions">
