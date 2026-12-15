@@ -280,3 +280,26 @@ main:has(> .tour-heading) { padding-top: 0; }
   .event-facts dl > div { padding-block: 9px; }
   .event-hub .event-links { padding-block: 4px; }
 }
+
+/* Event info: key facts up top, then each group in its own outlined panel. */
+.info-highlights { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; margin: 14px 0 22px; }
+.info-highlights > div { display: flex; flex-direction: column; gap: 3px; padding: 14px 16px; border-radius: 12px; background: var(--gd-soft); }
+.info-highlights span { color: var(--mut); font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+.info-highlights b { font-size: 17px; font-weight: 650; letter-spacing: -.02em; line-height: 1.25; }
+.info-highlights small { color: var(--mut); font-size: 13px; }
+.event-facts { gap: 18px; align-items: start; }
+.event-facts > div { display: grid; gap: 18px; }
+.info-block { border: 1px solid var(--line); border-radius: 12px; padding: 4px 18px 6px; }
+.event-facts .info-block h3 { margin: 12px 0 8px; font-size: 16px; }
+.event-facts .info-block h3 .ui-icon { box-sizing: content-box; width: 16px; height: 16px; padding: 6px; border-radius: 9px; color: var(--brand); background: color-mix(in srgb, var(--brand) 11%, var(--card)); }
+.event-facts .info-block dl > div:last-child { padding-bottom: 12px; }
+.info-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.info-chips span { padding: 2px 9px; border-radius: 99px; background: var(--gd-soft); font-size: 13px; font-weight: 600; }
+.info-division { display: grid; gap: 5px; }
+.info-division + .info-division { margin-top: 10px; }
+.info-division > span { display: flex; justify-content: space-between; gap: 10px; }
+.info-division small { color: var(--mut); font-weight: 450; white-space: nowrap; }
+.info-division i { display: block; height: 5px; border-radius: 99px; background: linear-gradient(90deg, var(--ok) var(--fill), var(--line) 0); }
+.event-facts dd .pill { vertical-align: 1px; }
+@media(max-width:900px) { .info-highlights { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media(max-width:680px) { .event-facts { gap: 14px; } .event-facts > div { gap: 14px; } .info-block { padding-inline: 14px; } }
