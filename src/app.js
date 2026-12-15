@@ -3587,7 +3587,7 @@ function tNext(T){const ts=tTeams(T.id),N=ts.length,gs=tGames(T.id),st=tStage(T)
   if(st==='complete'){if(T.status==='complete')return{t:'Tournament complete',s:'Results and brackets stay up for teams and families.'};return{t:'Every game has a result',s:'Close out the tournament to lock it and mark it complete.',a:'tDone',l:'Mark complete'}}
   if(!gs.length){
     if(eventEnded(T))return{t:'Event dates have passed',s:'Update the dates if the tournament is being rescheduled.',a:'tEdit',l:'Edit tournament'};
-    if(tReg(T)==='closed'&&tournamentCapacity(T,divs,ts).over)return{t:'Registration closed',s:'Add court time or lower the team limits.'};
+    if(tReg(T)==='closed'&&scheduleFit(T,divs,ts).over)return{t:'Registration closed',s:'Not every game fits yet. Add court time or lower the team limits.'};
     if(N<2&&tReg(T)==='closed')return{t:'Open team registration',s:'Coaches can register once registration is open.',a:'tRegToggle',state:'open',l:deadlinePassed(T)?'Reopen registration':'Open registration'};
     if(N<2)return{t:`Waiting for teams · ${N} registered`,s:`Share the tournament with coaches so they can register and pay.${T.regClose?' Registration closes '+fmtDate(T.regClose)+'.':''}`};
     return{t:`${N} teams are in. Build the schedule`,s:T.bracket==='only'?'Preview seed order, byes and game times before saving.':'Draws pools and places every game on a court. You preview it before anything is saved.',a:'tGen',l:'Build schedule'}}
@@ -3682,6 +3682,29 @@ function tournamentCapacity(event,divisions,teams=[]){
   const slots=slotCount(event);
   return {needed,slots,over:needed>slots};
 }
+// Runs the real scheduler on a full field (every division at its team limit) to see whether every game gets a court and time.
+// Unlike the slot estimate, it accounts for bracket rounds waiting on earlier games and team rest.
+function scheduleFit(event,divisions,teams=[]){
+  const field=[];
+  divisions.forEach(d=>{const own=teams.filter(t=>t.league===d.id);field.push(...own);for(let i=own.length;i<(+d.maxTeams||0);i++)field.push({id:`fit-${d.id}-${i}`,league:d.id,name:`Team ${i+1}`})});
+  try{
+    const P=planTour(event,divisions,field);
+    const needed=P.games.length,placed=P.games.filter(g=>g.when&&g.location).length;
+    return {teams:field.length,needed,slots:P.slots,placed,short:needed-placed,over:needed>placed};
+  }catch(e){const c=tournamentCapacity(event,divisions,teams);return {teams:field.length,needed:c.needed,slots:c.slots,placed:Math.min(c.needed,c.slots),short:Math.max(0,c.needed-c.slots),over:c.over}}
+}
+// Info bubble: an (i) button next to a heading. Hover, focus or tap shows the details, so screens stay short.
+// Use it for explanations and how-to text; keep the key fact itself on screen.
+const infoTip=(text,label='More info')=>`<span class="info-tip"><button type="button" class="info-tip-btn" aria-label="${esc(label)}" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.5v.01"/></svg></button><span class="info-tip-body" role="tooltip">${text}</span></span>`;
+// Numbers shown to directors always add up: games needed − game times you can use = games short.
+// "Usable" means a court slot a game can actually be placed in; some slots come too early or too late for bracket games.
+const fitStats=f=>`<div class="fit-stats"><span><b>${f.needed}</b> games needed</span><span><b>${f.placed}</b> game times available</span><span class="short"><b>${f.short}</b> short</span></div>`;
+const fitLine=f=>`A full field of ${pl1(f.teams,'team')} needs ${pl1(f.needed,'game')}, but your courts, hours and rules only have room for ${f.placed}.`;
+const fitWhy=f=>{const unusable=f.slots-f.placed;
+  return unusable>0
+    ?`You have ${pl1(f.slots,'court slot')}, but ${unusable===1?'1 comes':unusable+' come'} too early or too late to use. Bracket games have to wait until the earlier round is done and teams have rested, so they can’t go in those slots.`
+    :`You have ${pl1(f.slots,'court slot')}, and every one is used.`};
+const fitFix='Add hours or another day, shorten the time per game or rest, or lower the team limits.';
 function courtCapacitySummary({needed,slots}){
   return `${needed.toLocaleString()} estimated ${needed===1?'game':'games'} · ${slots} court ${slots===1?'slot':'slots'}`;
 }
@@ -3866,12 +3889,12 @@ V.tours=()=>{const A=role()==='admin',T=S.tours[ctx.tp];if(tournamentVisible(T))
 // Existing events can still have registration open when the estimated field no longer fits.
 function capacityAlert(T,teams,games,admin){
   if(!admin||tournamentHasSchedule(T.id,games)||eventEnded(T)||T.status==='complete')return '';
-  const c=tournamentCapacity(T,tDivs(T.id),teams);if(!c.over)return '';
-  const gap=c.needed-c.slots;
-  const registration=tReg(T)==='open'?'Registration is open.':'Registration is closed.';
+  const f=scheduleFit(T,tDivs(T.id),teams);if(!f.over)return '';
+  const open=tReg(T)==='open';
+  const tip=`${fitLine(f)} ${fitWhy(f)} ${open?'Registration is open, so teams can sign up for games that can’t be played. ':''}To fix it: ${fitFix.charAt(0).toLowerCase()+fitFix.slice(1)}`;
   return `<div class="cap-alert" role="alert"><div>
-    <h2>Short by ${pl1(gap,'court slot')}</h2>
-    <p><b>${registration}</b> At full capacity, ${c.needed} games must fit into ${c.slots} slots. Add court time, shorten games or reduce team limits.</p>
+    <h2>Not enough court time ${infoTip(esc(tip),'Why, and how to fix it')}</h2>
+    ${fitStats(f)}
   </div><div class="row"><button class="pri" data-act="tEdit" data-id="${esc(T.id)}" data-b="courts">Edit courts & hours</button><button class="btn" data-act="tEdit" data-id="${esc(T.id)}" data-b="rules">Edit game rules</button><button class="btn" data-act="tEdit" data-id="${esc(T.id)}" data-b="divs">Edit divisions</button></div></div>`;
 }
 function tourPage(T){
@@ -4208,17 +4231,17 @@ function tTeamsAdmin(T){
   const terms=teamSearchTerms(query),shown=teams.filter(t=>matchesTeamSearch(teamSearchText(t),terms)).length;
   const registrationStatus=open?hasSpots?`Open${T.regClose?' until '+fmtDate(T.regClose):''}`:'All divisions are full':deadlinePassed(T)?`Closed ${fmtDate(T.regClose)}`:'Closed';
   const ended=eventEnded(T),registrationAction=open?'Close registration':deadlinePassed(T)?'Reopen registration':'Open registration';
-  const capacity=!scheduled&&!ended&&!open?tournamentCapacity(T,tDivs(T.id),all):null;
+  const capacity=!scheduled&&!ended?scheduleFit(T,tDivs(T.id),all):null;
   const addTeam=scheduled||ended||!hasSpots?'':`<button class="${all.length>=2||capacity?.over?'btn':'pri'}" type="button" data-act="tAddTeam" data-id="${esc(T.id)}">Add team</button>`;
   const status=scheduled?'Registration closed when the schedule was set.':ended?'The event dates have passed.':registrationStatus;
   const registration=`<section class="tour-registration-overview${foldRegistration?'':' card'}">
     ${foldRegistration?'<h2 class="vh">Registration</h2>':''}
     <div class="row sp">
       ${foldRegistration?'':`<div><h2 style="margin:0">Registration</h2><span class="muted">${esc(status)}</span></div>`}
-      ${scheduled||ended?'':`<div class="row">${foldRegistration?'':addTeam}${capacity?.over?'':
+      ${scheduled||ended?'':`<div class="row">${foldRegistration?'':addTeam}${
         `<button class="btn" data-act="tRegToggle" data-id="${esc(T.id)}" data-state="${open?'closed':'open'}">${registrationAction}</button>`}</div>`}
     </div>
-  ${capacity?.over?'<p class="muted tournament-capacity-note">Closed until there’s enough court time. See the warning above.</p>':''}
+  ${capacity?.over?`<p class="muted tournament-capacity-note">${pl1(capacity.short,'game')} won’t fit with a full field. See the warning above.</p>`:''}
   ${hosted||scheduled||ended?'':testTeamsTool(T)}
   ${hasFees?`<div class="tour-fees"><div><h3>Entry fees</h3><span class="muted">${hosted?'':'Demo payments · '}${fee?`${money(fee)} for new teams`:'New teams register free'}</span></div>
     <dl><div><dt>Collected</dt><dd>${money(collected)}</dd></div><div><dt>Outstanding</dt><dd>${money(due)}</dd></div></dl>
@@ -4368,7 +4391,7 @@ function saveTournamentSetup(id,original,changes,previous,drafts,separate=false)
         sport=rid();
         updates.sports={[sport]:{name:'Basketball',minRoster:5,maxRoster:15,minToPlay:5,ejectionGames:1,allowTies:false}};
       }
-      const allowReg=!tournamentCapacity(changes,drafts).over;
+      const allowReg=!tournamentCapacity(changes,drafts).over&&!scheduleFit({...changes,id},drafts).over;
       const event={...changes,id,sport,allowReg,status:'',created:nowS()};
       if(separate){
         const tours={},leagues={};
@@ -4433,10 +4456,6 @@ async function setTournamentRegistration(original,open,replacement){
     if(!event)throw new Error('This tournament is no longer available.');
     if(tournamentHasSchedule(event.id,games)||event.status==='complete')throw new Error('Team registration closed when the schedule was set.');
     if(open&&eventEnded(event))throw new Error('Update the tournament dates before reopening registration.');
-    if(open){
-      const capacity=tournamentCapacity(event,Object.values(leagues).filter(division=>division.tour===event.id),Object.values(teams));
-      if(capacity.over)throw new Error(`${courtCapacitySummary(capacity)}. Add court time or lower the team limits before opening registration.`);
-    }
     if(open&&replacement===undefined&&deadlinePassed(event))throw new Error('The deadline has passed. Open registration again to set a new deadline.');
     if(replacement!==undefined&&event.regClose!==original.regClose&&event.regClose!==replacement){
       throw new Error('The registration deadline changed. Close this form and review the current date.');
@@ -4480,14 +4499,12 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
     if(w.bracket==='only')return `<div class="gsum"><div class="gsum-row total"><span>Single elimination</span><b>1 game</b></div><p class="hint">Teams start in alphabetical order. Use Arrange teams to change seeds before play begins.</p></div>`;
     return `<div class="gsum"><div class="gsum-row"><span>Pool play games</span><b>${g.pool}</b></div>${w.bracket==='none'?'':`<div class="gsum-row"><span>Guaranteed bracket games</span><b>${g.bracket}</b></div>`}<div class="gsum-row total"><span>Total guaranteed</span><b>${pl1(g.total,'game')}</b></div><p class="hint" style="margin:6px 0 0">${esc(g.note)}</p></div>`};
   const capBox=()=>{
-    const alerts=feasibility(w,w.divs),estimate=capacity(),{needed,slots,over}=estimate,gap=Math.abs(slots-needed);
-    const registered=edit?tTeams(T.id):[],teams=w.divs.reduce((n,d)=>n+Math.max(2,+d.maxTeams||0,registered.filter(t=>t.league===d.id).length),0);
-    const head=`${teams} teams · ${pl1(needed,'game')} · ${pl1(slots,'court slot')}`;
-    const status=!over&&alerts.length?'Check team limits':over?`Short by ${gap.toLocaleString()} ${gap===1?'slot':'slots'}`:gap?`${gap.toLocaleString()} ${gap===1?'slot':'slots'} to spare`:'Exactly enough, with no slots to spare';
+    const alerts=feasibility(w,w.divs),f=scheduleFit({...fake(),id:edit?T.id:'wizard-draft'},w.divs,edit?tTeams(T.id):[]),{needed,slots,over}=f,spare=slots-needed;
+    const status=!over&&alerts.length?'Check team limits':over?`Short: ${pl1(f.short,'game')} won’t fit`:spare>0?`Everything fits · ${pl1(spare,'slot')} to spare`:'Everything fits, with no slots to spare';
     const copy=over
-      ?edit?'Add court time or lower the team limits.':'Registration will stay closed. Add court time or lower the team limits before opening it.'
-      :alerts.length?'':'The schedule also checks coach availability and existing bookings.';
-    return `<div class="cap${over?' over':''}"><b>${esc(status)}</b><span style="font-size:14px">${esc(head)}</span><div class="prog"><i style="width:${slots?Math.min(100,Math.round(needed/slots*100)):100}%"></i></div><span class="muted" style="font-size:14px">${esc(copy)}</span>${alerts.map(a=>`<strong class="capacity-warning">${esc(a)}</strong>`).join('')}</div>`;
+      ?`${fitLine(f)} ${fitWhy(f)} ${fitFix}${edit?'':' Registration starts closed until it fits, and you’ll be warned if you open it anyway.'}`
+      :alerts.length?'':'Checked by building a test schedule with every division full. Coach availability and other bookings can still use up slots.';
+    return `<div class="cap${over?' over':''}"><b>${esc(status)}${copy?' '+infoTip(esc(copy)):''}</b><span style="font-size:14px">${over?`${f.needed} games needed · ${f.placed} game times available · ${f.short} short`:`${f.needed} games needed · ${f.slots} court slots`} · full field of ${f.teams} teams</span><div class="prog"><i style="width:${slots?Math.min(100,Math.round(needed/slots*100)):100}%"></i></div>${alerts.map(a=>`<strong class="capacity-warning">${esc(a)}</strong>`).join('')}</div>`;
   };
   const body=k=>{
     if(k==='event')return `<div class="two event-fields">${inp('name','Tournament name','text',' placeholder="Winter Hoops Classic" required')}${inp('city','City or host site','text',' placeholder="Springfield, IL"')}${inp('start','First day','date')}${inp('end','Last day','date')}</div><p class="hint">Up to seven days. You set game hours for each day on the Courts step.</p>`;
@@ -5266,17 +5283,20 @@ function genModal(T,redraw){
   const now=nowS();
   const canPublish=scheduled>0&&remaining===0;
   const count=scheduled===1?'game':'games';
-  const summary=scheduled?`${scheduled} ${count} scheduled · ${P.used} of ${P.slots} court slots used${remaining?` · ${remaining} still need${remaining===1?'s':''} a time`:''}`:'No games fit the current settings.';
+  const total=P.games.length;
+  const summary=remaining
+    ?`<b>Not every game fits ${infoTip(`${scheduled} ${count} have a time and court. ${esc(fitWhy({needed:total,slots:P.slots,placed:scheduled}))} ${fitFix}`,'Why, and how to fix it')}</b>${fitStats({needed:total,placed:scheduled,short:remaining})}`
+    :scheduled?`<b>All ${pl1(total,'game')} fit.</b><span>${P.used} of ${pl1(P.slots,'court slot')} used · ${pl1(P.slots-P.used,'slot')} to spare.</span>`:'No games fit the current settings.';
   const sh=modal(`<header class="row sp schedule-builder-heading"><h3 style="margin:0">Build the schedule</h3><button class="ghost" data-act="close">Close</button></header>
     <div class="schedule-builder-body">
     <p class="schedule-builder-summary">${summary}</p>
     <div class="alert schedule-preview-notice" id="schedule-preview-notice" hidden>
       <div><p id="schedule-elapsed" hidden></p>
-      ${remaining?'<p id="schedule-unplaced">Every game needs a time and court before you can save the schedule.</p>':''}</div>
+      ${remaining?'<p id="schedule-unplaced">Every game needs a time and court before you can save.</p>':''}</div>
       <button class="btn" id="schedule-adjust">Edit court hours</button>
     </div>
-    ${days.length>1?`<div class="tstats">${days.map(d=>{const w=by[d].map(g=>g.when).filter(Boolean).sort();return `<div><b>${by[d].length}</b><span>${d==='TBD'?'Without a time':esc(dayName(d))+(w.length?` · ${esc(hm(w[0].slice(11)))} to ${esc(hm(fromMin(toMin(w.at(-1).slice(11))+(+T.gameLen||50))))}`:'')}</span></div>`}).join('')}</div>`:''}
-    ${P.warn.map(warning=>`<p class="alert">${esc(warning)}</p>`).join('')}
+    ${days.length>1?`<div class="tstats">${days.map(d=>{const w=by[d].map(g=>g.when).filter(Boolean).sort();return `<div><b>${by[d].length}</b><span>${d==='TBD'?'Won’t fit yet':esc(dayName(d))+(w.length?` · ${esc(hm(w[0].slice(11)))} to ${esc(hm(fromMin(toMin(w.at(-1).slice(11))+(+T.gameLen||50))))}`:'')}</span></div>`}).join('')}</div>`:''}
+    ${P.warn.filter(warning=>!/still need(s)? a time/.test(warning)).map(warning=>`<p class="alert">${esc(warning)}</p>`).join('')}
     <div class="schedule-builder-layout">
     ${P.games.length?`<details class="schedule-preview schedule-list"${P.games.length<=8?' open':''}><summary>Matchups and courts</summary>
       ${days.map(day=>`<section><h4>${day==='TBD'?'Time TBD':esc(dayName(day))}</h4>${courtAgenda([...by[day]].sort(byWhen),'',P.brk,now)}</section>`).join('')}</details>`:''}
@@ -5578,6 +5598,9 @@ Object.assign(A,{
   tRegToggle:d=>{
     const event=S.tours[d.id],open=d.state==='open';
     if(!event||role()!=='admin')return;
+    // Directors may open registration without enough court time, but only after a clear warning.
+    if(open&&!d.override){const f=scheduleFit(event,tDivs(event.id),tTeams(event.id));
+      if(f.over)return confirmM(`Not enough court time: ${pl1(f.short,'game')} won’t fit. ${fitLine(f)} If you open registration now, teams can sign up for games you can’t host. ${fitFix}`,()=>A.tRegToggle({...d,override:true}),{submitLabel:'Open registration anyway'});}
     if(open&&deadlinePassed(event)){
       form('Reopen team registration',[{k:'deadline',label:'New deadline (optional)',type:'date',min:today()}],
         ({deadline})=>setTournamentRegistration(event,true,deadline),{sub:'Reopen registration',
@@ -6098,6 +6121,12 @@ document.addEventListener('keydown',e=>{
   if(confirmCancel){e.preventDefault();confirmCancel.click();return;}
   if($('#gd-sign-form')||e.target.matches?.('[data-fixture-search]')||(!e.target.closest?.('input,select,textarea,form')&&!$('#modal form')))closeM();
 });
+document.addEventListener('click',e=>{
+  const btn=e.target.closest?.('.info-tip-btn');
+  document.querySelectorAll('.info-tip.open').forEach(t=>{if(!btn||t!==btn.parentElement){t.classList.remove('open');t.querySelector('.info-tip-btn').setAttribute('aria-expanded','false')}});
+  if(btn){e.preventDefault();e.stopPropagation();const t=btn.parentElement,on=!t.classList.contains('open');t.classList.toggle('open',on);btn.setAttribute('aria-expanded',String(on))}
+},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.info-tip.open').forEach(t=>t.classList.remove('open'))});
 document.addEventListener('change',e=>{const c=e.target.dataset?.ctl;if(!c)return;
   if(c==='workspaceView'){A.tab({id:e.target.value});$('#nav select')?.focus({preventScroll:true});return}
   if(c==='leagueView'){A.ltab({tab:e.target.value});return}

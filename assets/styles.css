@@ -773,6 +773,8 @@ button.court-agenda-game { cursor: pointer; }
 
 .schedule-builder-layout { display: grid; gap: 16px; }
 .schedule-builder-summary { margin-block: 4px 12px; font-weight: 600; }
+.schedule-builder-summary > b { display: flex; align-items: center; font-size: 17px; }
+
 .schedule-preview-notice { align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; margin: 0 0 12px; padding: 6px 8px 6px 10px; }
 .schedule-preview-notice:not([hidden]) { display: flex; }
 .schedule-preview-notice > div { flex: 1 1 72px; }
@@ -984,4 +986,17 @@ button.court-agenda-game { cursor: pointer; }
 .team-filter-note h2{margin:0;font-size:18px}.team-filter-note p{margin:4px 0 0;max-width:60ch}
 .gsum{margin-top:10px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);max-width:420px}.gsum-row{display:flex;justify-content:space-between;gap:12px;padding:4px 0}.gsum-row.total{border-top:1px solid var(--line);margin-top:4px;padding-top:8px}
 
-.cap-alert{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;margin:0 0 16px;padding:14px 18px;border-radius:14px;border:1px solid light-dark(#f0b4a8,#6b2a1f);background:light-dark(#fff1ee,#2a1410)}.cap-alert h2{margin:0;font-size:18px;color:var(--bad)}.cap-alert p{margin:4px 0 0;max-width:70ch}
+.cap-alert{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;margin:0 0 16px;padding:14px 18px;border-radius:14px;border:1px solid light-dark(#f0b4a8,#6b2a1f);background:light-dark(#fff1ee,#2a1410)}.cap-alert h2{display:flex;align-items:center;margin:0;font-size:18px;color:var(--bad)}.cap-alert p{margin:4px 0 0;max-width:70ch}
+
+/* Info bubble (infoTip): details on hover, focus or tap. */
+.info-tip{position:relative;display:inline-flex;vertical-align:middle;margin-left:4px}
+.info-tip-btn{display:inline-grid;place-items:center;width:24px;height:24px;min-height:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--mut);cursor:help}
+.info-tip-btn:hover,.info-tip.open .info-tip-btn{color:var(--ink);background:var(--gd-soft)}
+.info-tip-body{position:absolute;z-index:30;top:calc(100% + 6px);left:-8px;width:max-content;max-width:min(320px,78vw);padding:10px 12px;border-radius:10px;background:#0c1628;color:#eef3fb;font:450 13px/1.45 var(--sans);letter-spacing:0;text-transform:none;text-align:left;box-shadow:0 8px 24px #0a1c3526;opacity:0;visibility:hidden;transform:translateY(-2px);transition:opacity .12s,transform .12s,visibility .12s}
+.info-tip:hover .info-tip-body,.info-tip:focus-within .info-tip-body,.info-tip.open .info-tip-body{opacity:1;visibility:visible;transform:none}
+@media (prefers-reduced-motion:reduce){.info-tip-body{transition:none}}
+/* Shortfall numbers: needed, available, short */
+.fit-stats{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:6px;font-size:14px;color:var(--mut)}
+.fit-stats b{color:var(--ink);font-size:16px;margin-right:4px;font-variant-numeric:tabular-nums}
+.fit-stats .short b{color:var(--bad)}
+.schedule-builder-summary .fit-stats{margin-top:4px}
