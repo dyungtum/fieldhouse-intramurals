@@ -4251,44 +4251,48 @@ function tInfo(T){
   const A=role()==='admin';
   const detail=(key,value)=>`<div><dt>${key}</dt><dd>${value}</dd></div>`;
   const registration=tournamentRegistration(T);
-  const registrationLabel=registration==='open'?'Open'+(T.regClose?', closes '+esc(fmtDate(T.regClose)):''):registration==='full'?'All divisions are full':'Closed';
   const capacities=tDivs(T.id).map(division=>{
-    const count=lgTeams(division.id).length;
-    const total=division.maxTeams?`${count} of ${esc(division.maxTeams)} teams`:`${count} team${count===1?'':'s'}`;
-    return `${esc(division.name)} <span class="muted">(${total})</span>`;
+    const count=lgTeams(division.id).length,max=+division.maxTeams;
+    const total=max?`${count} of ${max} teams`:`${count} team${count===1?'':'s'}`;
+    return `<span class="info-division"><span><b>${esc(division.name)}</b><small>${total}</small></span>${max?`<i style="--fill:${Math.min(100,Math.round(count/max*100))}%" aria-hidden="true"></i>`:''}</span>`;
   });
   const hours=tDates(T.start,T.end).map(date=>{
     const day=tournamentHours(T,date);
-    return detail(esc(dayName(date)),esc(hm(day.start))+'–'+esc(hm(day.end)));
+    return detail(esc(dayName(date)),esc(hm(day.start))+' – '+esc(hm(day.end)));
   });
   const signUp=registration==='open'&&canStartPurchase(T.id);
   const format=T.bracket==='only'?'Single elimination':T.bracket==='none'?'Pool play only':'Pool play to bracket';
+  const g=guaranteeParts(T),fee=+T.fee?money(T.fee):'Free';
+  const highlight=(label,value,sub='')=>`<div><span>${label}</span><b>${value}</b>${sub?`<small>${sub}</small>`:''}</div>`;
+  const regPill=registration==='open'?'<span class="pill ok">Open</span>':registration==='full'?'<span class="pill">Full</span>':'<span class="pill">Closed</span>';
   return `<section class="card tour-event-info">
     <div class="row sp"><h2${A?'':' class="vh"'}>Event info</h2>${A?`<button class="btn" data-act="tEdit" data-id="${esc(T.id)}">Edit tournament</button>`:''}</div>
+    <div class="info-highlights">
+      ${highlight('Dates',esc(tRange(T)),esc(T.city||''))}
+      ${highlight('Format',esc(format))}
+      ${highlight('Guaranteed',`${g.total} ${g.total===1?'game':'games'}`,g.bracket?`${g.pool} pool + ${g.bracket} bracket`:'')}
+      ${highlight('Entry fee',esc(fee),+T.fee?'per team':'')}
+    </div>
     <div class="event-facts">
       <div>
-        <h3>${icon('pin')}Venue & hours</h3>
+        <section class="info-block"><h3>${icon('pin')}Venue & hours</h3>
         <dl>
-          ${detail('Dates',esc(tRange(T)))}
-          ${T.city?detail('Location',esc(T.city)):''}
-          ${(T.venues||[]).map(v=>detail(esc(v.name),esc((v.courts||[]).join(', ')||'Courts TBD'))).join('')}
+          ${(T.venues||[]).map(v=>detail(esc(v.name),(v.courts||[]).length?`<span class="info-chips">${v.courts.map(c=>`<span>${esc(c)}</span>`).join('')}</span>`:'Courts TBD')).join('')}
           ${hours.join('')}
-        </dl>
-        <h3>${icon('people')}Teams</h3>
+        </dl></section>
+        <section class="info-block"><h3>${icon('people')}Teams</h3>
         <dl>
-          ${detail('Divisions',capacities.join('<br>')||'None')}
-          ${signUp?'':detail('Registration',registrationLabel)+detail('Entry fee',+T.fee?money(T.fee)+' per team':'Free')}
-        </dl>
+          ${detail('Divisions',capacities.join('')||'None')}
+          ${signUp?'':detail('Registration',regPill+(registration==='open'&&T.regClose?` <small class="muted">closes ${esc(fmtDate(T.regClose))}</small>`:''))}
+        </dl></section>
       </div>
       <div>
-        <h3>${icon('court')}Competition</h3>
+        <section class="info-block"><h3>${icon('court')}Competition</h3>
         <dl>
-          ${detail('Format',format)}
           ${detail('Time per game',esc((+T.gameLen||50)+(+T.buffer||0))+' minutes')}
-          ${detail('Guaranteed games',esc(guaranteeParts(T).text)+' per team')}
           ${detail('Daily limit',esc(T.maxPerDay||3)+(T.bracket==='only'?' games per team':' pool games per team'))}
           ${detail('Team rest','At least '+esc(T.minRest||0)+' minutes between games')}
-        </dl>
+        </dl></section>
       </div>
     </div>
   </section>
