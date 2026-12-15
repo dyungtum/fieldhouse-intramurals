@@ -3904,6 +3904,7 @@ function capacityAlert(T,teams,games,admin){
 }
 function tourPage(T){
   const R=role(),admin=R==='admin',staff=R==='official'&&md()==='tour';
+  agendaWarnings=admin?scheduleWarnings(T,tGames(T.id)):new Map();
   const teams=tTeams(T.id),games=tGames(T.id),registration=tournamentRegistration(T),tickets=myTix(T.id);
   const mine=teams.filter(mineT),next=tNext(T);
   const info=['info','Event info',()=>tInfo(T)];
@@ -4007,6 +4008,9 @@ function rescheduleTournamentGame(game,placement){
   return updated;
 }
 
+// Directors see ⚠ on games that break a tournament rule (set per render by tourPage and the schedule builder).
+let agendaWarnings=new Map();
+const warnBadge=list=>list?.length?`<small class="fixture-warn" title="${esc(list.join(' '))}"><span aria-hidden="true">⚠</span> ${esc(list[0])}${list.length>1?` <span class="muted">+${list.length-1} more</span>`:''}</small>`:'';
 function courtAgenda(games,emptyMessage,previewBrackets,previewTime,shared=false){
   return `<ol class="court-agenda">${games.map(game=>{
     const action=previewBrackets?null:tournamentGameAction(game),tag=action?'button':'div';
@@ -4029,6 +4033,7 @@ function courtAgenda(games,emptyMessage,previewBrackets,previewTime,shared=false
         <small class="agenda-venue">${icon('pin')}<span>${venue}${highlight?'':' · '+esc(status)}</span></small>
         ${previewBrackets&&game.when?`<small class="fixture-change" data-preview-start="${esc(game.when)}"${game.when<previewTime?'':' hidden'}>Start time passed</small>`:''}
         ${change?`<small class="fixture-change">${esc(change)}</small>`:''}
+        ${warnBadge(agendaWarnings.get(game.id||game._pid))}
       </span>
       ${action?icon('right'):''}
     </${tag}></li>`;
@@ -4094,7 +4099,7 @@ function tBoard(T,all,schedule){
     const changeLabel=g.previousSchedule?.when===g.when?'Court changed':'Time changed';
     const outcome=g.status==='forfeit'?'Forfeit':g.status==='final'?'Final':gTag(g);
     const spokenStatus=g.status==='forfeit'?forfeitSummary(g):g.status==='scheduled'?'Scheduled':'';
-    return `<${tag} class="cb-g${me2?' me':''}${g.status==='live'?' live':''}"${g===gs[0]?' data-first-court-game':''}${act?` data-act="${act}" data-id="${esc(g.id)}" data-schedule-version="${esc(scheduleVersion(g))}"`:''} style="top:${(m-s0)*PX+2}px;height:${gl*PX-4}px;--dc:${dColor(g.league)}"><div class="tg"><span>${esc(hm(g.when.slice(11)))} · ${esc(S.leagues[g.league]?.name||'')}</span><span>${g.status==='live'?showingSavedSchedule()?liveScheduleLabel():`<b style="color:var(--hotink)">${liveScheduleLabel()}</b>`:change?`<b class="fixture-change" title="${esc(change)}">${changeLabel}</b>`:esc(outcome)}</span></div>${row('home')}${row('away')}${spokenStatus||change?`<span class="vh">${esc([spokenStatus,change].filter(Boolean).join(' · '))}</span>`:''}</${tag}>`};
+    return `<${tag} class="cb-g${me2?' me':''}${g.status==='live'?' live':''}"${g===gs[0]?' data-first-court-game':''}${act?` data-act="${act}" data-id="${esc(g.id)}" data-schedule-version="${esc(scheduleVersion(g))}"`:''} style="top:${(m-s0)*PX+2}px;height:${gl*PX-4}px;--dc:${dColor(g.league)}"><div class="tg"><span>${agendaWarnings.get(g.id)?.length?`<b class="cb-warn" title="${esc(agendaWarnings.get(g.id).join(' '))}" aria-label="Rule warning: ${esc(agendaWarnings.get(g.id).join(' '))}">⚠</b> `:''}${esc(hm(g.when.slice(11)))} · ${esc(S.leagues[g.league]?.name||'')}</span><span>${g.status==='live'?showingSavedSchedule()?liveScheduleLabel():`<b style="color:var(--hotink)">${liveScheduleLabel()}</b>`:change?`<b class="fixture-change" title="${esc(change)}">${changeLabel}</b>`:esc(outcome)}</span></div>${row('home')}${row('away')}${spokenStatus||change?`<span class="vh">${esc([spokenStatus,change].filter(Boolean).join(' · '))}</span>`:''}</${tag}>`};
   let ax='';for(let m=s0;m<s1;m+=60)ax+=`<span style="top:${(m-s0)*PX}px">${esc(hm(fromMin(m)).replace(':00',''))}</span>`;
   const nowM=toMin(nowS().slice(11)),nowOn=ctx.tday===today()&&nowM>=s0&&nowM<=s1,nowL=lb=>nowOn?`<div class="cb-now" style="top:${(nowM-s0)*PX}px">${lb?'<span>Now</span>':''}</div>`:'';
 
@@ -5017,7 +5022,13 @@ function planDelay(T,games,{day,court,from,minutes},teams){
   return {updates,error:scheduleConflict(T,games,proposed,teams)};
 }
 
-function scheduleConflict(T,games,proposed,teams){
+// Schedule rules come in two kinds.
+// hard: physically impossible (a court or a team in two games at once, a bracket game before the game that feeds it ends). Always blocked.
+// soft: a tournament rule the director may break on purpose (rest, daily limit, late start, court turnover, coach overlap). Shown as a warning (⚠).
+function scheduleIssues(T,games,proposed,teams,brackets){
+  // brackets: unsaved bracket shapes (schedule builder) so bracket games get proper names.
+  const bfor=game=>brackets?.[game.league]?.find(b=>b.id===bkey(game))||bdef(game);
+  const hard=[],soft=new Map(),warn=(game,text)=>{const id=game.id;if(!soft.has(id))soft.set(id,[]);if(!soft.get(id).includes(text))soft.get(id).push(text)};
   const gameLength=+T.gameLen||50,rest=+T.minRest||0,turnover=+T.buffer||0,maxPerDay=+T.maxPerDay||3;
   const matchup=game=>['home','away'].map(side=>teams[game[side]]?.name||teamLabel(game,side)).join(' vs ');
   const scheduled=games.map(game=>proposed.get(game.id)||game).filter(game=>game.when)
@@ -5028,7 +5039,7 @@ function scheduleConflict(T,games,proposed,teams){
     for(const {game,day} of [...scheduled].sort((a,b)=>a.game.round-b.game.round)){
       const prefix=game.league+'|'+bkey(game)+'|'+day+'|';
       const gamesToday=1+Math.max(...[0,1].map(i=>paths.get(prefix+(game.round-1)+'|'+(2*game.slot+i))||0));
-      if(gamesToday>maxPerDay)return `A finalist could play more than ${pl1(maxPerDay,'game')} on ${dayName(day)}.`;
+      if(gamesToday>maxPerDay&&proposed.has(game.id))warn(game,`A finalist could play more than ${pl1(maxPerDay,'game')} on ${dayName(day)}.`);
       paths.set(prefix+game.round+'|'+game.slot,gamesToday);
     }
   }
@@ -5046,17 +5057,17 @@ function scheduleConflict(T,games,proposed,teams){
       +second.round===+first.round+1&&+second.slot===Math.floor(+first.slot/2))
   );
   const fixtureName=game=>game.stage==='playoff'
-    ?`${roundName(+game.round,shape(bdef(game)).R).replace('finals','final')} game ${gameNo(game)}`
+    ?`${roundName(+game.round,shape(bfor(game)).R).replace('finals','final')} (game ${shape(bfor(game)).num[game.round+'_'+game.slot]})`
     :`${teamLabel(game,'home')} vs ${teamLabel(game,'away')}`;
   for(const {game,day,at,coaches} of scheduled){
     if(!proposed.has(game.id))continue;
     for(const id of [game.home,game.away].filter(Boolean)){
       const team=teams[id];
       if(day===T.start&&team?.notBefore&&game.when.slice(11)<team.notBefore){
-        return `${team.name} is available from ${hm(team.notBefore)} on the first day.`;
+        warn(game,`${team.name} is available from ${hm(team.notBefore)} on the first day.`);
       }
       if(game.stage==='pool'&&poolCount.get(teamDay(id,day))>maxPerDay){
-        return `${team?.name||tName(id)} would have more than ${maxPerDay} pool ${maxPerDay===1?'game':'games'} on ${dayName(day)}.`;
+        warn(game,`${team?.name||tName(id)} has more than ${maxPerDay} pool ${maxPerDay===1?'game':'games'} on ${dayName(day)}.`);
       }
     }
     for(const other of scheduled){
@@ -5064,30 +5075,37 @@ function scheduleConflict(T,games,proposed,teams){
       const order=precedes(game,other.game)?[{game,at},other]:precedes(other.game,game)?[other,{game,at}]:null;
       if(order&&order[1].at-order[0].at<gameLength+rest){
         const [first,next]=order;
-        const earliest=new Date((first.at+gameLength+rest)*60000).toISOString().slice(0,16);
-        return `${fixtureName(next.game)} can start ${fmtWhen(earliest)} or later, after ${fixtureName(first.game)}${rest?` and ${rest} minutes of rest`:''}.`;
+        if(order[1].at-order[0].at<gameLength){
+          const earliest=new Date((first.at+gameLength)*60000).toISOString().slice(0,16);
+          hard.push(`${fixtureName(next.game)} can’t start until ${fixtureName(first.game)} is over (${fmtWhen(earliest)} or later).`);
+        }else warn(game,`${fixtureName(next.game)} starts with less than ${rest} minutes of rest after ${fixtureName(first.game)}.`);
       }
       const gap=Math.abs(other.at-at);
       if(gap<gameLength+turnover&&game.location&&courtName(game.location)===courtName(other.game.location)){
         const booking=`${game.location} already has ${teamLabel(other.game,'home')} vs ${teamLabel(other.game,'away')} at ${hm(other.game.when.slice(11))}.`;
-        return turnover?`${booking} Leave ${turnover} minutes between games on that court.`:booking;
+        if(gap<gameLength)hard.push(booking);else warn(game,`${booking} There’s less than ${turnover} minutes of turnover.`);
       }
       const sharedTeam=[game.home,game.away].find(team=>team&&(team===other.game.home||team===other.game.away));
       if(sharedTeam&&gap<gameLength+rest){
-        return gap<gameLength?`${tName(sharedTeam)} would be scheduled for overlapping games.`:`${tName(sharedTeam)} would have less than ${rest} minutes of rest.`;
+        if(gap<gameLength)hard.push(`${tName(sharedTeam)} would be in two games at the same time.`);
+        else warn(game,`${tName(sharedTeam)} plays with less than ${rest} minutes of rest${gap<=gameLength?' (back-to-back)':''}.`);
       }
       if(gap<gameLength){
         const sharedCoach=coaches.find(([key])=>other.coaches.some(([otherKey])=>otherKey===key));
         if(sharedCoach){
           const [,team]=sharedCoach;
           const name=team.coachName||S.people[team.coach]?.name||`The coach for ${team.name}`;
-          return `${name} has overlapping games. ${matchup(game)} at ${hm(game.when.slice(11))} and ${matchup(other.game)} at ${hm(other.game.when.slice(11))}.`;
+          warn(game,`${name} coaches two games at once: ${matchup(game)} at ${hm(game.when.slice(11))} and ${matchup(other.game)} at ${hm(other.game.when.slice(11))}.`);
         }
       }
     }
   }
-  return '';
+  return {hard:hard[0]||'',soft};
 }
+// Only impossible placements block a change; broken rules become warnings.
+function scheduleConflict(T,games,proposed,teams){return scheduleIssues(T,games,proposed,teams).hard}
+// Warnings for every game in a tournament: Map of game id → messages.
+function scheduleWarnings(T,games,teams=S.teams){return scheduleIssues(T,games,new Map(games.filter(g=>g.when).map(g=>[g.id,g])),teams).soft}
 
 function scheduledMatchProblem(event,game,fixtures,teams){
   if(!game.when||!game.home||!game.away)return '';
@@ -5195,7 +5213,7 @@ function schedulePatch({games,teams,leagues,tours,incidents},{T,divs,ts,old,P},a
     !sameScheduleRecords(divs,inTournament(leagues),['name','order','poolSize','brackets','status']))throw new Error(stale);
   if(P.games.filter(g=>g.when&&g.when<nowS()).length>approvedElapsed)throw new Error(newlyElapsed);
   return {
-    games:Object.fromEntries([...currentGames.map(game=>[game.id,null]),...P.games.map(game=>[rid(),event.sample?{...game,sample:true}:game])]),
+    games:Object.fromEntries([...currentGames.map(game=>[game.id,null]),...P.games.map(({_pid,...game})=>[rid(),event.sample?{...game,sample:true}:game])]),
     teams:Object.fromEntries(ts.filter(team=>team.pool!==P.pools[team.id]).map(team=>[team.id,{...teams[team.id],pool:P.pools[team.id]||''}])),
     leagues:Object.fromEntries(divs.map(division=>[division.id,{...leagues[division.id],brackets:P.brk[division.id]||[],noPlayoffs:!P.brk[division.id]?.length,noSeason:T.bracket==='only',status:T.bracket==='only'?'playoffs':'season'}])),
     tours:{[T.id]:{...event,allowReg:false}},
@@ -5289,11 +5307,18 @@ function sharedPreview(plans){
   };
 }
 
-function genModal(T,redraw){
+function genModal(T,redraw,kept){
   const {stale,locked,missing,newlyElapsed,collections}=scheduleMessages;
   const divs=tDivs(T.id),ts=tTeams(T.id),old=tGames(T.id);
   if(old.some(withGameRecords(S.incidents)))return toast(locked);
-  const P=planTour(T,divs,ts,{redraw}),by={};P.games.forEach(g=>{const d=(g.when||'').slice(0,10)||'TBD';(by[d]=by[d]||[]).push(g)});
+  // kept: the plan being edited, so games the director placed by hand survive a redraw of this dialog.
+  const P=kept||planTour(T,divs,ts,{redraw}),by={};
+  P.games.forEach((g,i)=>{if(!g._pid)g._pid=`plan-${i}`});
+  const planIssues=placed=>scheduleIssues(T,P.games.map(g=>({...g,id:g._pid})),placed,S.teams,P.brk);
+  const planBracket=g=>P.brk[g.league]?.find(b=>b.id===bkey(g));
+  const planName=g=>`${gTag(g,P.brk[g.league])}: ${teamLabel(g,'home',planBracket(g))} vs ${teamLabel(g,'away',planBracket(g))}`;
+  agendaWarnings=planIssues(new Map(P.games.filter(g=>g.when).map(g=>[g._pid,{...g,id:g._pid}]))).soft;
+  P.games.forEach(g=>{const d=(g.when||'').slice(0,10)||'TBD';(by[d]=by[d]||[]).push(g)});
   const days=Object.keys(by).sort();
   const divisions=divs.map(division=>{
     const teams=ts.filter(team=>team.league===division.id);
@@ -5322,6 +5347,8 @@ function genModal(T,redraw){
     </div>
     ${days.length>1?`<div class="tstats">${days.map(d=>{const w=by[d].map(g=>g.when).filter(Boolean).sort();return `<div><b>${by[d].length}</b><span>${d==='TBD'?'Won’t fit yet':esc(dayName(d))+(w.length?` · ${esc(hm(w[0].slice(11)))} to ${esc(hm(fromMin(toMin(w.at(-1).slice(11))+(+T.gameLen||50))))}`:'')}</span></div>`}).join('')}</div>`:''}
     ${P.warn.filter(warning=>!/still need(s)? a time/.test(warning)).map(warning=>`<p class="alert">${esc(warning)}</p>`).join('')}
+    ${remaining?`<section class="unplaced-games"><h4>Place these ${pl1(remaining,'game')} yourself ${infoTip('Pick any open court and time, even one the tournament rules didn’t allow (for example, back-to-back games). Fieldhouse warns you about any rule it breaks and marks the game with ⚠. A court or team can never have two games at once.')}</h4>
+      <ol>${P.games.filter(g=>!(g.when&&g.location)).map(g=>`<li><span><b>${esc(gTag(g,P.brk[g.league]))}</b> ${esc(teamLabel(g,'home',planBracket(g)))} vs ${esc(teamLabel(g,'away',planBracket(g)))}<small class="muted">${esc(S.leagues[g.league]?.name||'')}</small></span><button class="btn sm" type="button" data-place="${esc(g._pid)}">Place manually</button></li>`).join('')}</ol></section>`:''}
     <div class="schedule-builder-layout">
     ${P.games.length?`<details class="schedule-preview schedule-list"${P.games.length<=8?' open':''}><summary>Matchups and courts</summary>
       ${days.map(day=>`<section><h4>${day==='TBD'?'Time TBD':esc(dayName(day))}</h4>${courtAgenda([...by[day]].sort(byWhen),'',P.brk,now)}</section>`).join('')}</details>`:''}
@@ -5368,6 +5395,25 @@ function genModal(T,redraw){
   markElapsed(now);
   sheetUpdates.set(sh,refreshFees);
   draw.onclick=()=>genModal(T,true);
+  sh.querySelectorAll('[data-place]').forEach(button=>button.onclick=()=>{
+    const game=P.games.find(g=>g._pid===button.dataset.place);if(!game)return;
+    const dates=tDates(T.start,T.end),courts=courtsOf(T),last=dates.at(-1);
+    const reopen=()=>genModal(T,redraw,P);
+    form('Place game',[
+      {k:'day',label:'Day',type:'select',value:last,options:dates.map(day=>[day,dayName(day)])},
+      {k:'time',label:'Start time',type:'time',value:tournamentHours(T,last).start,req:1},
+      {k:'loc',label:'Court',type:'select',value:courts[0]?.key,options:courts.map(court=>[court.key,court.key])},
+    ],async selection=>{
+      const next={...game,when:`${selection.day}T${selection.time}`,location:selection.loc};
+      const problem=tournamentPlacementError(T,next);if(problem)throw new Error(problem);
+      const issues=planIssues(new Map([[game._pid,{...next,id:game._pid}]]));
+      if(issues.hard)throw new Error(issues.hard);
+      const commit=()=>{game.when=next.when;game.location=next.location;P.used=(P.used||0)+1;reopen()};
+      const warns=issues.soft.get(game._pid)||[];
+      if(warns.length)return void confirmM('This breaks a tournament rule. Place it anyway?',commit,{summary:warns.join(' ')+' The game will show ⚠ on the schedule.',submitLabel:'Place anyway',onCancel:reopen});
+      commit();
+    },{sub:'Place game',intro:esc(planName(game)),onCancel:reopen});
+  });
   adjust.onclick=()=>tourWizard(T,'courts',{
     onCancel:()=>resumeModal(sh,adjust),
     onSave:()=>genModal(S.tours[T.id],redraw),
@@ -5448,7 +5494,7 @@ function tGameModal(id){const g=S.games[id],L=S.leagues[g.league],T=S.tours[g.to
   const outcome=g.status==='forfeit'?forfeitSummary(g):g.status==='final'?`Final ${g.hs??'–'}–${g.as??'–'}`:'';
   const sh=modal(`<h3>${esc(teamLabel(g,'home'))} vs ${esc(teamLabel(g,'away'))}</h3><p class="muted" style="margin-top:0">${esc(L?.name||'')} · ${esc(gTag(g))} · ${esc(fmtWhen(g.when))} · ${esc(g.location||'Court TBD')}${outcome?` · <b>${esc(outcome)}</b>`:''}</p>
     ${conflict?`<p class="err">${esc(conflict)} Choose Move game to resolve the schedule.</p>`:''}
-    <div class="presets"><button class="preset" id="gs"${both?'':' disabled'}><b>${closed?'View game sheet':'Game sheet'}</b><span>${esc(sheetJob)}</span></button><button class="preset" id="gm"${closed||done(g)||g.status==='live'?' disabled':''}><b>Move game</b><span>${done(g)?'This game is finished.':g.status==='live'?'This game is underway.':'Change the day, start time or court.'}</span></button></div><div class="row end" style="margin-top:12px"><button class="ghost" data-act="close">Close</button></div>`);
+    <div class="presets"><button class="preset" id="gs"${both?'':' disabled'}><b>${closed?'View game sheet':'Game sheet'}</b><span>${esc(sheetJob)}</span></button><button class="preset" id="gm"${closed||done(g)||g.status==='live'?' disabled':''}><b>Move game</b><span>${done(g)?'This game is finished.':g.status==='live'?'This game is underway.':'Change the day, start time or court.'}</span></button>${role()==='admin'?`<button class="preset" id="gw"${closed||done(g)||g.status==='live'||!g.when?' disabled':''}><b>Swap with another game</b><span>Trade start times and courts with another game.</span></button>`:''}</div>${agendaWarnings.get(id)?.length&&role()==='admin'?`<p class="fixture-warn" style="margin-top:12px">⚠ ${esc(agendaWarnings.get(id).join(' '))}</p>`:''}<div class="row end" style="margin-top:12px"><button class="ghost" data-act="close">Close</button></div>`);
   if(scorebook){
     const scores=document.createElement('button');
     scores.type='button';
@@ -5458,7 +5504,7 @@ function tGameModal(id){const g=S.games[id],L=S.leagues[g.league],T=S.tours[g.to
     scores.onclick=()=>A.gdOpen({id});
     sh.querySelector('.presets').prepend(scores);
   }
-  sh.querySelector('#gs').onclick=()=>gameSheet(id);sh.querySelector('#gm').onclick=()=>moveGame(id)}
+  sh.querySelector('#gs').onclick=()=>gameSheet(id);sh.querySelector('#gm').onclick=()=>moveGame(id);const swap=sh.querySelector('#gw');if(swap)swap.onclick=()=>swapGame(id)}
 const tournamentHours=(event,day)=>(event.days||[]).find(item=>item.date===day)||{start:'08:00',end:'20:00'};
 const hoursText=({start,end})=>`Court hours ${hm(start)}–${hm(end)}`;
 function tournamentPlacementError(event,{when,location}){
@@ -5472,6 +5518,37 @@ function tournamentPlacementError(event,{when,location}){
   }
   return '';
 }
+function swapGame(id){
+  const game=S.games[id],T=S.tours[game.tour];
+  const others=tGames(T.id).filter(g=>g.id!==id&&g.when&&!done(g)&&g.status!=='live').sort(byWhen);
+  if(!others.length)return toast('There’s no other game to swap with.');
+  const label=g=>`${hm(g.when.slice(11))} ${dayName(g.when.slice(0,10))} · ${g.location} · ${teamLabel(g,'home')} vs ${teamLabel(g,'away')}`;
+  form('Swap with another game',[
+    {k:'other',label:'Trade time and court with',type:'select',value:others[0].id,options:others.map(g=>[g.id,label(g)])},
+  ],async({other})=>{
+    const b=S.games[other];if(!b)throw new Error('That game is no longer available.');
+    const placeA={when:b.when,location:b.location},placeB={when:game.when,location:game.location};
+    const nextA=rescheduleTournamentGame(game,placeA),nextB=rescheduleTournamentGame(b,placeB);
+    const issues=scheduleIssues(T,tGames(T.id),new Map([[id,nextA],[other,nextB]]),S.teams);
+    if(issues.hard)throw new Error(issues.hard);
+    const commit=async()=>{
+      await store.editMany('games',(records,{tours,teams})=>{
+        const a=records[id],c=records[other],event=tours[T.id];
+        if(!a||!c||!event)throw new Error('One of these games is no longer available.');
+        if([a,c].some(g=>done(g)||g.status==='live'))throw new Error('A game has started, so it can’t be swapped.');
+        if(a.when!==game.when||a.location!==game.location||c.when!==b.when||c.location!==b.location)throw new Error('One of these games was moved. Reopen it to see the current schedule.');
+        const proposed=new Map([[id,rescheduleTournamentGame(a,placeA)],[other,rescheduleTournamentGame(c,placeB)]]);
+        const conflict=scheduleConflict(event,Object.values(records).filter(g=>g.tour===T.id),proposed,teams);
+        if(conflict)throw new Error(conflict);
+        return Object.fromEntries(proposed);
+      },['tours','teams']);
+      toast('Games swapped.');
+    };
+    const warns=[...new Set([...(issues.soft.get(id)||[]),...(issues.soft.get(other)||[])])];
+    if(warns.length)return void confirmM('This breaks a tournament rule. Swap anyway?',commit,{summary:warns.join(' ')+' The games will show ⚠ on the schedule.',submitLabel:'Swap anyway'});
+    await commit();
+  },{sub:'Swap games',intro:'The two games trade start times and courts.'});
+}
 function moveGame(id){
   const game=S.games[id],T=S.tours[game.tour],courts=courtsOf(T),dates=tDates(T.start,T.end);
   const [date,time]=(game.when||'T').split('T');
@@ -5481,20 +5558,30 @@ function moveGame(id){
     {k:'time',label:'Start time',type:'time',value:time||tournamentHours(T,firstDay).start,req:1},
     {k:'loc',label:'Court',type:'select',value:game.location||courts[0]?.key,options:courts.map(court=>[court.key,court.key])},
   ],async selection=>{
-    await store.editMany('games',(records,{tours,teams})=>{
-      const current=records[id],event=tours[T.id];
-      if(!current||!event)throw new Error('This game is no longer available.');
-      if(done(current)||current.status==='live')throw new Error('The game has started. Its scheduled start can’t be moved.');
-      if(current.when!==game.when||current.location!==game.location)throw new Error('This game was moved. Reopen it to see its current time and court.');
-      const next=rescheduleTournamentGame(current,{when:`${selection.day}T${selection.time}`,location:selection.loc});
-      const problem=tournamentPlacementError(event,next);
-      if(problem)throw new Error(problem);
-      const games=Object.values(records).filter(item=>item.tour===T.id);
-      const conflict=scheduleConflict(event,games,new Map([[id,next]]),teams);
-      if(conflict)throw new Error(conflict);
-      return {[id]:next};
-    },['tours','teams']);
-    toast('Game moved.');
+    const commit=async()=>{
+      await store.editMany('games',(records,{tours,teams})=>{
+        const current=records[id],event=tours[T.id];
+        if(!current||!event)throw new Error('This game is no longer available.');
+        if(done(current)||current.status==='live')throw new Error('The game has started. Its scheduled start can’t be moved.');
+        if(current.when!==game.when||current.location!==game.location)throw new Error('This game was moved. Reopen it to see its current time and court.');
+        const next=rescheduleTournamentGame(current,{when:`${selection.day}T${selection.time}`,location:selection.loc});
+        const problem=tournamentPlacementError(event,next);
+        if(problem)throw new Error(problem);
+        const games=Object.values(records).filter(item=>item.tour===T.id);
+        const conflict=scheduleConflict(event,games,new Map([[id,next]]),teams);
+        if(conflict)throw new Error(conflict);
+        return {[id]:next};
+      },['tours','teams']);
+      toast('Game moved.');
+    };
+    // Check first so the director can knowingly break a tournament rule (rest, daily limit…).
+    const next=rescheduleTournamentGame(game,{when:`${selection.day}T${selection.time}`,location:selection.loc});
+    const problem=tournamentPlacementError(T,next);if(problem)throw new Error(problem);
+    const issues=scheduleIssues(T,tGames(T.id),new Map([[id,next]]),S.teams);
+    if(issues.hard)throw new Error(issues.hard);
+    const warns=issues.soft.get(id)||[];
+    if(warns.length)return void confirmM('This breaks a tournament rule. Move it anyway?',commit,{summary:warns.join(' ')+' The game will show ⚠ on the schedule.',submitLabel:'Move anyway'});
+    await commit();
   },{sub:'Move game',intro:`<span id="move-hours" role="status">${esc(hoursText(tournamentHours(T,firstDay)))}</span>`});
   const day=sheet.querySelector('[name="day"]');
   const start=sheet.querySelector('[name="time"]');
