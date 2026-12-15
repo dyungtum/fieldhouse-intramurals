@@ -1000,3 +1000,16 @@ button.court-agenda-game { cursor: pointer; }
 .fit-stats b{color:var(--ink);font-size:16px;margin-right:4px;font-variant-numeric:tabular-nums}
 .fit-stats .short b{color:var(--bad)}
 .schedule-builder-summary .fit-stats{margin-top:4px}
+
+/* ⚠ rule warnings on schedule cards (directors only) */
+.fixture-warn{display:block;margin-top:4px;color:light-dark(#8a5300,#ffc773);font-weight:600;font-size:12px}
+.fixture-warn .muted{font-weight:450}
+.cb-warn{color:light-dark(#b36b00,#ffc773)}
+
+/* Schedule builder: games the director places by hand */
+.unplaced-games{margin:4px 0 16px;padding:12px 14px;border:1px dashed light-dark(#e3a08f,#7a3a2a);border-radius:12px}
+.unplaced-games h4{display:flex;align-items:center;margin:0 0 8px;font-size:15px}
+.unplaced-games ol{margin:0;padding:0;list-style:none}
+.unplaced-games li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.unplaced-games li:first-child{border-top:0}
+.unplaced-games li small{display:block}
