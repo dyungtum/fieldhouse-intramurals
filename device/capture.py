@@ -1,0 +1,75 @@
+"""Picamera2 capture, newest frames only. Run directly for the dual CSI smoke test."""
+import threading
+import time
+import statistics
+from collections import deque
+
+SIZE = (960, 720)
+
+
+class Capture:
+    def __init__(self, index, identifier):
+        self.index = index
+        self.identifier = identifier
+        self.frames = deque(maxlen=4)
+        self.stamps = deque(maxlen=240)
+        self.error = ''
+        self.count = 0
+        threading.Thread(target=self.run, daemon=True).start()
+
+    def run(self):
+        from picamera2 import Picamera2
+        while True:
+            try:
+                with Picamera2(self.index) as camera:
+                    camera.configure(camera.create_video_configuration(
+                        main={'size': SIZE, 'format': 'RGB888'},
+                        sensor={'output_size': (1296, 972), 'bit_depth': 10},
+                        controls={'FrameRate': 30}, buffer_count=4, queue=False))
+                    camera.start()
+                    while True:
+                        with camera.captured_request() as req:
+                            meta = req.get_metadata()
+                            image = req.make_array('main').copy()
+                            timestamp = (meta['SensorTimestamp']+meta['ExposureTime']*500)*1e-9
+                        if image.shape[:2] != SIZE[::-1]:
+                            raise ValueError('Unexpected stream size')
+                        self.frames.append((timestamp, image))
+                        self.stamps.append(timestamp)
+                        self.count += 1
+                        self.error = ''
+            except Exception as exc:
+                self.error = str(exc)[:180]
+                self.frames.clear()
+                time.sleep(3)
+
+    def status(self):
+        times = list(self.stamps)
+        age = time.monotonic()-times[-1] if times else None
+        online = age is not None and age < 1
+        fps = (len(times)-1)/(times[-1]-times[0]) if online and len(times)>1 else 0
+        return dict(id=self.identifier, fps=round(fps, 1), count=self.count,
+                    online=online, error=self.error, age=age)
+
+
+def open_pair():
+    from picamera2 import Picamera2
+    sensors = sorted((info['Id'], i) for i, info in enumerate(Picamera2.global_camera_info())
+                     if info['Model'].lower()=='ov5647')
+    return [Capture(i, uid) for uid, i in sensors[:2]]
+
+
+if __name__ == '__main__':
+    pair = open_pair()
+    assert len(pair)==2, 'Expected two OV5647 sensors'
+    time.sleep(3)
+    starts = [cam.count for cam in pair]
+    time.sleep(10)
+    for cam, start in zip(pair, starts):
+        print(cam.status(), '10s fps', (cam.count-start)/10, flush=True)
+        assert cam.count-start > 0
+    print('Median nearest timestamp gap (ms)', 1000*statistics.median(
+        min(abs(t-u) for u in list(pair[1].stamps)) for t in list(pair[0].stamps)[2:-2]), flush=True)
+    # Avoid destroying libcamera handles concurrently with active daemon callbacks.
+    import os
+    os._exit(0)

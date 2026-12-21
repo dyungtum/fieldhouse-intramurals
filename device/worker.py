@@ -1,0 +1,324 @@
+"""Headless court unit. The authenticated HTTP bridge is loopback-only."""
+import hmac
+import json
+import os
+import sqlite3
+import threading
+import time
+from collections import deque
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import cv2
+import numpy as np
+import psutil
+
+from capture import open_pair, SIZE
+from detect import Motion, Detector, rim_hint
+from geometry import Camera, initial, layout, board, intrinsics, solve
+from tracking import Tracks, Shots, locate
+
+cv2.setNumThreads(1)
+DEFAULT = dict(length=84, width=50, rim=5.25, ft=19, lane=12, height=10,
+               arc=19.75, corner=19.75, diameter=.77)
+
+
+class Storage:
+    def __init__(self, path):
+        self.path = path
+        with self.db() as db:
+            db.executescript("""
+                PRAGMA journal_mode=WAL;
+                CREATE TABLE IF NOT EXISTS queue(id TEXT PRIMARY KEY, data TEXT);
+                CREATE TABLE IF NOT EXISTS profiles(name TEXT PRIMARY KEY, data TEXT);
+                CREATE TABLE IF NOT EXISTS preferences(name TEXT PRIMARY KEY, value TEXT);
+            """)
+
+    def db(self):
+        return sqlite3.connect(self.path, timeout=5)
+
+    def enqueue(self, event):
+        with self.db() as db:
+            db.execute('INSERT OR IGNORE INTO queue VALUES (?,?)', (event['id'], json.dumps(event)))
+
+    def sync(self, ack):
+        with self.db() as db:
+            if ack:
+                db.executemany('DELETE FROM queue WHERE id=?', [(uid,) for uid in ack])
+            return [json.loads(row[0]) for row in db.execute('SELECT data FROM queue ORDER BY rowid LIMIT 25')]
+
+    def profile(self, name=None, data=None):
+        with self.db() as db:
+            if name:
+                if data:
+                    db.execute('INSERT OR REPLACE INTO profiles VALUES (?,?)', (name, json.dumps(data)))
+                if not db.execute('SELECT 1 FROM profiles WHERE name=?', (name,)).fetchone():
+                    raise ValueError('Profile not found.')
+                db.execute("INSERT OR REPLACE INTO preferences VALUES ('active',?)", (name,))
+            row = db.execute("SELECT data FROM profiles JOIN preferences ON profiles.name=value WHERE preferences.name='active'").fetchone()
+            return json.loads(row[0]) if row else None
+
+
+class Worker:
+    def __init__(self, storage, sensors):
+        self.store, self.sensors = storage, sensors
+        self.cfg = dict(mode='stop')
+        self.samples = [[], []]
+        self.profile = storage.profile()
+        self.errors = deque(maxlen=12)
+        self.latency = deque(maxlen=180)
+        self.skew = deque(maxlen=180)
+        self.counts = [deque(maxlen=240) for _ in range(2)]
+        self.inferences = deque(maxlen=90)
+        self.layers, self.neural = {}, {}
+        self.last_sync = self.benchmark_until = 0
+        self.started = time.monotonic()
+        self.lock = threading.Lock()
+        self.detector = Detector(os.environ['VISION_MODEL']) if os.getenv('VISION_MODEL') else None
+        for target in (self.process, self.players):
+            threading.Thread(target=self.guard, args=(target,), daemon=True).start()
+
+    def guard(self, target):
+        while True:
+            try:
+                target()
+            except Exception as exc:
+                self.errors.append(str(exc)[:180])
+                time.sleep(1)
+
+    def ids(self):
+        return [s.identifier for s in self.sensors]
+
+    def ready(self):
+        p = self.profile
+        return bool(p and p['ids']==self.ids() and all(v['size']==list(SIZE) for v in p['views']))
+
+    def active(self):
+        return self.cfg['mode'] in ('shadow', 'review', 'auto')
+
+    def players(self):
+        prev = [0, 0]
+        while True:
+            time.sleep(.01)
+            if not self.detector or not (self.active() or time.monotonic()<self.benchmark_until):
+                continue
+            for i, cam in enumerate(self.sensors):
+                if not cam.frames:
+                    continue
+                t, image = cam.frames[-1]
+                if t-prev[i] < .12:
+                    continue
+                prev[i] = t
+                rotation = self.profile['views'][i]['rotation'][2] if self.ready() else 0
+                people, balls = self.detector.objects(image, rotation)
+                self.inferences.append(time.monotonic())
+                self.neural[i] = (t, people, balls)
+
+    def process(self):
+        previous = [0., 0.]
+        identity = None
+        while True:
+            time.sleep(.003)
+            now = time.monotonic()
+            # A hung CSI request cannot always be cancelled in libcamera. Reopen in a fresh process.
+            if now-self.started > 25 and (len(self.sensors)<2 or any(
+                not s.frames or now-s.frames[-1][0]>12 for s in self.sensors)):
+                os._exit(75)
+            cfg, profile = self.cfg, self.profile
+            ready = self.ready()
+            key = (cfg.get('epoch'), cfg['mode'], id(profile))
+            if key != identity:
+                tracks, motion, consumed = Tracks(), [Motion(), Motion()], [0, 0]
+                cameras = [Camera(p) for p in profile['views']] if ready else []
+                shots = Shots(profile['court']) if ready else None
+                self.layers, self.neural = {}, {}
+                identity = key
+                previous = [now, now]
+            if not self.active() and now >= self.benchmark_until:
+                continue
+            available = {i: list(cam.frames) for i, cam in enumerate(self.sensors) if cam.frames}
+            frames = {i: seq[-1] for i, seq in available.items() if seq[-1][0]>previous[i] and now-seq[-1][0]<.25}
+            if not frames:
+                continue
+            if len(frames)==1 and len(self.sensors)==2 and now-next(iter(frames.values()))[0] < .06:
+                continue
+            if len(frames)==2:
+                early = min(frames, key=lambda i: frames[i][0])
+                other = 1-early
+                frames[other] = min((f for f in available[other] if f[0]>previous[other]),
+                                    key=lambda f: abs(f[0]-frames[early][0]))
+                gap = abs(frames[0][0]-frames[1][0])
+                self.skew.append(gap*1000)
+                if gap > .020:
+                    del frames[early]
+            stamp = max(v[0] for v in frames.values())
+            balls = {}
+            for i, (t, image) in frames.items():
+                previous[i] = t
+                self.counts[i].append(t)
+                at, people, neural = self.neural.get(i, (0, [], []))
+                if t-at > .45:
+                    people, neural = [], []
+                if ready and self.active() and at > consumed[i]:
+                    consumed[i] = at
+                    visible = []
+                    for person in people:
+                        pos = cameras[i].floor(person['foot'])
+                        if pos is not None and 0<=pos[0]<=profile['court']['length'] and 0<=pos[1]<=profile['court']['width']:
+                            person['pos'] = pos
+                            visible.append(person)
+                    tracks.update(stamp, visible, cfg)
+                balls[i] = motion[i].balls(image, neural if t-at < .12 else [])
+                overlay = [(xy, radius, f'Ball {score:.0%}') for xy, radius, score in balls[i]]
+                for person in people:
+                    track = tracks.tracks.get(person.get('track'), {})
+                    label = f"T{track.get('id','?')} {track.get('team') or ''} #{track.get('jersey') or '?'} {person['confidence']:.0%}"
+                    overlay.append((person['center'], 10, label))
+                self.layers[i] = (stamp, overlay)
+            if ready and self.active():
+                prior = shots.path[-1][1] if shots.path and stamp-shots.path[-1][0]<.15 else None
+                observation = locate(cameras, balls, profile['court']['diameter'], prior)
+                if observation:
+                    age = time.monotonic()-stamp
+                    validated = (len(frames)==2 and gap<=.009 and profile.get('approved') and
+                                 all(v.get('lensError', 99)<2 and v['error']<4 for v in profile['views']))
+                    event = shots.observe(stamp, *observation, tracks, cfg,
+                                          int((time.time()-age)*1000), validated)
+                    if event:
+                        self.store.enqueue(event)
+            self.latency.append((time.monotonic()-stamp)*1000)
+
+    def frame(self, i, overlay):
+        if i >= len(self.sensors) or not self.sensors[i].frames or not self.sensors[i].status()['online']:
+            raise ValueError('No live signal.')
+        t, image = self.sensors[i].frames[-1]
+        if overlay:
+            image = image.copy()
+            at, items = self.layers.get(i, (0, []))
+            if self.ready():
+                view, court = self.profile['views'][i], self.profile['court']
+                points = Camera(view).project([[court['rim']+.75*np.cos(a), court['width']/2+.75*np.sin(a),
+                                                court['height']] for a in np.linspace(0, 2*np.pi, 48)])
+                cv2.polylines(image, [points.astype(np.int32)], True, (53, 96, 255), 2)
+            if t-at < .4:
+                for xy, radius, label in items:
+                    pt = tuple(map(int, xy))
+                    cv2.circle(image, pt, int(radius), (53, 96, 255), 2)
+                    cv2.putText(image, label, pt, cv2.FONT_HERSHEY_SIMPLEX, .58, (255, 255, 255), 2)
+        return image
+
+    def calibration(self, body):
+        action, i = body['action'], body.get('i', 0)
+        if self.active():
+            raise ValueError('Pause the game first.')
+        if action=='sample':
+            self.samples[i].append(board(self.frame(i, False)))
+            self.samples[i] = self.samples[i][-40:]
+            return {'count': len(self.samples[i])}
+        if action=='clear':
+            self.samples[i] = []
+            return {'count': 0}
+        if action=='hint':
+            return {'point': rim_hint(self.frame(i, False))}
+        if action=='lens':
+            return intrinsics(self.samples[i], body['view'])
+        name = str(body.get('name', '')).strip()[:60]
+        if action=='load' and name:
+            self.profile = self.store.profile(name)
+            return self.profile
+        court = body['court']
+        views = body['views']
+        if len(views)!=2 or len(self.sensors)!=2 or any(v['size']!=list(SIZE) for v in views):
+            raise ValueError('Both cameras must match the operating resolution.')
+        if not .55<=court['diameter']<=.85:
+            raise ValueError('Check ball diameter in feet.')
+        result = [solve(v, court, j) for j, v in enumerate(views)]
+        cams = [Camera(v) for v in result]
+        separation = np.linalg.norm(cams[0].center-cams[1].center)*304.8
+        profile = dict(name=name, court=court, views=result, ids=self.ids(),
+                       baseline=round(float(separation), 1),
+                       approved=body.get('approved') is True and 75<separation<210,
+                       coverage=[cam.coverage(court) for cam in cams])
+        if action=='save' and name:
+            self.profile = self.store.profile(name, profile)
+        elif action!='preview':
+            raise ValueError('Name the profile first.')
+        return profile
+
+    def status(self):
+        def rate(q):
+            stamps = list(q)
+            if len(stamps)<2 or time.monotonic()-stamps[-1]>1:
+                return 0
+            return round((len(stamps)-1)/(stamps[-1]-stamps[0]), 1)
+
+        temp = Path('/sys/class/thermal/thermal_zone0/temp')
+        with self.store.db() as db:
+            profiles = [r[0] for r in db.execute('SELECT name FROM profiles')]
+            pending = db.execute('SELECT COUNT(*) FROM queue').fetchone()[0]
+        return dict(cameras=[dict(s.status(), processing=rate(self.counts[i])) for i, s in enumerate(self.sensors)],
+                    cpu=getattr(self, 'cpu', None), memory=psutil.virtual_memory().percent,
+                    temperature=float(temp.read_text())/1000 if temp.exists() else None,
+                    network=[k for k, v in psutil.net_if_stats().items() if v.isup and k!='lo'],
+                    latency=round(float(np.median(list(self.latency))), 1) if self.latency else None,
+                    skew=round(float(np.median(list(self.skew))), 2) if self.skew else None,
+                    model=bool(self.detector), inferences=rate(self.inferences), errors=list(self.errors),
+                    pending=pending, profiles=profiles, ready=self.ready(), version=os.getenv('VISION_VERSION', 'dev'),
+                    sync=time.monotonic()-self.last_sync<3, samples=list(map(len, self.samples)),
+                    profile=self.profile or dict(views=[initial(i, SIZE) for i in range(2)], court=DEFAULT),
+                    marks=layout(DEFAULT), benchmarking=time.monotonic()<self.benchmark_until)
+
+    def handle(self, route, body):
+        if route=='sync':
+            cpu = psutil.cpu_times()
+            total = sum(cpu[:8])
+            if hasattr(self, 'last_total') and total>self.last_total:
+                self.cpu = round(100*(1-(cpu.idle-self.last_idle)/(total-self.last_total)), 1)
+            self.last_total, self.last_idle = total, cpu.idle
+            self.last_sync = time.monotonic()
+            self.cfg = body['config']
+            return self.store.sync(body['ack'])
+        if route=='frame':
+            return cv2.imencode('.jpg', self.frame(body['i'], body.get('overlay')), [cv2.IMWRITE_JPEG_QUALITY, 78])[1].tobytes()
+        if route=='status':
+            return self.status()
+        if route=='calibrate':
+            with self.lock:
+                return self.calibration(body)
+        if route=='benchmark':
+            self.benchmark_until = time.monotonic()+60
+            return {'ok': True}
+        if route=='restart':
+            threading.Timer(.5, os._exit, args=(75,)).start()
+            return {'ok': True}
+        raise ValueError('Unknown action.')
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_POST(self):
+        if not hmac.compare_digest(self.headers.get('Authorization', ''), 'Bearer '+token):
+            return self.send_error(403)
+        try:
+            size = int(self.headers['Content-Length'])
+            if size > 2_000_000:
+                return self.send_error(413)
+            result = worker.handle(self.path[1:], json.loads(self.rfile.read(size)))
+            data = result if isinstance(result, bytes) else json.dumps(result, allow_nan=False).encode()
+            self.send_response(200)
+        except Exception as exc:
+            data = json.dumps({'error': str(exc)[:180]}).encode()
+            self.send_response(400)
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+if __name__=='__main__':
+    token = os.environ['VISION_TOKEN']
+    if len(token)<32:
+        raise ValueError('Set VISION_TOKEN')
+    worker = Worker(Storage(os.environ['VISION_DB']), open_pair())
+    ThreadingHTTPServer(('127.0.0.1', int(os.getenv('VISION_PORT', 8791))), Handler).serve_forever()

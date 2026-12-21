@@ -26,9 +26,11 @@ export async function openHostedStore(onChange,onError){
       if(!offline)onError(error);
       offline=true;
     }
-    setTimeout(poll,5000);
+    setTimeout(poll,interval());
   }
-  setTimeout(poll,5000);
+  const interval=()=>document.querySelector('meta[name=fieldhouse-camera]')&&
+    Object.values(data.games).some(g=>g.status==='live')?1000:5000;
+  setTimeout(poll,interval());
   const editCollections=async(names,transform)=>{
     const expected=version;
     const changes=transform(structuredClone(data));

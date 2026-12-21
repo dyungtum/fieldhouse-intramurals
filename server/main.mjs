@@ -1,4 +1,7 @@
 import {createServer} from 'node:http';
+import {createServer as createTLS} from 'node:https';
+import {readFileSync} from 'node:fs';
+import {bridge} from './camera.mjs';
 import {readFile} from 'node:fs/promises';
 import {extname} from 'node:path';
 import {openDatabase,session,authenticate} from './accounts.mjs';
@@ -20,13 +23,13 @@ async function body(req){
   }
   return Buffer.concat(parts).toString();
 }
-async function serve(res,path){
+async function serve(res,path,camera){
   if(path==='/')path='/index.html';
   const type=types[extname(path)];
   requireValue(type&&(path==='/index.html'||/^\/(assets|src)\/[\w./-]+$/.test(path))&&!path.includes('..'),'Not found.',404);
   let file=await readFile(new URL('..'+path,import.meta.url)).catch(()=>null);
   requireValue(file,'Not found.',404);
-  if(path==='/index.html')file=file.toString().replace('<head>','<head><meta name="fieldhouse-api" content="/api">');
+  if(path==='/index.html')file=file.toString().replace('<head>','<head><meta name="fieldhouse-api" content="/api">'+(camera?'<meta name="fieldhouse-camera" content="/device">':''));
   res.writeHead(200,{'Content-Type':type});
   res.end(file);
 }
@@ -42,14 +45,20 @@ export function makeServer(db,env){
     if(!rates.has(bucket))rates.set(bucket,{count:0,until:time+60000});
     requireValue(++rates.get(bucket).count<=limit,'Too many attempts. Retry in a minute.',429);
   }
-  return createServer(async(req,res)=>{
+  const camera=env.VISION_TOKEN?.length>=32?bridge(db,env):null;
+  const handler=async(req,res)=>{
     try{
       res.setHeader('Cache-Control','no-store');
       res.setHeader('Referrer-Policy','no-referrer');
       res.setHeader('X-Content-Type-Options','nosniff');
       res.setHeader('Content-Security-Policy',"default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:");
       const path=new URL(req.url,origin).pathname;
-      if(!path.startsWith('/api/'))return await serve(res,path);
+      if(path==='/device'&&camera){
+        requireValue(session(db,req,res,secure).role,'Sign in to Fieldhouse as staff first.');
+        res.writeHead(200,{'Content-Type':types['.html']});
+        return res.end(await readFile(new URL('../device/index.html',import.meta.url)));
+      }
+      if(!path.startsWith('/api/'))return await serve(res,path,camera);
       if(path==='/api/webhook'&&req.method==='POST'){
         await webhook(db,await body(req),req.headers['stripe-signature'],env);
         return send(res,{ok:true});
@@ -73,6 +82,15 @@ export function makeServer(db,env){
         return send(res,{ok:true});
       }
       const user=session(db,req,res,secure);
+      if(path.startsWith('/api/camera/')&&camera){
+        requireValue(user.role==='organizer'||user.role==='scorekeeper');
+        const result=await camera.handle(path.slice('/api/camera/'.length),user,input);
+        if(Buffer.isBuffer(result)){
+          res.writeHead(200,{'Content-Type':'image/jpeg'});
+          return res.end(result);
+        }
+        return send(res,result);
+      }
       if(path==='/api/update')update(db,user,input);
       else if(path==='/api/register'){
         throttle(req,'registration',30);
@@ -86,7 +104,10 @@ export function makeServer(db,env){
       if(!e.status)console.error('Request error',e.name,e.code||'');
       send(res,{error:e.status?e.message:'Unable to process this request.'},e.status||500);
     }
-  });
+  };
+  const server=env.TLS_KEY?createTLS({key:readFileSync(env.TLS_KEY),cert:readFileSync(env.TLS_CERT)},handler):createServer(handler);
+  if(camera)server.on('close',camera.close);
+  return server;
 }
 if(import.meta.main){
   const server=makeServer(openDatabase(process.env.FIELDHOUSE_DB),process.env);

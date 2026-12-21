@@ -1,0 +1,171 @@
+"""One track space and one shot state machine for a single monitored hoop."""
+import math
+from collections import Counter, deque
+from uuid import uuid4
+import numpy as np
+from scipy.optimize import linear_sum_assignment
+from geometry import value_and_spot
+
+
+def team_color(color, colors):
+    votes = sorted((np.linalg.norm(color-np.array(list(bytes.fromhex(code[1:])))), team)
+                   for team, code in colors.items())
+    return votes[0][1] if votes[0][0] < 105 and votes[1][0]-votes[0][0] > 35 else None
+
+
+class Tracks:
+    def __init__(self):
+        self.tracks = {}
+        self.serial = 0
+
+    def update(self, t, detections, config):
+        self.tracks = {k: v for k, v in self.tracks.items() if t-v['t'] < 1.45}
+        old = list(self.tracks.values())
+        costs = np.full((len(old), len(detections)), 1e5)
+        for i, track in enumerate(old):
+            dt = max(0, t-track['t'])
+            estimate = track['pos']+min(dt, .75)*track['velocity']
+            for j, d in enumerate(detections):
+                distance = np.linalg.norm(estimate-d['pos'])
+                color = np.linalg.norm(track['color']-d['color'])
+                if distance < 2.4+dt*10 and color < 125:
+                    costs[i, j] = distance+color*.024
+        assignment = {j: old[i] for i, j in zip(*linear_sum_assignment(costs)) if costs[i, j] < 1e4}
+        for j, d in enumerate(detections):
+            track = assignment.get(j)
+            if track is None:
+                self.serial += 1
+                track = self.tracks[self.serial] = dict(id=self.serial, velocity=np.zeros(2),
+                    pos=d['pos'], color=d['color'], t=t, reads=deque(maxlen=6), team=None, observations=0)
+            dt = t-track['t']
+            if dt > .06:
+                speed = (d['pos']-track['pos'])/dt
+                track['velocity'] = .55*track['velocity']+.45*np.clip(speed, -18, 18)
+            track.update(pos=d['pos'], t=t, color=.75*track['color']+.25*d['color'],
+                         observations=track['observations']+1, confidence=d['confidence'])
+            team = team_color(track['color'], config['colors'])
+            if team != track['team']:
+                track['reads'].clear()
+            track['team'] = team
+            if team and d.get('jersey') in config['rosters'][team]:
+                track['reads'].append(d['jersey'])
+            best = Counter(track['reads']).most_common()
+            track['jersey'] = best[0][0] if best and best[0][1] >= 2 and (
+                len(best)==1 or best[0][1]>best[1][1]+1) else None
+            d['track'] = track['id']
+
+    def shooter(self, t, pos):
+        candidates = sorted((np.linalg.norm(v['pos']-pos), k) for k, v in self.tracks.items()
+                            if -.15 <= t-v['t'] < .55 and v['observations'] >= 2)
+        if candidates and candidates[0][0] < 3.5 and (len(candidates)==1 or candidates[1][0]-candidates[0][0] > 1.25):
+            return self.tracks[candidates[0][1]].copy()
+
+
+def locate(cameras, balls, diameter, previous=None):
+    """Rank ray pairs using parallax, separation, apparent diameter and continuity."""
+    options = []
+    rays = {i: cameras[i].rays([b[0] for b in picks]) for i, picks in balls.items() if picks}
+    for i, directions in rays.items():
+        a = cameras[i]
+        for ray, (_, r, score) in zip(directions, balls[i]):
+            depth = diameter*a.K[0, 0]/(2*r)
+            options.append((a.center+depth*ray, min(.63, score), False))
+            if i != 0 or 1 not in rays:
+                continue
+            b = cameras[1]
+            for other, (_, r2, score2) in zip(rays[1], balls[1]):
+                if np.linalg.norm(np.cross(ray, other)) < .012:
+                    continue
+                u, v = np.linalg.lstsq(np.column_stack((ray, -other)), b.center-a.center, rcond=None)[0]
+                x, y = a.center+u*ray, b.center+v*other
+                gap = np.linalg.norm(x-y)
+                if min(u, v) <= 0 or gap > .28:
+                    continue
+                if not (.6 < u/depth < 1.65 and .6 < v*2*r2/(b.K[0, 0]*diameter) < 1.65):
+                    continue
+                options.append(((x+y)/2, min(score, score2)-gap*.22, True))
+    ranked = []
+    for xyz, confidence, stereo in options:
+        if not (-3 < xyz[0] < 65 and 0 < xyz[2] < 27):
+            continue
+        diff = np.linalg.norm(xyz-previous) if previous is not None else 0
+        ranked.append((confidence-.04*diff, xyz, confidence, stereo))
+    if ranked:
+        return max(ranked, key=lambda row: row[0])[1:]
+
+
+class Shots:
+    def __init__(self, court):
+        self.court = court
+        self.center = np.array([court['rim'], court['width']/2, court['height']])
+        self.path = deque(maxlen=120)
+        self.until = 0
+        self.release = self.above = self.crossing = self.start_revision = None
+
+    def reset(self):
+        self.path.clear()
+        self.release = self.above = self.crossing = self.start_revision = None
+
+    def observe(self, t, xyz, confidence, stereo, players, cfg, wall_ms, calibrated):
+        if t < self.until:
+            return
+        if self.path and (t-self.path[-1][0] > .32 or t <= self.path[-1][0] or
+                          np.linalg.norm(self.path[-1][1]-xyz) > 1.6+65*(t-self.path[-1][0])):
+            self.reset()
+        delta = xyz-self.center
+        radius, z = np.linalg.norm(delta[:2]), delta[2]
+        self.path.append((t, xyz, confidence, stereo))
+        if self.start_revision is None:
+            self.start_revision = cfg['revision']
+        if len(self.path) < 2:
+            return
+        prev = self.path[-2][1]-self.center
+        approach = np.linalg.norm(prev[:2])-radius
+        if z < .8 and xyz[2] > 3 and approach > 0 and z > prev[2] and self.above is None:
+            shooter = players.shooter(t, xyz[:2])
+            if shooter:
+                self.release = (t, shooter, cfg['revision'])
+        if z > .45 and radius < 4.5 and z < prev[2]:
+            if any(np.linalg.norm(p[:2]-self.center[:2]) > radius+.7 or
+                   p[2] > xyz[2]+.5 for _, p, _, _ in self.path):
+                self.above = t
+        if self.above is None or t-self.above > .6:
+            return
+        if prev[2] > 0 >= z and t-self.path[-2][0] < .16:
+            at = prev+(delta-prev)*prev[2]/(prev[2]-z)
+            self.crossing = (t, np.linalg.norm(at[:2]))
+        if not self.crossing or len(self.path) < 5:
+            return
+        time_at, offset = self.crossing
+        if t <= time_at or t-time_at > .35 or z > -.43 or prev[2] <= z:
+            return
+        if offset > 3.25:
+            return
+        made = True if offset < .38 and radius < .64 else False if offset > .92 and radius > .92 else None
+        recent = [v for v in self.path if time_at-.25 <= v[0] <= t]
+        quality = min(v[2] for v in recent)
+        verified = (calibrated and len(recent) >= 4 and all(v[3] for v in recent)
+                    and made is not None and quality >= .90)
+        points = spot = jersey = None
+        team, revision = cfg['team'], self.start_revision
+        reasons = []
+        if not verified:
+            reasons.append('Check rim crossing')
+        if self.release and 0 < t-self.release[0] < 2.6:
+            _, player, revision = self.release
+            points, spot = value_and_spot(player['pos'], self.court, cfg)
+            if player['team'] and team != player['team']:
+                team = 'unknown'
+                reasons.append('Check attacking team')
+            elif player['team']==team:
+                jersey = player['jersey']
+        if not points:
+            reasons.append('Check release location')
+        if team == 'unknown':
+            reasons.append('Choose team')
+        self.reset()
+        self.until = t+1.35
+        return dict(id=str(uuid4()), epoch=cfg['epoch'], captured=wall_ms, revision=revision,
+                    team=team, points=points, made=made, jersey=jersey, spot=spot,
+                    confidence=round(float(quality), 3), verified=bool(verified and not reasons),
+                    reason=' · '.join(reasons))

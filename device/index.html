@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Court camera | Fieldhouse</title>
+<link rel="icon" href="/assets/mark.svg">
+<link rel="stylesheet" href="/assets/styles.css">
+<link rel="stylesheet" href="/assets/fieldhouse.css">
+<link rel="stylesheet" href="/assets/device.css">
+<script type="module" src="/src/device.js"></script>
+</head>
+<body class="unit">
+<header><div class="wrap row"><a class="logo" href="/"><img src="/assets/mark.svg" width="38" alt="">Fieldhouse</a>
+<a id="gameLink" href="/">Game day</a><span id="connection">Connecting…</span></div>
+<nav class="wrap" aria-label="Device">
+<button data-page="live" aria-current="page">Court camera</button>
+<button data-page="game">Game &amp; review</button>
+<button data-page="align">Calibration</button>
+<button data-page="health">Diagnostics</button></nav></header>
+<main class="wrap">
+<div id="error" role="alert" hidden></div>
+<div class="row heading"><h1 id="heading">Court camera</h1><span id="mode" class="pill">Stopped</span>
+<button class="btn" id="pause" hidden>Pause tracking</button></div>
+<section id="score" class="card" hidden></section>
+<section id="live">
+<div id="numbers" class="card metrics"></div>
+<div class="row"><h2>Live view</h2><label class="row"><input type="checkbox" id="overlay" checked>Overlays</label></div>
+<div class="feeds" id="feeds"></div>
+<div class="row"><span id="readiness"></span><button id="manage" class="pri">Set up game</button></div>
+</section>
+<section id="game" hidden>
+<div class="card">
+<div class="row"><h2>Game settings</h2><a id="scorebook" href="/">Open scorebook</a></div>
+<div class="fields">
+<label>Tournament<select id="tour"></select></label>
+<label>Game<select id="match"></select></label>
+<label>Monitored basket<select id="basket"><option value="left">Left from scorer’s table</option><option value="right">Right from scorer’s table</option></select></label>
+<label>Attacking team<select id="team"></select></label>
+<label>Home uniform<input id="home" type="color"></label><label>Away uniform<input id="away" type="color"></label>
+<label>Scoring<select id="policy"><option value="shadow">Compare only</option><option value="review">Review every shot</option><option value="auto">Post verified shots</option></select></label>
+<label class="row"><input type="checkbox" id="ft">Free throws</label>
+</div>
+<p class="muted" id="roster"></p>
+<div class="row"><button class="pri" id="start">Start tracking</button><button class="btn" id="stop">Stop tracking</button></div>
+</div>
+<div id="truth" class="card" hidden><h2>Manual comparison</h2>
+<div class="row"><label>Jersey<input id="number" inputmode="numeric" maxlength="2"></label>
+<button class="btn" id="make">Mark make</button><button class="btn" id="miss">Mark miss</button></div></div>
+<div id="results" class="card" hidden></div>
+<div class="card"><h2>Waiting for review</h2><div id="queue"></div></div>
+<div class="card"><h2>Detection history</h2><div id="history"></div></div>
+</section>
+<section id="align" hidden>
+<div class="card">
+<div class="row"><h2>Mount profiles</h2><select aria-label="Saved profiles" id="profiles"></select><button class="btn" id="load">Load</button></div>
+<div class="row"><label>Profile name<input id="name" placeholder="Court 1"></label>
+<label>Court<select id="preset"><option value="">Custom</option><option>Youth</option><option>High school</option><option>College</option><option>Pro</option></select></label></div>
+<details><summary>Dimensions in feet</summary><div id="dimensions" class="fields"></div></details></div>
+<div class="card">
+<div class="row"><h2>Landmarks</h2><select aria-label="Camera" id="lens"><option value="0">Camera 1</option><option value="1">Camera 2</option></select></div>
+<p class="muted">Face midcourt from behind the hoop. A is on your right, B on your left. Mark the rim and at least five more points per camera.</p>
+<div class="workbench">
+<div><canvas id="editor" width="960" height="720" tabindex="0" aria-label="Camera landmarks. Move with arrow keys and press Enter to mark."></canvas>
+<div class="row"><button id="freeze" class="btn">Freeze frame</button><button id="suggest" class="btn">Find rim</button></div></div>
+<div><label>Mark on feed<select id="landmark"></select></label>
+<div id="marks"></div><button class="ghost" id="undo">Remove selected point</button>
+<details><summary>Lens calibration</summary>
+<p>Use a checkerboard with 9 × 6 inner corners. Capture at least 12 different tilts across the view through the installed glass.</p>
+<p id="samples"></p><div class="row"><button class="btn" id="sample">Capture</button><button class="btn" id="fit">Fit lens</button><button class="ghost" id="clear">Clear</button></div></details>
+<details><summary>Fine adjustment</summary><div id="params" class="fields"></div>
+<label class="row"><input id="manual" type="checkbox">Keep manual pose</label></details>
+<p class="muted" id="fitInfo"></p>
+</div></div>
+</div>
+<div class="card"><div class="row"><h2>Court coverage</h2><button id="preview" class="btn">Solve both cameras</button></div>
+<canvas id="map" width="760" height="480" aria-label="Estimated court coverage"></canvas>
+<p id="coverage"></p><p id="fitReport"></p>
+<label class="row"><input type="checkbox" id="approved">I validated this mount and scoring on court</label>
+<button class="pri" id="save">Save profile</button></div>
+</section>
+<section id="health" hidden><div class="card"><h2>Device performance</h2><div id="details"></div>
+<div class="row"><button id="benchmark" class="pri">Test processing for 60 s</button><button id="restart" class="btn">Restart camera service</button></div></div>
+<div class="card"><h2>Recent errors</h2><div id="logs"></div></div>
+</section>
+<div id="notice" role="status"></div>
+</main>
+</body></html>
