@@ -117,6 +117,7 @@ class Worker:
 
     def can_post(self):
         return bool(self.ready() and self.profile.get('approved') and
+                    all(s.status()['online'] for s in self.sensors) and
                     all(s.synchronized or not s.role for s in self.sensors) and
                     all(v.get('lensError', 99)<2 and v['error']<4 for v in self.profile['views']))
 
@@ -159,7 +160,7 @@ class Worker:
                 self.layers, self.neural = {}, {}
                 identity = key
                 previous = [now, now]
-            if not self.active() and now >= self.benchmark_until:
+            if cfg['mode'] not in ('auto','review','shadow') and now >= self.benchmark_until:
                 continue
             available = {i: list(cam.frames) for i, cam in enumerate(self.sensors) if cam.frames}
             frames = pair_frames(available, previous, now)
@@ -201,7 +202,14 @@ class Worker:
                     event = shots.observe(stamp, *observation, tracks, cfg,
                                           int((time.time()-age)*1000), validated)
                     if event:
-                        self.store.enqueue(event)
+                        # Keep the same UUID on temporary SQLite contention or storage outages.
+                        while True:
+                            try:
+                                self.store.enqueue(event)
+                                break
+                            except sqlite3.OperationalError as exc:
+                                self.errors.append(str(exc)[:180])
+                                time.sleep(1)
             self.latency.append((time.monotonic()-stamp)*1000)
 
     def frame(self, i, overlay):
