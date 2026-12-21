@@ -1,5 +1,6 @@
 import {crest} from './identity.js';
 import {periodLabel,playerStats,pointsFor,sides} from './scoring.js';
+export {scoreboard,floor,player,ball,trail,elevation,mark,contact,box,safe,name,action};
 
 const safe=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
 const color=side=>sides.includes(side)?'var(--'+side+')':'var(--mut)';

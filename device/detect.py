@@ -1,7 +1,6 @@
 """Independent camera observations. No image or crop leaves the process for inference."""
 import math
 import subprocess
-import time
 import cv2
 import numpy as np
 
@@ -10,7 +9,6 @@ class Detector:
     """OpenCV Zoo NanoDet-Plus 416, COCO person and sports ball only."""
     def __init__(self, weights):
         self.net = cv2.dnn.readNet(weights)
-        self.next_read = self.index = 0
 
     def objects(self, frame, rotation):
         h, w = frame.shape[:2]
@@ -53,31 +51,29 @@ class Detector:
                     continue
                 if min(width, height) < 8:
                     continue
-                chest = tile[max(0, int(y+.17*height)):int(y+.61*height),
-                             max(0, int(x+.16*width)):int(x+.84*width)]
-                if chest.size:
+                # Sample the torso from the original sensor pixels. An enlarged
+                # crop from the 416px detection tile loses most digit strokes.
+                size = (round(.68*width/factor),round(.44*height/factor))
+                if 12<=min(size) and max(size)<=460:
+                    matrix = back.copy()
+                    matrix[:, :2] *= factor
+                    matrix[:, 2] = back @ [x+.16*width, y+.17*height, 1]
+                    chest = cv2.warpAffine(frame,matrix,size,flags=cv2.INTER_LINEAR|cv2.WARP_INVERSE_MAP)
                     people.append(dict(foot=foot, center=center, confidence=scores[j],
                                        color=np.median(chest, axis=(0, 1))[::-1], crop=chest))
-        if people and time.monotonic() >= self.next_read:
-            pool = [p for p in people if min(p['crop'].shape[:2]) >= 13]
-            if pool:
-                person = pool[self.index % len(pool)]
-                person['jersey'] = digits(person['crop'])
-                self.index += 1
-                self.next_read = time.monotonic()+.22
-        for p in people:
-            del p['crop']
         return people, balls
 
 
 def digits(crop):
-    gray = cv2.cvtColor(cv2.resize(crop, None, fx=4, fy=4, interpolation=cv2.INTER_CUBIC),
+    scale = 96/crop.shape[0]
+    gray = cv2.cvtColor(cv2.resize(crop, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC),
                         cv2.COLOR_BGR2GRAY)
     mask = cv2.threshold(gray, 0, 255, cv2.THRESH_OTSU)[1]
     if np.mean(mask) < 127:
         mask = 255-mask
+    mask = cv2.copyMakeBorder(mask,8,8,8,8,cv2.BORDER_CONSTANT,value=255)
     try:
-        raw = subprocess.run(['tesseract', 'stdin', 'stdout', '--psm', '8', '-c',
+        raw = subprocess.run(['tesseract', 'stdin', 'stdout', '--psm', '7', '-c',
                               'tessedit_char_whitelist=0123456789', 'tsv'],
                              input=cv2.imencode('.png', mask)[1].tobytes(), timeout=.8,
                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout
@@ -113,18 +109,30 @@ def rim_hint(frame):
 class Motion:
     def __init__(self):
         self.last = None
+        self.paint = self.light = None
 
     def balls(self, frame, neural):
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         previous, self.last = self.last, gray
+        hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+        mask = cv2.inRange(hsv, (2, 88, 55), (24, 255, 255))
         if previous is None:
+            self.paint = mask.astype(np.float32)
+            self.light = gray.astype(np.float32)
             return []
         change = cv2.absdiff(gray, previous)
         choices = []
         # The rim can be red, but merging red uniforms into the ball contour
         # destroys its apparent radius and corrupts stereo depth near the hoop.
-        hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
-        mask = cv2.inRange(hsv, (2, 88, 55), (24, 255, 255))
+        # The fixed orange ring otherwise joins the ball into one large contour.
+        # Keep a moving average of paint and intensity in RAM. A different
+        # brightness at a previously orange pixel can be the ball in front.
+        paint = cv2.compare(self.paint,170,cv2.CMP_GT)
+        diff = cv2.absdiff(gray,cv2.convertScaleAbs(self.light))
+        cv2.accumulateWeighted(mask,self.paint,.035)
+        cv2.accumulateWeighted(gray,self.light,.035)
+        static = cv2.bitwise_and(paint,cv2.compare(diff,14,cv2.CMP_LT))
+        mask = cv2.subtract(mask,static)
         mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
         for cnt in cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0]:
             x, y, w, h = cv2.boundingRect(cnt)

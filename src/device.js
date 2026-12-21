@@ -42,6 +42,7 @@ function show(next){
 }
 for(const button of document.querySelectorAll('[data-page]'))button.onclick=()=>show(button.dataset.page);
 click('manage',()=>show('game'));
+click('openAlign',()=>show('align'));
 function games(){
   const choices=data.games.filter(g=>g.tour===$('tour').value);
   options($('match'),choices.map(g=>[g.id,`${g.home} vs ${g.away} · ${g.status}`]),selected);
@@ -146,12 +147,19 @@ click('benchmark',async()=>{await call('benchmark');notify('Running for 60 secon
 
 function diagnostics(){
   const s=status;
+  $('setup').hidden=!!s.canPost&&!!selectedGame();
+  $('openAlign').hidden=staff?.role!=='organizer';
+  const online=s.cameras.filter(v=>v.online);
+  $('pairCheck').textContent=online.length===2&&online.every(v=>v.synchronized)?'Both synchronized':online.length+' of 2 online · Check sync';
+  $('lensCheck').textContent=s.profile.views.filter(v=>v.lensError!=null&&v.lensError<2).length+' of 2 fitted';
+  $('poseCheck').textContent=s.ready?s.profile.name:'Mount and mark both views';
+  $('autoCheck').textContent=s.canPost?'Eligible':s.ready?'Check calibration and validate on court':'Waiting for calibration';
   const entries={'CPU':s.cpu==null?'—':s.cpu+'%','Memory':s.memory+'%','Temperature':s.temperature==null?'—':s.temperature+' °C',
     'Frame latency':s.latency==null?'—':s.latency+' ms','Frame gap':s.skew==null?'—':s.skew+' ms','Undelivered':s.pending};
   $('numbers').innerHTML=Object.entries(entries).map(([k,v])=>`<div>${k}<b>${v}</b></div>`).join('');
   $('readiness').textContent=(s.ready?s.profile.name+' · Calibrated':'Calibration required')+(data.config.reason?' · '+data.config.reason:'');
   const more={'Software':s.version,'Network':s.network.join(', '),'Fieldhouse':s.sync?'Connected':'Disconnected',
-    'Player detector':s.model?s.inferences+' inferences/s':'Unavailable','Processing':s.benchmarking?'Benchmark running':labels[data.config.mode]};
+    'Player detector':s.model?s.inferences+' inferences/s':'Unavailable','Number reads':(s.jerseyReads||0)+'/s','Processing':s.benchmarking?'Benchmark running':labels[data.config.mode]};
   for(let j=0;j<2;j++){
     const cam=s.cameras[j];
     const text=cam?.online?`${cam.fps} fps · ${cam.processing} processed/s${cam.synchronized?' · Synced':''}`:'No signal';
@@ -172,7 +180,7 @@ async function refresh(){
     const d=await call('dashboard',{game:selected});
     if(n!==requestId)return;
     data=d;
-    if(!initialized||!selected&&data.games.length){controls();initialized=true}
+    if(!initialized||epoch!==data.config.epoch||!selected&&data.games.length){controls();initialized=true}
     drawGame();
     $('connection').textContent=data.connected?'Fieldhouse connected':'Camera service offline';
     if(data.connected){status=await call('status');diagnostics()}
@@ -277,7 +285,7 @@ function coverage(){
 async function feed(j){
   const canvas=$('stream'+j),ctx=canvas.getContext('2d');
   while(true){
-    if(!document.hidden&&((page==='health'&&$('preview').open)||(page==='align'&&j===i()&&!frozen))){
+    if(!document.hidden&&((page==='health'&&$('cameraPreview').open)||(page==='align'&&j===i()&&!frozen))){
       try{
         if(!status?.cameras[j]?.online)throw Error();
         const image=await call('frame',{i:j,overlay:page==='health'&&$('overlay').checked});

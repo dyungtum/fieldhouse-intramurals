@@ -79,7 +79,7 @@ class Court:
         self.last = {}
         self.live = (0,{})
 
-    def play(self, case, cfg, realtime=False, debug=False, phase=0):
+    def play(self, case, cfg, realtime=False, debug=False, phase=0, record=None, capture=None):
         start, offset = CASES[case]
         team = cfg['team'] if cfg['team'] in ('home','away') else 'home'
         jersey = None if case=='unassigned' else cfg['rosters'][team][0]
@@ -139,9 +139,13 @@ class Court:
                 counts[i] += bool(balls[i])
                 images.append(image)
             self.images=images
+            if capture is not None:
+                capture.append(images)
             prior = shots.path[-1][1] if shots.path and t-shots.path[-1][0]<.15 else None
             obs = locate(self.fitted,balls,COURT['diameter'],prior)
             self.live = time.monotonic(), live_sample(t,obs,tracks,COURT,cfg)
+            if record is not None and self.live[1]['ball']:
+                record.append([round(1000*t),*self.live[1]['ball']])
             if obs:
                 paired += obs[2]
                 event=shots.observe(t,*obs,tracks,cfg,int(time.time()*1000),True)
@@ -174,6 +178,8 @@ class PracticeUnit:
         return [cam.identifier for cam in self.sensors]
 
     def handle(self, route, body):
+        if route=='calibrate' and body.get('action') in ('preview','save','load'):
+            return worker.Worker.calibration(self,body)
         if route=='sync':
             ack = [key for key in body['ack'] if key in self.dropped]
             self.dropped.update(body['ack'])
@@ -184,7 +190,9 @@ class PracticeUnit:
         if route=='frame':
             return cv2.imencode('.jpg', self.court.images[body['i']])[1].tobytes()
         if route=='status':
-            return dict(ready=True,canPost=True,profile=self.profile,profiles=['Simulation'],cases=list(CASES),
+            with self.store.db() as db:
+                names=[r[0] for r in db.execute('SELECT name FROM profiles')]
+            return dict(ready=True,canPost=True,profile=self.profile,profiles=names,cases=list(CASES),
                         marks=layout(COURT),samples=[0,0],cameras=[dict(online=True, fps=30,
                         processing=30,synchronized=True) for _ in range(2)],network=['Loopback'],
                         version='Simulation',sync=True,latency=None,skew=None,temperature=None,

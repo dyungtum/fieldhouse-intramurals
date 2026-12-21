@@ -73,6 +73,14 @@ openssl x509 -in data/tls.pem -noout -fingerprint -sha256
 
 ## Verification
 
+### Four-quarter walkthrough
+
+Open **Watch demo** in the device toolbar, or visit `/demo` on the Pi. This route serves only fictional data, works without a staff account, and has no camera or score-writing controls. The ball samples came from the two-image simulation. Player movement, jersey observations, game clock, scorer calls, assists and rebounds are scripted. The right basket is monitored throughout. At halftime, Summit takes over that end. Select a quarter or a play, use the timeline to scrub, and filter the shot chart. Add `?play` for autoplay when reduced motion is off.
+
+From a checkout, use `node tests/practice.mjs` and open [the interactive demo](http://127.0.0.1:8765/demo?practice). **Try a play** opens the isolated practice scorebook. To reproduce the fixture, run `node tests/showcase.mjs src/demo-game.js`. This runs both projections, the ball detector, shooter matching, assignments, review, a scorekeeper correction, deliberate duplicate deliveries, finalization and privacy checks in a disposable game using a simulated clock. Use `node tests/package-demo.mjs` to export an offline HTML file one directory above the checkout. The optional `tests/demo-ui.cjs` and `tests/render-demo.cjs` scripts require Playwright with Chromium. The latter also needs an ffmpeg executable with libx264.
+
+Additional isolated tests include `node tests/reconnect.mjs` for a service outage and database reopening, `python tests/stress-vision.py` for lighting, blur, orange rim paint and dropped frames, and `python tests/worker-load.py` for timed synthetic capture and camera loss. The load test requires VISION_MODEL pointing to NanoDet and the worker's OCR environment. It runs real detector inference but supplies a synthetic foot location and number patch, so its scoring results cannot establish player recognition accuracy. No test requires the production database.
+
 ### Practice court on a laptop
 
 Run `node tests/practice.mjs` from the checkout with Python, OpenCV, NumPy, SciPy and psutil installed. On Windows use PowerShell 7. Open [Practice court](http://127.0.0.1:8765/practice). This isolated loopback server has a fictional roster, temporary queue, automatic practice sign-in and its own in-memory database. It never opens the CSI cameras or uses the Pi database. Close it with Ctrl+C. Restarting it clears the practice scores.

@@ -13,7 +13,7 @@
 </head>
 <body class="unit">
 <header><div class="wrap row"><a class="logo" href="/"><img src="/assets/mark.svg" width="38" alt="">Fieldhouse</a>
-<a id="gameLink" href="/">Game day</a><span id="connection">Connecting…</span></div>
+<a id="gameLink" href="/">Game day</a><a href="/demo">Watch demo</a><span id="connection">Connecting…</span></div>
 <nav class="wrap" aria-label="Device">
 <button data-page="live" aria-current="page">Live tracker</button>
 <button data-page="game">Game &amp; review</button>
@@ -28,8 +28,14 @@
 <div id="tracker" class="lt"></div>
 <div class="lt-welcome" id="welcome" hidden><h2>Get ready for tipoff</h2>
 <p>Set up a basketball game in Fieldhouse and calibrate the mounted unit before tracking.</p>
-<a href="/" class="btn">Open Fieldhouse</a></div>
+<a href="/" class="btn">Open Fieldhouse</a> <a href="/demo" class="btn">Watch a simulated game</a></div>
 <div class="row"><span id="readiness"></span><button id="manage" class="pri">Set up game</button></div>
+<section id="setup" hidden class="card"><h2>Court setup</h2>
+<div class="entry">Camera pair <b id="pairCheck"></b></div>
+<div class="entry">Lens measurements <b id="lensCheck"></b></div>
+<div class="entry">Court alignment <b id="poseCheck"></b></div>
+<div class="entry">Automatic scoring <b id="autoCheck"></b></div>
+<button class="btn" id="openAlign">Calibrate cameras</button></section>
 </section>
 <section id="game" hidden>
 <div class="card">
@@ -83,7 +89,7 @@
 </section>
 <section id="health" hidden>
 <div id="numbers" class="card metrics"></div>
-<details class="card" id="preview"><summary>Camera feeds</summary>
+<details class="card" id="cameraPreview"><summary>Camera feeds</summary>
 <div class="row"><label class="row"><input type="checkbox" id="overlay" checked>Overlays</label></div>
 <div class="feeds" id="feeds"></div></details><div class="card"><h2>Device performance</h2><div id="details"></div>
 <div class="row"><button id="benchmark" class="pri">Test processing for 60 s</button><button id="restart" class="btn">Restart camera service</button></div></div>

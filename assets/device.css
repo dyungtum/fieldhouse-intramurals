@@ -49,6 +49,9 @@
 .unit .review{padding:12px 0;border-bottom:1px solid var(--line)}
 .unit .review select{width:auto}
 .unit #details b{text-align:right;overflow-wrap:anywhere}
+.unit #setup{margin-top:18px}
+.unit #setup .entry b{font-size:14px}
+.unit #setup button{margin-top:10px}
 .unit main{padding:0 0 44px}
 @media(max-width:760px){
  .unit nav{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}

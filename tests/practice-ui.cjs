@@ -100,6 +100,25 @@ async function check(){
     await game.locator('.court-caption').getByText(/front rim/).waitFor();
     await game.locator('[data-act=gdReplay]').click();
     await game.locator('.court-live.done.miss').waitFor();
+    await device.bringToFront();
+    assert.equal(await device.evaluate(()=>new Set([...document.querySelectorAll('[id]')].map(n=>n.id)).size===document.querySelectorAll('[id]').length),true);
+    await device.locator('#pause').click();
+    await device.getByText(/Paused ·/).waitFor();
+    await device.locator('[data-page=health]').click();
+    const request=device.waitForResponse(r=>r.url().endsWith('/frame')&&r.status()===200);
+    await device.locator('#cameraPreview summary').click();
+    await request;
+    await device.locator('[data-page=align]').click();
+    await device.locator('#preview').click();
+    await device.getByText('Alignment calculated',{exact:true}).waitFor();
+    await device.locator('#name').fill('Bench test');
+    await device.locator('#save').click();
+    await device.getByText('Profile saved',{exact:true}).waitFor();
+    await device.locator('#profiles option[value="Bench test"]').waitFor({state:'attached'});
+    await device.locator('#profiles').selectOption('Simulation');
+    await device.locator('#load').click();
+    await device.getByText('Profile loaded',{exact:true}).waitFor();
+    assert.equal(await device.locator('#name').inputValue(),'Simulation');
     assert.deepEqual(errors,[]);
     console.log('Practice workflow passed');
   }finally{

@@ -6,6 +6,7 @@ import sqlite3
 import threading
 import time
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -15,7 +16,7 @@ import numpy as np
 import psutil
 
 from capture import open_pair, SIZE
-from detect import Motion, Detector, rim_hint
+from detect import Motion, Detector, rim_hint, digits
 from geometry import Camera, initial, layout, board, intrinsics, solve
 from tracking import Tracks, Shots, locate, live_sample
 
@@ -95,6 +96,9 @@ class Worker:
         self.started = time.monotonic()
         self.lock = threading.Lock()
         self.detector = Detector(os.environ['VISION_MODEL']) if os.getenv('VISION_MODEL') else None
+        self.ocr = ThreadPoolExecutor(max_workers=1,thread_name_prefix='jersey')
+        self.reading = None
+        self.read_times = deque(maxlen=90)
         for target in (self.process, self.players):
             threading.Thread(target=self.guard, args=(target,), daemon=True).start()
 
@@ -140,6 +144,34 @@ class Worker:
                 self.inferences.append(time.monotonic())
                 self.neural[i] = (t, people, balls)
 
+    def read_jersey(self, tracks, visible, cfg, stamp):
+        # At most one in flight. An old result cannot follow a recycled ID
+        # across a camera reset, assignment change or track replacement.
+        if self.reading:
+            job, player, team, started = self.reading
+            if not job.done():
+                return
+            self.reading = None
+            number = job.result()
+            self.read_times.append(stamp)
+            if stamp-started < .65:
+                tracks.identify(player,team,number,cfg)
+        if self.read_times and stamp-self.read_times[-1]<.09:
+            return
+        pool = []
+        for p in visible:
+            track = tracks.tracks.get(p['track'])
+            crop = p.get('crop')
+            if not track or not track['team'] or crop is None or min(crop.shape[:2])<16:
+                continue
+            due = track.get('last_read',-10)+(2.5 if track['jersey'] else .24)
+            if stamp>=due:
+                pool.append((due,-crop.size,track,crop))
+        if pool:
+            _,_,player,crop = min(pool,key=lambda item:item[:2])
+            player['last_read'] = stamp
+            self.reading = (self.ocr.submit(digits,crop),player,player['team'],stamp)
+
     def process(self):
         previous = [0., 0.]
         identity = None
@@ -161,7 +193,8 @@ class Worker:
                 self.layers, self.neural = {}, {}
                 identity = key
                 previous = [now, now]
-            if cfg['mode'] not in ('auto','review','shadow') and now >= self.benchmark_until:
+            active = cfg['mode'] in ('auto','review','shadow')
+            if not active and now >= self.benchmark_until:
                 continue
             available = {i: list(cam.frames) for i, cam in enumerate(self.sensors) if cam.frames}
             frames = pair_frames(available, previous, now)
@@ -172,13 +205,14 @@ class Worker:
                 self.skew.append(gap*1000)
             stamp = max(v[0] for v in frames.values())
             balls = {}
+            candidates = []
             for i, (t, image) in frames.items():
                 previous[i] = t
                 self.counts[i].append(t)
                 at, people, neural = self.neural.get(i, (0, [], []))
                 if t-at > .45:
                     people, neural = [], []
-                if ready and self.active() and at > consumed[i]:
+                if ready and active and at > consumed[i]:
                     consumed[i] = at
                     visible = []
                     for person in people:
@@ -187,6 +221,7 @@ class Worker:
                             person['pos'] = pos
                             visible.append(person)
                     tracks.update(stamp, visible, cfg)
+                    candidates.extend(visible)
                 balls[i] = motion[i].balls(image, neural if t-at < .12 else [])
                 overlay = [(xy, radius, f'Ball {score:.0%}') for xy, radius, score in balls[i]]
                 for person in people:
@@ -194,7 +229,8 @@ class Worker:
                     label = f"T{track.get('id','?')} {track.get('team') or ''} #{track.get('jersey') or '?'} {person['confidence']:.0%}"
                     overlay.append((person['center'], 10, label))
                 self.layers[i] = (stamp, overlay)
-            if ready and self.active():
+            if ready and active:
+                self.read_jersey(tracks,candidates,cfg,stamp)
                 prior = shots.path[-1][1] if shots.path and stamp-shots.path[-1][0]<.15 else None
                 observation = locate(cameras, balls, profile['court']['diameter'], prior)
                 synchronized = len(frames)==2 and gap<=.009 and all(s.synchronized or not s.role for s in self.sensors)
@@ -290,6 +326,7 @@ class Worker:
                     latency=round(float(np.median(list(self.latency))), 1) if self.latency else None,
                     skew=round(float(np.median(list(self.skew))), 2) if self.skew else None,
                     model=bool(self.detector), inferences=rate(self.inferences), errors=list(self.errors),
+                    jerseyReads=rate(self.read_times),
                     pending=pending, profiles=profiles, ready=self.ready(), canPost=self.can_post(),
                     version=os.getenv('VISION_VERSION', 'dev'),
                     sync=time.monotonic()-self.last_sync<3, samples=list(map(len, self.samples)),

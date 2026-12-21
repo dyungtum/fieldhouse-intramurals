@@ -25,6 +25,7 @@ async function body(req){
 }
 async function serve(res,path,camera){
   if(path==='/')path='/index.html';
+  if(path==='/demo')path='/assets/demo.html';
   const type=types[extname(path)];
   requireValue(type&&(path==='/index.html'||/^\/(assets|src)\/[\w./-]+$/.test(path))&&!path.includes('..'),'Not found.',404);
   let file=await readFile(new URL('..'+path,import.meta.url)).catch(()=>null);

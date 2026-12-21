@@ -47,18 +47,27 @@ class Tracks:
             if team != track['team']:
                 track['reads'].clear()
             track['team'] = team
-            if team and d.get('jersey') in config['rosters'][team]:
-                track['reads'].append(d['jersey'])
-            best = Counter(track['reads']).most_common()
-            track['jersey'] = best[0][0] if best and best[0][1] >= 2 and (
-                len(best)==1 or best[0][1]>best[1][1]+1) else None
+            self.identify(track,team,d.get('jersey'),config)
             d['track'] = track['id']
+
+    def identify(self, track, team, jersey, config):
+        if self.tracks.get(track['id']) is not track or track['team']!=team:
+            return
+        if team and jersey and config['rosters'][team].count(jersey)==1:
+            track['reads'].append(jersey)
+        best = Counter(track['reads']).most_common()
+        track['jersey'] = best[0][0] if best and best[0][1] >= 2 and (
+            len(best)==1 or best[0][1]>best[1][1]+1) else None
 
     def shooter(self, t, pos):
         candidates = sorted((np.linalg.norm(v['pos']-pos), k) for k, v in self.tracks.items()
                             if -.15 <= t-v['t'] < .55 and v['observations'] >= 2)
         if candidates and candidates[0][0] < 3.5 and (len(candidates)==1 or candidates[1][0]-candidates[0][0] > 1.25):
-            return self.tracks[candidates[0][1]].copy()
+            player = self.tracks[candidates[0][1]].copy()
+            if player['jersey'] and any(v['id']!=player['id'] and t-v['t']<.65 and
+                    v['team']==player['team'] and v['jersey']==player['jersey'] for v in self.tracks.values()):
+                player['jersey']=None
+            return player
 
 
 def locate(cameras, balls, diameter, previous=None):
@@ -242,7 +251,7 @@ class Shots:
             if any(np.linalg.norm(p[:2]-self.center[:2]) > radius+.7 or
                    p[2] > xyz[2]+.5 for _, p, _, _ in self.path):
                 self.above = t
-        if self.above is None or t-self.above > (.95 if self.contact else .6):
+        if self.above is None or t-self.above > .95:
             return
         if prev[2] > 0 >= z and t-self.path[-2][0] < .16:
             at = prev+(delta-prev)*prev[2]/(prev[2]-z)
@@ -252,8 +261,15 @@ class Shots:
         time_at, offset = self.crossing
         if t <= time_at or t-time_at > .35 or z > -.43 or prev[2] <= z:
             return
-        if offset > (9 if self.contact else 3.25):
+        uncertain_exit = not self.contact and (offset>3.25 or t-self.above>.6)
+        if offset > 9:
             return
+        if uncertain_exit:
+            # A dropped frame at impact may leave too few samples for a sector.
+            # Only suggest a review with observed proximity and a release.
+            if not self.release or not any(paired and q>=.8 and np.linalg.norm(p-self.center)<1.45
+                    for at,p,q,paired in self.trail if t-.95<=at<time_at):
+                return
         # Measure clearance at a fixed depth between actual observations. The first
         # sample below the net can arrive significantly later at a lower frame rate.
         a,b = (self.path[-3],self.path[-2]) if prev[2] <= -.43 else (self.path[-2],self.path[-1])
@@ -265,7 +281,7 @@ class Shots:
         made = True if offset < .38 and exit_radius < .64 else False if offset > .92 and radius > .92 else None
         recent = [v for v in self.path if time_at-.145 <= v[0] <= t]
         quality = min(v[2] for v in recent)
-        verified = (calibrated and len(recent) >= 4 and all(v[3] for v in self.trail if v[0]>=time_at-.145)
+        verified = (calibrated and not uncertain_exit and len(recent) >= 4 and all(v[3] for v in self.trail if v[0]>=time_at-.145)
                     and made is not None and quality >= .90)
         points = spot = jersey = None
         team, revision = cfg['team'], self.start_revision

@@ -88,6 +88,32 @@ class Tests(unittest.TestCase):
         self.assertEqual(len(motion.balls(image, [])), 1)
         self.assertEqual(motion.balls(image, []), [])
 
+    def test_orange_rim_at_rest_and_moving_ball(self):
+        motion = Motion()
+        frame = np.zeros((720,960,3),np.uint8)
+        cv2.ellipse(frame,(375,240),(98,65),0,0,360,(19,81,198),6)
+        for _ in range(3):
+            self.assertEqual(motion.balls(frame,[]),[])
+        cv2.circle(frame,(375,175),29,(34,94,232),-1)
+        hit, = motion.balls(frame,[])
+        np.testing.assert_allclose(hit[0],[375,175],atol=1)
+
+    def test_late_reads_and_ambiguous_players(self):
+        tracks = Tracks()
+        def person(x):
+            return dict(pos=np.array([x,25.]),color=np.array([34.]*3),confidence=.9,jersey='12')
+        for t in (0,.13,.26):
+            tracks.update(t,[person(15),person(25)],CFG)
+        self.assertIsNone(tracks.shooter(.26,np.array([15.,25.]))['jersey'])
+        old=tracks.tracks[1]
+        tracks.update(2,[person(15)],CFG)
+        tracks.identify(old,'home','12',CFG)
+        self.assertIsNone(tracks.tracks[3]['jersey'])
+        tracks.identify(tracks.tracks[3],'away','12',CFG)
+        self.assertIsNone(tracks.tracks[3]['jersey'])
+        tracks.identify(tracks.tracks[3],'home','12',CFG)
+        self.assertEqual(tracks.tracks[3]['jersey'],'12')
+
     def test_physical_rules(self):
         self.assertEqual(value_and_spot([26.5, 25], DEFAULT, CFG)[0], 3)
         self.assertEqual(value_and_spot([24.95, 25], DEFAULT, CFG)[0], None)
