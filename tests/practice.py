@@ -25,7 +25,7 @@ CASES = {
     'stripe': (19, 0), 'boundary': (25, 0), 'unassigned': (15, 0),
     'pass': (18, 0), 'blocked': (15, 0), 'single': (15, 0),
     'high': (27, 0), 'rebound': (10, 0), 'front': (18, 0),
-    'left': (12, -1), 'right': (12, 1)
+    'left': (12, -1), 'right': (12, 1), 'back': (18, 0)
 }
 
 
@@ -79,7 +79,7 @@ class Court:
         self.last = {}
         self.live = (0,{})
 
-    def play(self, case, cfg, realtime=False, debug=False):
+    def play(self, case, cfg, realtime=False, debug=False, phase=0):
         start, offset = CASES[case]
         team = cfg['team'] if cfg['team'] in ('home','away') else 'home'
         jersey = None if case=='unassigned' else cfg['rosters'][team][0]
@@ -92,7 +92,7 @@ class Court:
         if case=='high':
             frames = 48
         begin=time.monotonic()
-        bounce = case in ('front','left','right')
+        bounce = case in ('front','left','right','back')
         end = frames+(27 if bounce else 10)
         lateral = offset*12 if bounce else 0
         for j in range(-6,end):
@@ -103,9 +103,12 @@ class Court:
             travel = u if offset or u <= 1 else 1+.04*(1-math.exp(-(u-1)/.04))
             xyz = np.array([start+(5.25-start)*travel, 25+offset*u, z])
             if bounce:
+                u = max(0,(j-phase)/frames)
                 radial = np.array([0,offset,0]) if offset else np.array([1,0,0])
                 normal = .84*radial+np.array([0,0,math.sqrt(1-.84**2)])
-                hit = shots.center+.75*radial+(.03+COURT['diameter']/2)*normal
+                # The inner face of the back rim deflects the ball toward midcourt.
+                ring = shots.center+(-.75 if case=='back' else .75)*radial
+                hit = ring+(.03+COURT['diameter']/2)*normal
                 origin = np.array([start,25+lateral,6])
                 velocity = hit-origin-np.array([0,0,16.087])
                 if u>1:
@@ -181,7 +184,7 @@ class PracticeUnit:
         if route=='frame':
             return cv2.imencode('.jpg', self.court.images[body['i']])[1].tobytes()
         if route=='status':
-            return dict(ready=True,canPost=True,profile=self.profile,profiles=['Simulation'],
+            return dict(ready=True,canPost=True,profile=self.profile,profiles=['Simulation'],cases=list(CASES),
                         marks=layout(COURT),samples=[0,0],cameras=[dict(online=True, fps=30,
                         processing=30,synchronized=True) for _ in range(2)],network=['Loopback'],
                         version='Simulation',sync=True,latency=None,skew=None,temperature=None,
@@ -229,7 +232,7 @@ elif __name__=='__main__':
                     'unassigned':[(True,2,None,True)], 'high':[(True,None,None,False)],
                     'pass':[], 'blocked':[], 'rebound':[]}
         print(case,court.last['ballFrames'],court.last['stereo'],actual,[e['sector'] for e in events])
-        if case in ('front','left','right'):
+        if case in ('front','left','right','back'):
             # Side-angle exit can be low quality. Keep the shot in review then.
             expected[case]=[(False,2,'12',events[0]['confidence']>=.9)]
             assert events and events[0]['sector']==case

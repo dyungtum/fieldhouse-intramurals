@@ -69,7 +69,23 @@ def landmark_errors():
         print('landmark noise',sigma,'px',dict(counts),flush=True)
 
 
+def image_timing():
+    court = Court()
+    cfg = dict(epoch='trial', revision=0, team='home', basket='right', freeThrow=False,
+               colors={'home':'#2262e9','away':'#db334d'},rosters={'home':['12'],'away':['8']})
+    counts = Counter()
+    for step in range(8):
+        for side in ('front','back','left','right'):
+            events = court.play(side,cfg,phase=step/8)
+            assert len(events)==1 and events[0]['made'] is False, (side,step,events)
+            assert events[0]['sector']==side, (side,step,events[0]['sector'])
+            counts['verified' if events[0]['verified'] else 'review'] += 1
+    print('image timing, correct sectors',sum(counts.values()),dict(counts))
+
+
 if __name__=='__main__':
     timed_impacts()
     if '--raster' in sys.argv:
         landmark_errors()
+    if '--phase' in sys.argv:
+        image_timing()

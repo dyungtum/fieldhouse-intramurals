@@ -45,4 +45,8 @@ async function poll(){
     await wait(busy?300:1250);
   }
 }
+// The practice server can be left running across a checkout update.
+post('/api/camera/status').then(r=>r.json()).then(unit=>{
+  if(unit.cases?.includes('back'))$('case').add(new Option('Back rim','back'),3);
+}).catch(e=>{$('result').textContent=e.message});
 poll();

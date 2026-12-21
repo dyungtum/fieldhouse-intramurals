@@ -81,7 +81,7 @@ Run `node tests/practice.mjs` from the checkout with Python, OpenCV, NumPy, SciP
 2. Run a shot near the line, then use **Game & review** to confirm or dismiss it. Toggle comparison mode, switch teams and use the manual mark buttons. Free throw mode follows the play selector in practice. Refresh any already-open review tab after changing free throw mode.
 3. Test a pass, a rebound and blocked views. A blocked crossing must never earn automatic points. The simulator intentionally drops each first delivery acknowledgment to check retry safety.
 
-3. Run **Front rim**, **Left rim** and **Right rim**. Inspect the estimate, the trajectory and the score after each miss. Low-confidence outcomes may need review. The back sector has a separate coordinate-level test in `device/test_vision.py`.
+3. Run **Front rim**, **Back rim**, **Left rim** and **Right rim**. Inspect the estimate, the trajectory and the score after each miss. Low-confidence outcomes may need review. Run `python tests/rim-study.py --phase` to test all four impact locations at eight different times between exposures in generated images.
 
 The fixture rasterizes a moving orange ball and court lines independently for two fisheye models. The pose solver uses synthetic landmarks. The motion detector, stereo association, shot state machine, tracking, scorebook and delivery code run on those inputs. The fixture supplies person positions, colors, jersey readings and lens parameters. These runs do not measure real player detection or OCR accuracy. Diagnostics in practice describe synthetic inputs. Run `python tests/practice.py` for the scenario checks or `node tests/practice-ui.cjs` for the browser workflow with Playwright installed.
 
