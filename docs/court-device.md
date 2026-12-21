@@ -1,0 +1,88 @@
+# Fieldhouse court camera
+
+One local Raspberry Pi hosts Fieldhouse, the staff interface, two OV5647 streams and one scorebook. A separate static preview or another Fieldhouse installation does not share this database. Use the local website for the tournament.
+
+## Operator checklist
+
+1. Connect to the same trusted network as the unit. Use the exact configured HTTPS hostname, normally [basketball.local](https://basketball.local:8443/). The installer creates a one-year self-signed certificate. Compare its SHA-256 fingerprint with the one printed over SSH before trusting it. Prefer a venue-managed certificate on shared networks. Do not forward the port to the internet.
+2. Sign in as the organizer. Create the basketball tournament, divisions, teams and schedule in this instance. Check distinct jersey numbers for each roster. The database starts empty. Demo logins do not work.
+3. Open [Court camera](https://basketball.local:8443/device) after signing in. Organizers can also calibrate and restart capture. Scorekeepers can view both feeds, select games and review shots. Guests cannot use the device API. Do not use real youth data until the operator has reviewed retention, access and consent. The hosted pilot has no verified guardian linkage.
+4. Check both live feeds and run the 60-second test in Diagnostics while stopped. The processing rate measures the fast motion path. Player inference runs separately. Temperature, CPU and memory describe the whole device. Frame latency measures the time from sensor exposure midpoint to the end of the fast path. History reports automatic decision time relative to capture. Browser refresh and animation add time.
+5. Mount the unit and calibrate through the actual glass as described below. Recalibrate after moving the unit or changing optics, glass, focus or stream geometry.
+6. Open the game for scoring in Game day. Use **Court camera** on the game screen or go to **Game & review**. Choose the basket from the scorer’s table, attacking team and both uniform colors. Confirm the jersey lists. Use **Compare only** for initial validation. The manual mark buttons in this mode are separate from the official scorebook.
+7. In **Review every shot**, compare each detection against the book, confirm team, result, value and shooter and record or dismiss it. A blank shooter credits the team. A shot that was already entered manually should be dismissed. Use the regular scorekeeper for the opposite hoop, missed detections, corrections, voids and adjustments. Pause before changing ends, then confirm the new assignment. The worker also pauses on period or matchup mismatch.
+8. Use **Post verified shots** only after approving the physical mount and testing on court. Turn free throws on for that sequence only. A player near the stripe during ordinary play can take a two. The software does not infer a referee’s call. Keep a scorer watching throughout. Stop tracking at the end.
+
+## Calibrating both cameras
+
+- Select an approximate court type and verify **Dimensions in feet** against the floor and ball. Youth is an editable example with no three-point line. Corner offset means the distance from the longitudinal centerline to the straight three-point boundary. Board presets assume a 6 × 3.5 ft board, its bottom a foot below the rim, and a 15 inch rim-center offset from the glass. Omit board points if those dimensions differ.
+- Use a rigid, flat [checkerboard](../assets/checkerboard.svg) with 10 by 7 squares. Print without stretching. Capture 12–30 varied, sharp views per camera across the frame, near edges as well as center, through the installed glass. Fit each lens separately. Only corner positions are retained in RAM during capture. Fitting estimates focal lengths, optical center and four fisheye coefficients.
+- Facing downcourt from the monitored hoop, A is on your right and B on your left. Select a landmark, then tap its position in the live or frozen native image. Arrow keys move the cursor, Shift moves ten pixels and Enter marks. Select the rim center plus at least five other points on each camera. Prefer widely separated landmarks and include elevated points when visible. **Find rim** suggests an orange ellipse. Verify it manually. No automatic painted-line correspondence is assumed.
+- Solve both cameras. Inspect the estimated field of view, pixel residuals and measured lens separation. The nominal 136 mm spacing and angles initialize the fit. If necessary, adjust rotation or position and select **Keep manual pose**. The coverage map samples the floor through the two projection models. Light gray marks blind areas, gray camera 1, navy camera 2 and orange overlap. It cannot see through obstructions or infer a missing region. Check physical coverage with a helper.
+- Save a named profile. The device restores the active profile on restart and compares camera IDs and stream dimensions. Missing or swapped hardware can prevent activation. For automatic posting the mount must be approved, both lens fits below 2 px RMS, both landmark fits below 4 px RMS and separation between 75 and 210 mm. These are conservative engineering gates, not measured accuracy guarantees. Verify projection against held-out points and trial shots before checking the approval box.
+
+## What the prototype does
+
+Picamera2 uses the full-field 1296 × 972 sensor mode and 960 × 720 output per camera at a requested 30 fps. CSI IDs bind the two roles. The software uses libcamera software synchronization where supported and pairs exposure midpoints, discarding stale frames. Independent frames preserve native pixel geometry and avoid a panorama and its resampling cost. Set VISION_SYNC=0 in the private environment file if synchronization is unavailable and retest physical timing.
+
+The fast path looks for moving, round, orange regions. A checksum-pinned OpenCV Zoo NanoDet-Plus ONNX model at 416 × 416 provides person detections and occasional sports-ball corroboration. These classes were trained for general scenes. The ball path still requires visible color and motion. The orange rim can merge with the ball. Use a contrasting ball and test actual lighting. A narrow baseline, rolling shutters, reflections and small ball size make depth particularly unreliable at a distance.
+
+A shared floor coordinate system, velocity prediction, uniform colors and minimum-cost matching associate player observations. Tesseract reads selected torso crops. Two agreeing roster-constrained readings are needed to label a track. Track identity expires after a short gap. The estimated shooter is an isolated nearby track during a rising approach. Foot position approximates the release location. It cannot establish whether a toe touched the stripe. No face matching or persistent appearance database is used.
+
+One temporal state machine consumes observed ball positions, checks descending approach, rim-plane crossing and follow-through, and holds off repeats. Non-stereo observations cannot verify an automatic score. Ambiguous crossings, unknown teams and boundary locations need review. Some attempts, notably airballs, lob passes, tip-ins, obscured shots and trajectories leaving both views, may be missed or misclassified. A confidence value is a heuristic, not a calibrated probability. No rim contact sector, assists, rebounds or defensive events are inferred by this version.
+
+The worker saves events to a local SQLite outbox and exposes a token-protected loopback service. The Node host polls every 200 ms, committing each official shot and its receipt atomically. A retry sees the same durable decision even after a correction or deletion. Older assignments, shots more than 2.5 seconds late, changed audit revisions and near-simultaneous detections require review. Staff actions are checked against the current game. Receipts, profiles, trial marks and the scorebook persist. Video does not. The local scorebook continues without internet. There is no cloud synchronization.
+
+## Install and maintain
+
+From Windows PowerShell 7, run `./device/deploy.ps1` in a checkout of a pushed revision to update the unit over SSH, run isolated tests and start a one-minute benchmark. Use `-CreateStaff` only for first setup or intentional password rotation. For a different DNS name or login specify `-PiHost` and `-PiUser`. The alternative below runs directly on the Pi.
+
+Use 64-bit Raspberry Pi OS Trixie with Picamera2, libcamera, Python 3.13, venv, psutil, curl, openssl, git, tar and the camera user’s usual video permissions. Run as that user. Inspect before installing. Stop other camera consumers during the smoke test.
+
+```bash
+git clone --branch feature/courtside-device https://github.com/dyungtum/fieldhouse-intramurals.git
+cd fieldhouse-intramurals
+bash device/inspect.sh
+python3 device/capture.py
+bash device/install.sh basketball.local
+bash device/staff.sh director organizer
+bash device/staff.sh scorer scorekeeper
+```
+
+The installer uses a private Python environment with system camera packages, a pinned arm64 Node binary, local OCR packages and systemd user units. It enables user lingering for boot without a login. It does not replace the OS. The database, TLS key and service token stay outside the checkout under ~/.local/share/fieldhouse/data. Never publish that directory. Re-running staff.sh rotates a password and invalidates existing sessions. Back up both SQLite databases with their WAL files while stopped and secure the backup. Plan retention with the tournament operator.
+
+To update a clean checkout during a break, stop tracking, pull the reviewed revision and run the installer again. It creates a release and switches the current symlink. The existing certificate and hostname are preserved. On a device installed from an archive, use a new checkout for updates. For rollback, repoint current to a known-good release and restart both services. Check that migrations are compatible before rollback.
+
+```bash
+git pull --ff-only
+bash device/install.sh basketball.local
+systemctl --user status fieldhouse fieldhouse-vision
+cd ~/.local/share/fieldhouse
+venv/bin/python current/device/benchmark.py 60
+vcgencmd get_throttled
+openssl x509 -in data/tls.pem -noout -fingerprint -sha256
+```
+
+## Verification
+
+Run these from a checkout. The first three tests use isolated databases or generated observations. The browser fixture uses a mock device. The benchmark uses real sensors and does not create a game. Run it with tracking stopped.
+
+```bash
+node --test
+python device/test_vision.py
+node tests/camera-loop.cjs
+# Optional, with Playwright and Chromium installed
+node tests/device-ui.cjs
+```
+
+For court validation use a separate comparison run for each side and set of conditions. Mark every real shot promptly with the correct jersey and outcome. The latest run per game matches marks to detections within 2.5 seconds. Unmatched predictions near an existing mark are potential duplicates. Other unmatched predictions are potential false positives. Rapid putbacks and late taps can bias this comparison. Audit manually, especially for no-shot possessions. Include both uniforms, under-rim movement, passes, rebounds, occlusions, free throws, corners and line-adjacent shots. Compare scores and locations with an independent scorer. Track attempts that produce no event. The displayed ratios are correct outcomes over manual marks, not precision estimates. Test outages and restarts outside competition.
+
+For a stronger model, obtain permission for a separate, limited training collection from the final mount. Label balls, rims, players, jersey regions, release frames, occlusions, near misses and negative sequences. Hold out complete games and venues for evaluation. Train a small ball/rim model on that view and compare against the motion baseline before considering an accelerator. A faster processor cannot recover a hidden trajectory.
+
+## Technical references
+
+- [Picamera2 manual](https://datasheets.raspberrypi.com/camera/picamera2-manual.pdf) covers multiple cameras, software sync and request metadata.
+- [OpenCV fisheye model](https://docs.opencv.org/4.x/db/d58/group__calib3d__fisheye.html) describes the calibration and projection model.
+- [OpenCV Zoo NanoDet](https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/object_detection_nanodet) provides the model and its licensing information. The installer downloads weights separately.
+- [ByteTrack](https://github.com/ifzhang/ByteTrack) is a useful image-space tracking baseline. This unit instead associates detections in floor coordinates to share identities across views.
+- [NCAA](https://ncaaorg.s3.amazonaws.com/championships/sports/basketball/rules/men/PRXBB_CourtDiagram.pdf) and [NFHS](https://www.osaa.org/docs/bbx/NFHSBasketballCourtDiagram.pdf) court diagrams are references for verifying the floor.

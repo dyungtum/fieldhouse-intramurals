@@ -115,6 +115,11 @@ class Worker:
     def active(self):
         return self.cfg['mode'] in ('shadow', 'review', 'auto')
 
+    def can_post(self):
+        return bool(self.ready() and self.profile.get('approved') and
+                    all(s.synchronized or not s.role for s in self.sensors) and
+                    all(v.get('lensError', 99)<2 and v['error']<4 for v in self.profile['views']))
+
     def players(self):
         prev = [0, 0]
         while True:
@@ -192,9 +197,7 @@ class Worker:
                 observation = locate(cameras, balls, profile['court']['diameter'], prior)
                 if observation:
                     age = time.monotonic()-stamp
-                    validated = (len(frames)==2 and gap<=.009 and profile.get('approved') and
-                                 all(s.synchronized or not s.role for s in self.sensors) and
-                                 all(v.get('lensError', 99)<2 and v['error']<4 for v in profile['views']))
+                    validated = len(frames)==2 and gap<=.009 and self.can_post()
                     event = shots.observe(stamp, *observation, tracks, cfg,
                                           int((time.time()-age)*1000), validated)
                     if event:
@@ -276,7 +279,8 @@ class Worker:
                     latency=round(float(np.median(list(self.latency))), 1) if self.latency else None,
                     skew=round(float(np.median(list(self.skew))), 2) if self.skew else None,
                     model=bool(self.detector), inferences=rate(self.inferences), errors=list(self.errors),
-                    pending=pending, profiles=profiles, ready=self.ready(), version=os.getenv('VISION_VERSION', 'dev'),
+                    pending=pending, profiles=profiles, ready=self.ready(), canPost=self.can_post(),
+                    version=os.getenv('VISION_VERSION', 'dev'),
                     sync=time.monotonic()-self.last_sync<3, samples=list(map(len, self.samples)),
                     profile=self.profile or dict(views=[initial(i, SIZE) for i in range(2)], court=DEFAULT),
                     marks=layout(DEFAULT), benchmarking=time.monotonic()<self.benchmark_until)

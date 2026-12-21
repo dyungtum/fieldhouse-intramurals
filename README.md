@@ -2,7 +2,7 @@
 
 **Design rules:** see [DESIGN.md](DESIGN.md) for colors, fonts, buttons and badges. AI assistants are pointed there by [AGENTS.md](AGENTS.md).
 
-**Camera feed:** court cameras send plays (with court locations) through `Fieldhouse.camera` or the **Camera feed** test panel on a game page; the Gamecast draws them on a court. See [docs/camera-feed.md](docs/camera-feed.md).
+**Court camera.** See the [Raspberry Pi operator guide](docs/court-device.md) for installation, calibration, live scoring and comparison mode. The [browser test panel](docs/camera-feed.md) is available separately for demos.
 
 A prototype for running sports competitions in two modes:
 

@@ -60,6 +60,7 @@
  .unit #score strong{font-size:19px}
  .unit #score b{font-size:26px}
  .unit .fields{grid-template-columns:1fr 1fr;gap:10px}
+ .unit #game .fields label:has(select){grid-column:1/-1}
  .unit .heading h1{font-size:30px}
  .unit .metrics{grid-template-columns:repeat(2,1fr)}
  .unit .review select{max-width:100%}

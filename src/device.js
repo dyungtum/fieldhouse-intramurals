@@ -122,8 +122,8 @@ function drawGame(){
   $('history').innerHTML=data.history.map(p=>`<div class="entry">${escape(line(p))}<span>${p.decision}${p.latency!=null?' · '+p.latency+' ms':''}</span></div>`).join('')||'<p>No detections yet.</p>';
 }
 async function assign(mode){
+  if(mode==='auto'&&!status?.canPost)throw Error('Check synchronization, lens and alignment quality, then validate and approve the mount.');
   if(mode==='auto'&&!confirm('Post verified shots to the official scorebook?'))return;
-  if(mode==='auto'&&!status?.profile.approved)throw Error('Validate and approve the calibration first.');
   if(!['stop','pause'].includes(mode)&&!status?.ready)throw Error('Calibrate both cameras before starting.');
   await call('assign',{previous:epoch,game:selected,team:$('team').value,basket:$('basket').value,
     mode,freeThrow:$('ft').checked,colors:{home:$('home').value,away:$('away').value}});
@@ -148,13 +148,15 @@ function diagnostics(){
     'Player detector':s.model?s.inferences+' inferences/s':'Unavailable','Processing':s.benchmarking?'Benchmark running':labels[data.config.mode]};
   for(let j=0;j<2;j++){
     const cam=s.cameras[j];
-    const text=cam?.online?`${cam.fps} fps · ${cam.processing} processed/s`:'No signal';
+    const text=cam?.online?`${cam.fps} fps · ${cam.processing} processed/s${cam.synchronized?' · Synced':''}`:'No signal';
     $('cam'+j).textContent=text;more['Camera '+(j+1)]=text;
   }
   $('details').innerHTML=Object.entries({...more,...entries}).map(([k,v])=>`<div class="entry">${k}<b>${escape(v)}</b></div>`).join('');
   $('logs').textContent=[data.error,...s.errors,...s.cameras.map(c=>c.error)].filter(Boolean).join(' · ')||'No errors reported.';
   $('samples').textContent=s.samples[i()]+' samples';
   if(!profile)load(s.profile);
+  if(!s.ready)$('readiness').textContent='Calibration required';
+  else if(!s.canPost)$('readiness').textContent+=' · Review only';
   if($('profiles').options.length!==s.profiles.length)options($('profiles'),s.profiles.map(name=>[name,name]),profile.name);
 }
 let requestId=0;

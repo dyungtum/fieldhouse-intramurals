@@ -179,7 +179,15 @@ export function bridge(db,env){
   tick();
   return {close:()=>{closed=true},async handle(action,user,input){
     if(action==='dashboard')return {...dashboard(db,input.game),connected,error};
-    if(action==='assign')return assign(db,user,input);
+    if(action==='assign'){
+      if(['shadow','review','auto'].includes(input.mode)){
+        const unit=await rpc('status').catch(()=>null);
+        requireValue(unit?.ready,'Connect and calibrate both cameras first.',409);
+        if(input.mode==='auto')requireValue(unit.canPost&&unit.cameras.every(c=>c.online),
+          'Check both cameras, synchronization and calibration approval.',409);
+      }
+      return assign(db,user,input);
+    }
     if(action==='review'){review(db,user,input);return {ok:true}}
     if(action==='mark'){mark(db,input);return {ok:true}}
     requireValue(['status','frame','calibrate','benchmark','restart'].includes(action),'Unknown camera action.',404);
