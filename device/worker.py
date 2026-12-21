@@ -233,7 +233,7 @@ class Worker:
                 self.read_jersey(tracks,candidates,cfg,stamp)
                 prior = shots.path[-1][1] if shots.path and stamp-shots.path[-1][0]<.15 else None
                 observation = locate(cameras, balls, profile['court']['diameter'], prior)
-                synchronized = len(frames)==2 and gap<=.009 and all(s.synchronized or not s.role for s in self.sensors)
+                synchronized = len(frames)==2 and gap<=.002 and all(s.synchronized or not s.role for s in self.sensors)
                 validated = synchronized and self.can_post()
                 self.live = stamp, live_sample(stamp, observation if synchronized else None, tracks, profile['court'], cfg)
                 if observation:

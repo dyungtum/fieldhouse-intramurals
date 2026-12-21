@@ -163,7 +163,8 @@ function diagnostics(){
   for(let j=0;j<2;j++){
     const cam=s.cameras[j];
     const text=cam?.online?`${cam.fps} fps · ${cam.processing} processed/s${cam.synchronized?' · Synced':''}`:'No signal';
-    $('cam'+j).textContent=text;more['Camera '+(j+1)]=text;
+    $('cam'+j).textContent=text;
+    more['Camera '+(j+1)]=text+(cam?.online&&cam.exposure?' · '+(cam.exposure/1000).toFixed(2)+' ms · '+cam.gain+'× gain':'');
   }
   $('details').innerHTML=Object.entries({...more,...entries}).map(([k,v])=>`<div class="entry">${k}<b>${escape(v)}</b></div>`).join('');
   $('logs').textContent=[data.error,...s.errors,...s.cameras.map(c=>c.error)].filter(Boolean).join(' · ')||'No errors reported.';

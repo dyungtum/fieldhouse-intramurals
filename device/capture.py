@@ -6,6 +6,7 @@ import statistics
 from collections import deque
 
 SIZE = (960, 720)
+EXPOSURE_US = int(os.getenv('VISION_EXPOSURE_US', '8333'))
 
 
 class Capture:
@@ -14,6 +15,7 @@ class Capture:
         self.identifier = identifier
         self.role = role
         self.synchronized = False
+        self.exposure = self.gain = None
         self.frames = deque(maxlen=4)
         self.stamps = deque(maxlen=240)
         self.error = ''
@@ -34,12 +36,21 @@ class Capture:
                         sensor={'output_size': (1296, 972), 'bit_depth': 10},
                         controls=controls, buffer_count=4, queue=False))
                     camera.start()
+                    # Equal start times alone do not align exposure midpoints.
+                    # Keep automatic gain per lens, but use a common shutter.
+                    if EXPOSURE_US and 'ExposureTimeMode' in camera.camera_controls:
+                        from libcamera import controls as lib
+                        camera.set_controls({'ExposureTimeMode':lib.ExposureTimeModeEnum.Manual,
+                            'AnalogueGainMode':lib.AnalogueGainModeEnum.Auto,
+                            'ExposureTime':EXPOSURE_US})
                     while True:
                         with camera.captured_request() as req:
                             meta = req.get_metadata()
                             image = req.make_array('main').copy()
                             timestamp = (meta['SensorTimestamp']+meta['ExposureTime']*500)*1e-9
                             self.synchronized = bool(meta.get('SyncReady', False))
+                            self.exposure = int(meta['ExposureTime'])
+                            self.gain = round(float(meta.get('AnalogueGain',1)),2)
                         if image.shape[:2] != SIZE[::-1]:
                             raise ValueError('Unexpected stream size')
                         self.frames.append((timestamp, image))
@@ -57,7 +68,8 @@ class Capture:
         online = age is not None and age < 1
         fps = (len(times)-1)/(times[-1]-times[0]) if online and len(times)>1 else 0
         return dict(id=self.identifier, fps=round(fps, 1), count=self.count,
-                    online=online, error=self.error, age=age, synchronized=self.synchronized)
+                    online=online, error=self.error, age=age, synchronized=self.synchronized,
+                    exposure=self.exposure, gain=self.gain)
 
 
 def open_pair():
