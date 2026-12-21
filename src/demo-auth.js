@@ -13,7 +13,9 @@ const sessionKey = 'fieldhouse-demo-session';
 // These accounts exercise the UI with fictional data served by GitHub Pages.
 export function readDemoSession() {
   try {
-    return demoAccounts.find(account => account.id === sessionStorage.getItem(sessionKey)) || null;
+    // Remembered across tabs and visits (localStorage), so testers stay signed in. Older tabs used sessionStorage.
+    const id = localStorage.getItem(sessionKey) || sessionStorage.getItem(sessionKey);
+    return demoAccounts.find(account => account.id === id) || null;
   } catch {
     return null;
   }
@@ -25,8 +27,10 @@ export function authenticateDemo(username, password) {
 
 export function writeDemoSession(account) {
   try {
-    if (account) sessionStorage.setItem(sessionKey, account.id);
-    else sessionStorage.removeItem(sessionKey);
+    for (const storage of [localStorage, sessionStorage]) {
+      if (account) storage.setItem(sessionKey, account.id);
+      else storage.removeItem(sessionKey);
+    }
   } catch {
     // The active tab can still run the demo if session storage is disabled.
   }
