@@ -1,0 +1,4 @@
+# Cloudflare static asset headers. Browsers must check for a newer copy on every load,
+# so a refresh always shows the latest deploy (unchanged files still come back as a quick 304).
+/*
+  Cache-Control: no-cache

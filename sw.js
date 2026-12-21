@@ -1,6 +1,6 @@
 const scope = new URL(self.registration.scope);
 const cachePrefix = `fieldhouse-shell:${scope.pathname}:`;
-const cacheName = `${cachePrefix}13`;
+const cacheName = `${cachePrefix}14`;
 const shell = [
   './',
   'assets/favicon.png',
@@ -36,7 +36,8 @@ self.addEventListener('activate', event => {
 
 async function loadShellFile(request, key) {
   try {
-    const response = await fetch(request);
+    // Always ask the server first (revalidating any browser-cached copy), so a refresh shows the latest deploy.
+    const response = await fetch(request.mode === 'navigate' ? request.url : request, { cache: 'no-cache' });
     if (response.ok) {
       const copy = response.clone();
       try {
