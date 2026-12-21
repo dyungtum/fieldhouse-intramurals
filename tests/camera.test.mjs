@@ -107,3 +107,25 @@ test('temporary setup is TLS and address bound, expires for open sessions and en
   assert.equal(authenticate(db,'operator',password,req),false);
   assert.throws(()=>provision(db,'operator','organizer',password),/14 characters/);
 });
+
+test('remembering a staff account requires permanent credentials, HTTPS and opt-in',async t=>{
+  const {provisionSetup,provision,session}=await import('../server/accounts.mjs');
+  const db=openDatabase(':memory:');
+  t.after(()=>db.close());
+  const req={socket:{encrypted:true,remoteAddress:'192.0.2.5'},headers:{}};
+  let cookie;
+  const res={setHeader:(key,value)=>{cookie=value;req.headers.cookie=value.split(';')[0]}};
+  provisionSetup(db,'operator','organizer',crypto.randomUUID(),req.socket.remoteAddress);
+  session(db,req,res,true,'operator',true);
+  assert.match(cookie,/Max-Age=43200;/);
+  provision(db,'operator','organizer',crypto.randomUUID());
+  session(db,req,res,true,'operator');
+  assert.match(cookie,/Max-Age=43200;/);
+  session(db,req,res,false,'operator',true);
+  assert.match(cookie,/Max-Age=43200;/);
+  session(db,req,res,true,'operator',true);
+  assert.match(cookie,/Max-Age=2592000; HttpOnly; SameSite=Lax; Secure/);
+  assert.equal(session(db,req,res,true).role,'organizer');
+  provision(db,'operator','organizer',crypto.randomUUID());
+  assert.equal(session(db,req,res,true).role,undefined);
+});

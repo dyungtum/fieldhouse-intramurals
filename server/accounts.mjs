@@ -48,11 +48,12 @@ export function authenticate(db,username,password,req) {
   return !!(row&&access&&timingSafeEqual(access.digest,digest));
 }
 const hash=s=>createHash('sha256').update(s).digest('hex');
-export function session(db,req,res,secure,login) {
+export function session(db,req,res,secure,login,remember=false) {
   const token=req.headers.cookie?.match(/(?:^|; )fh=([a-f0-9]{64})(?:;|$)/)?.[1]||'';
   const row=db.prepare('SELECT username,owner,role FROM sessions LEFT JOIN staff USING(username) WHERE hash=? AND expires>?').get(hash(token),Date.now());
   if(row&&login===undefined&&(!row.username||setupAccess(db,row.username,req)!==false))return row;
-  const fresh=randomBytes(32).toString('hex'),owner=crypto.randomUUID(),seconds=login?43200:2592000;
+  const trusted=secure&&remember===true&&login&&setupAccess(db,login,req)==null;
+  const fresh=randomBytes(32).toString('hex'),owner=crypto.randomUUID(),seconds=login&&!trusted?43200:2592000;
   db.prepare('DELETE FROM sessions WHERE hash=? OR expires<=?').run(hash(token),Date.now());
   db.prepare('INSERT INTO sessions VALUES (?,?,?,?)').run(hash(fresh),login||null,owner,Date.now()+seconds*1000);
   res.setHeader('Set-Cookie',`fh=${fresh}; Path=/; Max-Age=${seconds}; HttpOnly; SameSite=Lax${secure?'; Secure':''}`);

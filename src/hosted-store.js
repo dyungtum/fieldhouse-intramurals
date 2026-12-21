@@ -51,7 +51,7 @@ export async function openHostedStore(onChange,onError){
     set:(name,id,value)=>editMany(name,()=>({[id]:value})),
     update:(name,id,patch)=>edit(name,id,row=>({...row,...patch})),
     remove:(name,id)=>edit(name,id,()=>null),
-    login:async(username,password)=>{await request('login',{username,password});location.reload()},
+    login:async(username,password,remember=false)=>{await request('login',{username,password,remember});location.reload()},
     logout:async()=>{await request('logout',{});location.assign('/')},
     register:async input=>apply(await request('register',input)),
     checkout:async input=>{

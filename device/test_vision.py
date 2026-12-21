@@ -27,6 +27,19 @@ class Tests(unittest.TestCase):
             self.assertIsNone(impact(samples(False),center,.77))
             self.assertIsNone(impact(samples(True,False),center,.77))
 
+    def test_between_exposures(self):
+        center = np.array([5.25,25,10])
+        normal = np.array([.8,0,.6])
+        hit = center+np.array([.75,0,0])+.415*normal
+        times = (np.arange(6)-2.5)/30
+        samples = [(t,hit+abs(t)*normal*13-np.array([0,0,16.087*t*t]),.96,True) for t in times]
+        self.assertEqual(impact(samples,center,.77),'front')
+        self.assertIsNone(impact(samples,center+np.array([0.,0.,1.]),.77))
+        self.assertIsNone(impact([(t,p,q,t>0) for t,p,q,_ in samples],center,.77))
+        self.assertIsNone(impact([(t*2,p,q,b) for t,p,q,b in samples],center,.77))
+        self.assertIsNone(impact([(t,p+(np.array([0,.3,0]) if t>0 else 0),q,b)
+                                  for t,p,q,b in samples],center,.77))
+
     def test_pair_across_boundary(self):
         fresh = {0: [(1.024, None)], 1: [(1., None)]}
         self.assertFalse(pair_frames(fresh, [0,0], 1.04))

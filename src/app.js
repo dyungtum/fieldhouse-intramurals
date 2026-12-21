@@ -1094,6 +1094,7 @@ function signIn({id,intent,guestOnly=false,gameSection}={}){
     const sh=modal(`<h3>Staff sign-in</h3><form id="staff-login">
       <label>Username<input name="username" autocomplete="username" required></label>
       <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+      ${location.protocol==='https:'?'<label class="row"><input type="checkbox" name="remember"> Stay signed in for 30 days on this personal device</label><small class="muted">Temporary setup accounts still expire after 12 hours.</small>':''}
       <p role="alert" class="err"></p>
       <div class="row end"><button type="button" class="btn" data-act="close">Cancel</button><button class="pri" type="submit">Sign in</button></div>
     </form>`);
@@ -1102,7 +1103,7 @@ function signIn({id,intent,guestOnly=false,gameSection}={}){
       event.preventDefault();
       const button=form.querySelector('.pri');
       button.disabled=true;
-      try{await store.login(form.elements.username.value.trim(),form.elements.password.value)}
+      try{await store.login(form.elements.username.value.trim(),form.elements.password.value,form.elements.remember?.checked)}
       catch(e){sh.querySelector('.err').textContent=errMsg(e);button.disabled=false}
     };
     form.elements.username.focus();

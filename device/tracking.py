@@ -115,16 +115,46 @@ def live_sample(t, obs, players, court, cfg):
 def impact(samples, center, diameter):
     """Estimate a sector from a resolved velocity change at the rim tube.
 
-    The five stereo positions bracket an actual sample close to the ring.
-    Compare gravity-corrected velocities on each side against the local normal.
+    Five samples test a directly observed contact. Six can resolve a collision
+    between exposures when independently fitted paths agree inside that interval.
     """
-    if len(samples) != 5 or not all(pair and q >= .9 for _, _, q, pair in samples):
+    if len(samples) not in (5,6) or not all(pair and q >= .9 for _, _, q, pair in samples):
         return
     times = np.array([s[0]-samples[2][0] for s in samples])
     if np.any((np.diff(times)<.012) | (np.diff(times)>.055)):
         return
     p = np.array([point-center for _,point,_,_ in samples])
-    x, y, z = p[2]
+    p[:,2] += 16.087*times**2
+    if len(samples)==5:
+        incoming, outgoing = (p[0]-p[2])/times[0], (p[4]-p[2])/times[4]
+        for i, v in [(1,incoming),(3,outgoing)]:
+            if np.linalg.norm(p[i]-p[2]-times[i]*v) > .13:
+                return
+        x, y, z = p[2]
+    else:
+        # In gravity-compensated coordinates each free-flight segment is linear.
+        # Reject isolated jumps and fits whose closest meeting is outside the
+        # two adjacent frames. Never search across a dropped or predicted frame.
+        if times[3] > .041 or np.linalg.norm(p[2])>2 or np.linalg.norm(p[3])>2:
+            return
+        incoming = (p[2]-p[0])/(-times[0])
+        outgoing = (p[5]-p[3])/(times[5]-times[3])
+        if (np.linalg.norm(p[1]-p[2]-times[1]*incoming)>.095 or
+                np.linalg.norm(p[4]-p[3]-(times[4]-times[3])*outgoing)>.095):
+            return
+        change = outgoing-incoming
+        if change @ change < 100:
+            return
+        at = (p[2]-p[3]+times[3]*outgoing) @ change / (change @ change)
+        if not 0 <= at <= times[3]:
+            return
+        before, after = p[2]+at*incoming, p[3]+(at-times[3])*outgoing
+        if np.linalg.norm(before-after)>.09:
+            return
+        x, y, z = (before+after)/2
+        z -= 16.087*at**2
+        incoming[2] -= 32.174*at
+        outgoing[2] -= 32.174*at
     r = math.hypot(x,y)
     if r < .4 or z < .04 or abs(math.hypot(r-.75,z)-diameter/2-.03) > .095:
         return
@@ -134,11 +164,6 @@ def impact(samples, center, diameter):
         return
     normal = np.array([x*(r-.75)/r, y*(r-.75)/r, z])
     normal /= np.linalg.norm(normal)
-    p[:,2] += 16.087*times**2
-    incoming, outgoing = (p[0]-p[2])/times[0], (p[4]-p[2])/times[4]
-    for i, v in [(1,incoming),(3,outgoing)]:
-        if np.linalg.norm(p[i]-p[2]-times[i]*v) > .13:
-            return
     impulse = outgoing-incoming
     if (incoming[2] < -3 and incoming @ normal < -4 and outgoing @ normal > 2
             and impulse @ normal > .85*np.linalg.norm(impulse)
@@ -197,7 +222,10 @@ class Shots:
         self.path.append((t, xyz, confidence, stereo))
         self.trail.append((t, xyz, confidence, stereo and synchronized))
         if self.above is not None and radius < 3 and not self.contact:
-            sector = impact(list(self.trail)[-5:], self.center, self.court['diameter'])
+            window = list(self.trail)[-6:]
+            sector = impact(window[-5:], self.center, self.court['diameter'])
+            if not sector and len(window)==6:
+                sector = impact(window, self.center, self.court['diameter'])
             if sector:
                 self.contact = (self.trail[-3][0], sector)
         if self.start_revision is None:
