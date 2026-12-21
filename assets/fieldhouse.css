@@ -1016,16 +1016,21 @@ main:has(.tour-index) > .directory-heading h1, .gd-page:has(.scoring-layout) > .
 .court-shooter circle { fill: var(--c); stroke: #fff; stroke-width: .3; }
 .court-shooter text { fill: #fff; font: 700 2.1px var(--sans); text-anchor: middle; }
 .court-ball circle { fill: #ef7a2b; stroke: #8a3b0e; stroke-width: .22; }
+.court-trail { fill: none; stroke: #ef7a2b; stroke-width: .32; stroke-linecap: round; opacity: 0; }
+.court-live.done .court-trail { opacity: .35; }
+.court-shadow { fill: #3b2410; opacity: 0; }
+.court-flash { fill: none; stroke: #fff; stroke-width: .35; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.court-hoop .rim { transform-box: fill-box; }
 .court-ball path { stroke: #8a3b0e; stroke-width: .16; fill: none; }
 .court-caption { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 15px; }
 .court-caption .court-meta { margin-left: auto; display: flex; align-items: center; gap: 10px; color: var(--mut); font-size: 13px; white-space: nowrap; }
 .court-live.done.made .court-caption b { color: var(--ok); }
 .court-live.done.miss .court-caption b { color: var(--bad); }
 .court-caption b { transition: color .2s; }
-.court-result { font: 700 3.4px var(--display, 'Barlow Condensed', sans-serif); text-anchor: middle; opacity: 0; transition: opacity .2s, transform .5s; transform-box: fill-box; transform-origin: center; }
+.court-result { font: 700 3.4px var(--display, 'Barlow Condensed', sans-serif); text-anchor: middle; opacity: 0; transform-box: fill-box; transform-origin: center; }
 .court-result.made { fill: var(--ok); }
 .court-result.miss { fill: var(--bad); }
-.court-live.done .court-result { opacity: 1; transform: translateY(-1px); }
+.court-live.done .court-result { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .court-result { opacity: 1; } }
 .court-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font-size: 12px; color: var(--mut); }
 .court-legend span { display: inline-flex; align-items: center; gap: 6px; }

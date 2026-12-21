@@ -623,6 +623,9 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
           ${courtLines()}${hoop(false)}${hoop(true)}
           <g class="court-shooter ${latest.side}"><circle cx="${x}" cy="${cy}" r="2.1"/><text x="${x}" y="${cy + .75}">${esc(latest.jersey || '')}</text></g>
           <text class="court-result ${latest.made ? 'made' : 'miss'}" x="${rx}" y="20.6">${latest.made ? `+${latest.value}` : 'MISS'}</text>
+          <path class="court-trail" d="M${x} ${cy}"/>
+          <ellipse class="court-shadow" rx="1.1" ry=".55" transform="translate(${rx} 25.6)"/>
+          <circle class="court-flash" cx="${rx}" cy="25" r=".9"/>
           <g class="court-ball" transform="translate(${rx} 25)"><circle r="1.05"/><path d="M-1.05 0H1.05M0 -1.05V1.05"/></g>
         </svg>
         <p class="court-caption"><span class="court-dot ${latest.side}"></span><span><b>${esc(shotLine(game, latest))}</b>${jersey ? ` <span class="muted">${esc(jersey)} · ${esc(teamName(game[latest.side]))}</span>` : ''}</span>
@@ -631,23 +634,62 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
     </figure>`;
   }
 
+  // Plays one shot: the ball flies along an arc (growing toward the top, with a floor shadow and a trail),
+  // then drops through the net on a make or clangs off the rim, pops up and bounces away on a miss.
   function animateShot(el) {
-    const ball = el.querySelector('.court-ball'), net = el.querySelector(`.court-hoop[data-hoop="${el.dataset.to.startsWith('88') ? 'r' : 'l'}"] .net`);
+    const ball = el.querySelector('.court-ball'), shadow = el.querySelector('.court-shadow'), trail = el.querySelector('.court-trail');
+    const hoopEl = el.querySelector(`.court-hoop[data-hoop="${el.dataset.to.startsWith('88') ? 'r' : 'l'}"]`);
+    const net = hoopEl?.querySelector('.net'), rim = hoopEl?.querySelector('.rim'), flash = el.querySelector('.court-flash');
     if (!ball || typeof ball.animate !== 'function') return;
-    const [fx, fy] = el.dataset.from.split(',').map(Number), [tx, ty] = el.dataset.to.split(',').map(Number), made = el.dataset.made === '1';
-    const at = (x, y, k = 1) => `translate(${x}px, ${y}px) scale(${k})`;
-    const mx = (fx + tx) / 2, my = (fy + ty) / 2 - Math.min(9, Math.hypot(tx - fx, ty - fy) * .35);
-    const away = tx > 47 ? -1 : 1, side = fy < 25 ? -1 : 1;
-    const end = made
-      ? [{ transform: at(tx, ty, 1.05), offset: .72 }, { transform: at(tx, ty, .45), opacity: 0, offset: 1 }]
-      : [{ transform: at(tx + away * .4, ty - side * .2, 1.1), offset: .72 }, { transform: at(tx + away * 3.5, ty + side * 4.5, 1), offset: .9 }, { transform: at(tx + away * 5, ty + side * 6.5, .95), opacity: 0, offset: 1 }];
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    ball.style.transformBox = 'view-box';
-    ball.removeAttribute('transform');
-    ball.animate([{ transform: at(fx, fy, 1), opacity: 1 }, { transform: at(mx, my, 1.9), offset: .4 }, ...end], { duration: 1500, easing: 'cubic-bezier(.3,.1,.5,1)', fill: 'forwards' });
-    el.classList.remove('done', 'made', 'miss'); void el.offsetWidth;
-    setTimeout(() => el.classList.add('done', made ? 'made' : 'miss'), 1080);
-    if (made && net?.animate) net.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(1.6)' }, { transform: 'scaleY(1)' }], { duration: 450, delay: 1080, easing: 'ease-out' });
+    const [fx, fy] = el.dataset.from.split(',').map(Number), [hx, hy] = el.dataset.to.split(',').map(Number), made = el.dataset.made === '1';
+    const away = hx > 47 ? 1 : -1;                       // direction from court centre towards this basket
+    const side = fy < hy ? -1 : 1;                       // which side of the lane the shot came from
+    const tx = made ? hx : hx - away * .85, ty = made ? hy : hy + side * .35;   // a miss hits the front of the rim
+    const dist = Math.hypot(tx - fx, ty - fy), lift = Math.min(10, 2.5 + dist * .32);
+    const cx = (fx + tx) / 2, cy = (fy + ty) / 2 - lift;   // control point of the arc (drawn "up" the screen)
+    const at = (x, y, k = 1, extra = {}) => ({ transform: `translate(${x}px, ${y}px) scale(${k})`, ...extra });
+    const bez = (u, a, b, c) => (1 - u) * (1 - u) * a + 2 * (1 - u) * u * b + u * u * c;
+    const flightMs = Math.max(1100, Math.min(1700, 900 + dist * 22)), afterMs = made ? 1000 : 1300, total = flightMs + afterMs, f = flightMs / total;
+    const frames = [], ground = [];
+    for (let i = 0; i <= 24; i++) {
+      const u = i / 24, e = u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;   // ease in-out along the arc
+      const h = Math.sin(Math.PI * e);
+      frames.push(at(bez(e, fx, cx, tx), bez(e, fy, cy, ty), 1 + .9 * h, { offset: u * f, opacity: 1 }));
+      ground.push(at(fx + (tx - fx) * e, fy + (ty - fy) * e + .6, 1 - .45 * h, { offset: u * f, opacity: .38 - .2 * h }));
+    }
+    if (made) {
+      frames.push(at(hx, hy + .5, .85, { offset: f + .12 * (1 - f) }), at(hx, hy + 1.6, .62, { offset: f + .45 * (1 - f), opacity: .9 }), at(hx, hy + 2.2, .55, { offset: 1, opacity: 0 }));
+      ground.push(at(hx, hy + .6, .8, { offset: f + .3 * (1 - f), opacity: .2 }), at(hx, hy + .6, .6, { offset: 1, opacity: 0 }));
+    } else {
+      const bx = tx - away * 4.5, by = ty + side * 4, lx = tx - away * 7.5, ly = ty + side * 7, rx2 = tx - away * 10, ry2 = ty + side * 9.5;
+      frames.push(at((tx + bx) / 2, (ty + by) / 2 - 2.5, 1.55, { offset: f + .22 * (1 - f) }), at(lx, ly, 1, { offset: f + .5 * (1 - f) }),
+        at((lx + rx2) / 2, (ly + ry2) / 2 - .8, 1.18, { offset: f + .66 * (1 - f) }), at(rx2, ry2, 1, { offset: f + .8 * (1 - f), opacity: 1 }),
+        at(rx2 - away * 1.2, ry2 + side * 1, 1, { offset: 1, opacity: 0 }));
+      ground.push(at((tx + bx) / 2, (ty + by) / 2 + .6, .6, { offset: f + .22 * (1 - f), opacity: .15 }), at(lx, ly + .6, 1, { offset: f + .5 * (1 - f), opacity: .38 }),
+        at(rx2, ry2 + .6, 1, { offset: f + .8 * (1 - f), opacity: .3 }), at(rx2 - away * 1.2, ry2 + side * 1 + .6, 1, { offset: 1, opacity: 0 }));
+    }
+    el.dataset.flight = flightMs;
+    const result = el.querySelector('.court-result');
+    el.classList.remove('done', 'made', 'miss');
+    if (trail) {
+      trail.setAttribute('d', `M${fx} ${fy}Q${cx} ${cy} ${tx} ${ty}`);
+      const len = trail.getTotalLength?.() || dist * 1.2;
+      trail.style.strokeDasharray = `${len}`;
+    }
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { el.classList.add('done', made ? 'made' : 'miss'); if (trail) trail.style.strokeDashoffset = '0'; return; }
+    for (const node of [ball, shadow]) { if (node) { node.style.transformBox = 'view-box'; node.removeAttribute('transform'); } }
+    ball.animate(frames, { duration: total, fill: 'forwards' });
+    shadow?.animate(ground, { duration: total, fill: 'forwards' });
+    if (trail) { const len = Number(trail.style.strokeDasharray);
+      trail.animate([{ strokeDashoffset: len, opacity: .9 }, { strokeDashoffset: 0, opacity: .9, offset: f }, { strokeDashoffset: 0, opacity: .35 }], { duration: total, fill: 'forwards' }); }
+    if (made) {
+      net?.animate([{ transform: 'scaleY(1) skewX(0)' }, { transform: 'scaleY(1.9) skewX(-6deg)', offset: .3 }, { transform: 'scaleY(.85) skewX(4deg)', offset: .6 }, { transform: 'scaleY(1.1)', offset: .8 }, { transform: 'scaleY(1)' }], { duration: 750, delay: flightMs + 60, easing: 'ease-out' });
+      flash?.animate([{ opacity: .9, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(3.2)' }], { duration: 600, delay: flightMs, easing: 'ease-out' });
+    } else {
+      rim?.animate([{ transform: 'translate(0,0)' }, { transform: `translate(${away * .35}px,-.2px)` }, { transform: `translate(${-away * .25}px,.15px)` }, { transform: `translate(${away * .12}px,0)` }, { transform: 'translate(0,0)' }], { duration: 380, delay: flightMs });
+    }
+    result?.animate([{ opacity: 0, transform: 'translateY(1.5px) scale(.6)' }, { opacity: 1, transform: 'translateY(-.6px) scale(1.25)', offset: .55 }, { opacity: 1, transform: 'translateY(0) scale(1)' }], { duration: 520, delay: flightMs + 80, fill: 'both', easing: 'ease-out' });
+    clearTimeout(el._done); el._done = setTimeout(() => el.classList.add('done', made ? 'made' : 'miss'), flightMs);
   }
   if (typeof MutationObserver === 'function' && typeof document !== 'undefined') {
     new MutationObserver(() => {
