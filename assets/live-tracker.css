@@ -22,13 +22,9 @@
 .lt-nav button[aria-pressed=true]{border-color:var(--brand);color:var(--ink)}
 .lt-nav .lt-latest,.lt-nav select{margin-left:auto;font-size:13px;max-width:42%;opacity:1}
 .lt-nav select{width:auto;min-width:0;padding:6px;min-height:34px}
-.lt-floor{width:100%;display:block;background:color-mix(in srgb,var(--stadium),var(--home) 14%)}
 .lt-floor text{font-family:var(--sans)}
-.lt-caption,.lt-summary,.lt-controls,.lt-rim{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.lt-caption,.lt-summary,.lt-controls{display:flex;align-items:center;justify-content:space-between;gap:14px}
 .lt-caption,.lt-summary{min-height:82px;padding:10px 20px}
-.lt-rim{gap:8px}
-.lt-rim svg{width:62px;height:60px}
-.lt-rim b{text-transform:capitalize;font-size:14px}
 .lt-controls{border-top:1px solid var(--line);padding:8px 18px;font-size:13px}
 .lt-controls button{min-width:85px;padding:7px 12px;min-height:36px}
 .lt-controls input{flex:1;min-width:0;padding:0;accent-color:var(--brand);cursor:pointer}
@@ -62,17 +58,44 @@
 .lt .lt-nav{gap:12px;padding:0 12px}
 .lt-nav button{font-size:14px}
 .lt-caption,.lt-controls,.lt-summary{padding:10px 12px;gap:8px}
-.lt-rim svg{width:40px;height:46px}
+
 .lt-box th,.lt-box td{padding:10px}
 }
 @media(max-width:560px){
-.lt-height{display:none}
+
 .lt-score{padding:16px 8px;gap:4px}
 .lt-club,.lt-club.away{flex-direction:column;align-items:center;text-align:center;font-size:19px}
 .lt-total strong{font-size:36px}
 .lt-club small{display:none}
-.lt-rim{gap:4px}
-.lt-rim b,.lt-summary,.lt-nav .lt-latest{font-size:13px}
+
+.lt-summary,.lt-nav .lt-latest{font-size:13px}
 .lt-nav select{max-width:34%}
 .lt-list button{padding:12px}
 }
+/* The court and overhead view share an attacking direction. */
+.lt-stage{
+  --maple:color-mix(in srgb,burlywood 68%,papayawhip);
+  container-type:inline-size
+}
+.lt-floor{width:100%;display:block;background:var(--stadium)}
+.lt-floor.right .lt-marks text{transform:rotate(90deg)}
+.lt-floor.left .lt-marks text{transform:rotate(-90deg)}
+.lt-floor text.lt-baseline{font:700 2.6px var(--display);letter-spacing:.46px}
+.lt-dual{display:grid;grid-template-columns:59% 41%;background:var(--stadium);color:white;align-items:stretch}
+.lt-dual[hidden]{display:none}
+.lt-rim{display:grid;grid-template-rows:auto 1fr auto;justify-items:center;position:relative;align-items:center;padding:5cqw 1cqw 4cqw 0}
+.lt-rim:before{content:"";position:absolute;inset:8% auto 8% 0;width:1px;background:color-mix(in srgb,var(--on-stadium) 18%,transparent)}
+.lt-angle{font:600 max(13px,1.85cqw) var(--sans);text-transform:uppercase;letter-spacing:.16em;color:var(--on-stadium)}
+.lt-rim svg{position:absolute;width:84%;height:61%;top:16%;overflow:hidden}
+.lt-call{grid-row:3;text-align:center}
+.lt-call b{display:block;font:700 max(21px,4.6cqw)/1 var(--display);text-transform:uppercase}
+.lt-call small{color:var(--on-stadium);margin-top:.45cqw;font-size:max(13px,2cqw)}
+.lt-stage .lt-nav select{margin-left:auto}
+.lt-number,.lt-floor .lt-marks{color-scheme:light}
+@container(max-width:500px){
+  .lt-rim{padding:3cqw 1cqw}
+  .lt-rim svg{height:54%;top:15%}
+  .lt-call small{font-size:13px;line-height:1.2}
+  .lt-angle{letter-spacing:.06em}
+}
+.lt-marks>g>circle,.lt-marks>g>text{scale:var(--aspect) 1}

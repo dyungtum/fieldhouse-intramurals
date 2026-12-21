@@ -20,8 +20,9 @@
 <div class="lt-nav">
 <button id="court" aria-pressed="true">Court view</button>
 <button id="map" aria-pressed="false">Shot chart</button>
+<button id="hits" aria-pressed="false">Rim hits</button>
 <select id="player" aria-label="Filter shooter" hidden></select>
-<span id="source"></span>
+<button id="watch" aria-haspopup="dialog">3D replay</button>
 </div>
 <div id="floor"></div>
 <div id="transport">
@@ -29,7 +30,7 @@
 <button id="back" aria-label="Previous possession"><svg viewBox="0 0 24 24"><path d="M4 5h3v14H4zm15 0L8 12l11 7z"/></svg></button>
 <button id="play" class="pri">Play game</button>
 <button id="forward" aria-label="Next possession"><svg viewBox="0 0 24 24"><path d="M17 5h3v14h-3zM5 5l11 7-11 7z"/></svg></button>
-<input type="range" aria-label="Game timeline" id="timeline" min="0" step="0.05" value="0">
+<input type="range" aria-label="Game timeline" id="timeline" min="0" step="0.001" value="0">
 <output id="elapsed"></output>
 <select id="speed" aria-label="Playback speed"><option value=".5">½×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
 </div>
@@ -41,6 +42,14 @@
 <div id="plays"></div>
 </section></div>
 <div id="box"></div>
-<details><summary>How this demo works</summary><p id="method"></p><p>The court shows fictional players and scripted movement. The ball and rim estimates come from the Pi processing paired synthetic images. Gaps in the line mean the ball was out of view. The dashed height line marks the rim.</p>
+<details><summary>How this demo works</summary><p id="method"></p><p>The court shows fictional players and scripted movement. The ball and rim estimates come from the Pi processing paired synthetic images. Gaps in the line mean the ball was out of view. The highlighted arc marks an estimated sector. The backboard is always at the top in the close-up.</p>
 <p>Only the right basket is monitored. The other basket, the clock, referee calls and review decisions are scripted. This replay cannot change official games or access cameras.</p></details>
-</main></body></html>
+</main>
+<dialog id="theater" aria-labelledby="reelTitle">
+  <div class="reel-header"><h2 id="reelTitle">3D replay</h2><span>Simulation</span><button class="ghost" id="closeReel">Close</button></div>
+  <video id="reel" preload="none" playsinline controls src="/assets/shot-replay.mp4" aria-label="Simulated rim contact from four angles and a game-winning three"></video>
+  <div id="chapters" aria-label="Replay chapters">
+    <button data-at="0">Front</button><button data-at="6">Left</button><button data-at="12">Back</button><button data-at="18">Right</button><button data-at="24">Game-winner</button>
+  </div>
+  <p>Illustrated from simulated ball tracks. Each highlight marks a rim sector. The winning shot’s flight is reconstructed across a gap in the observations.</p>
+</dialog></body></html>

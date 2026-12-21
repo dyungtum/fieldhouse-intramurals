@@ -3,14 +3,15 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {extname} from 'node:path';
 const read=file=>readFileSync(file,'utf8');
 const uri=(type,bytes)=>'data:'+type+';base64,'+Buffer.from(bytes).toString('base64');
-const asset=file=>uri(({'.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp'})[extname(file)],readFileSync('assets/'+file));
+const asset=file=>uri(({'.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp','.mp4':'video/mp4'})[extname(file)],readFileSync('assets/'+file));
 let html=read('assets/demo.html').replace(/<link rel="stylesheet" href="\/assets\/([^"]+)">/g,(_,file)=>{
   const css=read('assets/'+file).replace(/url\(["']?([-\w./]+)["']?\)/g,(_,path)=>
     path.startsWith('fonts/')||path==='arena.webp'&&file==='live-tracker.css'?'url('+asset(path)+')':'none');
   return '<style>'+css+'</style>';
 }).replaceAll('/assets/mark.svg',asset('mark.svg'));
+html=html.replace('/assets/shot-replay.mp4',asset('shot-replay.mp4'));
 const scripts={};
-for(const file of ['identity','scoring','demo-game','live-tracker','demo']){
+for(const file of ['identity','scoring','court','demo-game','live-tracker','demo']){
   let src=read('src/'+file+'.js').replaceAll('/assets/mark.svg',asset('mark.svg'));
   if(file==='identity'){
     src=src.replaceAll('./assets/${club}.svg','${embedded[club]}');
