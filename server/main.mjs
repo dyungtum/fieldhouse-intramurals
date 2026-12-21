@@ -73,7 +73,7 @@ export function makeServer(db,env){
       if(path==='/api/login'){
         throttle(req,'login',10);
         requireValue(typeof input.username==='string'&&typeof input.password==='string'&&input.password.length<500&&
-          authenticate(db,input.username,input.password),'Incorrect username or password.',401);
+          authenticate(db,input.username,input.password,req),'Incorrect username or password.',401);
         session(db,req,res,secure,input.username);
         return send(res,{ok:true});
       }

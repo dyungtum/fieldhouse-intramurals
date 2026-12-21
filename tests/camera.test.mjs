@@ -82,3 +82,28 @@ test('comparison mode only compares against manual marks',t=>{
   assert.equal(game().scoring,undefined);
   assert.deepEqual(dashboard(db,'g').metrics.attribution,[1,1]);
 });
+
+test('temporary setup is TLS and address bound, expires for open sessions and ends on rotation',async t=>{
+  const {authenticate,provisionSetup,provision,session}=await import('../server/accounts.mjs');
+  const db=openDatabase(':memory:');
+  t.after(()=>db.close());
+  const password=crypto.randomUUID().slice(0,6),address='192.0.2.22';
+  const req={socket:{encrypted:true,remoteAddress:address},headers:{}};
+  provisionSetup(db,'operator','organizer',password,address);
+  assert.throws(()=>provisionSetup(db,'operator','organizer',password,address),/exists/);
+  assert.ok(authenticate(db,'operator',password,req));
+  assert.equal(authenticate(db,'operator',password,{...req,socket:{encrypted:true,remoteAddress:'192.0.2.23'}}),false);
+  assert.equal(authenticate(db,'operator',password,{...req,socket:{remoteAddress:address}}),false);
+  assert.equal(authenticate(db,'operator',password,{...req,headers:{forwarded:'for='+address}}),false);
+  const res={setHeader:(name,cookie)=>{req.headers.cookie=cookie.split(';')[0]}};
+  session(db,req,res,true,'operator');
+  assert.equal(session(db,req,res,true).role,'organizer');
+  db.exec('UPDATE setup_access SET until=0');
+  assert.equal(session(db,req,res,true).role,undefined);
+  assert.equal(authenticate(db,'operator',password,req),false);
+  const replacement=crypto.randomUUID();
+  provision(db,'operator','organizer',replacement);
+  assert.ok(authenticate(db,'operator',replacement));
+  assert.equal(authenticate(db,'operator',password,req),false);
+  assert.throws(()=>provision(db,'operator','organizer',password),/14 characters/);
+});
