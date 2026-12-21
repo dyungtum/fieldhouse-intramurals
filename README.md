@@ -2,6 +2,8 @@
 
 **Design rules:** see [DESIGN.md](DESIGN.md) for colors, fonts, buttons and badges. AI assistants are pointed there by [AGENTS.md](AGENTS.md).
 
+**Camera feed:** court cameras send plays (with court locations) through `Fieldhouse.camera` or the **Camera feed** test panel on a game page; the Gamecast draws them on a court. See [docs/camera-feed.md](docs/camera-feed.md).
+
 A prototype for running sports competitions in two modes:
 
 - **Tournaments**, for tournament directors running weekend events. Coaches register and pay for whole teams, fans buy tickets in the browser, and staff check them in at the door.

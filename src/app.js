@@ -921,26 +921,8 @@ V.people=()=>{if(role()!=='admin')return workspaceHeading('Players')+V.history()
   return workspaceHeading('People')+`<div class="seg">${[['players','Player records'],['susp','Suspensions'],['staff','Officials & roles']].map(([k,l])=>`<button data-act="pv" data-id="${k}" aria-pressed="${k===pv}">${l}</button>`).join('')}</div>`+{players:V.history,susp:V.discipline,staff:()=>V.staff(true)}[pv]()};
 
 /* ---------- game day and demo access ---------- */
-const gameDay=createGameDay({
-  records:S,
-  account:gameDayAccount,
-  requestAccess:gameSection=>signIn({gameSection}),
-  poolStandings:game=>rankTeams(lgTeams(game.league),lgGames(game.league))
-    .filter(row=>row.t.pool===game.pool).sort(rankCmp),
-  viewTitle:()=>md()==='im'?'Tournament game day':'Game day',
-  refreshGames:()=>store.refresh('games'),
-  gameRoute,
-  publishedGame:game=>store.hasPublishedMatchup(game),
-  publishedTournament:id=>store.hasPublishedTournament(id)&&tournamentVisible(S.tours[id]),
-  visibleTournament:id=>tournamentVisible(S.tours[id]),
-  previousScheduleText,
-  usingSavedSchedule:showingSavedSchedule,
-  savedScheduleFreshness,
-  startsLater:game=>game.when>nowS(),
-  visible:game=>ctx.showSample!==false||!hidSample('games',game),
-  esc, formatDate:fmtWhen, shortDate:fmtDate, draw:render, patchChildren:updateLiveChildren, openForm:form, openDialog:modal, closeDialog:closeM, resumeDialog:resumeModal, confirm:confirmM,
-  fail:error=>toast(errMsg(error)),
-  save:async(id,command)=>{
+// Saves one scorebook change (from the scorekeeper screen or the camera feed below).
+const saveScoreCommand=async(id,command)=>{
     if(!canScore(gameDayAccount()))throw new Error('Sign in as a scorekeeper to make changes.');
     let updated;
     await store.editMany('games',(games,{tours,leagues,teams,incidents})=>{
@@ -970,8 +952,81 @@ const gameDay=createGameDay({
       forfeit:'Forfeit recorded.',
     }[command.type];
     if(updateNote)announce(`${updateNote} ${gameDay.spokenScore(updated)}`);
-  },
+  };
+const gameDay=createGameDay({
+  records:S,
+  account:gameDayAccount,
+  requestAccess:gameSection=>signIn({gameSection}),
+  poolStandings:game=>rankTeams(lgTeams(game.league),lgGames(game.league))
+    .filter(row=>row.t.pool===game.pool).sort(rankCmp),
+  viewTitle:()=>md()==='im'?'Tournament game day':'Game day',
+  refreshGames:()=>store.refresh('games'),
+  gameRoute,
+  publishedGame:game=>store.hasPublishedMatchup(game),
+  publishedTournament:id=>store.hasPublishedTournament(id)&&tournamentVisible(S.tours[id]),
+  visibleTournament:id=>tournamentVisible(S.tours[id]),
+  previousScheduleText,
+  usingSavedSchedule:showingSavedSchedule,
+  savedScheduleFreshness,
+  startsLater:game=>game.when>nowS(),
+  visible:game=>ctx.showSample!==false||!hidSample('games',game),
+  esc, formatDate:fmtWhen, shortDate:fmtDate, draw:render, patchChildren:updateLiveChildren, openForm:form, openDialog:modal, closeDialog:closeM, resumeDialog:resumeModal, confirm:confirmM,
+  fail:error=>toast(errMsg(error)),
+  save:(id,command)=>saveScoreCommand(id,command),
+  extraActions:game=>game.tour&&gameDay.isBasketball(game)?`<button class="btn" type="button" data-act="cameraTest" data-id="${esc(game.id)}">${icon('scan')}Camera feed</button>`:'',
 });
+// ───────────────────────────────────────────────────────────────────────────
+// CAMERA FEED — where the court cameras plug in. Full guide: docs/camera-feed.md
+// In the browser console (signed in as a scorekeeper or organizer):
+//   Fieldhouse.camera.games()                      → games you can send plays to
+//   Fieldhouse.camera.send(gameId, {team:'home', jersey:'12', event:'shot', points:3, made:true, x:70.5, y:12})
+//   Fieldhouse.camera.simulate(gameId)             → sends a few random plays, like a camera would
+// Plays go through the same scorebook as the scorekeeper screen (scores, box score, Gamecast all update).
+// ───────────────────────────────────────────────────────────────────────────
+const cameraFeed=(()=>{
+  const gameFor=id=>{const g=S.games[id];if(!g)throw new Error(`No game with id "${id}". Use Fieldhouse.camera.games() to list them.`);return g};
+  const matchup=g=>({home:g.home,away:g.away});
+  const player=(g,side,jersey)=>jersey==null||jersey===''?null:rosterFor(S.teams[g[side]]).find(p=>String(p.number)===String(jersey))||null;
+  async function send(gameId,play={}){
+    const g=gameFor(gameId),side=play.team;
+    if(!['home','away'].includes(side))throw new Error('team must be "home" or "away".');
+    const event=play.event||'shot';
+    if(!['shot','rebound','assist'].includes(event))throw new Error('event must be "shot", "rebound" or "assist".');
+    if((S.games[gameId].status||'scheduled')!=='live')await saveScoreCommand(gameId,{type:'status',status:'live',matchup:matchup(g)});
+    const period=play.period??scoringState(S.games[gameId]).period;
+    if(period!==scoringState(S.games[gameId]).period)await saveScoreCommand(gameId,{type:'period',period,matchup:matchup(g)});
+    const p=player(g,side,play.jersey);
+    const spot=play.x!=null&&play.y!=null?{x:play.x,y:play.y}:undefined;
+    const base={side,period,spot,source:'camera',matchup:matchup(g)};
+    if(event==='shot'){
+      if(![1,2,3].includes(play.points))throw new Error('points must be 1, 2 or 3.');
+      if(typeof play.made!=='boolean')throw new Error('made must be true or false.');
+      await saveScoreCommand(gameId,{...base,type:'shot',playerId:p?.id??null,playerName:p?.name||'',jersey:p?.number||'',value:play.points,made:play.made});
+    }else{
+      if(!p)throw new Error(`No player wearing #${play.jersey} on the ${side} team. Rebounds and assists need a rostered jersey.`);
+      await saveScoreCommand(gameId,{...base,type:'stat',stat:event,playerId:p.id,playerName:p.name,jersey:p.number});
+    }
+    const now=S.games[gameId];
+    return {ok:true,play:scoringState(now).events.length,score:`${now.hs}–${now.as}`};
+  }
+  // Made-up plays with realistic spots, for testing without a camera.
+  function fakePlay(g){
+    const side=Math.random()<.5?'home':'away',roster=rosterFor(S.teams[g[side]]),p=roster[Math.floor(Math.random()*roster.length)];
+    const period=scoringState(g).period,right=(side==='home')===(period<=2),bx=right?88.75:5.25,d=right?-1:1;
+    const points=Math.random()<.1?1:Math.random()<.35?3:2,made=Math.random()<.48;
+    if(points===1)return {team:side,jersey:p?.number,event:'shot',points,made,x:right?75:19,y:25};
+    const r=points===3?23.9+Math.random()*2:2.5+Math.random()*14,a=(Math.random()*160-80)*Math.PI/180;
+    return {team:side,jersey:p?.number,event:'shot',points,made,x:Math.min(93.5,Math.max(.5,bx+d*r*Math.cos(a))),y:Math.min(49.5,Math.max(.5,25+r*Math.sin(a)))};
+  }
+  async function simulate(gameId,{count=5,every=1200}={}){
+    const out=[];for(let i=0;i<count;i++){out.push(await send(gameId,fakePlay(gameFor(gameId))));if(i<count-1)await new Promise(r=>setTimeout(r,every))}return out;
+  }
+  const games=()=>Object.values(S.games).filter(g=>g.tour&&g.home&&g.away&&gameDay.isBasketball(g))
+    .map(g=>({id:g.id,home:tName(g.home),away:tName(g.away),when:g.when||'',court:g.location||'',status:g.status||'scheduled'}));
+  const roster=gameId=>{const g=gameFor(gameId);return Object.fromEntries(['home','away'].map(side=>[side,rosterFor(S.teams[g[side]]).map(p=>({jersey:p.number,name:p.name}))]))};
+  return {version:1,games,roster,send,simulate,help:()=>'See docs/camera-feed.md. Example: Fieldhouse.camera.send(id,{team:"home",jersey:"12",event:"shot",points:3,made:true,x:70.5,y:12})'};
+})();
+window.Fieldhouse={camera:cameraFeed};
 const leagueGameDayActive=()=>md()==='im'&&!new URL(location.href).searchParams.has('game');
 function leagueGameDay(){
   const games=arr('games').sort(byWhen);
@@ -6479,3 +6534,23 @@ document.addEventListener('keydown', event => {
   event.preventDefault();
   inspectScore(plot,next[event.key]);
 });
+
+// Camera feed test panel (game page → Camera feed): paste plays as JSON or send simulated ones.
+A.cameraTest=({id})=>{
+  const sample=JSON.stringify({team:'home',jersey:rosterFor(S.teams[S.games[id]?.home])[0]?.number||'12',event:'shot',points:3,made:true,x:70.5,y:12});
+  const sh=modal(`<h3>Camera feed (test)</h3>
+    <p class="muted">Send plays the way the court cameras will. One play per line, as JSON. They go into the real scorebook, so the score, box score and Gamecast update. ${infoTip('Fields: team ("home" or "away"), jersey, event ("shot", "rebound" or "assist"), points (1, 2 or 3) and made (true or false) for shots, x (0–94) and y (0–50) in feet, and an optional period. The full guide is docs/camera-feed.md in GitHub, and the same thing works from the browser console with Fieldhouse.camera.send().')}</p>
+    <label class="fl" for="cam-plays">Plays</label><textarea id="cam-plays" rows="5" spellcheck="false" style="width:100%;font:13px/1.5 ui-monospace,monospace">${esc(sample)}</textarea>
+    <p class="err" id="cam-err" role="alert"></p><ol id="cam-log" class="muted" style="font-size:13px;margin:0;padding-left:18px"></ol>
+    <div class="row sp" style="margin-top:12px"><button class="btn" type="button" id="cam-sim">Simulate 5 plays</button><div class="row"><button class="ghost" data-act="close">Close</button><button class="pri" type="button" id="cam-send">Send plays</button></div></div>`);
+  const log=text=>{const li=document.createElement('li');li.textContent=text;sh.querySelector('#cam-log').prepend(li)};
+  const err=sh.querySelector('#cam-err');
+  const busy=async(button,job)=>{button.disabled=true;err.textContent='';try{await job()}catch(e){err.textContent=errMsg(e)}finally{button.disabled=false}};
+  sh.querySelector('#cam-send').onclick=e=>busy(e.currentTarget,async()=>{
+    const lines=sh.querySelector('#cam-plays').value.split('\n').map(l=>l.trim()).filter(Boolean);
+    if(!lines.length)throw new Error('Add at least one play.');
+    for(const [n,line] of lines.entries()){let play;try{play=JSON.parse(line)}catch{throw new Error(`Line ${n+1} isn’t valid JSON.`)}
+      const r=await cameraFeed.send(id,play);log(`Play ${r.play} saved · score ${r.score}`)}
+  });
+  sh.querySelector('#cam-sim').onclick=e=>busy(e.currentTarget,async()=>{for(const r of await cameraFeed.simulate(id,{count:5,every:700}))log(`Simulated play ${r.play} · score ${r.score}`)});
+};

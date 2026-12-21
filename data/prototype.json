@@ -638,6 +638,8 @@
               "period": 1,
               "at": "@today+0T09:10",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 71.0, "y": 42.0},
+              "source": "camera",
               "version": 0
             },
             {"id": "pool-shot-1-assist", "type": "assist", "side": "home", "playerId": "demo-athlete-jordan", "playerName": "Jordan Vale", "jersey": "4", "period": 1, "at": "@today+0T09:10", "actor": "demo-scorekeeper", "version": 0},
@@ -653,6 +655,8 @@
               "period": 1,
               "at": "@today+0T09:11",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 84.5, "y": 14.5},
+              "source": "camera",
               "version": 0
             },
             {"id": "pool-shot-2-rebound", "type": "rebound", "side": "away", "playerId": "demo-athlete-sam", "playerName": "Sam Hart", "jersey": "5", "period": 1, "at": "@today+0T09:11", "actor": "demo-scorekeeper", "version": 0},
@@ -668,6 +672,8 @@
               "period": 2,
               "at": "@today+0T09:12",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 10.2, "y": 23.7},
+              "source": "camera",
               "version": 0
             },
             {"id": "pool-shot-3-assist", "type": "assist", "side": "away", "playerId": "demo-athlete-parker", "playerName": "Parker Bell", "jersey": "22", "period": 2, "at": "@today+0T09:12", "actor": "demo-scorekeeper", "version": 0},
@@ -683,6 +689,8 @@
               "period": 2,
               "at": "@today+0T09:13",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 86.2, "y": 23.9},
+              "source": "camera",
               "version": 0
             },
             {
@@ -697,6 +705,8 @@
               "period": 2,
               "at": "@today+0T09:14",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 80.7, "y": 47.5},
+              "source": "camera",
               "version": 0
             },
             {"id": "pool-shot-5-assist", "type": "assist", "side": "home", "playerId": "demo-athlete-alex", "playerName": "Alex Ellis", "jersey": "12", "period": 2, "at": "@today+0T09:14", "actor": "demo-scorekeeper", "version": 0},
@@ -712,6 +722,8 @@
               "period": 3,
               "at": "@today+0T09:15",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 17.7, "y": 3.1},
+              "source": "camera",
               "version": 0
             },
             {
@@ -726,6 +738,8 @@
               "period": 4,
               "at": "@today+0T09:16",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 10.8, "y": 37.3},
+              "source": "camera",
               "version": 0
             },
             {
@@ -740,6 +754,8 @@
               "period": 4,
               "at": "@today+0T09:17",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 19, "y": 25},
+              "source": "camera",
               "version": 0
             },
             {
@@ -754,6 +770,8 @@
               "period": 4,
               "at": "@today+0T09:18",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 19, "y": 25},
+              "source": "camera",
               "version": 0
             },
             {"id": "pool-shot-9-rebound", "type": "rebound", "side": "away", "playerId": "demo-athlete-parker", "playerName": "Parker Bell", "jersey": "22", "period": 4, "at": "@today+0T09:18", "actor": "demo-scorekeeper", "version": 0},
@@ -769,6 +787,8 @@
               "period": 4,
               "at": "@today+0T09:19",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 83.7, "y": 1.7},
+              "source": "camera",
               "version": 0
             }
           ],
@@ -827,6 +847,8 @@
               "period": 1,
               "at": "@today+0T12:10",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 83.4, "y": 30.7},
+              "source": "camera",
               "version": 0
             },
             {"id": "live-shot-1-assist", "type": "assist", "side": "home", "playerId": "demo-athlete-jordan", "playerName": "Jordan Vale", "jersey": "4", "period": 1, "at": "@today+0T12:10", "actor": "demo-scorekeeper", "version": 0},
@@ -842,6 +864,8 @@
               "period": 1,
               "at": "@today+0T12:11",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 8.4, "y": 36.5},
+              "source": "camera",
               "version": 0
             },
             {"id": "live-shot-2-assist", "type": "assist", "side": "away", "playerId": "demo-athlete-drew", "playerName": "Drew Grant", "jersey": "11", "period": 1, "at": "@today+0T12:11", "actor": "demo-scorekeeper", "version": 0},
@@ -857,6 +881,8 @@
               "period": 1,
               "at": "@today+0T12:12",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 79.3, "y": 23.1},
+              "source": "camera",
               "version": 0
             },
             {
@@ -871,6 +897,8 @@
               "period": 1,
               "at": "@today+0T12:13",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 13.8, "y": 1.4},
+              "source": "camera",
               "version": 0
             },
             {"id": "live-shot-4-rebound", "type": "rebound", "side": "home", "playerId": "demo-athlete-alex", "playerName": "Alex Ellis", "jersey": "12", "period": 1, "at": "@today+0T12:13", "actor": "demo-scorekeeper", "version": 0},
@@ -886,6 +914,8 @@
               "period": 1,
               "at": "@today+0T12:14",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 76.2, "y": 3.0},
+              "source": "camera",
               "version": 0
             },
             {"id": "live-shot-5-rebound", "type": "rebound", "side": "away", "playerId": "demo-athlete-robin", "playerName": "Robin Chen", "jersey": "8", "period": 1, "at": "@today+0T12:14", "actor": "demo-scorekeeper", "version": 0},
@@ -901,6 +931,8 @@
               "period": 1,
               "at": "@today+0T12:15",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 9.3, "y": 11.4},
+              "source": "camera",
               "version": 0
             },
             {"id": "live-shot-6-assist", "type": "assist", "side": "away", "playerId": "demo-athlete-robin", "playerName": "Robin Chen", "jersey": "8", "period": 1, "at": "@today+0T12:15", "actor": "demo-scorekeeper", "version": 0},
@@ -916,6 +948,8 @@
               "period": 1,
               "at": "@today+0T12:16",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 64.4, "y": 18.9},
+              "source": "camera",
               "version": 0
             },
             {"id": "live-shot-7-assist", "type": "assist", "side": "home", "playerId": "demo-athlete-alex", "playerName": "Alex Ellis", "jersey": "12", "period": 1, "at": "@today+0T12:16", "actor": "demo-scorekeeper", "version": 0},
@@ -931,6 +965,8 @@
               "period": 1,
               "at": "@today+0T12:17",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 15.4, "y": 2.2},
+              "source": "camera",
               "version": 0
             },
             {
@@ -945,6 +981,8 @@
               "period": 1,
               "at": "@today+0T12:18",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 75, "y": 25},
+              "source": "camera",
               "version": 0
             },
             {
@@ -959,6 +997,8 @@
               "period": 1,
               "at": "@today+0T12:19",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 75, "y": 25},
+              "source": "camera",
               "version": 0
             },
             {"id": "live-shot-10-rebound", "type": "rebound", "side": "away", "playerId": "demo-athlete-casey", "playerName": "Casey Lane", "jersey": "35", "period": 1, "at": "@today+0T12:19", "actor": "demo-scorekeeper", "version": 0},
@@ -974,6 +1014,8 @@
               "period": 1,
               "at": "@today+0T12:20",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 14.0, "y": 15.7},
+              "source": "camera",
               "version": 0
             },
             {
@@ -988,6 +1030,8 @@
               "period": 1,
               "at": "@today+0T12:21",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 79.8, "y": 14.6},
+              "source": "camera",
               "version": 0
             },
             {"id": "live-shot-12-assist", "type": "assist", "side": "home", "playerId": "demo-athlete-jordan", "playerName": "Jordan Vale", "jersey": "4", "period": 1, "at": "@today+0T12:21", "actor": "demo-scorekeeper", "version": 0},
@@ -1003,6 +1047,8 @@
               "period": 2,
               "at": "@today+0T12:22",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 29.3, "y": 29.8},
+              "source": "camera",
               "version": 0
             },
             {"id": "live-shot-13-rebound", "type": "rebound", "side": "home", "playerId": "demo-athlete-cameron", "playerName": "Cameron Reed", "jersey": "21", "period": 2, "at": "@today+0T12:22", "actor": "demo-scorekeeper", "version": 0},
@@ -1018,6 +1064,8 @@
               "period": 2,
               "at": "@today+0T12:23",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 69.8, "y": 39.5},
+              "source": "camera",
               "version": 0
             },
             {
@@ -1032,6 +1080,8 @@
               "period": 2,
               "at": "@today+0T12:24",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 11.1, "y": 10.7},
+              "source": "camera",
               "version": 0
             },
             {
@@ -1046,6 +1096,8 @@
               "period": 2,
               "at": "@today+0T12:25",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 84.8, "y": 26.3},
+              "source": "camera",
               "version": 0
             },
             {"id": "live-shot-16-rebound", "type": "rebound", "side": "away", "playerId": "demo-athlete-drew", "playerName": "Drew Grant", "jersey": "11", "period": 2, "at": "@today+0T12:25", "actor": "demo-scorekeeper", "version": 0},
@@ -1061,6 +1113,8 @@
               "period": 2,
               "at": "@today+0T12:26",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 19, "y": 25},
+              "source": "camera",
               "version": 0
             },
             {
@@ -1075,6 +1129,8 @@
               "period": 2,
               "at": "@today+0T12:27",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 67.8, "y": 11.5},
+              "source": "camera",
               "version": 0
             },
             {
@@ -1089,6 +1145,8 @@
               "period": 2,
               "at": "@today+0T12:28",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 15.4, "y": 47.8},
+              "source": "camera",
               "version": 0
             },
             {"id": "live-shot-19-assist", "type": "assist", "side": "away", "playerId": "demo-athlete-robin", "playerName": "Robin Chen", "jersey": "8", "period": 2, "at": "@today+0T12:28", "actor": "demo-scorekeeper", "version": 0},
@@ -1104,6 +1162,8 @@
               "period": 2,
               "at": "@today+0T12:29",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 86.3, "y": 27.2},
+              "source": "camera",
               "version": 0
             },
             {
@@ -1118,6 +1178,8 @@
               "period": 2,
               "at": "@today+0T12:30",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 18.8, "y": 18.2},
+              "source": "camera",
               "version": 0
             },
             {
@@ -1132,6 +1194,8 @@
               "period": 2,
               "at": "@today+0T12:31",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 74.3, "y": 28.2},
+              "source": "camera",
               "version": 0
             },
             {"id": "live-shot-22-assist", "type": "assist", "side": "home", "playerId": "demo-athlete-devin", "playerName": "Devin Park", "jersey": "33", "period": 2, "at": "@today+0T12:31", "actor": "demo-scorekeeper", "version": 0},
@@ -1147,6 +1211,8 @@
               "period": 2,
               "at": "@today+0T12:32",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 8.6, "y": 26.2},
+              "source": "camera",
               "version": 0
             },
             {"id": "live-shot-23-rebound", "type": "rebound", "side": "home", "playerId": "demo-athlete-alex", "playerName": "Alex Ellis", "jersey": "12", "period": 2, "at": "@today+0T12:32", "actor": "demo-scorekeeper", "version": 0},
@@ -1162,6 +1228,8 @@
               "period": 2,
               "at": "@today+0T12:33",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 85.0, "y": 23.3},
+              "source": "camera",
               "version": 0
             },
             {
@@ -1176,6 +1244,8 @@
               "period": 2,
               "at": "@today+0T12:34",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 14.1, "y": 48.8},
+              "source": "camera",
               "version": 0
             },
             {
@@ -1190,6 +1260,8 @@
               "period": 2,
               "at": "@today+0T12:35",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 63.1, "y": 29.2},
+              "source": "camera",
               "version": 0
             }
           ],
@@ -1290,6 +1362,8 @@
               "period": 1,
               "at": "@today-28T10:10",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 87.0, "y": 18.3},
+              "source": "camera",
               "version": 0
             },
             {
@@ -1304,6 +1378,8 @@
               "period": 1,
               "at": "@today-28T10:11",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 82.7, "y": 21.4},
+              "source": "camera",
               "version": 0
             },
             {
@@ -1318,6 +1394,8 @@
               "period": 2,
               "at": "@today-28T10:12",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 87.4, "y": 28.0},
+              "source": "camera",
               "version": 0
             },
             {
@@ -1332,6 +1410,8 @@
               "period": 2,
               "at": "@today-28T10:13",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 71.9, "y": 6.3},
+              "source": "camera",
               "version": 0
             },
             {
@@ -1346,6 +1426,8 @@
               "period": 3,
               "at": "@today-28T10:14",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 19, "y": 25},
+              "source": "camera",
               "version": 0
             },
             {
@@ -1360,6 +1442,8 @@
               "period": 3,
               "at": "@today-28T10:15",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 19, "y": 25},
+              "source": "camera",
               "version": 0
             },
             {
@@ -1374,6 +1458,8 @@
               "period": 3,
               "at": "@today-28T10:16",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 83.4, "y": 23.2},
+              "source": "camera",
               "version": 0
             },
             {
@@ -1388,6 +1474,8 @@
               "period": 4,
               "at": "@today-28T10:17",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 20.3, "y": 5.4},
+              "source": "camera",
               "version": 0
             },
             {
@@ -1402,6 +1490,8 @@
               "period": 4,
               "at": "@today-28T10:18",
               "actor": "demo-scorekeeper",
+              "spot": {"x": 14.5, "y": 18.6},
+              "source": "camera",
               "version": 0
             }
           ],

@@ -43,7 +43,7 @@ function percentage(makes, attempts) {
   return attempts ? `${Math.round(100 * makes / attempts)}%` : '—';
 }
 
-export function createGameDay({ records, account, requestAccess, viewTitle, poolStandings, refreshGames, gameRoute, publishedGame, publishedTournament = () => false, visibleTournament = publishedTournament, previousScheduleText = () => '', visible, usingSavedSchedule, savedScheduleFreshness = () => '', startsLater = () => false, esc, formatDate, shortDate = formatDate, save, draw, patchChildren, openForm, openDialog, closeDialog, resumeDialog, confirm, fail }) {
+export function createGameDay({ records, account, requestAccess, viewTitle, poolStandings, refreshGames, gameRoute, publishedGame, publishedTournament = () => false, visibleTournament = publishedTournament, previousScheduleText = () => '', visible, usingSavedSchedule, savedScheduleFreshness = () => '', startsLater = () => false, extraActions = () => '', esc, formatDate, shortDate = formatDate, save, draw, patchChildren, openForm, openDialog, closeDialog, resumeDialog, confirm, fail }) {
   let gameId = '';
   let historicalGame = '';
   try {
@@ -56,6 +56,9 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
   let section = 'box';
   let showLead = false;
   let playPeriod = 0;
+  let courtMode = 'live';
+  let sectionFromLink = false;
+  let animatedPlay = '';
   let pending = false;
   let ledgerExpanded = false;
   let fixtureQuery = '';
@@ -575,6 +578,126 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
     });
   }
 
+  // Gamecast court. "Live" mode plays out the latest located shot: the ball flies from where it was taken and
+  // drops through the net (make) or bounces off the rim (miss), with the play written underneath.
+  // "Shot chart" mode shows every located shot. Spots are feet on a 94×50 court (y=0 is the scorer's-table
+  // sideline, drawn at the bottom). Games without located shots show neither.
+  const courtLines = () => {
+    const arc = right => { const bx = right ? 88.75 : 5.25, d = right ? -1 : 1, run = Math.sqrt(23.75 ** 2 - 22 ** 2);
+      return `M${right ? 94 : 0} 3H${bx + d * run}A23.75 23.75 0 0 ${right ? 0 : 1} ${bx + d * run} 47H${right ? 94 : 0}`; };
+    const end = right => { const base = right ? 94 : 0, d = right ? -1 : 1, ft = base + d * 19;
+      return `<rect x="${Math.min(base, ft)}" y="17" width="19" height="16"/><circle cx="${ft}" cy="25" r="6"/><path d="${arc(right)}"/>
+        <path d="M${base + d * 4} 22V28" class="board"/>`; };
+    return `<g class="court-lines"><rect x="0" y="0" width="94" height="50" rx=".5"/><path d="M47 0V50"/><circle cx="47" cy="25" r="6"/>${end(false)}${end(true)}</g>`;
+  };
+  const hoop = right => { const x = right ? 88.75 : 5.25;
+    return `<g class="court-hoop" data-hoop="${right ? 'r' : 'l'}"><g class="net"><circle cx="${x}" cy="25" r="1.05"/><path d="M${x - .9} 25.5l.45 1.4M${x} 25.9v1.2M${x + .9} 25.5l-.45 1.4"/></g><circle class="rim" cx="${x}" cy="25" r=".75"/></g>`; };
+  const shotWhat = event => event.value === 3 ? '3-pointer' : event.value === 1 ? 'free throw' : '2-pointer';
+  const shotLine = (game, event) => `${event.playerName || teamName(game[event.side])} ${event.made ? 'makes' : 'misses'} ${shotWhat(event)}`;
+  function courtView(game, period) {
+    const { opening, events } = scoringState(game);
+    const located = events.filter(event => !event.voided && event.type === 'shot' && event.spot);
+    if (!located.length) return '';
+    const shots = located.filter(event => !period || event.period === period);
+    const tabs = `<div class="court-mode" role="group" aria-label="Court view">${[['live','Latest play'],['chart','Shot chart']].map(([key,label]) =>
+      `<button type="button" data-act="gdCourt" data-id="${key}" aria-pressed="${courtMode === key}">${label}</button>`).join('')}</div>`;
+    if (courtMode === 'chart') {
+      const dot = event => { const { x, y } = event.spot, cy = 50 - y;
+        return `<g class="court-shot ${event.side}${event.made ? ' made' : ' miss'}"><title>${esc(`${shotLine(game, event)}, ${periodLabel(event.period)}`)}</title>
+          ${event.made ? `<circle cx="${x}" cy="${cy}" r="1.05"/>` : `<path d="M${x - .8} ${cy - .8}L${x + .8} ${cy + .8}M${x + .8} ${cy - .8}L${x - .8} ${cy + .8}"/>`}</g>`; };
+      const made = shots.filter(event => event.made).length;
+      return `<figure class="court-view">${tabs}
+        <svg viewBox="-1 -1 96 52" role="img" aria-label="Shot chart: ${shots.length} located shots, ${made} made">${courtLines()}${hoop(false)}${hoop(true)}${shots.map(dot).join('')}</svg>
+        <div class="court-legend"><span><i class="court-dot home"></i>${esc(teamName(game.home))}</span><span><i class="court-dot away"></i>${esc(teamName(game.away))}</span><span><i class="court-key made"></i>Make</span><span><i class="court-key miss">×</i>Miss</span></div>
+      </figure>`;
+    }
+    const latest = located.at(-1);
+    // Score right after the latest shot, for the caption.
+    const score = { ...opening };
+    for (const event of events) { if (!event.voided) score[event.side] += pointsFor(event); if (event === latest) break; }
+    const { x, y } = latest.spot, cy = 50 - y, right = Math.abs(x - 88.75) < Math.abs(x - 5.25), rx = right ? 88.75 : 5.25;
+    const jersey = latest.jersey ? `#${latest.jersey}` : '';
+    return `<figure class="court-view">${tabs}
+      <div class="court-live" data-play="${esc(latest.id)}:${latest.version || 0}" data-made="${latest.made ? 1 : 0}" data-from="${x},${cy}" data-to="${rx},25">
+        <svg viewBox="-1 -1 96 52" role="img" aria-label="${esc(shotLine(game, latest))}">
+          ${courtLines()}${hoop(false)}${hoop(true)}
+          <g class="court-shooter ${latest.side}"><circle cx="${x}" cy="${cy}" r="2.1"/><text x="${x}" y="${cy + .75}">${esc(latest.jersey || '')}</text></g>
+          <text class="court-result ${latest.made ? 'made' : 'miss'}" x="${rx}" y="20.6">${latest.made ? `+${latest.value}` : 'MISS'}</text>
+          <path class="court-trail" d="M${x} ${cy}"/>
+          <ellipse class="court-shadow" rx="1.1" ry=".55" transform="translate(${rx} 25.6)"/>
+          <circle class="court-flash" cx="${rx}" cy="25" r=".9"/>
+          <g class="court-ball" transform="translate(${rx} 25)"><circle r="1.05"/><path d="M-1.05 0H1.05M0 -1.05V1.05"/></g>
+        </svg>
+        <p class="court-caption"><span class="court-dot ${latest.side}"></span><span><b>${esc(shotLine(game, latest))}</b>${jersey ? ` <span class="muted">${esc(jersey)} · ${esc(teamName(game[latest.side]))}</span>` : ''}</span>
+          <span class="court-meta">${esc(periodLabel(latest.period))} · ${score.home}–${score.away}<button type="button" class="gd-text-button" data-act="gdReplay">Replay</button></span></p>
+      </div>
+    </figure>`;
+  }
+
+  // Plays one shot: the ball flies along an arc (growing toward the top, with a floor shadow and a trail),
+  // then drops through the net on a make or clangs off the rim, pops up and bounces away on a miss.
+  function animateShot(el) {
+    const ball = el.querySelector('.court-ball'), shadow = el.querySelector('.court-shadow'), trail = el.querySelector('.court-trail');
+    const hoopEl = el.querySelector(`.court-hoop[data-hoop="${el.dataset.to.startsWith('88') ? 'r' : 'l'}"]`);
+    const net = hoopEl?.querySelector('.net'), rim = hoopEl?.querySelector('.rim'), flash = el.querySelector('.court-flash');
+    if (!ball || typeof ball.animate !== 'function') return;
+    const [fx, fy] = el.dataset.from.split(',').map(Number), [hx, hy] = el.dataset.to.split(',').map(Number), made = el.dataset.made === '1';
+    const away = hx > 47 ? 1 : -1;                       // direction from court centre towards this basket
+    const side = fy < hy ? -1 : 1;                       // which side of the lane the shot came from
+    const tx = made ? hx : hx - away * .85, ty = made ? hy : hy + side * .35;   // a miss hits the front of the rim
+    const dist = Math.hypot(tx - fx, ty - fy), lift = Math.min(10, 2.5 + dist * .32);
+    const cx = (fx + tx) / 2, cy = (fy + ty) / 2 - lift;   // control point of the arc (drawn "up" the screen)
+    const at = (x, y, k = 1, extra = {}) => ({ transform: `translate(${x}px, ${y}px) scale(${k})`, ...extra });
+    const bez = (u, a, b, c) => (1 - u) * (1 - u) * a + 2 * (1 - u) * u * b + u * u * c;
+    const flightMs = Math.max(1100, Math.min(1700, 900 + dist * 22)), afterMs = made ? 1000 : 1300, total = flightMs + afterMs, f = flightMs / total;
+    const frames = [], ground = [];
+    for (let i = 0; i <= 24; i++) {
+      const u = i / 24, e = u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;   // ease in-out along the arc
+      const h = Math.sin(Math.PI * e);
+      frames.push(at(bez(e, fx, cx, tx), bez(e, fy, cy, ty), 1 + .9 * h, { offset: u * f, opacity: 1 }));
+      ground.push(at(fx + (tx - fx) * e, fy + (ty - fy) * e + .6, 1 - .45 * h, { offset: u * f, opacity: .38 - .2 * h }));
+    }
+    if (made) {
+      frames.push(at(hx, hy + .5, .85, { offset: f + .12 * (1 - f) }), at(hx, hy + 1.6, .62, { offset: f + .45 * (1 - f), opacity: .9 }), at(hx, hy + 2.2, .55, { offset: 1, opacity: 0 }));
+      ground.push(at(hx, hy + .6, .8, { offset: f + .3 * (1 - f), opacity: .2 }), at(hx, hy + .6, .6, { offset: 1, opacity: 0 }));
+    } else {
+      const bx = tx - away * 4.5, by = ty + side * 4, lx = tx - away * 7.5, ly = ty + side * 7, rx2 = tx - away * 10, ry2 = ty + side * 9.5;
+      frames.push(at((tx + bx) / 2, (ty + by) / 2 - 2.5, 1.55, { offset: f + .22 * (1 - f) }), at(lx, ly, 1, { offset: f + .5 * (1 - f) }),
+        at((lx + rx2) / 2, (ly + ry2) / 2 - .8, 1.18, { offset: f + .66 * (1 - f) }), at(rx2, ry2, 1, { offset: f + .8 * (1 - f), opacity: 1 }),
+        at(rx2 - away * 1.2, ry2 + side * 1, 1, { offset: 1, opacity: 0 }));
+      ground.push(at((tx + bx) / 2, (ty + by) / 2 + .6, .6, { offset: f + .22 * (1 - f), opacity: .15 }), at(lx, ly + .6, 1, { offset: f + .5 * (1 - f), opacity: .38 }),
+        at(rx2, ry2 + .6, 1, { offset: f + .8 * (1 - f), opacity: .3 }), at(rx2 - away * 1.2, ry2 + side * 1 + .6, 1, { offset: 1, opacity: 0 }));
+    }
+    el.dataset.flight = flightMs;
+    const result = el.querySelector('.court-result');
+    el.classList.remove('done', 'made', 'miss');
+    if (trail) {
+      trail.setAttribute('d', `M${fx} ${fy}Q${cx} ${cy} ${tx} ${ty}`);
+      const len = trail.getTotalLength?.() || dist * 1.2;
+      trail.style.strokeDasharray = `${len}`;
+    }
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { el.classList.add('done', made ? 'made' : 'miss'); if (trail) trail.style.strokeDashoffset = '0'; return; }
+    for (const node of [ball, shadow]) { if (node) { node.style.transformBox = 'view-box'; node.removeAttribute('transform'); } }
+    ball.animate(frames, { duration: total, fill: 'forwards' });
+    shadow?.animate(ground, { duration: total, fill: 'forwards' });
+    if (trail) { const len = Number(trail.style.strokeDasharray);
+      trail.animate([{ strokeDashoffset: len, opacity: .9 }, { strokeDashoffset: 0, opacity: .9, offset: f }, { strokeDashoffset: 0, opacity: .35 }], { duration: total, fill: 'forwards' }); }
+    if (made) {
+      net?.animate([{ transform: 'scaleY(1) skewX(0)' }, { transform: 'scaleY(1.9) skewX(-6deg)', offset: .3 }, { transform: 'scaleY(.85) skewX(4deg)', offset: .6 }, { transform: 'scaleY(1.1)', offset: .8 }, { transform: 'scaleY(1)' }], { duration: 750, delay: flightMs + 60, easing: 'ease-out' });
+      flash?.animate([{ opacity: .9, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(3.2)' }], { duration: 600, delay: flightMs, easing: 'ease-out' });
+    } else {
+      rim?.animate([{ transform: 'translate(0,0)' }, { transform: `translate(${away * .35}px,-.2px)` }, { transform: `translate(${-away * .25}px,.15px)` }, { transform: `translate(${away * .12}px,0)` }, { transform: 'translate(0,0)' }], { duration: 380, delay: flightMs });
+    }
+    result?.animate([{ opacity: 0, transform: 'translateY(1.5px) scale(.6)' }, { opacity: 1, transform: 'translateY(-.6px) scale(1.25)', offset: .55 }, { opacity: 1, transform: 'translateY(0) scale(1)' }], { duration: 520, delay: flightMs + 80, fill: 'both', easing: 'ease-out' });
+    clearTimeout(el._done); el._done = setTimeout(() => el.classList.add('done', made ? 'made' : 'miss'), flightMs);
+  }
+  if (typeof MutationObserver === 'function' && typeof document !== 'undefined') {
+    new MutationObserver(() => {
+      const el = document.querySelector('.court-live[data-play]');
+      if (el && el.dataset.play !== animatedPlay) { animatedPlay = el.dataset.play; requestAnimationFrame(() => animateShot(el)); }
+    }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-play'] });
+  }
+
   function gamecast(game) {
     const periods = [...new Set(scoringEvents(game).map(event => event.period))].sort((a,b) => a-b);
     if (!periods.includes(playPeriod)) playPeriod = 0;
@@ -584,6 +707,7 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
         ${options.map(([period,label])=>`<option value="${period}"${period===playPeriod?' selected':''}>${label}</option>`).join('')}
       </select></div>
       <p class="gamecast-order">${esc(teamName(game.home))} · ${esc(teamName(game.away))}</p>
+      ${courtView(game,playPeriod)}
       ${plays(game,playPeriod)}`;
   }
 
@@ -595,7 +719,7 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
     const showBox = section !== 'plays';
     return `<section class="gd-panel gd-details">
       ${standalone ? (showBox ? '<h2>Box score</h2>' : '') : `<div class="gd-tabs" role="group" aria-label="Game stats">
-        ${[['box', 'Box score'], ['plays', 'Play-by-play']].map(([key, title]) =>
+        ${[['box', 'Box score'], ['plays', 'Gamecast']].map(([key, title]) =>
           `<button type="button" data-act="gdSection" data-id="${key}" aria-pressed="${showBox === (key === 'box')}">${title}</button>`).join('')}
       </div>`}
       ${game.status === 'forfeit' && scoringEvents(game).length ? '<p class="gd-note">Plays recorded before the forfeit.</p>' : ''}
@@ -720,13 +844,13 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
   function fanView(game, available, labels, share, saved) {
     const canSee = canSeeTournamentStats(account(),game.tour);
     const hasStats = ['live','final'].includes(game.status) || scoringEvents(game).length > 0;
-    const sections = [['summary','Summary'], ['teams','Team stats'], ['box','Box score'], ['plays','Play-by-play']];
+    const sections = [['summary','Summary'], ['teams','Team stats'], ['box','Box score'], ['plays','Gamecast']];
     const current = !hasStats || (!canSee && ['box','plays'].includes(section)) ||
       (section === 'teams' && game.status === 'forfeit') ? 'summary' : section;
     const tabs = hasStats ? sections.map(([key,title]) => {
       if (key === 'teams' && game.status === 'forfeit') return '';
       const locked = !canSee && (key === 'box' || key === 'plays');
-      const brief = {teams:'Stats', plays:'Plays'}[key];
+      const brief = {teams:'Stats', plays:'Live'}[key];
       const label = brief ? `<span class="long-tab">${title}</span><span class="short-tab">${brief}</span>` : title;
       return `<button type="button" data-act="gdSection" data-id="${key}" aria-pressed="${current===key}"
         ${locked ? 'aria-haspopup="dialog"' : ''}>${label}${locked ? icon('lock')+'<span class="vh"> · Tournament account required</span>' : ''}</button>`;
@@ -776,6 +900,9 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
 
   function view() {
     const linkedId = new URL(location.href).searchParams.get('game');
+    // ?section=gamecast (or box, teams, summary) opens that tab of the linked game.
+    const linkedSection = {gamecast:'plays', plays:'plays', box:'box', teams:'teams', summary:'summary'}[new URL(location.href).searchParams.get('section')];
+    if (linkedId && linkedSection && !sectionFromLink) { section = linkedSection; sectionFromLink = true; }
     if (linkedId !== null && !canOpenLink(records.games[linkedId])) {
       return `<div class="gd-page"><div class="gd-heading"><h1 tabindex="-1">${esc(viewTitle())}</h1></div>
         <div class="gd-layout"><section class="gd-panel gd-load-error" aria-labelledby="gd-unavailable-game">
@@ -792,7 +919,8 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
     const picker = game ? `<button class="btn gd-game-picker" type="button" data-act="gdFixtures">${icon('games')} Games</button>` : '';
     const share = game && canShare(game) && !usesShortScorekeeper(game) ?
       `<button class="btn" type="button" data-act="gdShare" aria-haspopup="dialog" aria-label="Share game">${icon('share')}Share</button>` : '';
-    const heading = `<div class="gd-heading"><h1 tabindex="-1">${esc(viewTitle())}</h1>${saved || picker || share ? `<div class="gd-heading-actions">${saved}${share}${picker}</div>` : ''}</div>`;
+    const extra = game && canScore(account()) ? extraActions(game) : '';
+    const heading = `<div class="gd-heading"><h1 tabindex="-1">${esc(viewTitle())}</h1>${saved || picker || share || extra ? `<div class="gd-heading-actions">${saved}${extra}${share}${picker}</div>` : ''}</div>`;
     if (!game) return `<div class="gd-page">${heading}
       <section class="gd-panel gd-access"><p>No basketball games are scheduled.</p>
         <button type="button" class="btn" data-act="tOpen">Browse tournaments</button>
@@ -1389,6 +1517,8 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
       draw();
       document.getElementById('gdPlayer')?.focus({ preventScroll: true });
     },
+    gdCourt: ({ id }) => { courtMode = id === 'chart' ? 'chart' : 'live'; animatedPlay = ''; draw(); },
+    gdReplay: () => { const el = document.querySelector('.court-live'); if (el) animateShot(el); },
     gdSection: ({ id }) => {
       const game = currentGame();
       if (!game) return;
