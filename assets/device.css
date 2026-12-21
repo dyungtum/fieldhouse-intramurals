@@ -33,6 +33,11 @@
 .unit summary{cursor:pointer;padding-top:10px;font-weight:600}
 .unit :focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 .unit label{font-size:14px;font-weight:600}
+.unit label:not(.row){display:grid;gap:6px}
+.unit select,.unit input:not([type=checkbox]){padding:8px;border-radius:8px;border:1px solid var(--line);color:var(--ink);background:var(--card)}
+.unit label select,.unit label input:not([type=checkbox]){width:100%}
+.unit main a{color:var(--ink);font-weight:600}
+.unit .card>.row+.row{margin-top:14px}
 .unit #score{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;text-align:center;font-variant-numeric:tabular-nums}
 .unit #score small{display:block;color:var(--on-stadium)}
 .unit #score strong{font:700 25px var(--display);text-transform:uppercase;overflow-wrap:anywhere}
@@ -46,6 +51,8 @@
 .unit #details b{text-align:right;overflow-wrap:anywhere}
 .unit main{padding-bottom:44px}
 @media(max-width:760px){
+ .unit nav{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+ .unit nav button{font-size:14px}
  .unit .feeds,.unit .workbench{grid-template-columns:1fr}
  .unit .card{padding:14px}
  .unit header .row{gap:8px}

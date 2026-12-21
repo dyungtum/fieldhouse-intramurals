@@ -20,7 +20,8 @@ class Detector:
         transform[:, 2] += [208-w/2, 208-h/2]
         back = cv2.invertAffineTransform(transform)
         tile = cv2.warpAffine(frame, transform, (416, 416))
-        blob = (tile.astype(np.float32)-[103.53, 116.28, 123.675])/[57.375, 57.12, 58.395]
+        rgb = cv2.cvtColor(tile, cv2.COLOR_BGR2RGB).astype(np.float32)
+        blob = (rgb-np.array([103.53, 116.28, 123.675], np.float32))/np.array([57.375, 57.12, 58.395], np.float32)
         self.net.setInput(cv2.dnn.blobFromImage(blob.astype(np.float32)))
         out = self.net.forward(self.net.getUnconnectedOutLayersNames())
         found = {0: [], 32: []}

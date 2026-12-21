@@ -56,6 +56,7 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
   let section = 'box';
   let showLead = false;
   let playPeriod = 0;
+  let chartPlayer = '';
   let courtMode = 'live';
   let sectionFromLink = false;
   let animatedPlay = '';
@@ -111,6 +112,7 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
       section = 'box';
       showLead = false;
       playPeriod = 0;
+      chartPlayer = '';
       ledgerExpanded = false;
       lastShooter.home = '';
       lastShooter.away = '';
@@ -598,20 +600,41 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
     const { opening, events } = scoringState(game);
     const located = events.filter(event => !event.voided && event.type === 'shot' && event.spot);
     if (!located.length) return '';
-    const shots = located.filter(event => !period || event.period === period);
+    const periodShots = located.filter(event => !period || event.period === period);
     const tabs = `<div class="court-mode" role="group" aria-label="Court view">${[['live','Latest play'],['chart','Shot chart']].map(([key,label]) =>
       `<button type="button" data-act="gdCourt" data-id="${key}" aria-pressed="${courtMode === key}">${label}</button>`).join('')}</div>`;
     if (courtMode === 'chart') {
+      const players = new Map(periodShots.filter(e => e.playerId).map(e =>
+        [e.playerId, teamName(game[e.side]) + ' · #' + e.jersey + ' ' + e.playerName]));
+      if (!players.has(chartPlayer)) chartPlayer = '';
+      const shots = periodShots.filter(e => !chartPlayer || e.playerId === chartPlayer);
+      const zones = new Map(['At rim','Inside arc','Corner 3','Above break 3','Free throws'].map(k => [k, []]));
+      for (const e of shots) {
+        const {x,y} = e.spot;
+        const distance = Math.hypot(Math.min(x, 94-x)-5.25, y-25);
+        zones.get(e.value===1?'Free throws':e.value===3?(Math.min(x,94-x)<14?'Corner 3':'Above break 3'):
+          distance<5?'At rim':'Inside arc').push(e);
+      }
+      const summary = [...zones].filter(([,rows])=>rows.length).map(([label,rows])=>{
+        const count = rows.filter(e=>e.made).length;
+        return `<div><span>${label}</span><b>${count}/${rows.length} · ${Math.round(count/rows.length*100)}%</b></div>`;
+      }).join('');
       const dot = event => { const { x, y } = event.spot, cy = 50 - y;
         return `<g class="court-shot ${event.side}${event.made ? ' made' : ' miss'}"><title>${esc(`${shotLine(game, event)}, ${periodLabel(event.period)}`)}</title>
           ${event.made ? `<circle cx="${x}" cy="${cy}" r="1.05"/>` : `<path d="M${x - .8} ${cy - .8}L${x + .8} ${cy + .8}M${x + .8} ${cy - .8}L${x - .8} ${cy + .8}"/>`}</g>`; };
       const made = shots.filter(event => event.made).length;
       return `<figure class="court-view">${tabs}
+        <select aria-label="Shot chart player" data-ctl="gdChartPlayer" id="gdChartPlayer">
+          <option value="">All shooters</option>${[...players].map(([id,name])=>
+            `<option value="${esc(id)}"${id===chartPlayer?' selected':''}>${esc(name)}</option>`).join('')}
+        </select>
         <svg viewBox="-1 -1 96 52" role="img" aria-label="Shot chart: ${shots.length} located shots, ${made} made">${courtLines()}${hoop(false)}${hoop(true)}${shots.map(dot).join('')}</svg>
         <div class="court-legend"><span><i class="court-dot home"></i>${esc(teamName(game.home))}</span><span><i class="court-dot away"></i>${esc(teamName(game.away))}</span><span><i class="court-key made"></i>Make</span><span><i class="court-key miss">×</i>Miss</span></div>
+        <div class="court-zones">${summary || 'No located shots for this period.'}</div>
       </figure>`;
     }
-    const latest = located.at(-1);
+    const latest = periodShots.at(-1);
+    if (!latest) return `<figure class="court-view">${tabs}<p>No located shots for this period.</p></figure>`;
     // Score right after the latest shot, for the caption.
     const score = { ...opening };
     for (const event of events) { if (!event.voided) score[event.side] += pointsFor(event); if (event === latest) break; }
@@ -1596,6 +1619,10 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
   };
 
   function change(control, selection) {
+    if (control === 'gdChartPlayer') {
+      chartPlayer = selection;
+      draw();
+    }
     if (control === 'gdFilterPlays') {
       playPeriod = Number(selection);
       draw();

@@ -6,6 +6,7 @@ import sqlite3
 import threading
 import time
 from collections import deque
+from contextlib import closing, contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -23,6 +24,21 @@ DEFAULT = dict(length=84, width=50, rim=5.25, ft=19, lane=12, height=10,
                arc=19.75, corner=19.75, diameter=.77)
 
 
+def pair_frames(available, previous, now):
+    """Wait for the next exposure when the latest pair straddles a frame boundary."""
+    fresh = {i: [f for f in seq if f[0] > previous[i] and now-f[0] < .25]
+             for i, seq in available.items()}
+    if fresh.get(0) and fresh.get(1):
+        pairs = [(a, b) for a in fresh[0] for b in fresh[1] if abs(a[0]-b[0]) <= .018]
+        if pairs:
+            a, b = max(pairs, key=lambda p: (min(p[0][0], p[1][0]), -abs(p[0][0]-p[1][0])))
+            return {0: a, 1: b}
+    # Age of the oldest unprocessed observation indicates how long we waited.
+    # Looking only at the newest age would also starve a surviving single camera.
+    return {i: seq[-1] for i, seq in fresh.items() if seq and now-seq[0][0] > .068
+            and not fresh.get(1-i)}
+
+
 class Storage:
     def __init__(self, path):
         self.path = path
@@ -34,8 +50,11 @@ class Storage:
                 CREATE TABLE IF NOT EXISTS preferences(name TEXT PRIMARY KEY, value TEXT);
             """)
 
+    @contextmanager
     def db(self):
-        return sqlite3.connect(self.path, timeout=5)
+        with closing(sqlite3.connect(self.path, timeout=5)) as connection:
+            with connection:
+                yield connection
 
     def enqueue(self, event):
         with self.db() as db:
@@ -121,8 +140,9 @@ class Worker:
             time.sleep(.003)
             now = time.monotonic()
             # A hung CSI request cannot always be cancelled in libcamera. Reopen in a fresh process.
-            if now-self.started > 25 and (len(self.sensors)<2 or any(
-                not s.frames or now-s.frames[-1][0]>12 for s in self.sensors)):
+            if (now-self.started > 25 and len(self.sensors)==2 and any(
+                    not s.frames or now-s.frames[-1][0]>12 for s in self.sensors)
+                    or len(self.sensors)<2 and now-self.started > 120):
                 os._exit(75)
             cfg, profile = self.cfg, self.profile
             ready = self.ready()
@@ -137,20 +157,12 @@ class Worker:
             if not self.active() and now >= self.benchmark_until:
                 continue
             available = {i: list(cam.frames) for i, cam in enumerate(self.sensors) if cam.frames}
-            frames = {i: seq[-1] for i, seq in available.items() if seq[-1][0]>previous[i] and now-seq[-1][0]<.25}
+            frames = pair_frames(available, previous, now)
             if not frames:
                 continue
-            if len(frames)==1 and len(self.sensors)==2 and now-next(iter(frames.values()))[0] < .06:
-                continue
             if len(frames)==2:
-                early = min(frames, key=lambda i: frames[i][0])
-                other = 1-early
-                frames[other] = min((f for f in available[other] if f[0]>previous[other]),
-                                    key=lambda f: abs(f[0]-frames[early][0]))
                 gap = abs(frames[0][0]-frames[1][0])
                 self.skew.append(gap*1000)
-                if gap > .020:
-                    del frames[early]
             stamp = max(v[0] for v in frames.values())
             balls = {}
             for i, (t, image) in frames.items():
@@ -181,6 +193,7 @@ class Worker:
                 if observation:
                     age = time.monotonic()-stamp
                     validated = (len(frames)==2 and gap<=.009 and profile.get('approved') and
+                                 all(s.synchronized or not s.role for s in self.sensors) and
                                  all(v.get('lensError', 99)<2 and v['error']<4 for v in profile['views']))
                     event = shots.observe(stamp, *observation, tracks, cfg,
                                           int((time.time()-age)*1000), validated)
