@@ -999,25 +999,37 @@ main:has(.tour-index) > .directory-heading h1, .gd-page:has(.scoring-layout) > .
   .shared-builder .fixture-change { grid-column: 2/4; }
 }
 
-/* Gamecast court view (shot chart from camera locations) */
+/* Gamecast court: animated latest play, or a chart of every shot */
 .court-view { margin: 4px 0 16px; }
 .court-view svg { display: block; width: 100%; height: auto; border-radius: 10px; background: light-dark(#f3e4cc, #2a2118); }
 .court-lines * { fill: none; stroke: light-dark(#ffffffd9, #ffffff59); stroke-width: .35; }
 .court-lines .board { stroke-width: .5; }
-.court-lines .rim { stroke: var(--brand); stroke-width: .3; }
-.court-shot.home { --c: var(--home, #2262e9); }
-.court-shot.away { --c: var(--away, #db334d); }
+.court-hoop .rim { fill: none; stroke: var(--brand, #ff6035); stroke-width: .35; }
+.court-hoop .net { stroke: light-dark(#ffffffcc, #ffffff80); stroke-width: .18; fill: none; transform-box: fill-box; transform-origin: 50% 0; }
+.court-mode { display: inline-flex; gap: 2px; padding: 3px; margin-bottom: 10px; border-radius: 10px; background: var(--gd-soft, #eef1f6); }
+.court-mode button { min-height: 32px; padding: 4px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--mut); font: 600 13px var(--sans); cursor: pointer; }
+.court-mode button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px #0a1c3522; }
+.court-shot.home, .court-shooter.home, .court-dot.home { --c: var(--home, #2262e9); }
+.court-shot.away, .court-shooter.away, .court-dot.away { --c: var(--away, #db334d); }
 .court-shot circle { fill: var(--c); stroke: #fff; stroke-width: .25; }
 .court-shot path { stroke: var(--c); stroke-width: .45; stroke-linecap: round; }
-.court-shot.latest circle:not(.pulse) { stroke: #111b2c; stroke-width: .35; }
-.court-shot .pulse { fill: none; stroke: var(--c); stroke-width: .3; transform-box: fill-box; transform-origin: center; animation: court-pulse 1.6s ease-out infinite; }
-@keyframes court-pulse { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(3.2); } }
-@media (prefers-reduced-motion: reduce) { .court-shot .pulse { animation: none; } }
-.court-latest { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 14px; }
-.court-latest span:last-child { margin-left: auto; color: var(--mut); font-size: 13px; }
+.court-shooter circle { fill: var(--c); stroke: #fff; stroke-width: .3; }
+.court-shooter text { fill: #fff; font: 700 2.1px var(--sans); text-anchor: middle; }
+.court-ball circle { fill: #ef7a2b; stroke: #8a3b0e; stroke-width: .22; }
+.court-ball path { stroke: #8a3b0e; stroke-width: .16; fill: none; }
+.court-caption { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 15px; }
+.court-caption .court-meta { margin-left: auto; display: flex; align-items: center; gap: 10px; color: var(--mut); font-size: 13px; white-space: nowrap; }
+.court-live.done.made .court-caption b { color: var(--ok); }
+.court-live.done.miss .court-caption b { color: var(--bad); }
+.court-caption b { transition: color .2s; }
+.court-result { font: 700 3.4px var(--display, 'Barlow Condensed', sans-serif); text-anchor: middle; opacity: 0; transition: opacity .2s, transform .5s; transform-box: fill-box; transform-origin: center; }
+.court-result.made { fill: var(--ok); }
+.court-result.miss { fill: var(--bad); }
+.court-live.done .court-result { opacity: 1; transform: translateY(-1px); }
+@media (prefers-reduced-motion: reduce) { .court-result { opacity: 1; } }
 .court-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font-size: 12px; color: var(--mut); }
 .court-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.court-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--home, #2262e9); }
-.court-dot.away { background: var(--away, #db334d); }
+.court-dot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--c, #2262e9); }
 .court-key.made { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--mut); }
 .court-key.miss { font-style: normal; font-weight: 700; color: var(--mut); }
+@media (max-width: 560px) { .court-caption { flex-wrap: wrap; } .court-caption .court-meta { margin-left: 18px; } }

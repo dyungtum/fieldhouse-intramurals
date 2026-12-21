@@ -21,7 +21,7 @@ Fieldhouse.camera.send('demo-pool-second', {
 Fieldhouse.camera.simulate('demo-pool-second', { count: 10, every: 1500 }) // fake camera plays
 ```
 
-3. Open **Play-by-play** on the game page. The shot appears on the court, and the newest one pulses.
+3. Open the **Gamecast** tab on the game page (or add `&section=gamecast` to the link). The newest shot plays out: the ball flies from the spot and goes in or bounces off. **Shot chart** shows every shot.
 
 ## Play format
 
