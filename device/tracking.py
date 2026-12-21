@@ -106,12 +106,36 @@ class Shots:
         self.path.clear()
         self.release = self.above = self.crossing = self.start_revision = None
 
+    def matches_flight(self, t, xyz):
+        """Reattach a release across an unseen apex, never infer a rim crossing."""
+        if not self.release or self.above is not None or self.crossing is not None:
+            return False
+        samples = [(at, point) for at, point, quality, paired in self.path
+                   if paired and quality >= .78 and self.release[0]-.15 <= at < t]
+        if len(samples)<7 or not .15 < samples[-1][0]-samples[0][0] or t-samples[-1][0] > 1.1:
+            return False
+        times = np.array([at-self.release[0] for at, _ in samples])
+        positions = np.array([p for _, p in samples])
+        positions[:, 2] += 16.087*times**2
+        dt = t-self.release[0]
+        a = np.column_stack((np.ones_like(times), times))
+        origin, velocity = np.linalg.lstsq(a, positions, rcond=None)[0]
+        predicted = origin+dt*velocity
+        predicted[2] -= 16.087*dt**2
+        error = np.linalg.norm(a @ np.stack((origin,velocity))-positions,axis=1)
+        return (np.median(error)<.45 and np.linalg.norm(predicted-xyz)<1.65
+                and velocity[2]-32.174*dt < 0 and xyz[2] > self.center[2]+.5
+                and np.linalg.norm(xyz[:2]-self.center[:2])<6)
+
     def observe(self, t, xyz, confidence, stereo, players, cfg, wall_ms, calibrated):
         if t < self.until:
             return
         if self.path and (t-self.path[-1][0] > .32 or t <= self.path[-1][0] or
                           np.linalg.norm(self.path[-1][1]-xyz) > 1.6+65*(t-self.path[-1][0])):
-            self.reset()
+            if t-self.path[-1][0] > .32 and self.matches_flight(t, xyz):
+                self.path.clear()
+            else:
+                self.reset()
         delta = xyz-self.center
         radius, z = np.linalg.norm(delta[:2]), delta[2]
         self.path.append((t, xyz, confidence, stereo))
@@ -141,8 +165,16 @@ class Shots:
             return
         if offset > 3.25:
             return
-        made = True if offset < .38 and radius < .64 else False if offset > .92 and radius > .92 else None
-        recent = [v for v in self.path if time_at-.25 <= v[0] <= t]
+        # Measure clearance at a fixed depth between actual observations. The first
+        # sample below the net can arrive significantly later at a lower frame rate.
+        a,b = (self.path[-3],self.path[-2]) if prev[2] <= -.43 else (self.path[-2],self.path[-1])
+        above, below = a[1]-self.center, b[1]-self.center
+        if not above[2] > -.43 >= below[2] or b[0]-a[0] > .12:
+            return
+        clearance = above+(below-above)*(above[2]+.43)/(above[2]-below[2])
+        exit_radius = np.linalg.norm(clearance[:2])
+        made = True if offset < .38 and exit_radius < .64 else False if offset > .92 and radius > .92 else None
+        recent = [v for v in self.path if time_at-.145 <= v[0] <= t]
         quality = min(v[2] for v in recent)
         verified = (calibrated and len(recent) >= 4 and all(v[3] for v in recent)
                     and made is not None and quality >= .90)

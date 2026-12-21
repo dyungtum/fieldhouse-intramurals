@@ -65,6 +65,18 @@ openssl x509 -in data/tls.pem -noout -fingerprint -sha256
 
 ## Verification
 
+### Practice court on a laptop
+
+Run `node tests/practice.mjs` from the checkout with Python, OpenCV, NumPy, SciPy and psutil installed. On Windows use PowerShell 7. Open [Practice court](http://127.0.0.1:8765/practice). This isolated loopback server has a fictional roster, temporary queue, automatic practice sign-in and its own in-memory database. It never opens the CSI cameras or uses the Pi database. Close it with Ctrl+C. Restarting it clears the practice scores.
+
+1. Run a three-pointer. Open Gamecast to see the shooter, score and chart. Change the make to a miss in Gamecast. Retry delivery in practice and confirm the correction remains.
+2. Run a shot near the line, then use **Game & review** to confirm or dismiss it. Toggle comparison mode, switch teams and use the manual mark buttons. Free throw mode follows the play selector in practice. Refresh any already-open review tab after changing free throw mode.
+3. Test a pass, a rebound and blocked views. A blocked crossing must never earn automatic points. The simulator intentionally drops each first delivery acknowledgment to check retry safety.
+
+The fixture rasterizes a moving orange ball and court lines independently for two fisheye models. The pose solver uses synthetic landmarks. The motion detector, stereo association, shot state machine, tracking, scorebook and delivery code run on those inputs. The fixture supplies person positions, colors, jersey readings and lens parameters. These runs do not measure real player detection or OCR accuracy. Diagnostics in practice describe synthetic inputs. Run `python tests/practice.py` for the scenario checks or `node tests/practice-ui.cjs` for the browser workflow with Playwright installed.
+
+### Other checks
+
 Run these from a checkout. The first three tests use isolated databases or generated observations. The browser fixture uses a mock device. The benchmark uses real sensors and does not create a game. Run it with tracking stopped.
 
 ```bash

@@ -121,7 +121,11 @@ class Motion:
             return []
         change = cv2.absdiff(gray, previous)
         choices = []
-        mask = cv2.morphologyEx(orange(frame), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+        # The rim can be red, but merging red uniforms into the ball contour
+        # destroys its apparent radius and corrupts stereo depth near the hoop.
+        hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+        mask = cv2.inRange(hsv, (2, 88, 55), (24, 255, 255))
+        mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
         for cnt in cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0]:
             x, y, w, h = cv2.boundingRect(cnt)
             if min(w, h) < 6 or min(w, h)/max(w, h) < .64 or w > frame.shape[1]*.3:

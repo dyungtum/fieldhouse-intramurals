@@ -68,6 +68,36 @@ class Tests(unittest.TestCase):
         self.assertEqual(value_and_spot([19, 25], DEFAULT, dict(CFG, freeThrow=True))[0], 1)
         self.assertEqual(value_and_spot([0, 0], DEFAULT, dict(CFG, basket='right'))[1], dict(x=94, y=50))
 
+    def test_red_uniform_does_not_merge_with_ball(self):
+        frame = np.zeros((720,960,3),np.uint8)
+        cv2.rectangle(frame,(220,130),(320,260),(77,51,219),-1)
+        motion = Motion()
+        motion.balls(frame, [])
+        cv2.circle(frame,(200,150),28,(34,94,232),-1)
+        ball, = motion.balls(frame, [])
+        np.testing.assert_allclose(ball[0],[200,150],atol=1)
+        self.assertAlmostEqual(ball[1],28,delta=1)
+
+    def test_optical_fit(self):
+        from geometry import intrinsics, board
+        k = np.array([[355.,0,477.],[0,353.,357.],[0,0,1.]])
+        d = np.array([-.023,.004,-.0005,.0001])
+        grid = np.zeros((54,1,3))
+        grid[:,0,:2] = np.mgrid[0:9,0:6].T.reshape(-1,2)
+        samples = []
+        for j in range(20):
+            r = np.array([.38*np.cos(j), .45*np.sin(j), .24*np.sin(j*.7)])
+            t = np.array([-4.+3*np.cos(j*.7),-2.5+1.7*np.sin(j*.5),9.+2*np.sin(j)])
+            samples.append(cv2.fisheye.projectPoints(grid,r,t,k,d)[0])
+        p = intrinsics(samples, initial(0,(960,720)))
+        np.testing.assert_allclose(p['K'],k,atol=.1)
+        canvas = np.full((720,960,3),255,np.uint8)
+        for y in range(7):
+            for x in range(10):
+                if (x+y)%2==0:
+                    cv2.rectangle(canvas,(100+x*70,90+y*70),(169+x*70,159+y*70),(0,0,0),-1)
+        self.assertEqual(board(canvas).shape,(54,1,2))
+
     def test_occlusion_and_consensus(self):
         tracks = Tracks()
         for t in [0., .15, .6]:

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Practice court | Fieldhouse</title>
+<link rel="stylesheet" href="/assets/styles.css">
+<link rel="stylesheet" href="/assets/fieldhouse.css">
+<link rel="stylesheet" href="/practice.css">
+<script type="module" src="/practice.js"></script>
+</head>
+<body>
+<header><div><img alt="" width="36" src="/assets/mark.svg"><strong>Fieldhouse</strong><span>Simulation · Local scores only</span></div></header>
+<main>
+<div class="heading"><h1>Practice court</h1><a class="btn" target="_blank" rel="noopener" href="/device?game=demo-pool-second">Game &amp; review</a>
+<a class="btn" target="_blank" rel="noopener" href="/?game=demo-pool-second&amp;section=gamecast">Open Gamecast</a></div>
+<section id="score" aria-live="polite"></section>
+<div class="feeds"><figure><img id="left" alt="Simulated fisheye camera one"><figcaption>Virtual camera 1</figcaption></figure>
+<figure><img id="right" alt="Simulated fisheye camera two"><figcaption>Virtual camera 2</figcaption></figure></div>
+<section class="card">
+<div class="row"><h2>Play a possession</h2><span id="mode" class="pill"></span></div>
+<div class="row"><select id="case" aria-label="Practice play">
+<option value="three">Three-pointer</option><option value="two">Two-pointer</option>
+<option value="miss">Missed two</option><option value="stripe">Free throw</option>
+<option value="unassigned">Unknown shooter</option><option value="boundary">Foot near the line</option>
+<option value="single">One camera blocked</option><option value="blocked">Both cameras blocked</option>
+<option value="pass">Pass</option><option value="rebound">Rebound</option>
+<option value="high">High arc with a long blind spot</option></select>
+<button class="pri" id="run">Run play</button><button class="btn" id="retry">Retry delivery</button></div>
+<p id="result" role="status">The ball is detected from generated images. Player and jersey observations are simulated.</p>
+</section>
+<section class="card"><h2>Shot history</h2><div id="history"></div></section>
+</main></body></html>

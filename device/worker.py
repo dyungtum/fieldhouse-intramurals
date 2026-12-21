@@ -261,7 +261,7 @@ class Worker:
         separation = np.linalg.norm(cams[0].center-cams[1].center)*304.8
         profile = dict(name=name, court=court, views=result, ids=self.ids(),
                        baseline=round(float(separation), 1),
-                       approved=body.get('approved') is True and 75<separation<210,
+                       approved=bool(body.get('approved') is True and 75<separation<210),
                        coverage=[cam.coverage(court) for cam in cams])
         if action=='save' and name:
             self.profile = self.store.profile(name, profile)

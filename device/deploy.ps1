@@ -16,6 +16,7 @@ cd "$stage"
 FIELDHOUSE_VERSION=SHORT bash device/install.sh HOSTNAME
 base=$HOME/.local/share/fieldhouse
 "$base/venv/bin/python" device/test_vision.py
+"$base/venv/bin/python" tests/practice.py
 PYTHON="$base/venv/bin/python" "$base/node/bin/node" tests/camera-loop.cjs
 "$base/venv/bin/python" device/benchmark.py 60
 vcgencmd get_throttled
