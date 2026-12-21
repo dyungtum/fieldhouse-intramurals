@@ -106,6 +106,21 @@ function extras(command) {
     if (!sources.includes(command.source)) throw new Error('A play source must be camera or scorekeeper.');
     out.source = command.source;
   }
+  if (command.source === 'camera' && command.type === 'shot') {
+    const trace = command.trace;
+    if (Array.isArray(trace) && trace.length >= 2 && trace.length <= 96 &&
+        trace.every((p,i) => Array.isArray(p) && p.length===4 && p.every(Number.isFinite) &&
+          p[0]>=-3500 && p[0]<=0 && (!i || p[0]>trace[i-1][0]) &&
+          Math.abs(p[1])<120 && Math.abs(p[2])<100 && p[3]>=0 && p[3]<30)) out.trace = trace;
+    if (!command.made && out.trace && ['front','back','left','right'].includes(command.sector)) {
+      out.sector = command.sector;
+    }
+    const keys = ['length','width','rim','ft','lane','arc','corner','height'];
+    if (keys.every(k=>Number.isFinite(command.court?.[k]) && command.court[k]>=0 && command.court[k]<=130)
+        && command.court.length>20 && command.court.width>15) {
+      out.court = Object.fromEntries(keys.map(k=>[k,command.court[k]]));
+    }
+  }
   return out;
 }
 

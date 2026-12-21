@@ -62,6 +62,7 @@ function post(data,c,p,actor){
   const shooter=roster.length===1?roster[0]:null;
   data.games[g.id]=changeScore(g,{id:'vision-'+p.id,actor,at:new Date(p.captured).toISOString(),source:'camera',
     type:'shot',period:c.period,side:p.team,value:p.points,made:p.made,spot:p.spot,
+    trace:p.trace,sector:p.sector,court:p.court,
     playerId:shooter?.id??null,playerName:shooter?.name||'',jersey:shooter?.number||''});
 }
 
@@ -149,6 +150,13 @@ export function dashboard(db,game){
       .map(r=>({...JSON.parse(r.payload),captured:r.captured}));
     metrics=compare(list('truth'),list('detections'));
   }
+  const selected=games.find(g=>g.id===id);
+  if(selected){
+    const game=data.games[id], {opening,events}=scoringState(game);
+    selected.clubs={home:game.home,away:game.away};
+    selected.opening=opening;
+    selected.plays=events.filter(e=>!e.voided);
+  }
   return {games,config,version,history,metrics};
 }
 
@@ -190,6 +198,12 @@ export function bridge(db,env){
     }
     if(action==='review'){review(db,user,input);return {ok:true}}
     if(action==='mark'){mark(db,input);return {ok:true}}
+    if(action==='telemetry'){
+      const sample=await rpc(action,{}).catch(()=>null);
+      if(!sample?.epoch)return {};
+      const c=settings(db);
+      return sample.epoch===c.epoch&&input.game===c.game&&['shadow','auto','review'].includes(c.mode)?sample:{};
+    }
     requireValue(['status','frame','calibrate','benchmark','restart'].includes(action),'Unknown camera action.',404);
     if(['calibrate','restart','benchmark'].includes(action)){
       requireValue(user.role==='organizer','Sign in as organizer.');

@@ -3,30 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Court camera | Fieldhouse</title>
+<title>Live tracker | Fieldhouse</title>
 <link rel="icon" href="/assets/mark.svg">
 <link rel="stylesheet" href="/assets/styles.css">
 <link rel="stylesheet" href="/assets/fieldhouse.css">
 <link rel="stylesheet" href="/assets/device.css">
+<link rel="stylesheet" href="/assets/live-tracker.css">
 <script type="module" src="/src/device.js"></script>
 </head>
 <body class="unit">
 <header><div class="wrap row"><a class="logo" href="/"><img src="/assets/mark.svg" width="38" alt="">Fieldhouse</a>
 <a id="gameLink" href="/">Game day</a><span id="connection">Connecting…</span></div>
 <nav class="wrap" aria-label="Device">
-<button data-page="live" aria-current="page">Court camera</button>
+<button data-page="live" aria-current="page">Live tracker</button>
 <button data-page="game">Game &amp; review</button>
 <button data-page="align">Calibration</button>
 <button data-page="health">Diagnostics</button></nav></header>
 <main class="wrap">
 <div id="error" role="alert" hidden></div>
-<div class="row heading"><h1 id="heading">Court camera</h1><span id="mode" class="pill">Stopped</span>
+<div class="row heading"><h1 id="heading">Live tracker</h1><span id="mode" class="pill">Stopped</span>
 <button class="btn" id="pause" hidden>Pause tracking</button></div>
 <section id="score" class="card" hidden></section>
 <section id="live">
-<div id="numbers" class="card metrics"></div>
-<div class="row"><h2>Live view</h2><label class="row"><input type="checkbox" id="overlay" checked>Overlays</label></div>
-<div class="feeds" id="feeds"></div>
+<div id="tracker" class="lt"></div>
+<div class="lt-welcome" id="welcome" hidden><h2>Get ready for tipoff</h2>
+<p>Set up a basketball game in Fieldhouse and calibrate the mounted unit before tracking.</p>
+<a href="/" class="btn">Open Fieldhouse</a></div>
 <div class="row"><span id="readiness"></span><button id="manage" class="pri">Set up game</button></div>
 </section>
 <section id="game" hidden>
@@ -79,7 +81,11 @@
 <label class="row"><input type="checkbox" id="approved">I validated this mount and scoring on court</label>
 <button class="pri" id="save">Save profile</button></div>
 </section>
-<section id="health" hidden><div class="card"><h2>Device performance</h2><div id="details"></div>
+<section id="health" hidden>
+<div id="numbers" class="card metrics"></div>
+<details class="card" id="preview"><summary>Camera feeds</summary>
+<div class="row"><label class="row"><input type="checkbox" id="overlay" checked>Overlays</label></div>
+<div class="feeds" id="feeds"></div></details><div class="card"><h2>Device performance</h2><div id="details"></div>
 <div class="row"><button id="benchmark" class="pri">Test processing for 60 s</button><button id="restart" class="btn">Restart camera service</button></div></div>
 <div class="card"><h2>Recent errors</h2><div id="logs"></div></div>
 </section>

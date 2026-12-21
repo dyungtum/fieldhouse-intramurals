@@ -1,8 +1,10 @@
+import {tracker} from './live-tracker.js';
 const $=id=>document.getElementById(id);
 const escape=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
 const labels={shadow:'Compare only',auto:'Automatic',review:'Review only',pause:'Paused',stop:'Stopped'};
 const el=(tag,text)=>{const node=document.createElement(tag);node.textContent=text;return node};
 let data,status,profile,page='live',initialized=false,frozen=false,epoch,timer,staff;
+const updateTracker=tracker($('tracker'),game=>call('telemetry',{game}));
 let selected=new URL(location.href).searchParams.get('game')||'';
 const i=()=>+$('lens').value;
 const selectedGame=()=>data.games.find(g=>g.id===selected);
@@ -29,6 +31,7 @@ function options(select,values,value){
 }
 function show(next){
   page=next;
+  $('score').hidden=page!=='game'||!data||!selectedGame();
   for(const button of document.querySelectorAll('[data-page]')){
     const on=button.dataset.page===page;
     $(button.dataset.page).hidden=!on;
@@ -65,7 +68,7 @@ function controls(){
   epoch=c.epoch;
 }
 function line(p){
-  return `Q${p.period} · ${new Date(p.captured).toLocaleTimeString()} · ${p.team} · ${p.jersey?'#'+p.jersey:'Unassigned'} · ${p.points||'?'} pt · ${p.made==null?'Unclear':p.made?'Make':'Miss'} · ${Math.round(p.confidence*100)}%`;
+  return `Q${p.period} · ${new Date(p.captured).toLocaleTimeString()} · ${p.team} · ${p.jersey?'#'+p.jersey:'Unassigned'} · ${p.points||'?'} pt · ${p.made==null?'Unclear':p.made?'Make':'Miss'} · ${Math.round(p.confidence*100)}%${p.sector?' · '+p.sector+' rim est.':''}`;
 }
 function review(p,g){
   const box=el('div','');box.className='review';box.dataset.id=p.id;
@@ -99,7 +102,10 @@ function review(p,g){
 }
 function drawGame(){
   const g=selectedGame(),c=data.config;
-  $('score').hidden=!g;
+  $('score').hidden=page!=='game'||!g;
+  $('welcome').hidden=!!g;
+  $('manage').textContent=data.history.some(e=>e.decision==='review')?'Review shots':g?'Manage game':'Set up game';
+  updateTracker(g,c,data.version);
   if(g)$('score').innerHTML=`<strong>${escape(g.home)}</strong><div><b>${g.score.join(' – ')}</b><small>Q${g.period} · ${escape(g.status)}</small></div><strong>${escape(g.away)}</strong>`;
   $('mode').textContent=labels[c.mode]+(c.game?' · '+(data.games.find(x=>x.id===c.game)?.[c.team]||'Team unset'):'');
   $('pause').hidden=['pause','stop'].includes(c.mode);
@@ -166,7 +172,7 @@ async function refresh(){
     const d=await call('dashboard',{game:selected});
     if(n!==requestId)return;
     data=d;
-    if(!initialized){controls();initialized=true}
+    if(!initialized||!selected&&data.games.length){controls();initialized=true}
     drawGame();
     $('connection').textContent=data.connected?'Fieldhouse connected':'Camera service offline';
     if(data.connected){status=await call('status');diagnostics()}
@@ -271,10 +277,10 @@ function coverage(){
 async function feed(j){
   const canvas=$('stream'+j),ctx=canvas.getContext('2d');
   while(true){
-    if(!document.hidden&&(page==='live'||(page==='align'&&j===i()&&!frozen))){
+    if(!document.hidden&&((page==='health'&&$('preview').open)||(page==='align'&&j===i()&&!frozen))){
       try{
         if(!status?.cameras[j]?.online)throw Error();
-        const image=await call('frame',{i:j,overlay:page==='live'&&$('overlay').checked});
+        const image=await call('frame',{i:j,overlay:page==='health'&&$('overlay').checked});
         if(page!=='align'||!frozen)ctx.drawImage(image,0,0);
         image.close();
       }catch{
@@ -292,6 +298,7 @@ async function init(){
     document.querySelector('[data-page=align]').hidden=true;$('benchmark').hidden=$('restart').hidden=true;
   }
   await refresh();feed(0);feed(1);
+  if(location.hash==='#review')show('game');
   setInterval(()=>{if(!document.hidden)refresh()},1600);
 }
 init().catch(error);

@@ -81,6 +81,25 @@ async function check(){
     assert.equal((await get()).scoring.events.at(-1).jersey,'8');
     await play('pass');
     assert.equal((await get()).scoring.events.length,3);
+    await play('front');
+    await score('2 – 1');
+    const miss=(await get()).scoring.events.at(-1);
+    assert.equal(miss.sector,'front');
+    assert.ok(miss.trace.length>5);
+    await page.locator('.lt-rim').getByText(/front/i).waitFor();
+    await page.getByRole('button',{name:'Replay',exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector('.lt-controls output').textContent.includes('ft high'));
+    await page.locator('[data-tab=map]').click();
+    await page.locator('.lt-nav select').selectOption({index:1});
+    assert.ok(await page.locator('.lt-marks title').count());
+    await page.locator('.lt-list button').first().click();
+    await page.setViewportSize({width:390,height:840});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    await game.bringToFront();
+    await game.locator('[data-act=gdCourt][data-id=live]').click();
+    await game.locator('.court-caption').getByText(/front rim/).waitFor();
+    await game.locator('[data-act=gdReplay]').click();
+    await game.locator('.court-live.done.miss').waitFor();
     assert.deepEqual(errors,[]);
     console.log('Practice workflow passed');
   }finally{

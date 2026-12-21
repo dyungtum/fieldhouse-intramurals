@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'device'))
 import worker
 from geometry import Camera, initial, layout, solve
 from detect import Motion
-from tracking import Shots, Tracks, locate
+from tracking import Shots, Tracks, locate, live_sample
 
 COURT = worker.DEFAULT
 SIZE = worker.SIZE
@@ -24,7 +24,8 @@ CASES = {
     'three': (27, 0), 'two': (15, 0), 'miss': (18, 1.45),
     'stripe': (19, 0), 'boundary': (25, 0), 'unassigned': (15, 0),
     'pass': (18, 0), 'blocked': (15, 0), 'single': (15, 0),
-    'high': (27, 0), 'rebound': (10, 0)
+    'high': (27, 0), 'rebound': (10, 0), 'front': (18, 0),
+    'left': (12, -1), 'right': (12, 1)
 }
 
 
@@ -76,6 +77,7 @@ class Court:
         self.scenes = [background(cam) for cam in self.true]
         self.images = self.scenes
         self.last = {}
+        self.live = (0,{})
 
     def play(self, case, cfg, realtime=False, debug=False):
         start, offset = CASES[case]
@@ -90,13 +92,25 @@ class Court:
         if case=='high':
             frames = 48
         begin=time.monotonic()
-        for j in range(-6,frames+10):
+        bounce = case in ('front','left','right')
+        end = frames+(27 if bounce else 10)
+        lateral = offset*12 if bounce else 0
+        for j in range(-6,end):
             t = j/30
             u = max(0,j/frames)
             z = 6+4*u+16.087*(frames/30)**2*u*(1-u)
             # The net slows the horizontal component after the ball clears the ring.
             travel = u if offset or u <= 1 else 1+.04*(1-math.exp(-(u-1)/.04))
             xyz = np.array([start+(5.25-start)*travel, 25+offset*u, z])
+            if bounce:
+                radial = np.array([0,offset,0]) if offset else np.array([1,0,0])
+                normal = .84*radial+np.array([0,0,math.sqrt(1-.84**2)])
+                hit = shots.center+.75*radial+(.03+COURT['diameter']/2)*normal
+                origin = np.array([start,25+lateral,6])
+                velocity = hit-origin-np.array([0,0,16.087])
+                if u>1:
+                    velocity -= 1.72*np.dot(velocity,normal)*normal
+                xyz = hit+velocity*(u-1)-np.array([0,0,16.087*(u-1)**2])
             if case=='pass':
                 xyz[2] = 5.5+u*(1-u)*3
             if case=='rebound':
@@ -105,8 +119,8 @@ class Court:
             for i, cam in enumerate(self.true):
                 image = self.scenes[i].copy()
                 # Mock only the neural person / OCR observations, in raw image pixels.
-                foot = cam.project([[start,25,0]])[0]
-                chest = cam.project([[start,25,4]])[0]
+                foot = cam.project([[start,25+lateral,0]])[0]
+                chest = cam.project([[start,25+lateral,4]])[0]
                 if np.all(foot>=0) and np.all(foot<SIZE):
                     cv2.line(image, tuple(foot.astype(int)), tuple(chest.astype(int)), tuple(color[::-1].tolist()), 22)
                     cv2.putText(image,jersey or '?',tuple(chest.astype(int)),cv2.FONT_HERSHEY_SIMPLEX,.8,(255,255,255),2)
@@ -124,6 +138,7 @@ class Court:
             self.images=images
             prior = shots.path[-1][1] if shots.path and t-shots.path[-1][0]<.15 else None
             obs = locate(self.fitted,balls,COURT['diameter'],prior)
+            self.live = time.monotonic(), live_sample(t,obs,tracks,COURT,cfg)
             if obs:
                 paired += obs[2]
                 event=shots.observe(t,*obs,tracks,cfg,int(time.time()*1000),True)
@@ -133,7 +148,7 @@ class Court:
                 print(j,xyz.round(2),obs[0].round(2) if obs else '-',round(obs[1],2) if obs else '',bool(shots.release),shots.above)
             if realtime:
                 time.sleep(max(0,begin+(j+7)/30-time.monotonic()))
-        self.last = dict(frames=frames+16,ballFrames=counts,stereo=paired,case=case)
+        self.last = dict(frames=end+6,ballFrames=counts,stereo=paired,case=case)
         return events
 
 
@@ -160,6 +175,9 @@ class PracticeUnit:
             ack = [key for key in body['ack'] if key in self.dropped]
             self.dropped.update(body['ack'])
             return self.store.sync(ack)
+        if route=='telemetry':
+            stamp, sample = self.court.live
+            return sample if time.monotonic()-stamp < .35 else {}
         if route=='frame':
             return cv2.imencode('.jpg', self.court.images[body['i']])[1].tobytes()
         if route=='status':
@@ -210,7 +228,13 @@ elif __name__=='__main__':
                     'stripe':[(True,1,'12',True)],'boundary':[(True,None,'12',False)],
                     'unassigned':[(True,2,None,True)], 'high':[(True,None,None,False)],
                     'pass':[], 'blocked':[], 'rebound':[]}
-        print(case,court.last['ballFrames'],court.last['stereo'],actual)
+        print(case,court.last['ballFrames'],court.last['stereo'],actual,[e['sector'] for e in events])
+        if case in ('front','left','right'):
+            # Side-angle exit can be low quality. Keep the shot in review then.
+            expected[case]=[(False,2,'12',events[0]['confidence']>=.9)]
+            assert events and events[0]['sector']==case
+        else:
+            assert all(not e['sector'] for e in events)
         if case=='single':
             assert len(actual)==1 and not actual[0][-1]
         else:

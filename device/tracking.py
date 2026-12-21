@@ -94,16 +94,72 @@ def locate(cameras, balls, diameter, previous=None):
         return max(ranked, key=lambda row: row[0])[1:]
 
 
+def position(xyz, court, basket):
+    x, y = xyz[0]*94/court['length'], xyz[1]*50/court['width']
+    if basket == 'right':
+        x, y = 94-x, 50-y
+    return [round(float(x), 2), round(float(y), 2)]
+
+
+def live_sample(t, obs, players, court, cfg):
+    # Report measured feet only. Never draw a prediction as an observation.
+    visible = [dict(id=p['id'], team=p['team'], jersey=p['jersey'],
+                    xy=position(p['pos'], court, cfg['basket']), age=round((t-p['t'])*1000))
+               for p in players.tracks.values() if 0 <= t-p['t'] < .48 and p['observations'] >= 2]
+    ball = None
+    if obs and obs[1] >= .78 and obs[2]:
+        ball = position(obs[0], court, cfg['basket'])+[round(float(obs[0][2]), 2)]
+    return dict(epoch=cfg['epoch'], players=visible, ball=ball)
+
+
+def impact(samples, center, diameter):
+    """Estimate a sector from a resolved velocity change at the rim tube.
+
+    The five stereo positions bracket an actual sample close to the ring.
+    Compare gravity-corrected velocities on each side against the local normal.
+    """
+    if len(samples) != 5 or not all(pair and q >= .9 for _, _, q, pair in samples):
+        return
+    times = np.array([s[0]-samples[2][0] for s in samples])
+    if np.any((np.diff(times)<.012) | (np.diff(times)>.055)):
+        return
+    p = np.array([point-center for _,point,_,_ in samples])
+    x, y, z = p[2]
+    r = math.hypot(x,y)
+    if r < .4 or z < .04 or abs(math.hypot(r-.75,z)-diameter/2-.03) > .095:
+        return
+    angle = math.atan2(y, x)
+    quadrant = round(angle/(math.pi/2))
+    if abs(angle-quadrant*math.pi/2) > math.radians(30):
+        return
+    normal = np.array([x*(r-.75)/r, y*(r-.75)/r, z])
+    normal /= np.linalg.norm(normal)
+    p[:,2] += 16.087*times**2
+    incoming, outgoing = (p[0]-p[2])/times[0], (p[4]-p[2])/times[4]
+    for i, v in [(1,incoming),(3,outgoing)]:
+        if np.linalg.norm(p[i]-p[2]-times[i]*v) > .13:
+            return
+    impulse = outgoing-incoming
+    if (incoming[2] < -3 and incoming @ normal < -4 and outgoing @ normal > 2
+            and impulse @ normal > .85*np.linalg.norm(impulse)
+            and np.linalg.norm(outgoing) < 1.12*np.linalg.norm(incoming)):
+        return ('front','right','back','left')[quadrant%4]
+
+
 class Shots:
     def __init__(self, court):
         self.court = court
         self.center = np.array([court['rim'], court['width']/2, court['height']])
         self.path = deque(maxlen=120)
+        self.trail = deque(maxlen=96)
+        self.contact = None
         self.until = 0
         self.release = self.above = self.crossing = self.start_revision = None
 
     def reset(self):
         self.path.clear()
+        self.trail.clear()
+        self.contact = None
         self.release = self.above = self.crossing = self.start_revision = None
 
     def matches_flight(self, t, xyz):
@@ -127,7 +183,7 @@ class Shots:
                 and velocity[2]-32.174*dt < 0 and xyz[2] > self.center[2]+.5
                 and np.linalg.norm(xyz[:2]-self.center[:2])<6)
 
-    def observe(self, t, xyz, confidence, stereo, players, cfg, wall_ms, calibrated):
+    def observe(self, t, xyz, confidence, stereo, players, cfg, wall_ms, calibrated, synchronized=True):
         if t < self.until:
             return
         if self.path and (t-self.path[-1][0] > .32 or t <= self.path[-1][0] or
@@ -139,6 +195,11 @@ class Shots:
         delta = xyz-self.center
         radius, z = np.linalg.norm(delta[:2]), delta[2]
         self.path.append((t, xyz, confidence, stereo))
+        self.trail.append((t, xyz, confidence, stereo and synchronized))
+        if self.above is not None and radius < 3 and not self.contact:
+            sector = impact(list(self.trail)[-5:], self.center, self.court['diameter'])
+            if sector:
+                self.contact = (self.trail[-3][0], sector)
         if self.start_revision is None:
             self.start_revision = cfg['revision']
         if len(self.path) < 2:
@@ -153,7 +214,7 @@ class Shots:
             if any(np.linalg.norm(p[:2]-self.center[:2]) > radius+.7 or
                    p[2] > xyz[2]+.5 for _, p, _, _ in self.path):
                 self.above = t
-        if self.above is None or t-self.above > .6:
+        if self.above is None or t-self.above > (.95 if self.contact else .6):
             return
         if prev[2] > 0 >= z and t-self.path[-2][0] < .16:
             at = prev+(delta-prev)*prev[2]/(prev[2]-z)
@@ -163,7 +224,7 @@ class Shots:
         time_at, offset = self.crossing
         if t <= time_at or t-time_at > .35 or z > -.43 or prev[2] <= z:
             return
-        if offset > 3.25:
+        if offset > (9 if self.contact else 3.25):
             return
         # Measure clearance at a fixed depth between actual observations. The first
         # sample below the net can arrive significantly later at a lower frame rate.
@@ -176,7 +237,7 @@ class Shots:
         made = True if offset < .38 and exit_radius < .64 else False if offset > .92 and radius > .92 else None
         recent = [v for v in self.path if time_at-.145 <= v[0] <= t]
         quality = min(v[2] for v in recent)
-        verified = (calibrated and len(recent) >= 4 and all(v[3] for v in recent)
+        verified = (calibrated and len(recent) >= 4 and all(v[3] for v in self.trail if v[0]>=time_at-.145)
                     and made is not None and quality >= .90)
         points = spot = jersey = None
         team, revision = cfg['team'], self.start_revision
@@ -195,9 +256,13 @@ class Shots:
             reasons.append('Check release location')
         if team == 'unknown':
             reasons.append('Choose team')
+        start = self.release[0]-.18 if self.release else t-1.8
+        trace = [[round((at-t)*1000), *position(p,self.court,cfg['basket']), round(float(p[2]),2)]
+                 for at,p,q,paired in self.trail if at>=start and paired and q>=.78]
+        sector = self.contact[1] if self.contact and calibrated and made is False and t-self.contact[0]<.95 else None
         self.reset()
         self.until = t+1.35
         return dict(id=str(uuid4()), epoch=cfg['epoch'], captured=wall_ms, revision=revision,
                     team=team, points=points, made=made, jersey=jersey, spot=spot,
                     confidence=round(float(quality), 3), verified=bool(verified and not reasons),
-                    reason=' · '.join(reasons))
+                    trace=trace, sector=sector, court=self.court, reason=' · '.join(reasons))

@@ -17,7 +17,7 @@ import psutil
 from capture import open_pair, SIZE
 from detect import Motion, Detector, rim_hint
 from geometry import Camera, initial, layout, board, intrinsics, solve
-from tracking import Tracks, Shots, locate
+from tracking import Tracks, Shots, locate, live_sample
 
 cv2.setNumThreads(1)
 DEFAULT = dict(length=84, width=50, rim=5.25, ft=19, lane=12, height=10,
@@ -82,6 +82,7 @@ class Worker:
     def __init__(self, storage, sensors):
         self.store, self.sensors = storage, sensors
         self.cfg = dict(mode='stop')
+        self.live = (0, {})
         self.samples = [[], []]
         self.profile = storage.profile()
         self.errors = deque(maxlen=12)
@@ -196,11 +197,13 @@ class Worker:
             if ready and self.active():
                 prior = shots.path[-1][1] if shots.path and stamp-shots.path[-1][0]<.15 else None
                 observation = locate(cameras, balls, profile['court']['diameter'], prior)
+                synchronized = len(frames)==2 and gap<=.009 and all(s.synchronized or not s.role for s in self.sensors)
+                validated = synchronized and self.can_post()
+                self.live = stamp, live_sample(stamp, observation if synchronized else None, tracks, profile['court'], cfg)
                 if observation:
                     age = time.monotonic()-stamp
-                    validated = len(frames)==2 and gap<=.009 and self.can_post()
                     event = shots.observe(stamp, *observation, tracks, cfg,
-                                          int((time.time()-age)*1000), validated)
+                                          int((time.time()-age)*1000), validated, synchronized)
                     if event:
                         # Keep the same UUID on temporary SQLite contention or storage outages.
                         while True:
@@ -303,6 +306,9 @@ class Worker:
             self.last_sync = time.monotonic()
             self.cfg = body['config']
             return self.store.sync(body['ack'])
+        if route=='telemetry':
+            stamp, sample = self.live
+            return sample if self.active() and time.monotonic()-stamp < .35 else {}
         if route=='frame':
             return cv2.imencode('.jpg', self.frame(body['i'], body.get('overlay')), [cv2.IMWRITE_JPEG_QUALITY, 78])[1].tobytes()
         if route=='status':

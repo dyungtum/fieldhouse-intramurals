@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import cv2
 from geometry import Camera, initial, layout, solve, value_and_spot
-from tracking import Shots, Tracks, locate
+from tracking import Shots, Tracks, locate, impact
 from detect import Motion
 from worker import DEFAULT, Storage, pair_frames
 
@@ -14,6 +14,19 @@ CFG = dict(team='home', basket='left', freeThrow=False, revision=0, epoch='trial
 
 
 class Tests(unittest.TestCase):
+    def test_rim_sectors(self):
+        center = np.array([5.25,25,10])
+        for dx,dy,expected in [(1,0,'front'),(-1,0,'back'),(0,1,'right'),(0,-1,'left'),(.707,.707,None)]:
+            axis = np.array([dx,dy,0])
+            normal = axis*.8+np.array([0,0,.6])
+            hit = center+axis*.75+.415*normal
+            def samples(bounce, paired=True):
+                return [(t,hit+(abs(t) if bounce else -t)*normal*13-np.array([0,0,16.087*t*t]),
+                         .95, paired or t!=0) for t in np.arange(-2,3)/30]
+            self.assertEqual(impact(samples(True),center,.77), expected)
+            self.assertIsNone(impact(samples(False),center,.77))
+            self.assertIsNone(impact(samples(True,False),center,.77))
+
     def test_pair_across_boundary(self):
         fresh = {0: [(1.024, None)], 1: [(1., None)]}
         self.assertFalse(pair_frames(fresh, [0,0], 1.04))

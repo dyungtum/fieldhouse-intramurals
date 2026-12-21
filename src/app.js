@@ -976,7 +976,7 @@ const gameDay=createGameDay({
   save:(id,command)=>saveScoreCommand(id,command),
   extraActions:game=>game.tour&&gameDay.isBasketball(game)?
     document.querySelector('meta[name=fieldhouse-camera]')?
-      `<a class="btn" href="/device?game=${encodeURIComponent(game.id)}" target="_blank" rel="noopener">${icon('scan')}Court camera</a>`:
+      `<a class="btn" href="/device?game=${encodeURIComponent(game.id)}" target="_blank" rel="noopener">${icon('court')}Live tracker</a>`:
       `<button class="btn" type="button" data-act="cameraTest" data-id="${esc(game.id)}">${icon('scan')}Camera feed</button>`:'',
 });
 // ───────────────────────────────────────────────────────────────────────────
