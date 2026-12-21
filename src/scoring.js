@@ -86,6 +86,29 @@ export function rosterFor(team) {
   }));
 }
 
+// Where a play happened, in feet on a full court: x 0–94 from the left baseline, y 0–50 from the near
+// (scorer's table) sideline. Cameras send it; it's optional so hand-entered plays still work.
+export const COURT = { length: 94, width: 50 };
+function spotFrom(spot) {
+  if (spot == null) return undefined;
+  const x = Number(spot.x), y = Number(spot.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > COURT.length || y < 0 || y > COURT.width) {
+    throw new Error('A court spot needs x from 0 to 94 and y from 0 to 50 (feet).');
+  }
+  return { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 };
+}
+const sources = ['camera', 'scorekeeper'];
+function extras(command) {
+  const out = {};
+  const spot = spotFrom(command.spot);
+  if (spot) out.spot = spot;
+  if (command.source !== undefined) {
+    if (!sources.includes(command.source)) throw new Error('A play source must be camera or scorekeeper.');
+    out.source = command.source;
+  }
+  return out;
+}
+
 function shotFrom(command) {
   const attributed = Boolean(command.playerId && command.playerName);
   const unassigned = command.playerId === null && !command.playerName;
@@ -95,15 +118,16 @@ function shotFrom(command) {
     throw new Error('Choose a team, shooter or unassigned shot, shot type, and period.');
   }
   const { side, playerId, playerName, jersey, value, made, period } = command;
-  return { side, playerId, playerName: attributed ? playerName : '', jersey: attributed ? jersey : '', value, made, period };
+  return { side, playerId, playerName: attributed ? playerName : '', jersey: attributed ? jersey : '', value, made, period, ...extras(command) };
 }
 
-function statFrom({ side, playerId, playerName, jersey, period, stat }) {
+function statFrom(command) {
+  const { side, playerId, playerName, jersey, period, stat } = command;
   if (!isStat(stat) || !sides.includes(side) || !playerId || !playerName ||
       !Number.isInteger(period) || period < 1 || period > 20) {
     throw new Error('Choose a rostered player, stat and period.');
   }
-  return { type: stat, side, playerId, playerName, jersey, period };
+  return { type: stat, side, playerId, playerName, jersey, period, ...extras(command) };
 }
 
 function finish(game, scoring, status, allowTies) {

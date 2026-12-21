@@ -43,7 +43,7 @@ function percentage(makes, attempts) {
   return attempts ? `${Math.round(100 * makes / attempts)}%` : '—';
 }
 
-export function createGameDay({ records, account, requestAccess, viewTitle, poolStandings, refreshGames, gameRoute, publishedGame, publishedTournament = () => false, visibleTournament = publishedTournament, previousScheduleText = () => '', visible, usingSavedSchedule, savedScheduleFreshness = () => '', startsLater = () => false, esc, formatDate, shortDate = formatDate, save, draw, patchChildren, openForm, openDialog, closeDialog, resumeDialog, confirm, fail }) {
+export function createGameDay({ records, account, requestAccess, viewTitle, poolStandings, refreshGames, gameRoute, publishedGame, publishedTournament = () => false, visibleTournament = publishedTournament, previousScheduleText = () => '', visible, usingSavedSchedule, savedScheduleFreshness = () => '', startsLater = () => false, extraActions = () => '', esc, formatDate, shortDate = formatDate, save, draw, patchChildren, openForm, openDialog, closeDialog, resumeDialog, confirm, fail }) {
   let gameId = '';
   let historicalGame = '';
   try {
@@ -575,6 +575,37 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
     });
   }
 
+  // Court view: shots placed where the cameras saw them (x 0–94, y 0–50 feet; y=0 is the scorer's-table sideline, drawn at the bottom).
+  // Games without any located shots don't show it, so hand-scored games look as before.
+  function courtView(game, period) {
+    const located = scoringState(game).events.filter(event => !event.voided && event.type === 'shot' && event.spot);
+    if (!located.length) return '';
+    const shots = located.filter(event => !period || event.period === period);
+    const latest = located.at(-1);
+    const Y = y => 50 - y;
+    const arc = right => { const bx = right ? 88.75 : 5.25, d = right ? -1 : 1, run = Math.sqrt(23.75 ** 2 - 22 ** 2);
+      return `M${right ? 94 : 0} 3H${bx + d * run}A23.75 23.75 0 0 ${right ? 0 : 1} ${bx + d * run} 47H${right ? 94 : 0}`; };
+    const end = right => { const base = right ? 94 : 0, d = right ? -1 : 1, ft = base + d * 19;
+      return `<rect x="${Math.min(base, ft)}" y="17" width="19" height="16"/><circle cx="${ft}" cy="25" r="6"/><path d="${arc(right)}"/>
+        <path d="M${base + d * 4} 22V28" class="board"/><circle cx="${base + d * 5.25}" cy="25" r=".75" class="rim"/>`; };
+    const what = event => event.value === 3 ? '3-pointer' : event.value === 1 ? 'free throw' : '2-pointer';
+    const who = event => event.playerName || teamName(game[event.side]);
+    const dot = event => { const { x, y } = event.spot, cy = Y(y), team = event.side === 'home' ? 'home' : 'away', isLatest = event === latest;
+      const label = `${who(event)} ${event.made ? 'makes' : 'misses'} ${what(event)}, ${periodLabel(event.period)}`;
+      return `<g class="court-shot ${team}${event.made ? ' made' : ' miss'}${isLatest ? ' latest' : ''}"><title>${esc(label)}</title>
+        ${isLatest && game.status === 'live' ? `<circle class="pulse" cx="${x}" cy="${cy}" r="1.2"/>` : ''}
+        ${event.made ? `<circle cx="${x}" cy="${cy}" r="1.05"/>` : `<path d="M${x - .8} ${cy - .8}L${x + .8} ${cy + .8}M${x + .8} ${cy - .8}L${x - .8} ${cy + .8}"/>`}</g>`; };
+    const made = shots.filter(event => event.made).length;
+    return `<figure class="court-view" aria-label="Shot chart: ${shots.length} located shots, ${made} made">
+      ${latest ? `<figcaption class="court-latest"><span class="court-dot ${latest.side}"></span><b>${esc(who(latest))}</b> ${latest.made ? 'makes' : 'misses'} ${what(latest)} <span>${esc(periodLabel(latest.period))}</span></figcaption>` : ''}
+      <svg viewBox="-1 -1 96 52" role="img" aria-hidden="true">
+        <g class="court-lines"><rect x="0" y="0" width="94" height="50" rx=".5"/><path d="M47 0V50"/><circle cx="47" cy="25" r="6"/>${end(false)}${end(true)}</g>
+        ${shots.map(dot).join('')}
+      </svg>
+      <div class="court-legend"><span><i class="court-dot home"></i>${esc(teamName(game.home))}</span><span><i class="court-dot away"></i>${esc(teamName(game.away))}</span><span><i class="court-key made"></i>Make</span><span><i class="court-key miss">×</i>Miss</span></div>
+    </figure>`;
+  }
+
   function gamecast(game) {
     const periods = [...new Set(scoringEvents(game).map(event => event.period))].sort((a,b) => a-b);
     if (!periods.includes(playPeriod)) playPeriod = 0;
@@ -584,6 +615,7 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
         ${options.map(([period,label])=>`<option value="${period}"${period===playPeriod?' selected':''}>${label}</option>`).join('')}
       </select></div>
       <p class="gamecast-order">${esc(teamName(game.home))} · ${esc(teamName(game.away))}</p>
+      ${courtView(game,playPeriod)}
       ${plays(game,playPeriod)}`;
   }
 
@@ -792,7 +824,8 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
     const picker = game ? `<button class="btn gd-game-picker" type="button" data-act="gdFixtures">${icon('games')} Games</button>` : '';
     const share = game && canShare(game) && !usesShortScorekeeper(game) ?
       `<button class="btn" type="button" data-act="gdShare" aria-haspopup="dialog" aria-label="Share game">${icon('share')}Share</button>` : '';
-    const heading = `<div class="gd-heading"><h1 tabindex="-1">${esc(viewTitle())}</h1>${saved || picker || share ? `<div class="gd-heading-actions">${saved}${share}${picker}</div>` : ''}</div>`;
+    const extra = game && canScore(account()) ? extraActions(game) : '';
+    const heading = `<div class="gd-heading"><h1 tabindex="-1">${esc(viewTitle())}</h1>${saved || picker || share || extra ? `<div class="gd-heading-actions">${saved}${extra}${share}${picker}</div>` : ''}</div>`;
     if (!game) return `<div class="gd-page">${heading}
       <section class="gd-panel gd-access"><p>No basketball games are scheduled.</p>
         <button type="button" class="btn" data-act="tOpen">Browse tournaments</button>

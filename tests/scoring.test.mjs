@@ -227,3 +227,18 @@ test('public game flow includes only recorded score changes and no player data',
     { home: 21, away: 12, period: 2 },
   ]);
 });
+
+test('camera plays keep a court spot and source, and bad spots are rejected', () => {
+  const base = { id: 'cam-1', type: 'shot', actor, at, side: 'home', playerId: 'alex', playerName: 'Alex Ellis',
+    jersey: '12', value: 3, made: true, period: 1 };
+  const scored = changeScore(game, { ...base, spot: { x: 70.04, y: 9 }, source: 'camera' });
+  const shot = scoringEvents(scored)[0];
+  assert.deepEqual(shot.spot, { x: 70, y: 9 });
+  assert.equal(shot.source, 'camera');
+  const corrected = changeScore(scored, { ...base, id: 'fix-1', type: 'correct', eventId: shot.id, version: 0, made: false });
+  assert.deepEqual(scoringEvents(corrected)[0].spot, { x: 70, y: 9 }, 'a correction without a spot keeps the old one');
+  const plain = scoringEvents(changeScore(game, { ...base, id: 'hand-1' }))[0];
+  assert.equal(plain.spot, undefined);
+  assert.throws(() => changeScore(game, { ...base, id: 'bad-1', spot: { x: 120, y: 9 } }), /x from 0 to 94/);
+  assert.throws(() => changeScore(game, { ...base, id: 'bad-2', source: 'drone' }), /camera or scorekeeper/);
+});
