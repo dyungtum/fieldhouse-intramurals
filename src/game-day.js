@@ -622,7 +622,7 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
         <svg viewBox="-1 -1 96 52" role="img" aria-label="${esc(shotLine(game, latest))}">
           ${courtLines()}${hoop(false)}${hoop(true)}
           <g class="court-shooter ${latest.side}"><circle cx="${x}" cy="${cy}" r="2.1"/><text x="${x}" y="${cy + .75}">${esc(latest.jersey || '')}</text></g>
-          <text class="court-result ${latest.made ? 'made' : 'miss'}" x="${rx + (right ? -4.5 : 4.5)}" y="21">${latest.made ? `+${latest.value}` : 'MISS'}</text>
+          <text class="court-result ${latest.made ? 'made' : 'miss'}" x="${rx}" y="20.6">${latest.made ? `+${latest.value}` : 'MISS'}</text>
           <g class="court-ball" transform="translate(${rx} 25)"><circle r="1.05"/><path d="M-1.05 0H1.05M0 -1.05V1.05"/></g>
         </svg>
         <p class="court-caption"><span class="court-dot ${latest.side}"></span><span><b>${esc(shotLine(game, latest))}</b>${jersey ? ` <span class="muted">${esc(jersey)} · ${esc(teamName(game[latest.side]))}</span>` : ''}</span>
