@@ -71,7 +71,8 @@ const saveCurrentView=focus=>gameRoute(new URL(location.href).searchParams.get('
 });
 try {
   if(account?.role==='organizer') Object.assign(ctx, JSON.parse(localStorage.getItem(preferenceKey)||'{}').ctx || {});
-  const view=JSON.parse(sessionStorage.getItem(viewKey)||'{}');
+  // The last screen (tab, tournament) is remembered across visits too, per account.
+  const view=JSON.parse(localStorage.getItem(viewKey)||sessionStorage.getItem(viewKey)||'{}');
   if(view.account===me){
     tab=view.tab||'gameDay';viewAs=view.viewAs||'';
     if(view.tournament)Object.assign(ctx,view.tournament);
@@ -82,7 +83,7 @@ const remember=()=>{
   try {
     if(account?.role==='organizer')localStorage.setItem(preferenceKey,JSON.stringify({ctx}));
     const campus={league:ctx.league,team:ctx.team,mine:ctx.mine};
-    sessionStorage.setItem(viewKey,JSON.stringify({account:me,tab,viewAs,tournament:tournamentContext(),campus}));
+    localStorage.setItem(viewKey,JSON.stringify({account:me,tab,viewAs,tournament:tournamentContext(),campus}));
   } catch {}
 };
 
