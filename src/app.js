@@ -1292,7 +1292,9 @@ function render(){
   const headerGames=canScore(gameDayAccount())?'<button class="gd-header-button gd-header-games" type="button" data-act="gdFixtures" aria-haspopup="dialog">Games</button>':'';
   const headerMenu=!hosted&&(organizer||account?.role==='scorekeeper')?'<button class="gd-header-button gd-header-menu" type="button" data-act="gdMenu" aria-haspopup="dialog">Menu</button>':'';
 
-  const whoHtml=account?`${!hosted&&(legacy||viewAs)?`<button class="gd-account-button" type="button" data-act="legacyRole" aria-haspopup="dialog">${previewName}<span class="role-caret" aria-hidden="true"></span></button>`
+  // Demo mode: the name in the top right is a button that switches accounts (and, for organizers, preview roles).
+  const whoName=!hosted&&(legacy||viewAs)?previewName:esc(account?.label||'');
+  const whoHtml=account?`${!hosted?`<button class="gd-account-button" type="button" data-act="switchRole" aria-haspopup="dialog" aria-label="Switch account. Signed in as ${whoName}">${whoName}<span class="role-caret" aria-hidden="true"></span></button>${legacy||viewAs?'':headerGames+headerMenu}`
     :`<span class="gd-account">${esc(account.label)}</span>${headerGames}${headerMenu}`}<button type="button" class="gd-header-button" data-act="signOut">Sign out</button>`
     :`<nav class="public-links" aria-label="Main">${tabs.map(([id,label])=>
         `<button type="button" class="gd-public-nav" data-act="tab" data-id="${id}"${tab===id?' aria-current="page"':''}>${icon(id==='tours'?'trophy':'court')}${label}</button>`).join('')}</nav>
@@ -1841,6 +1843,23 @@ const A={
   close:closeM,
   signIn,
   signOut:()=>hosted?store.logout().catch(e=>toast(errMsg(e))):changeAccount(null),
+  switchRole:()=>{
+    if(hosted)return;
+    const group=(title,list)=>`<h3 class="switch-group">${title}</h3><div class="gd-role-choices">${list.map(a=>`<button class="btn" type="button" data-act="switchAccount" data-id="${esc(a.id)}" aria-pressed="${a.id===account?.id}">${esc(a.label)}</button>`).join('')}</div>`;
+    const preview=account?.role==='organizer'?`<h3 class="switch-group">Preview as (stay signed in as organizer)</h3><div class="gd-role-choices">${(md()==='tour'?['Director','Staff','Fan / coach']:['Admin','Official','Player']).map((label,i)=>{const key=['','official','player'][i];return `<button class="btn" type="button" data-act="previewLegacyRole" data-id="${key}" aria-pressed="${key===viewAs}">${label}</button>`}).join('')}</div>`:'';
+    modal(`<div class="gd-sign-head"><h2>Switch account</h2><button type="button" class="ghost" data-act="close">Close</button></div>
+      <p class="muted" style="margin-top:0">Demo accounts. Switching keeps you on the same tournament or game when that account can see it.</p>
+      ${group('Tournaments',demoAccounts.filter(a=>!a.workspace))}${group('Intramurals',demoAccounts.filter(a=>a.workspace))}${preview}`);
+  },
+  switchAccount:({id})=>{
+    const next=demoAccounts.find(a=>a.id===id);if(!next||hosted)return;
+    closeM();
+    if(next.id===account?.id){if(viewAs){viewAs='';render()}return}
+    const gameLink=new URL(location.href).searchParams.get('game');
+    changeAccount(next);
+    if(gameLink)gameDay.open?.(gameLink);
+    toast(`Switched to ${next.label}.`);
+  },
   legacyRole:()=>{
     if(account?.role!=='organizer')return;
     const labels=md()==='tour'?['Director','Staff','Fan / coach']:['Admin','Official','Player'];

@@ -1013,3 +1013,5 @@ button.court-agenda-game { cursor: pointer; }
 .unplaced-games li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
 .unplaced-games li:first-child{border-top:0}
 .unplaced-games li small{display:block}
+
+.switch-group{margin:16px 0 8px;font-size:13px;font-weight:700;color:var(--mut)}
