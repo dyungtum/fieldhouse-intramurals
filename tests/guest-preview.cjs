@@ -32,9 +32,10 @@ async function check(browser, width, colorScheme) {
     await page.locator('#tour-panel').waitFor();
   };
   const switchTo = async role => {
-    await page.click('[data-act=legacyRole]');
+    await page.click('[data-act=switchRole]');
     await page.click(`[data-act=previewLegacyRole][data-id="${role}"]`);
   };
+  const selectedTab = () => page.locator('.tour-tabs [aria-selected=true]').getAttribute('data-tab');
   const drafts = () => page.evaluate(() => Object.keys(sessionStorage).filter(k => k.startsWith('fieldhouse-registration-draft:')));
   const fillTeam = async name => {
     await page.fill('#f [name=name]', name);
@@ -52,17 +53,17 @@ async function check(browser, width, colorScheme) {
   };
 
   await visit(river);
-  assert.equal(await page.inputValue('#tour-view'), 'info');
+  assert.equal(await selectedTab(), 'info');
   assert.equal(await page.locator('[data-act=tRegister]').count(), 1);
   await visit(classic);
-  assert.equal(await page.inputValue('#tour-view'), 'board');
+  assert.equal(await selectedTab(), 'board');
   assert.equal(await page.locator('[data-act=tRegister]').count(), 0);
 
   await visit(river + '&signin=organizer&tab=board');
-  assert.equal(await page.inputValue('#tour-view'), 'board');
+  assert.equal(await selectedTab(), 'board');
   await switchTo('player');
-  assert.equal(await page.inputValue('#tour-view'), 'info');
-  assert.equal(await page.locator('#tour-view option').first().getAttribute('value'), 'info');
+  assert.equal(await selectedTab(), 'info');
+  assert.equal(await page.locator('.tour-tabs [role=tab]').first().getAttribute('data-tab'), 'info');
   assert.equal(new URL(page.url()).searchParams.get('tab'), 'info');
   await page.reload();
   await page.locator('.tour-signup').waitFor();
@@ -88,12 +89,12 @@ async function check(browser, width, colorScheme) {
   await switchTo('official');
   assert.equal(await page.locator('[data-act=tRegister]').count(), 0);
   await switchTo('');
-  assert.equal(await page.inputValue('#tour-view'), 'teams');
+  assert.equal(await selectedTab(), 'teams');
   assert.equal(await page.locator('[data-act=tRegister]').count(), 0);
 
   await visit(classic + '&tab=info');
   await switchTo('player');
-  assert.equal(await page.inputValue('#tour-view'), 'board');
+  assert.equal(await selectedTab(), 'board');
   await checkout();
   assert.match(await page.innerText('#modal'), /2 tickets[\s\S]*\$22/);
   assert.deepEqual(await changes(page), before);
@@ -110,7 +111,7 @@ async function check(browser, width, colorScheme) {
   await visit(river + '&tab=teams');
   assert.match(await page.innerText('#tour-panel'), /Test Falcons/);
   await visit(classic);
-  assert.equal(await page.inputValue('#tour-view'), 'board');
+  assert.equal(await selectedTab(), 'board');
   await checkout();
   await page.locator('.tix').first().waitFor();
   await page.reload();

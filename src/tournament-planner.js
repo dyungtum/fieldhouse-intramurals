@@ -94,3 +94,39 @@ export function checkBookings(before,after){
     if(message)throw new Error(message);
   }
 }
+
+// Order one day of games by what people came for: what's on now, what still needs a score, what's next, then finals.
+// `now` and `when` are local "YYYY-MM-DDTHH:MM" strings, so they compare without time zone math.
+export function groupAgenda(games,now,gameMinutes=50){
+  const overdueBefore=new Date(new Date(now).getTime()-gameMinutes*60_000);
+  const isOver=g=>g.when&&g.home&&g.away&&new Date(g.when)<=overdueBefore;
+  const groups={live:[],result:[],next:[],done:[]};
+  for(const g of games){
+    if(g.status==='live')groups.live.push(g);
+    else if(g.status==='final'||g.status==='forfeit')groups.done.push(g);
+    else groups[isOver(g)?'result':'next'].push(g);
+  }
+  return Object.entries(groups).filter(([,list])=>list.length).map(([key,list])=>({key,games:list}));
+}
+
+// The first game a set of teams still has to play. A live game comes before anything scheduled, and games
+// that should already be over are skipped.
+export function nextGameFor(teamIds,games,now,gameMinutes=50){
+  const overdueBefore=new Date(now).getTime()-gameMinutes*60_000;
+  const mine=games.filter(g=>['home','away'].some(side=>teamIds.has(g[side]))&&!['final','forfeit'].includes(g.status))
+    .sort((a,b)=>(a.when||'9').localeCompare(b.when||'9'));
+  return mine.find(g=>g.status==='live')||mine.find(g=>g.when&&new Date(g.when).getTime()>overdueBefore)||mine.find(g=>!g.when)||null;
+}
+
+// Put games back where they were before a move, swap or delay. `before` holds the old places and `after` maps each
+// game id to where the change left it, so a later move or a game that has started is never overwritten.
+export function restorePlaces(records,before,after){
+  return Object.fromEntries(before.map(prior=>{
+    const current=records[prior.id],moved=after.get(prior.id);
+    if(!current||(current.status||'scheduled')!=='scheduled'||current.when!==moved.when||current.location!==moved.location){
+      throw new Error('A game has started or moved again, so this can’t be undone.');
+    }
+    const {previousSchedule,...rest}=current;
+    return [prior.id,{...rest,when:prior.when,location:prior.location,...(prior.previousSchedule?{previousSchedule:prior.previousSchedule}:{})}];
+  }));
+}
