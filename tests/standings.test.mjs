@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rankRows, tieOrder } from '../src/standings.js';
+import { NEW_TIEBREAKERS, rankRows, tieOrder } from '../src/standings.js';
 
 // games: [winner, loser, winner points, loser points]
 function table(names, games) {
@@ -27,11 +27,13 @@ test('the first tiebreaker in the list decides', () => {
 test('record always comes before tiebreakers', () => {
   assert.equal(order(two, ['pf', 'diff', 'pa', 'h2h']).at(-1), 'D');
 });
-test('a three-way circle skips head-to-head, then the last two go back to it', () => {
-  // A beat B, B beat C, C beat A. A has the best differential; B and C are level on it, and B beat C.
+test('a three-way circle moves down the list, one tiebreaker at a time', () => {
+  // A beat B, B beat C, C beat A. A has the best differential. B and C are level on it,
+  // so the next one decides: B scored more, C allowed fewer.
   const rows = table(['A', 'B', 'C'], [['A', 'B', 50, 40], ['B', 'C', 45, 41], ['C', 'A', 42, 40]]);
   rows.find(row => row.t.id === 'C').diff = -6; rows.find(row => row.t.id === 'B').diff = -6;
-  assert.equal(order(rows, ['h2h', 'diff', 'pa', 'pf']), 'ABC');
+  assert.equal(order(rows, ['h2h', 'diff', 'pf', 'pa']), 'ABC');
+  assert.equal(order(rows, ['h2h', 'diff', 'pa', 'pf']), 'ACB');
 });
 test('head-to-head is skipped for teams that never met', () => {
   const rows = table(['A', 'B', 'C', 'D'], [['A', 'C', 50, 40], ['B', 'D', 50, 30]]).filter(row => 'AB'.includes(row.t.id));
@@ -44,4 +46,5 @@ test('teams level on everything are flagged as tied', () => {
 test('older tournaments keep their order, and saved orders are cleaned up', () => {
   assert.deepEqual(tieOrder({}), ['diff', 'pf', 'pa', 'h2h']);
   assert.deepEqual(tieOrder({tiebreakers: ['pf', 'nope', 'pf', 'h2h']}), ['pf', 'h2h', 'diff', 'pa']);
+  assert.deepEqual(NEW_TIEBREAKERS, ['h2h', 'diff', 'pf', 'pa']);
 });

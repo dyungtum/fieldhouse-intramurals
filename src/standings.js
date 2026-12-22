@@ -2,10 +2,10 @@
 export const TIEBREAKERS = {
   h2h: {label: 'Head-to-head', short: 'head-to-head', note: 'Who won when the tied teams played each other'},
   diff: {label: 'Point differential', short: 'point differential', note: 'Points scored minus points allowed'},
-  pa: {label: 'Points against', short: 'fewest points against', note: 'Fewest points allowed ranks higher'},
   pf: {label: 'Points for', short: 'most points for', note: 'Most points scored ranks higher'},
+  pa: {label: 'Points against', short: 'fewest points against', note: 'Fewest points allowed ranks higher'},
 };
-export const NEW_TIEBREAKERS = ['h2h', 'diff', 'pa', 'pf'];
+export const NEW_TIEBREAKERS = ['h2h', 'diff', 'pf', 'pa'];
 // Tournaments saved before this setting existed keep the order they were played under.
 const ORIGINAL_TIEBREAKERS = ['diff', 'pf', 'pa', 'h2h'];
 
@@ -34,10 +34,10 @@ function split(rows, values) {
 }
 function settle(rows, rules) {
   if (rows.length < 2) return rows.map(row => ({...row, tied: false}));
-  for (const rule of rules) {
+  for (const [i, rule] of rules.entries()) {
     const values = scores[rule](rows), groups = values ? split(rows, values) : [];
-    // Teams that are still level start again from the first tiebreaker among themselves.
-    if (groups.length > 1) return groups.flatMap(group => settle(group, rules));
+    // Teams that are still level move on to the next tiebreaker in the list.
+    if (groups.length > 1) return groups.flatMap(group => settle(group, rules.slice(i + 1)));
   }
   return [...rows].sort((a, b) => a.t.name.localeCompare(b.t.name)).map(row => ({...row, tied: true}));
 }
