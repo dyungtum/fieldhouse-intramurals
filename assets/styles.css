@@ -1033,3 +1033,13 @@ button.court-agenda-game { cursor: pointer; }
 /* Closed bubbles take no space (they used to widen phone screens); on phones an open one sits at the bottom. */
 .info-tip:not(:hover,:focus-within,.open) .info-tip-body{display:none}
 @media(max-width:560px){.info-tip-body{position:fixed;top:auto;bottom:16px;left:16px;right:16px;width:auto;max-width:none}}
+
+/* Seeding editor */
+.seed-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px}
+.seed-division + .seed-division{margin-top:20px}
+.seed-list{padding:12px;border-radius:12px;background:var(--bg)}
+.seed-list h4{margin:0 0 4px}
+#modal .seed-list .seed-row{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;align-items:start;margin:0;padding:6px 0}
+#modal .seed-row > b{line-height:40px}
+#modal .seed-row select{width:100%;margin:0}
+.seed-row small{display:block;margin-top:2px;color:var(--mut);font-size:13px;font-weight:400}
