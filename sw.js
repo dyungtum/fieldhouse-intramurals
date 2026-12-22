@@ -1,6 +1,6 @@
 const scope = new URL(self.registration.scope);
 const cachePrefix = `fieldhouse-shell:${scope.pathname}:`;
-const cacheName = `${cachePrefix}15`;
+const cacheName = `${cachePrefix}16`;
 const shell = [
   './',
   'assets/favicon.png',
@@ -17,7 +17,7 @@ const shell = [
   'assets/fonts/barlow-condensed-600.woff2',
   'assets/fonts/barlow-condensed-700.woff2',
   'assets/vendor/qrcode-generator.js',
-  'src/app.js',
+  'src/app.js', 'src/startup.js',
   'src/demo-auth.js',
   'src/game-day.js',
   'src/prototype-store.js',

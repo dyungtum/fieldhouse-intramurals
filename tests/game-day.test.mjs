@@ -62,7 +62,7 @@ test('player history labels each stat and keeps previous tournaments separate', 
   assert.match(report, /data-child-points>8</);
   const recent = [...report.matchAll(/data-b="recent" data-id="([^"]+)"/g)].map(match => match[1]);
   assert.deepEqual(recent, ['demo-invitational-final', 'demo-pool-result', 'demo-pool-second']);
-  assert.equal((report.match(/<i class="(hit|miss)">/g) || []).length, 6);
+  assert.equal((report.match(/class="shot-marks".*?<\/span>/gs).join('').match(/<i class="(hit|miss)">/g) || []).length, 6);
   day.actions.gdHistory({id: 'demo-invitational-final'});
   assert.match(day.history(), /data-child-points>9</);
 });
