@@ -6,7 +6,7 @@ const shell = [
   'assets/favicon.png',
   'assets/rim.webp', 'assets/ball.webp', 'assets/arena.webp', 'assets/mark.svg', 'assets/court.svg',
   'assets/bolt.svg', 'assets/summit.svg', 'assets/rush.svg', 'assets/storm.svg',
-  'src/identity.js', 'src/tournament-planner.js',
+  'src/identity.js', 'src/team-logos.js', 'src/tournament-planner.js',
   'src/tournament-stats.js', 'src/tickets.js', 'assets/vendor/jsQR.js',
   'assets/event.css', 'assets/fieldhouse.css', 'assets/fonts/inter.woff2',
   'assets/styles.css',

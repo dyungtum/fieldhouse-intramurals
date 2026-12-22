@@ -106,6 +106,7 @@ Fieldhouse should look clean and professional, so screens don't carry paragraphs
 The game header in the style guide is the signature piece:
 - Dark Stadium background, home team on the left in blue and away team on the right in red.
 - Team crest above each team name, with the team name in uppercase Barlow Condensed.
+- Teams get a default logo from `src/team-logos.js`. A mascot in the name picks the symbol (Wolves, a paw). Any other name shows its own initials. Never show a letter or mascot that isn't in the team's name.
 - A large Barlow Condensed score in the middle, with the LIVE badge and the period (Q2) between the two scores.
 - A quiet details line underneath: date and time, court, division.
 

@@ -1,7 +1,7 @@
 import { bracketDefs, estGames, feasibility, includesBracket, poolTarget, reservations, targetPairs } from './tournament-planner.js';
 import { statsPanel } from './tournament-stats.js';
 import { startScanner, serviceFee, feeLabel, ticketAlphabet } from './tickets.js';
-import { crest, icon } from './identity.js';
+import { crest, icon, setTeamNames } from './identity.js';
 import { collections, openPrototypeStore } from './prototype-store.js';
 import { authenticateDemo, canScore, canSeeTournamentStats, demoAccounts, readDemoSession, writeDemoSession } from './demo-auth.js';
 import * as gameDayModule from './game-day.js';
@@ -23,6 +23,7 @@ const list=s=>String(s||'').split(',').map(x=>x.trim()).filter(Boolean);
 const byWhen=(a,b)=>(a.when||'').localeCompare(b.when||'');
 
 const S=Object.fromEntries(collections.map(name=>[name,{}]));
+setTeamNames(id=>S.teams[id]?.name||'');
 const preferenceKey='fieldhouse-prototype-ui';
 const draftKey='fieldhouse-prototype-draft';
 const viewKey='fieldhouse-demo-view';
