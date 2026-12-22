@@ -65,6 +65,7 @@ async function check(browser, width, height) {
   }
   if (height >= 700) await page.locator('[data-act=gdJersey]').first().click();
   else await page.selectOption('#gdPlayer', {label:'#12 Alex Ellis'});
+  await page.locator('.gd-details [data-act=gdSection][data-id=box]').click();
   const pointsFor = name => page.locator('.gd-team-stats tr').filter({hasText:name}).locator('td').first();
   const home = page.locator('#game-scoreboard .home strong');
   const total = Number(await home.textContent());

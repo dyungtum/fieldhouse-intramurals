@@ -1,21 +1,21 @@
-import {openReplays,shotBook} from './replays.js';
+import {evidence,openReplays,shotBook} from './replays.js';
 import {floor,basketball,rimPanel,rimFrame,frameAt} from './court.js';
-import {crest} from './identity.js';
+import {crest,icon} from './identity.js';
+import {replayTrack} from './replay-track.js';
+import {describe,jersey,safe} from './gamecast.js';
 import {periodLabel,playerStats,pointsFor,sides} from './scoring.js';
 export {scoreboard,floor,player,ball,trail,mark,box,safe,name,action};
 
-const safe=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
 const color=side=>sides.includes(side)?'var(--'+side+')':'var(--mut)';
 const pct=(m,a)=>a?Math.round(100*m/a)+'%':'—';
 const courtDefault={length:94,width:50,rim:5.25,ft:19,lane:12,arc:19.75,corner:19.75,height:10};
 const name=p=>p.playerName?`#${safe(p.jersey)} ${safe(p.playerName)}`:'Unassigned';
-const action=p=>p.type==='shot'?(p.made?'Made ':'Missed ')+(p.value===1?'free throw':p.value+'-pointer'):
-  p.type==='adjustment'?'Score adjustment '+(p.delta>0?'+':'')+p.delta:p.type==='assist'?'Assist':'Rebound';
+const action=describe;
 
 function scoreboard(g){
-  const club=s=>`<div class="lt-club ${s}">${crest(g.clubs?.[s],g[s])}<div><small>${s}</small>${safe(g[s])}</div></div>`;
+  const club=s=>`<div class="lt-club ${s}">${crest(g.clubs?.[s],g[s])}<div>${safe(g[s])}</div></div>`;
   return `<div class="lt-score" aria-live="polite">${club('home')}<div class="lt-total">
-    <small>${safe(g.status)} · ${periodLabel(g.period)}</small><strong>${g.score.join(' – ')}</strong></div>${club('away')}</div>`;
+    <small>${safe(g.status)} · ${periodLabel(g.period)}</small><strong>${g.score.join('<i>–</i>')}</strong></div>${club('away')}</div>`;
 }
 
 const player=(xy,side,label,age=0)=>`<g transform="translate(${xy[0]} ${50-xy[1]})" opacity="${Math.max(.4,1-age/800)}">
@@ -45,16 +45,21 @@ function report(rows){
   return [stats.points,m+'/'+a,pct(m,a),three.makes+'/'+three.attempts,ft.makes+'/'+ft.attempts,stats.rebounds,stats.assists];
 }
 function box(g,plays){
-  const row=(label,events,cls='')=>`<tr class="${cls}"><th>${label}</th>${report(events).map(n=>`<td>${n}</td>`).join('')}</tr>`;
+  const row=(label,events,cls='')=>`<tr class="${cls}"><th scope="row">${label}</th>${report(events).map(n=>`<td>${n}</td>`).join('')}</tr>`;
   return `<section class="lt-box"><h2>Box score</h2><div><table><thead><tr><th>Player</th>
     <th>PTS</th><th>FG</th><th>FG%</th><th>3PT</th><th>FT</th><th>REB</th><th>AST</th></tr></thead>
     <tbody>${sides.map(s=>{
       const team=plays.filter(e=>e.side===s&&e.type!=='adjustment');
       const people=[...new Map(team.map(e=>[e.playerId,e])).values()];
-      return row(safe(g[s]),team,'lt-team '+s)+people.map(p=>row(name(p),team.filter(e=>e.playerId===p.playerId))).join('');
+      return row(crest(g.clubs?.[s],g[s])+safe(g[s]),team,'lt-team '+s)+people.map(p=>row(name(p),team.filter(e=>e.playerId===p.playerId))).join('');
     }).join('')}</tbody></table></div>
     ${plays.some(e=>e.type==='adjustment')||g.opening?.home||g.opening?.away?'<small>Player totals exclude opening scores and adjustments.</small>':''}</section>`;
 }
+
+const facts=e=>{const note=evidence({play:e,track:replayTrack(e)});return note?'. '+safe(note):''};
+
+// While following, show the newest shot. An assist or rebound after it stays in the log.
+const newest=plays=>{const at=plays.findLastIndex(p=>p.type==='shot');return at<0?plays.length-1:at};
 
 export function tracker(root,request){
   let g, key, chosen, chart=false, filter='', timer, playing=false, current, recent=[], following=true;
@@ -67,7 +72,7 @@ export function tracker(root,request){
     const rows=g.plays.map((p,i)=>{
       score[p.side]+=pointsFor(p);
       return `<button data-index="${i}" aria-pressed="${chosen===i}">
-        <span class="lt-number ${p.side}">${safe(p.jersey||'–')}</span>
+        ${jersey(p)}
         <span><b>${p.type==='adjustment'?safe(g[p.side]):name(p)}</b>
         <small>${periodLabel(p.period)} · ${action(p)}${p.sector&&!p.made?' · '+safe(p.sector)+' rim est.':''}</small></span>
         <span>${score.home}–${score.away}</span></button>`;
@@ -85,13 +90,13 @@ export function tracker(root,request){
       ${chart?`<select aria-label="Shooter"><option value="">All shooters</option>${shooters.map(p=>`<option value="${safe(p.playerId)}" ${p.playerId===filter?'selected':''}>${name(p)}</option>`).join('')}</select>`:
       `<button class="lt-latest" data-last ${following?'disabled':''}>${following?'Latest play':'Back to latest'}</button>`}</div>
       ${end?`<div class="lt-dual">${floor(c,end)}${rimPanel()}</div>`:floor(c)}
-      ${chart?`<div class="lt-summary"><b>${made}/${visible.length} · ${pct(made,visible.length)}</b> Located shots · ● Make &nbsp; × Miss</div>`:
+      ${chart?`<div class="lt-summary"><div><b>${made} of ${visible.length} made, ${pct(made,visible.length)}</b></div><div class="gc-legend"><span><i class="made"></i>Made</span><span><i class="miss"></i>Missed</span></div>`:
         `<div class="lt-caption"><div><b>${e?name(e):'Waiting for the first play'}</b>
-        <small>${e?action(e)+(dist!=null?' · '+dist.toFixed(1)+' ft':''):'The scorebook updates automatically.'}</small></div>
-         ${!end&&e?.sector&&!e.made?`<small>${safe(e.sector)} rim · estimate</small>`:''}</div>
-        ${trace.length?`<div class="lt-controls"><button class="btn" data-replay>Replay</button><button class="btn" data-reel>3D</button>
+        <small>${e?action(e)+(dist!=null&&e.value!==1?', '+dist.toFixed(1)+' ft':'')+(trace.length?facts(e):''):'The scorebook updates automatically.'}</small></div>
+         ${!end&&e?.sector&&!e.made?`<small>${safe(e.sector)} rim, estimated</small>`:''}</div>
+        ${trace.length?`<div class="lt-controls"><button class="btn" data-replay>Replay</button>
           <input type="range" aria-label="Replay time" min="${first}" max="${last}" value="${last}"/>
-          <output></output></div>`:''}`}
+          <output></output><button class="btn" data-reel>${icon('play')}Watch in 3D</button></div>`:''}`}
       </section><section class="lt-list"><h2>Play-by-play</h2><div>${rows.reverse().join('')||'<p>Scoring plays will appear here.</p>'}</div></section>
       </div>${box(g,g.plays)}`;
     if(chart){
@@ -108,7 +113,7 @@ export function tracker(root,request){
       const measured=trace.filter(p=>p[0]<=t), endPoint=frameAt(trace,t);
       motion.innerHTML=trail(measured)+(endPoint?ball(endPoint.slice(1),t*.18):'');
       rimFrame(find('.lt-rim'),c,end,e,trace,t,t>=last);
-      find('output').textContent=endPoint?endPoint[3].toFixed(1)+' ft high':'Gap';
+      find('output').textContent=endPoint?'':'Ball out of view';
       range.value=t;
     }
     paint(last);
@@ -132,7 +137,7 @@ export function tracker(root,request){
     if(!b)return;
     if(b.hasAttribute('data-reel')){
       const selected=g.plays[chosen],id=g.id;
-      const items=shotBook(g.plays,g,g.opening);
+      const items=shotBook(g.plays,g,g.opening,g.clubs);
       const allowed=()=>g?.id===id&&items.every(s=>g.plays.some(p=>p.id===s.play.id&&p.version===s.play.version&&!p.voided));
       openReplays({items,id:selected.id,allowed,simulation:location.pathname==='/practice'});
       return;
@@ -140,7 +145,7 @@ export function tracker(root,request){
     if(b.hasAttribute('data-index')){
       chosen=+b.dataset.index;chart=false;following=false;
     }else if(b.hasAttribute('data-tab'))chart=b.dataset.tab==='map';
-    else if(b.hasAttribute('data-last')){following=true;chosen=g.plays.length-1}
+    else if(b.hasAttribute('data-last')){following=true;chosen=newest(g.plays)}
     else return;
     const scroll=find('.lt-list>div').scrollTop;
     render();
@@ -183,7 +188,7 @@ export function tracker(root,request){
     if(g?.id!==game.id){filter='';following=true;chart=false;recent=[]}
     g=game;
     chosen=following?-1:g.plays.findIndex(p=>p.id===id);
-    if(chosen<0){chosen=g.plays.length-1;following=true}
+    if(chosen<0){chosen=newest(g.plays);following=true}
     if(filter&&!shots().some(p=>p.playerId===filter))filter='';
     render();
   };

@@ -1,6 +1,5 @@
-import {floor,rimPanel,rimFrame,frameAt} from './court.js';
-import {player as courtPlayer,ball as courtBall,trail as courtTrail} from './live-tracker.js';
-import {openReplays,shotBook} from './replays.js';
+import {animate,court,describe,feed,jersey,legend,playCard,poster,reels,rimMap,settle,shotDistance,splits,youthCourt} from './gamecast.js';
+import {collections,openReplays,shotBook} from './replays.js';
 import { arenaMark, crest, icon } from './identity.js';
 import { canScore, canSeeTournamentStats } from './demo-auth.js';
 import { ScoreConflictError, ScoreMatchupError, periodLabel, periodScores, playerLines, playerStats, statNames, isStat, rosterFor, leadSummary, scoreProgression, scoreSnapshot, scoringEvents, scoringState, pointsFor, shotValues, sides } from './scoring.js';
@@ -56,13 +55,12 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
   let side = 'home';
   let playerId = '';
   let value = 2;
-  let section = 'box';
+  let section = 'plays';
   let showLead = false;
   let playPeriod = 0;
   let chartPlayer = '';
-  let courtMode = 'live';
+  let courtSide = '';
   let sectionFromLink = false;
-  let animatedPlay = '';
   let pending = false;
   let ledgerExpanded = false;
   let fixtureQuery = '';
@@ -112,10 +110,11 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
       gameId = id;
       side = 'home';
       playerId = '';
-      section = 'box';
+      section = 'plays';
       showLead = false;
       playPeriod = 0;
       chartPlayer = '';
+      courtSide = '';
       ledgerExpanded = false;
       lastShooter.home = '';
       lastShooter.away = '';
@@ -443,19 +442,28 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
     const table = teamSide => {
       const name = teamName(game[teamSide]);
       const players = playerLines(game, teamSide, roster(game, teamSide));
+      const recorded = scoringEvents(game).filter(event => event.side === teamSide), total = playerStats(recorded);
+      const line = p => {
+        const shots = values => ['makes', 'attempts'].map(key => values.reduce((n, points) => n + p.byValue[points][key], 0)).join('/');
+        return `<td class="n gd-points">${p.points}</td><td class="n">${p.rebounds}</td><td class="n">${p.assists}</td>
+              <td class="n">${shots([2, 3])}</td><td class="n">${shots([3])}</td><td class="n">${shots([1])}</td>`;
+      };
       return `<section class="gd-team-stats">
         <h3 class="team-cell">${crest(game[teamSide],name)}${esc(name)}</h3>
         ${players.length ? `<table aria-label="${esc(name)} box score"><thead><tr>
           <th scope="col">Player</th><th scope="col" class="n" aria-label="Points">PTS</th>
           <th scope="col" class="n" aria-label="Rebounds">REB</th><th scope="col" class="n" aria-label="Assists">AST</th>
           <th scope="col" class="n" aria-label="Field goals made and attempted">FG</th>
+          <th scope="col" class="n" aria-label="3-pointers made and attempted">3PT</th>
           <th scope="col" class="n" aria-label="Free throws made and attempted">FT</th>
           </tr></thead><tbody>${players.map(p => {
-            const fieldGoals = key => p.byValue[2][key] + p.byValue[3][key];
-            return `<tr data-player="${esc(p.id)}"><th scope="row"><span class="gd-jersey" aria-hidden="true">${esc(p.number || '—')}</span>${p.number?`<span class="vh">Number ${esc(p.number)}, </span>`:''}${esc(p.name)}</th>
-              <td class="n gd-points">${p.points}</td><td class="n">${p.rebounds}</td><td class="n">${p.assists}</td><td class="n">${fieldGoals('makes')}/${fieldGoals('attempts')}</td>
-              <td class="n">${p.byValue[1].makes}/${p.byValue[1].attempts}</td></tr>`;
-          }).join('')}</tbody></table>` : '<p class="muted">No players on the roster.</p>'}
+            const shots = recorded.some(event => event.type === 'shot' && event.playerId === p.id);
+            return `<tr data-player="${esc(p.id)}"><th scope="row"><span class="gd-jersey" aria-hidden="true">${esc(p.number || '—')}</span>${p.number?`<span class="vh">Number ${esc(p.number)}, </span>`:''}${shots
+              ? `<button type="button" class="gd-player-link" data-act="gdPlayerShots" data-id="${esc(p.id)}" title="See shots on the court">${esc(p.name)}</button>` : esc(p.name)}</th>${line(p)}</tr>`;
+          }).join('')}</tbody><tfoot><tr><th scope="row">Team</th>${line(total)}</tr><tr class="gd-rates"><th scope="row" colspan="4"><span class="vh">Shooting percentage</span></th>${[[2, 3], [3], [1]].map(values => {
+            const sum = key => values.reduce((n, points) => n + total.byValue[points][key], 0);
+            return `<td class="n">${sum('attempts') ? percentage(sum('makes'), sum('attempts')) : '–'}</td>`;
+          }).join('')}</tr></tfoot></table>` : '<p class="muted">No players on the roster.</p>'}
       </section>`;
     };
     const opening = scoringState(game).opening;
@@ -474,38 +482,42 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
     return `${action} ${shotLabel[event.value].toLowerCase()}`;
   }
 
-  function shotRow(event, game, editable, personal = false, playNumber, runningScore) {
+  function shotRow(event, game, editable, personal = false, playNumber, score) {
     const shot = event.type === 'shot';
     const stat = statNames[event.type];
     const name = event.playerId ? event.playerName : teamName(game[event.side]);
-    const detail = shot ? describeShot(event) : stat || 'Score adjustment';
-    const result = shot ? (event.made ? `+${event.value}` : 'Miss') : stat ? (event.type === 'assist' ? 'AST' : 'REB') : `${event.delta > 0 ? '+' : '−'}${Math.abs(event.delta)}`;
-    return `<li class="gd-play" data-play-id="${esc(event.id)}"><span class="gd-period">${periodLabel(event.period)}</span>
-      ${personal?'':crest(game[event.side],teamName(game[event.side]))}
-      <span><b>${esc(personal ? detail : name)}</b>
-        ${!personal&&event.playerId?`<span class="vh"> · ${esc(teamName(game[event.side]))}</span>`:''}
-        ${personal ? (event.version?'<span class="gd-play-detail">Corrected</span>':'') : `<span class="gd-play-detail">${playNumber ? `Play ${playNumber} · ` : ''}${esc(detail)}${shot&&!event.playerId?' · Unassigned shooter':''}${event.version ? ' · Corrected' : ''}</span>`}
-        ${editable && !shot && !stat ? `<span class="gd-play-detail">${esc(event.reason)}</span>` : ''}
-      </span>
-      <span class="gd-play-result${shot && event.made ? ' made' : ''}">${result}${runningScore?`<small>${runningScore}</small>`:''}</span>
-      ${shot&&runningScore?`<button type="button" class="rp-open" data-act="gdShotReplay" data-id="${esc(event.id)}" aria-label="${event.trace?.length?'Replay':'Shot details for'} ${esc(name)}, play ${playNumber}">${event.trace?.length?'▷ 3D':'Info'}</button>`:''}
-      ${editable ? `<button class="btn sm gd-edit" type="button" data-act="gdEdit" data-id="${esc(event.id)}"
-        aria-label="${stat ? 'Edit '+stat.toLowerCase()+' by' : shot ? (event.playerId?'Edit shot by':'Edit unassigned shot for') : 'Remove adjustment for'} ${esc(name)}">${shot || stat ? 'Edit' : 'Remove'}</button>` : ''}
+    const scored = pointsFor(event);
+    const tracked = shot && event.trace?.length > 1;
+    const feet = shot && !personal ? shotDistance(event) : null;
+    const range = feet != null && event.value !== 1 ? `<span class="gd-feet">, ${Math.round(feet)} ft</span>` : '';
+    const detail = [shot && !event.playerId && 'Unassigned shooter', editable && !shot && !stat && event.reason, event.version && 'Corrected'].filter(Boolean).join(' · ');
+    const result = score ? (scored ? `<span class="gd-play-score ${event.side}"><b>${score.home}</b>–<b>${score.away}</b></span>` : '')
+      : `<span class="gd-play-result${scored ? ' made' : ''}">${shot ? (event.made ? `+${event.value}` : 'Miss') : stat ? '' : signedPoints(event.delta)}</span>`;
+    return `<li class="gd-play ${event.side}${scored ? ' scored' : ''}${stat ? ' is-stat' : ''}" data-play-id="${esc(event.id)}" data-row="${esc(event.id)}">
+      ${personal ? `<span class="gd-period">${periodLabel(event.period)}</span>` : jersey(event)}
+      <span class="gd-play-text"><b>${esc(personal ? describe(event) : name)}</b>
+        ${!personal && event.playerId ? `<span class="vh"> · ${esc(teamName(game[event.side]))}</span>` : ''}
+        ${personal ? (event.version ? '<span class="gd-play-detail">Corrected</span>' : '') : `<span class="gd-play-detail">${describe(event)}${range}${detail ? ` · ${esc(detail)}` : ''}</span>`}
+      </span>${result}
+      ${shot && score ? `<button type="button" class="rp-open${tracked ? ' tracked' : ''}" data-act="gdShotReplay" data-id="${esc(event.id)}" aria-label="${tracked ? 'Watch in 3D:' : 'Shot details:'} ${esc(name)}, ${describe(event).toLowerCase()}, play ${playNumber}">${tracked ? `${icon('play')}3D` : icon('right')}</button>` : ''}
+      ${editable ? `<button class="gd-edit" type="button" data-act="gdEdit" data-id="${esc(event.id)}" title="${shot || stat ? 'Edit' : 'Remove'}"
+        aria-label="${stat ? 'Edit '+stat.toLowerCase()+' by' : shot ? (event.playerId?'Edit shot by':'Edit unassigned shot for') : 'Remove adjustment for'} ${esc(name)}">${icon(shot || stat ? 'pencil' : 'close')}</button>` : ''}
     </li>`;
   }
 
-  function plays(game,period=0) {
+  function plays(game, period = 0, player = '') {
     const { opening, events } = scoringState(game);
-    const score = { ...opening };
-    const entries = [];
-    events.forEach((event,index)=>{
-      if (event.voided) return;
-      score[event.side] += pointsFor(event);
-      if (!period || event.period===period) entries.push({event, number:index+1, running:`${score.home}–${score.away}`});
-    });
-    const editable=canEdit(game)&&game.status!=='forfeit';
-    return entries.length ? `<ol class="gd-play-list" tabindex="0" aria-label="Recorded plays">${entries.reverse().map(({event,number,running}) => shotRow(event,game,editable,false,number,running)).join('')}</ol>`
-      : '<p class="gd-note">No plays recorded.</p>';
+    const rows = feed(events, opening).filter(({ event }) => (!period || event.period === period) && (!player || event.playerId === player));
+    const editable = canEdit(game) && game.status !== 'forfeit';
+    if (!rows.length) return '<p class="gd-note">No plays recorded.</p>';
+    const byPeriod = periodScores(game).periods;
+    let current = null;
+    return `<ol class="gd-play-list${everyPlay ? ' every' : ''}" tabindex="0" aria-label="Recorded plays">${rows.reverse().map(({ event, number, score }) => {
+      const line = byPeriod[event.period - 1];
+      const head = event.period === current ? '' : `<li class="gd-play-period" data-row="period-${event.period}"><b>${periodLabel(event.period)}</b>${line && !player ? `<span>${line.home}–${line.away} this period</span>` : ''}</li>`;
+      current = event.period;
+      return head + shotRow(event, game, editable, false, number, score);
+    }).join('')}</ol>`;
   }
 
   function updatePlayLog(sheet, game) {
@@ -584,116 +596,38 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
     });
   }
 
-  // Gamecast replays measured camera tracks when available.
-  // "Shot chart" mode shows every located shot. Spots are feet on a 94×50 court (y=0 is the scorer's-table
-  // sideline, drawn at the bottom). Games without located shots show neither.
-  const defaultCourt={length:94,width:50,rim:5.25,ft:19,lane:16,arc:23.75,corner:22,height:10};
-  const shotWhat = event => event.value === 3 ? '3-pointer' : event.value === 1 ? 'free throw' : '2-pointer';
-  const shotLine = (game, event) => `${event.playerName || teamName(game[event.side])} ${event.made ? 'makes' : 'misses'} ${shotWhat(event)}`;
-  function courtView(game, period) {
-    const { opening, events } = scoringState(game);
-    const located = events.filter(event => !event.voided && event.type === 'shot' && (event.spot||event.trace?.length));
-    const court=located.findLast(e=>e.court)?.court||defaultCourt;
-    if (!located.length) return '';
-    const periodShots = located.filter(event => !period || event.period === period);
-    const tabs = `<div class="rp-launch"><div class="court-mode" role="group" aria-label="Court view">${[['live','Latest play'],['chart','Shot chart']].map(([key,label]) =>
-      `<button type="button" data-act="gdCourt" data-id="${key}" aria-pressed="${courtMode === key}">${label}</button>`).join('')}</div>
-      ${periodShots.some(p=>p.trace?.length)?'<button class="btn" type="button" data-act="gdReels">Watch reels</button>':''}</div>`;
-    if (courtMode === 'chart') {
-      const chartShots=periodShots.filter(e=>e.spot);
-      const players = new Map(chartShots.filter(e => e.playerId).map(e =>
-        [e.playerId, teamName(game[e.side]) + ' · #' + e.jersey + ' ' + e.playerName]));
-      if (!players.has(chartPlayer)) chartPlayer = '';
-      const shots = chartShots.filter(e => !chartPlayer || e.playerId === chartPlayer);
-      const zones = new Map(['At rim','Inside arc','Corner 3','Above break 3','Free throws'].map(k => [k, []]));
-      for (const e of shots) {
-        const {x,y} = e.spot;
-        const distance = Math.hypot(Math.min(x, 94-x)*court.length/94-court.rim,(y-25)*court.width/50);
-        zones.get(e.value===1?'Free throws':e.value===3?(Math.min(x,94-x)<14?'Corner 3':'Above break 3'):
-          distance<5?'At rim':'Inside arc').push(e);
-      }
-      const summary = [...zones].filter(([,rows])=>rows.length).map(([label,rows])=>{
-        const count = rows.filter(e=>e.made).length;
-        return `<div><span>${label}</span><b>${count}/${rows.length} · ${Math.round(count/rows.length*100)}%</b></div>`;
-      }).join('');
-      const used=[];
-      const dot = event => {
-        const p=event.spot;
-        let x=p.x,cy=50-p.y;
-        for(let k=0;k<90;k++){
-          const r=3.2*Math.sqrt(k);
-          x=p.x+r*Math.cos(k*2.4);cy=50-p.y+r*Math.sin(k*2.4);
-          if(x>1.6&&x<92.4&&cy>1.6&&cy<48.4&&used.every(q=>Math.hypot(q.x-x,q.cy-cy)>3.05))break;
-        }
-        used.push({x,cy});
-        const title=esc(shotLine(game,event)+', '+periodLabel(event.period));
-        return `<g role="button" tabindex="0" data-act="gdShotReplay" data-id="${esc(event.id)}" aria-label="${title}" class="court-shot ${event.side} ${event.made?'made':'miss'}"><title>${title}</title>
-          <line x1="${p.x}" y1="${50-p.y}" x2="${x}" y2="${cy}" stroke="var(--stadium)" stroke-width=".15"/>
-          <circle cx="${x}" cy="${cy}" r="1.42"/>
-          ${event.made?'':`<path d="M${x-.63} ${cy-.63}l1.26 1.26M${x-.63} ${cy+.63}l1.26 -1.26"/>`}</g>`;
-      };
-      const made = shots.filter(event => event.made).length;
-      return `<figure class="court-view">${tabs}
-        <select aria-label="Shot chart player" data-ctl="gdChartPlayer" id="gdChartPlayer">
-          <option value="">All shooters</option>${[...players].map(([id,name])=>
-            `<option value="${esc(id)}"${id===chartPlayer?' selected':''}>${esc(name)}</option>`).join('')}
-        </select>
-        <div class="gc-chart" aria-label="Shot chart, ${shots.length} attempts, ${made} made">${floor(court,'',shots.map(dot).join(''))}</div>
-        <div class="court-legend"><span><i class="court-dot home"></i>${esc(teamName(game.home))}</span><span><i class="court-dot away"></i>${esc(teamName(game.away))}</span><span><i class="court-key made"></i>Make</span><span><i class="court-key miss">×</i>Miss</span></div>
-        <div class="court-zones">${summary || 'No located shots for this period.'}</div>
-      </figure>`;
-    }
-    const latest = periodShots.at(-1);
-    if (!latest) return `<figure class="court-view">${tabs}<p>No located shots for this period.</p></figure>`;
-    // Score right after the latest shot, for the caption.
-    const score = { ...opening };
-    for (const event of events) { if (!event.voided) score[event.side] += pointsFor(event); if (event === latest) break; }
-    const c=latest.court||court;
-    const end=latest.basket||((latest.trace?.at(-1)?.[1]??latest.spot?.x)>47?'right':'left');
-    const stamp=periodLabel(latest.period)+'  ·  '+score.home+'–'+score.away;
-    const shot=latest.spot?courtPlayer([latest.spot.x,latest.spot.y],latest.side,latest.jersey||'?'):'';
-    const tracked=!!latest.trace?.length;
-    const caption=shotLine(game,latest);
-    const event={type:'shot',made:latest.made,value:latest.value,sector:latest.sector,contact:latest.contact};
-    const panel=tracked?rimPanel():`<div class="lt-rim lt-post"><div class="lt-angle">Scorekeeper</div>
-      ${crest(game[latest.side],teamName(game[latest.side]))}<div class="lt-call"><b>${latest.made?'+'+latest.value:'Miss'}</b><small>Manual entry</small></div></div>`;
-    return `<figure class="court-view">${tabs}
-      <div class="court-live" data-trace="${esc(JSON.stringify(latest.trace||[]))}" data-play="${esc(latest.id)}:${latest.version||0}" data-end="${end}" data-event="${esc(JSON.stringify(event))}" data-size="${esc(JSON.stringify(c))}">
-        <div class="lt-dual">${floor(c,end,shot)}${panel}</div>
-        <div class="court-caption"><div><b>${esc(caption)}</b>
-          <small>${esc(teamName(game[latest.side]))} · ${stamp}${!latest.made&&latest.sector?' · '+esc(latest.sector)+' rim (estimate)':''}</small></div>
-          ${tracked?`<button class="ghost" data-act="gdReplay">Replay</button><button type="button" class="pri" data-act="gdShotReplay" data-id="${esc(latest.id)}">View in 3D</button>`:''}
-        </div>
-      </div>
-    </figure>`;
+  // The court redraws with the scorebook. Motion and the rendered still are added once the markup is in place.
+  let animatedPlay = '', everyPlay = false;
+  let currentShot = null;
+  let watchedBoard = null;
+  const boardWatch = typeof IntersectionObserver === 'function' ? new IntersectionObserver(([entry]) =>
+    document.documentElement.classList.toggle('score-away', !entry.isIntersecting && entry.boundingClientRect.top < 0)) : null;
+  function watchBoard() {
+    const board = document.querySelector('#game-scoreboard .gd-scoreline');
+    if (board === watchedBoard) return;
+    boardWatch?.disconnect();
+    document.documentElement.classList.remove('score-away');
+    watchedBoard = board;
+    if (board) boardWatch?.observe(board);
   }
-  function animateShot(el){
-    const trace=JSON.parse(el.dataset.trace);
-    const shot=JSON.parse(el.dataset.event);
-    const court=JSON.parse(el.dataset.size);
-    const motion=el.querySelector('.lt-motion'), inset=el.querySelector('.lt-rim');
-    cancelAnimationFrame(el._replay);
-    el.classList.remove('done','made','miss');
-    const finish=()=>el.classList.add('done',shot.made?'made':'miss');
-    if(!trace.length){finish();return}
-    const stop=trace.at(-1)[0],start=performance.now();
-    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    function drawFrame(now){
-      if(!el.isConnected)return;
-      const ms=reduced?stop:Math.min(stop,trace[0][0]+(now-start)/2);
-      const points=trace.filter(p=>p[0]<=ms),current=frameAt(trace,ms);
-      motion.innerHTML=courtTrail(points)+(current?courtBall(current.slice(1),ms*.18):'');
-      rimFrame(inset,court,el.dataset.end,shot,trace,ms,ms===stop);
-      if(ms===stop)finish();
-      else el._replay=requestAnimationFrame(drawFrame);
-    }
-    drawFrame(start);
+  function finishCourt() {
+    watchBoard();
+    const root = document.querySelector('.gamecast[data-shot]');
+    if (!root || !currentShot || root.dataset.shot !== currentShot.key) return;
+    const { event, court: size, item, key } = currentShot;
+    if (animatedPlay !== key) {
+      animatedPlay = key;
+      animate(root, event, size);
+    } else if (event.trace?.length > 1 && !root.querySelector('.gc-motion path')) settle(root, event, size);
+    const still = root.querySelector('[data-poster]');
+    if (still && !still.style.backgroundImage) poster(root, item);
   }
   if (typeof MutationObserver === 'function' && typeof document !== 'undefined') {
+    let queued = 0;
     new MutationObserver(() => {
-      const el = document.querySelector('.court-live[data-play]');
-      if (el && (el.dataset.play !== animatedPlay||(!el._replay&&!el.classList.contains('done')))) { animatedPlay = el.dataset.play; requestAnimationFrame(() => animateShot(el)); }
-    }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-play'] });
+      if (queued) return;
+      queued = requestAnimationFrame(() => { queued = 0; finishCourt(); });
+    }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-shot'] });
   }
 
   if(typeof document!=='undefined')document.addEventListener?.('keydown',e=>{
@@ -701,12 +635,11 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
       e.preventDefault();showReplay(e.target.dataset.id);
     }
   });
-  function showReplay(id,reel=false){
+  function showReplay(id,reel=''){
     const game=currentGame();
     if(!game||!canSeeTournamentStats(account(),game.tour))return;
     const {events,opening}=scoringState(game);
-    const items=shotBook(events,{home:teamName(game.home),away:teamName(game.away)},opening)
-      .filter(s=>!reel||!playPeriod||s.play.period===playPeriod);
+    const items=shotBook(events,{home:teamName(game.home),away:teamName(game.away)},opening,{home:game.home,away:game.away});
     if(id&&!items.some(s=>s.play.id===id))return;
     const versions=new Map(items.map(({play})=>[play.id,play.version]));
     const allowed=()=>{
@@ -719,16 +652,43 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
   }
 
   function gamecast(game) {
-    const periods = [...new Set(scoringEvents(game).map(event => event.period))].sort((a,b) => a-b);
+    const { opening, events } = scoringState(game);
+    const teams = { home: teamName(game.home), away: teamName(game.away) }, ids = { home: game.home, away: game.away };
+    const book = feed(events, opening);
+    const periods = [...new Set(book.map(row => row.event.period))].sort((a, b) => a - b);
     if (!periods.includes(playPeriod)) playPeriod = 0;
-    const options = [[0,'All periods'], ...periods.map(period => [period,periodLabel(period)])];
-    return `<div class="gamecast-tools"><h2>Gamecast</h2>
-      <select aria-label="Gamecast period" data-ctl="gdFilterPlays" id="gdFilterPlays">
-        ${options.map(([period,label])=>`<option value="${period}"${period===playPeriod?' selected':''}>${label}</option>`).join('')}
-      </select></div>
-      <p class="gamecast-order">${esc(teamName(game.home))} · ${esc(teamName(game.away))}</p>
-      ${courtView(game,playPeriod)}
-      ${plays(game,playPeriod)}`;
+    const people = new Map(book.filter(row => row.event.playerId).map(row => [row.event.playerId, row.event]));
+    if (!people.has(chartPlayer)) chartPlayer = '';
+    const shown = book.filter(({ event }) => (!playPeriod || event.period === playPeriod) && (!chartPlayer || event.playerId === chartPlayer));
+    const shots = shown.filter(row => row.event.type === 'shot');
+    const last = shots.at(-1), shot = last?.event;
+    const after = shot && book[book.indexOf(last) + 1]?.event;
+    const assist = shot?.made && after?.type === 'assist' && after.side === shot.side && after.period === shot.period ? after : null;
+    const size = book.findLast(row => row.event.court)?.event.court || youthCourt;
+    const located = book.some(row => row.event.spot);
+    const items = shotBook(events, teams, opening, ids);
+    const action = event => `data-act="gdShotReplay" data-id="${esc(event.id)}"`;
+    const key = shot ? `${shot.id}:${shot.version || 0}` : '';
+    currentShot = shot ? { key, event: shot, court: size, item: items.find(item => item.play.id === shot.id) } : null;
+    const side = courtSide || shot?.side || 'home';
+    const list = `<section class="gc-log" aria-labelledby="gc-log-title"><h3 id="gc-log-title">Play-by-play</h3>${plays(game, playPeriod, chartPlayer)}${shown.length > 12 && !everyPlay ? `<button type="button" class="btn gc-more" data-act="gdEveryPlay">Show all ${shown.length} plays</button>` : ''}</section>`;
+    return `<h2 class="vh">Gamecast</h2><div class="gc-tools">
+        ${periods.length > 1 ? `<div class="gc-periods" role="group" aria-label="Period">${[[0, 'All'], ...periods.map(period => [period, periodLabel(period)])].map(([period, label]) =>
+          `<button type="button" data-act="gdPeriodFilter" data-id="${period}" aria-pressed="${period === playPeriod}">${label}</button>`).join('')}</div>` : ''}
+        ${people.size ? `<select aria-label="Player" data-ctl="gdChartPlayer" id="gdChartPlayer"><option value="">All players</option>${sides.map(key => {
+          const mine = [...people.values()].filter(event => event.side === key);
+          return mine.length ? `<optgroup label="${esc(teams[key])}">${mine.map(event => `<option value="${esc(event.playerId)}"${event.playerId === chartPlayer ? ' selected' : ''}>#${esc(event.jersey)} ${esc(event.playerName)}</option>`).join('')}</optgroup>` : '';
+        }).join('')}</select>` : ''}
+      </div>
+      <div class="gamecast"${key ? ` data-shot="${esc(key)}"` : ''}>
+        <div class="gc-main">${located ? `<div class="gc-floor">${court({ shots: shots.map(row => row.event), latest: shot, teams, side, court: size, action })}
+            <div class="gc-under"><div class="gc-sides" role="group" aria-label="Team on the court">${sides.map(key =>
+              `<button type="button" data-act="gdCourt" data-id="${key}" aria-pressed="${side === key}">${crest(game[key], teams[key])}${esc(matchupTeamLabels(teams.home, teams.away)[key].shortName)}</button>`).join('')}</div>${legend}</div></div>` : ''}
+          ${shot ? playCard(shot, { teams, score: last.score, assist, action, clock: shot.clock }) : `<p class="gc-empty">${book.length ? 'No shots match this filter.' : 'The first play will show up here.'}</p>`}
+        </div>${list}
+        ${shots.length ? splits(shots.map(row => row.event), teams, ids) + rimMap(shots.map(row => row.event), 'data-act="gdReels" data-id="Rim contact"')
+          + reels(collections(items).filter(([name]) => name !== 'All shots'), name => `data-act="gdReels" data-id="${esc(name)}"`) : ''}
+      </div>`;
   }
 
   function details(game, standalone = false) {
@@ -739,7 +699,7 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
     const showBox = section !== 'plays';
     return `<section class="gd-panel gd-details">
       ${standalone ? (showBox ? '<h2>Box score</h2>' : '') : `<div class="gd-tabs" role="group" aria-label="Game stats">
-        ${[['box', 'Box score'], ['plays', 'Gamecast']].map(([key, title]) =>
+        ${[['plays', 'Gamecast'], ['box', 'Box score']].map(([key, title]) =>
           `<button type="button" data-act="gdSection" data-id="${key}" aria-pressed="${showBox === (key === 'box')}">${title}</button>`).join('')}
       </div>`}
       ${game.status === 'forfeit' && scoringEvents(game).length ? '<p class="gd-note">Plays recorded before the forfeit.</p>' : ''}
@@ -861,16 +821,29 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
     </section>`;
   }
 
+  // Follows the page once the scoreboard has scrolled away.
+  function scoreStrip(game, tabs, current) {
+    if (!['live', 'final'].includes(game.status)) return '';
+    const score = scoreSnapshot(game), labels = matchupTeamLabels(teamName(game.home), teamName(game.away));
+    const team = side => `<span class="${side}">${crest(game[side], teamName(game[side]))}<b><span class="long-tab">${esc(teamName(game[side]))}</span><span class="short-tab">${esc(labels[side].shortName)}</span></b></span>`;
+    const state = game.status === 'live' ? periodLabel(score.period) : 'Final';
+    return `<div class="score-strip"><button type="button" class="score-strip-score" data-act="gdTop" aria-label="Back to the scoreboard. ${esc(teamName(game.home))} ${score.home}, ${esc(teamName(game.away))} ${score.away}, ${state}">
+        ${team('home')}<strong>${score.home}<i>–</i>${score.away}</strong>${team('away')}<small class="${game.status}">${state}</small></button>
+      <div class="score-strip-tabs" role="group" aria-label="Game views">${tabs.map(([key, title]) =>
+        `<button type="button" data-act="gdSection" data-id="${key}" aria-pressed="${key === current}">${title}</button>`).join('')}</div></div>`;
+  }
+
   function fanView(game, available, labels, share, saved) {
     const canSee = canSeeTournamentStats(account(),game.tour);
     const hasStats = ['live','final'].includes(game.status) || scoringEvents(game).length > 0;
-    const sections = [['summary','Summary'], ['teams','Team stats'], ['box','Box score'], ['plays','Gamecast']];
+    const names = { summary: 'Summary', teams: 'Team stats', box: 'Box score', plays: 'Gamecast' };
+    const sections = (canSee ? ['plays', 'box', 'teams', 'summary'] : ['summary', 'teams', 'plays', 'box']).map(key => [key, names[key]]);
     const current = !hasStats || (!canSee && ['box','plays'].includes(section)) ||
       (section === 'teams' && game.status === 'forfeit') ? 'summary' : section;
     const tabs = hasStats ? sections.map(([key,title]) => {
       if (key === 'teams' && game.status === 'forfeit') return '';
       const locked = !canSee && (key === 'box' || key === 'plays');
-      const brief = {teams:'Stats', plays:'Live'}[key];
+      const brief = {teams:'Stats'}[key];
       const label = brief ? `<span class="long-tab">${title}</span><span class="short-tab">${brief}</span>` : title;
       return `<button type="button" data-act="gdSection" data-id="${key}" aria-pressed="${current===key}"
         ${locked ? 'aria-haspopup="dialog"' : ''}>${label}${locked ? icon('lock')+'<span class="vh"> · Tournament account required</span>' : ''}</button>`;
@@ -883,14 +856,15 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
       : flow || quarters;
     const others = fixtures(available,game,true);
     const picker = `<button type="button" data-act="gdFixtures" aria-label="Games" aria-haspopup="dialog">${icon('games')}<span>Games</span></button>`;
-    return `<div class="gd-page fan-view" data-game-day-view="${esc(game.id)}" data-view-account="${esc(account()?.id || '')}">
+    return `<div class="gd-page fan-view${current === 'summary' ? '' : ' compact'}" data-game-day-view="${esc(game.id)}" data-view-account="${esc(account()?.id || '')}">
       <h1 class="vh" tabindex="-1">${esc(gameName(game))}</h1>
+      ${scoreStrip(game, hasStats ? sections.filter(([key]) => (canSee || !['box', 'plays'].includes(key)) && !(key === 'teams' && game.status === 'forfeit')) : [], current)}
       ${scoreboard(game, false, labels, true)}
       <div class="match-menu"><div class="match-tabs" role="group" aria-label="Game views">${tabs}</div>
         <div class="match-actions">${picker}${share}</div>
       </div>
       ${saved}
-      <div class="gd-layout">
+      <div class="gd-layout${current === 'summary' ? '' : ' gd-wide'}">
         <div class="gd-game">${panel || eventCard(game)}</div>
         ${flow ? quarters : ''}
         ${others ? `<div class="gd-rail">${others}</div>` : ''}
@@ -951,6 +925,7 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
     if (!canScore(account())) return fanView(game, available, labels, share, saved);
     return `<div class="gd-page${isShort ? ' gd-short-scorekeeper' : ''}" data-game-day-view="${esc(game.id)}" data-view-account="${esc(account()?.id || '')}">
       ${heading}
+      ${scoreStrip(game, [['plays', 'Gamecast'], ['box', 'Box score']], section === 'plays' ? 'plays' : 'box')}
       <div class="gd-layout scoring-layout">
         <div class="gd-game">
           ${scoreboard(game, isShort, labels)}
@@ -1537,16 +1512,35 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
       draw();
       document.getElementById('gdPlayer')?.focus({ preventScroll: true });
     },
-    gdCourt: ({ id }) => { courtMode = id === 'chart' ? 'chart' : 'live'; animatedPlay = ''; draw(); },
+    gdCourt: ({ id }) => { courtSide = id; draw(); },
+    gdPlayerShots: ({ id }) => {
+      chartPlayer = id;
+      playPeriod = 0;
+      actions.gdSection({ id: 'plays' });
+      document.getElementById('gdChartPlayer')?.focus({ preventScroll: true });
+    },
+    gdEveryPlay: () => { everyPlay = true; draw(); },
+    gdPeriodFilter: ({ id }) => {
+      playPeriod = Number(id);
+      draw();
+      const list = document.querySelector('.gc-log .gd-play-list');
+      if (list) list.scrollTop = 0;
+    },
     gdShotReplay: ({id}) => showReplay(id),
-    gdReels: () => showReplay(null,true),
-    gdReplay: () => { const el = document.querySelector('.court-live'); if (el) animateShot(el); },
+    gdReels: ({ id }) => showReplay(null, id || 'Tracked shots'),
     gdSection: ({ id }) => {
       const game = currentGame();
       if (!game) return;
       if (['box','plays'].includes(id) && !canSeeTournamentStats(account(), game.tour)) return requestAccess(id);
+      const scrolled = document.documentElement.classList.contains('score-away');
       section = id;
       draw();
+      // Switching from the strip starts the next view at its top.
+      if (scrolled) scrollTo({ top: (document.querySelector('.match-menu, .gd-details')?.getBoundingClientRect().top || 0) + scrollY - 66 });
+    },
+    gdTop: () => {
+      scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      document.getElementById('game-scoreboard')?.focus({ preventScroll: true });
     },
     gdHistoryPicker: () => {
       const childId = account()?.children?.[0];
@@ -1621,12 +1615,6 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
     if (control === 'gdChartPlayer') {
       chartPlayer = selection;
       draw();
-    }
-    if (control === 'gdFilterPlays') {
-      playPeriod = Number(selection);
-      draw();
-      const list = document.querySelector('.gd-details .gd-play-list');
-      if (list) list.scrollTop = 0;
     }
     if (control === 'gdPlayer' && selection) {
       const separator = selection.indexOf(':');

@@ -57,9 +57,9 @@ async function main(){
         assert.equal(read(db).data.games[game].hs,score+3);
       }
       await page.goto(base+'/?game='+game+'&section=gamecast');
-      await page.locator('[data-act=gdCourt][data-id=chart]').click();
+
       await page.locator('#gdChartPlayer').selectOption({index:1});
-      await page.locator('.court-zones b').first().waitFor();
+      await page.locator('.gc-splits b').first().waitFor();
       assert.deepEqual(errors,[]);
       console.log(width,colorScheme,'passed');
       await page.close();

@@ -49,27 +49,66 @@ export function replayTrack(shot) {
   return {points,sector,focus:focus[0],impact,at,start,stop,court:c,gaps,distance,spot,rimVisible,right};
 }
 
-// The broadcast clock holds the impact frame. Seeking remains deterministic.
+// The broadcast clock. A wide shot follows the flight, then a cut to the rim slows
+// the last approach and holds the contact estimate. Time never runs backward, so
+// seeking stays deterministic. A gap passes quickly with no ball drawn.
 export function timeline(track) {
-  const {start,stop,focus,sector}=track;
-  const cut=Math.max(start,focus-160);
-  const segments=[[start,300]];
-  for(const [a,b] of track.gaps){
-    if(b>cut)break;
-    segments.push([a,2*(a-segments.at(-1)[0])],[b,Math.min(350,2*(b-a))]);
+  const {start,stop,focus,sector,gaps,rimVisible}=track;
+  const cut=rimVisible?Math.max(start,focus-(sector?240:210)):stop;
+  const segments=[[start,420]];
+  let from=start;
+  const run=(to,pace)=>{
+    if(to<=from)return;
+    segments.push([to,pace*(to-from)]);from=to;
+  };
+  const stops=[...new Set([...gaps.flat(),cut,focus,stop])].filter(n=>n>start).sort((a,b)=>a-b);
+  let impact=null,cutAt=null;
+  const length=()=>segments.reduce((n,s)=>n+s[1],0);
+  if(cut===start)cutAt=0;
+  const hold=()=>{impact=length();segments.push([focus,sector?1900:rimVisible?260:0])};
+  if(focus===start)hold();
+  for(const to of stops){
+    const blind=gaps.some(([a,b])=>from>=a&&to<=b),span=to-from;
+    run(to,blind?Math.min(1.1,420/span):to<=cut?1.75:to<=focus?5.4:Math.min(4.6,1750/Math.max(1,stop-focus)));
+    if(to===cut&&rimVisible)cutAt=length();
+    if(to===focus&&impact===null)hold();
   }
-  segments.push([cut,2*(cut-segments.at(-1)[0])],[focus,6*(focus-cut)]);
-  const impact=segments.reduce((n,s)=>n+s[1],0);
-  segments.push(
-    [focus,sector?1050:300],[stop,Math.min(1700,5*(stop-focus))],[stop,800]);
-  const duration=segments.reduce((n,s)=>n+s[1],0);
+  segments.push([stop,850]);
+  const duration=length();
+  const cuts=[[0,'wide']];
+  if(cutAt!==null)cuts.push([cutAt,'rim']);
+  if(sector)cuts.push([impact+700,'top'],[impact+1900,'rim']);
   function sample(t){
-    let from=start;
-    for(const [to,length] of segments){
-      if(length>0&&t<=length)return from+(to-from)*Math.max(0,t)/length;
-      t-=length;from=to;
+    let at=start;
+    for(const [to,span] of segments){
+      if(span>0&&t<=span)return at+(to-at)*Math.max(0,t)/span;
+      t-=span;at=to;
     }
     return stop;
   }
-  return {duration,sample,impact};
+  // Clip time at which a recorded moment is first shown. Used to mark the scrubber.
+  function when(ms){
+    let at=start,t=0;
+    for(const [to,span] of segments){
+      if(to>=ms&&to>at)return t+span*Math.max(0,ms-at)/(to-at);
+      t+=span;at=to;
+    }
+    return duration;
+  }
+  return {duration,sample,impact,when,camera:t=>cuts.findLast(([at])=>t>=at)[1],
+    gaps:gaps.map(([a,b])=>[when(a),when(b)])};
+}
+
+// Clips back to back, opened by a title card. Shared by Play all, Save and the film renderer.
+export function sequence(items,{card=2100}={}) {
+  const clips=[];
+  let duration=0;
+  const add=(length,extra)=>{clips.push({start:duration,length,...extra});duration+=length};
+  const shots=items.filter(s=>s.track);
+  if(card&&shots.length)add(card,{item:shots[0],card:true});
+  for(const item of shots)add(item.timing.duration,{item});
+  return {clips,duration,at(time){
+    const clip=clips.findLast(c=>time>=c.start)||clips[0],t=Math.min(clip.length,time-clip.start);
+    return {...clip,t,index:clips.indexOf(clip),enter:t,leave:clip.length-t};
+  }};
 }

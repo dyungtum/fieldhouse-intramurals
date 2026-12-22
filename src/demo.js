@@ -3,6 +3,8 @@ import {rimPanel,rimFrame,frameAt} from './court.js';
 import {crest} from './identity.js';
 import demo from './demo-game.js';
 import {scoreboard,floor,player,ball,trail,mark,box,safe,name,action} from './live-tracker.js';
+import {jersey,legend} from './gamecast.js';
+import {icon} from './identity.js';
 const {scenes,result}=demo;
 const $=id=>document.getElementById(id);
 const g={home:'Lakeside Lightning',away:'Summit Select',clubs:{home:'demo-lightning',away:'demo-select'},opening:{home:0,away:0}};
@@ -26,8 +28,8 @@ $('method').textContent=`${result.frames} pairs of generated images passed throu
 $('plays').innerHTML=scenes.map((s,i)=>{
   const p=s.play||s.credit;
   const side=s.play?.side||(s.q<=2?'home':'away');
-  return `<button data-jump="${i}"><span class="lt-number ${side}">${safe(p?.jersey||s.num||'–')}</span>
-    <span><b>${p?.playerName?safe(p.playerName):safe(s.title)}</b><small>Q${s.q} · ${s.clock} · ${s.play?action(s.play):s.kind}</small></span>
+  return `<button data-jump="${i}">${jersey({side,jersey:p?.jersey||s.num})}
+    <span><b>${p?.playerName?safe(p.playerName):safe(s.title)}</b><small>${s.play?action(s.play):s.kind}, Q${s.q} ${s.clock}</small></span>
     <span>${s.score.join('–')}</span></button>`;
 }).join('');
 $('player').add(new Option('All shooters',''));
@@ -137,13 +139,13 @@ function draw(){
       const made=located.filter(e=>e.made).length;
       motion.innerHTML='';
       marks.innerHTML=plot(located);
-      $('story').innerHTML=`<div><h2>${made} of ${located.length} located attempts made</h2><p>● Make &nbsp; × Miss &nbsp; · &nbsp; Includes free throws</p></div>`;
+      $('story').innerHTML=`<div><h2>${made} of ${located.length} located shots made</h2><p>Free throws included</p></div>${legend}`;
     }else{
       const p=s.play||s.credit;
       const distance=p?.spot?Math.hypot(Math.min(p.spot.x,94-p.spot.x)*c.length/94-c.rim,p.spot.y-25):null;
-      const info=[p?.playerName&&name(p),distance!=null&&distance.toFixed(1)+' ft',done&&s.stat&&action(s.stat)+' · '+name(s.stat)].filter(Boolean);
+      const info=[p?.playerName&&name(p),distance!=null&&distance.toFixed(1)+' ft',done&&s.stat&&action(s.stat).toLowerCase()+' by '+name(s.stat)].filter(Boolean);
       const title=!done&&s.sample&&s.play?(s.play.value===1?'Free throw':s.play.value+'-point attempt'):s.title;
-      $('story').innerHTML=`<div><h2>${safe(title)}</h2><p>${info.length?info.join(' &nbsp; / &nbsp; '):safe(s.caption)}</p></div>`+
+      $('story').innerHTML=`<div><h2>${safe(title)}</h2><p>${info.length?info.join(', '):safe(s.caption)}</p></div>`+
         (s.play&&done?`<strong>${s.play.made?'+'+s.play.value:'Miss'}</strong>`:'');
     }
   }
@@ -169,7 +171,8 @@ function draw(){
   }
   $('timeline').value=time;
   $('elapsed').textContent=clock(time)+' / '+clock(total);
-  $('play').textContent=playing?'Pause':time>=total?'Replay':time===0?'Play game':'Play';
+  const label=playing?'Pause':time>=total?'Replay':time===0?'Play game':'Play';
+  if($('play').dataset.label!==label){$('play').dataset.label=label;$('play').innerHTML=icon(playing?'pause':'play')+label}
 }
 function tick(now){
   if(!playing)return;
@@ -226,7 +229,7 @@ else setTime(0,auto);
 
 function screen(id,reel=false){
   setTime(time);
-  openReplays({items:shotBook(ledger,g),id,simulation:true,reel});
+  openReplays({items:shotBook(ledger,g,g.opening,g.clubs),id,simulation:true,reel});
 }
 $('watch').onclick=()=>screen(null,true);
 if(new URLSearchParams(location.search).has('film'))screen(null,true);

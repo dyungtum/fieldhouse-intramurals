@@ -1,8 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import demo from '../src/demo-game.js';
-import {replayTrack,timeline} from '../src/replay-track.js';
-import {collections,shotBook} from '../src/replays.js';
+import {replayTrack,sequence,timeline} from '../src/replay-track.js';
+import {collections,evidence,reelTitle,shotBook} from '../src/replays.js';
 import {frameAt,rimFrame} from '../src/court.js';
 
 test('replays never bridge a missing camera interval',()=>{
@@ -28,7 +28,8 @@ test('Gamecast builds the library from existing attempts and excludes voids',()=
   assert.equal(book.length,20);
   assert.equal(book.at(-1).score,'17 – 18');
   const groups=new Map(collections(book));
-  assert.equal(groups.get('Camera shots').length,13);
+  assert.equal(groups.get('Tracked shots').length,13);
+  assert.equal(groups.has('Misses'),false,'an identical reel is listed once');
   assert.deepEqual(groups.get('Rim contact').map(s=>s.track.sector),['front','left','back','right']);
   assert.equal(groups.get('Free throws').length,2);
   assert.equal(book[1].track,null);
@@ -52,4 +53,37 @@ test('no invented apex or impact for gaps, corrections, invalid times or mismatc
     assert.equal(replayTrack({...front,contact:{...front.contact,...diff}}).sector,null);
   }
   assert.equal(replayTrack({...front,contact:null,sector:null}).impact,null);
+});
+test('the camera cuts to the rim before contact and overhead during the hold',()=>{
+  for(const s of shotBook(shots,{home:'Lightning',away:'Select'}).filter(s=>s.track)){
+    const {track:t,timing}=s;
+    let last=-Infinity;
+    for(let at=0;at<=timing.duration;at+=20){
+      const ms=timing.sample(at);
+      assert.ok(ms>=last&&ms<=t.stop,'recorded time never runs backward');
+      last=ms;
+    }
+    assert.equal(timing.camera(0),'wide');
+    assert.equal(timing.camera(timing.impact),t.rimVisible?'rim':'wide');
+    assert.equal(timing.camera(timing.impact+1000)==='top',!!t.sector);
+    for(const [a,b] of timing.gaps)assert.equal(t.at(timing.sample((a+b)/2)),null);
+  }
+});
+test('a reel plays every tracked clip once behind a title that counts them',()=>{
+  const book=shotBook(shots,{home:'Lightning',away:'Select'}),player=collections(book).find(([,,who])=>who?.playerName==='Alex Ellis');
+  const film=sequence(book),clips=film.clips.filter(c=>!c.card);
+  assert.equal(clips.length,13);
+  assert.equal(film.at(0).card,true);
+  assert.equal(film.at(film.duration+5).item,clips.at(-1).item);
+  assert.equal(film.at(clips[3].start+10).item,clips[3].item);
+  const title=reelTitle(...player);
+  assert.equal(title.name,'Alex Ellis');
+  assert.equal(title.note,'2 tracked shots, 1 made');
+});
+test('the evidence line states uncertainty',()=>{
+  const book=shotBook(shots,{home:'Lightning',away:'Select'});
+  assert.match(evidence(book.find(s=>s.track?.sector==='front')),/^Front rim, estimated/);
+  assert.match(evidence(book.find(s=>s.track?.gaps.length)),/out of view for 0\.\d s/);
+  assert.match(evidence(book.find(s=>!s.track)),/No ball tracking/);
+  assert.match(evidence(book.find(s=>s.track&&!s.track.rimVisible)),/ends before the rim/);
 });

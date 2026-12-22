@@ -16,6 +16,35 @@ function wood(){
   return `<pattern id="lt-grain" patternUnits="userSpaceOnUse" width="32" height="12">${result}</pattern>`;
 }
 const boards=wood();
+const logo=new URL('../assets/mark.svg',import.meta.url).href;
+
+// One team's half with its basket at the outside edge. Attempts keep their
+// distance and side from the shooter's view when teams switch ends.
+export function halfPoint({x,y},side,from,c,basket){
+  const far=basket?basket==='right':x>47;
+  const u=(far?94-x:x)*from.length/94-from.rim+c.rim,v=((far?50-y:y)-25)*from.width/50;
+  return side==='home'?[u,c.width/2-v]:[c.length/2-u,c.width/2+v];
+}
+export function floorHalf(c,side,name,marks=''){
+  const {length:l,width:w,rim:r,ft,lane,arc,corner}=c,half=w/2,depth=l/2,apron=6.4,edge=Math.min(corner,arc);
+  const join=r+Math.sqrt(Math.max(0,arc*arc-edge*edge)),out=side==='home',id='gc-wood-'+side;
+  const size=Math.min(4.4,(w-6)/Math.max(8,name.length)/.43);
+  return `<div class="gc-half ${side}" style="--ratio:${((depth+apron)/(w+3)).toFixed(4)}"><svg viewBox="${out?-apron:0} -1.5 ${depth+apron} ${w+3}" role="group" aria-label="${name.replaceAll('"','&quot;').replaceAll('<','&lt;')} shots">
+    <defs>${boards.replace('lt-grain',id)}<clipPath id="${id}-in"><rect width="${depth}" height="${w}"/></clipPath></defs>
+    <text class="gc-baseline" font-size="${size.toFixed(2)}" transform="translate(${out?-apron/2:depth+apron/2} ${half}) rotate(${out?-90:90})" y="${(size*.35).toFixed(2)}">${name.replaceAll('&','&amp;').replaceAll('<','&lt;')}</text>
+    <g clip-path="url(#${id}-in)"><rect width="${depth}" height="${w}" fill="url(#${id})"/>
+      <g transform="${out?'':`translate(${depth} ${w}) rotate(180)`}"><g transform="translate(0 ${half})" class="gc-lines">
+        ${arc?`<path class="gc-inside" d="M0 -${edge}H${join}A${arc} ${arc} 0 0 1 ${join} ${edge}H0"/>`:''}
+        <rect class="gc-lane" y="${-lane/2}" width="${ft}" height="${lane}"/>
+        <path d="M${ft} -6a6 6 0 0 1 0 12"/><path class="light" stroke-dasharray=".8 .65" d="M${ft} -6a6 6 0 0 0 0 12"/>
+        <path class="light" d="M${r-1.25} -4H${r}a4 4 0 0 1 0 8H${r-1.25}"/>
+        ${[7,8,11,14].map(x=>`<path class="light" d="M${x} -${lane/2}v-.8M${x} ${lane/2}v.8"/>`).join('')}
+        <path class="light board" d="M${r-1.25} -3v6"/><path class="light" d="M${r-1.25} 0h.5"/><circle class="gc-hoop" cx="${r}" r=".75"/>
+        <circle class="gc-center" cx="${depth}" r="6"/></g></g>
+      <image href="${logo}" x="${(out?depth:0)-4.1}" y="${half-3.4}" width="8.2" height="6.8"/></g>
+    <rect class="gc-edge" x="${out?0:-1}" width="${depth+1}" height="${w}"/>
+    <g class="gc-motion"></g><g class="gc-marks">${marks}</g></svg></div>`;
+}
 
 export function floor(c,end='',marks=''){
   const {length:l,width:w,rim:r,ft,lane,arc,corner}=c;
@@ -43,7 +72,7 @@ export function floor(c,end='',marks=''){
       <circle cx="${l/2}" cy="${half}" r="6" stroke-width=".25" fill="var(--stadium)"/>
       <circle cx="${l/2}" cy="${half}" r="5.43" stroke="white" stroke-width=".13"/></g>
     <g transform="translate(${l/2} ${half}) rotate(${end==='right'?90:end?-90:0})">
-      <image href="/assets/mark.svg" x="-2.6" y="${end?-4.45:-2.15}" width="5.2" height="4.3"/></g>
+      <image href="${logo}" x="-2.6" y="${end?-4.45:-2.15}" width="5.2" height="4.3"/></g>
     </g></g>
     <g transform="${group} scale(${l/94} ${w/50})"><g class="lt-marks" style="--aspect:${94*w/(l*50)}">${marks}</g><g class="lt-motion"></g></g></svg>`;
 }

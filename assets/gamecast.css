@@ -1,0 +1,262 @@
+/* Gamecast: one court, the current play, the log and what they add up to. */
+.gamecast,.gc-tools{font-variant-numeric:tabular-nums}
+.gc-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.gc-periods,.gc-sides{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:var(--gd-soft);max-width:100%;overflow-x:auto;scrollbar-width:none}
+.gc-periods button,.gc-sides button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:46px;min-height:38px;padding:4px 13px;border:0;border-radius:8px;background:none;color:var(--mut);font:600 14px/1.2 var(--sans);cursor:pointer;white-space:nowrap}
+:is(.gc-periods,.gc-sides) button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px color-mix(in srgb,var(--stadium) 16%,transparent)}
+.gc-tools select{margin-left:auto;width:auto;max-width:230px;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:600 14px/1.2 var(--sans);cursor:pointer}
+.gamecast{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
+.gd-details:has(.gamecast){container:gamecast/inline-size}
+.gc-main{display:grid;gap:14px;align-content:start;min-width:0}
+.gc-empty{margin:0;color:var(--mut)}
+
+/* Court. The surface keeps its own light palette in both themes. */
+.gc-court{--maple:color-mix(in srgb,burlywood 62%,papayawhip);color-scheme:light;display:grid;grid-template-columns:1fr 1fr;border-radius:12px;overflow:hidden;background:var(--stadium)}
+.gc-half{--team:var(--home);min-width:0}
+.gc-half.away{--team:var(--away)}
+.gc-half svg{display:block;width:100%;height:auto;border-radius:0;background:none}
+.gc-baseline{font-family:var(--display);font-weight:700;text-anchor:middle;text-transform:uppercase;letter-spacing:.06em;fill:white}
+.gc-half{background:color-mix(in srgb,var(--team) 72%,var(--stadium))}
+.gc-lines{fill:none;stroke:var(--stadium);stroke-width:.2}
+.gc-lines .gc-inside{fill:white;fill-opacity:.2}
+.gc-lines .gc-lane{fill:color-mix(in srgb,var(--team) 72%,var(--stadium));stroke:white}
+.gc-lines .light{stroke:white}
+.gc-lines .board{stroke-width:.42}
+.gc-lines .gc-hoop{stroke:var(--brand);stroke-width:.34}
+.gc-lines .gc-center{fill:var(--stadium);stroke:white}
+.gc-edge{fill:none;stroke:white;stroke-width:.3}
+.court-shot{--c:var(--home);cursor:pointer;outline:none}
+.court-shot.away{--c:var(--away)}
+.court-shot .gc-hit{fill:transparent;stroke:none}
+.court-shot .gc-dot{fill:var(--c);stroke:white;stroke-width:.32}
+.court-shot.miss:not(.latest) .gc-dot{fill:white;stroke:var(--c);stroke-width:.42}
+.court-shot .gc-x{fill:none;stroke:var(--c);stroke-width:.46;stroke-linecap:round}
+.court-shot .gc-lead{fill:none;stroke:var(--stadium);stroke-width:.14;opacity:.55}
+.court-shot text{font:700 2.3px var(--sans);fill:white;text-anchor:middle}
+.court-shot .gc-halo{fill:none;stroke:var(--brand);stroke-width:.5}
+.court-shot.miss.latest .gc-dot{fill:white;stroke:var(--c);stroke-width:.5}
+.court-shot.miss.latest text{fill:var(--c)}
+.court-shot:is(:hover,:focus-visible) .gc-dot{stroke:var(--brand);stroke-width:.6}
+.court-shot:focus-visible .gc-hit{stroke:white;stroke-width:.4}
+.gc-trail{fill:none;stroke:var(--brand);stroke-width:.52;stroke-linecap:round;stroke-linejoin:round}
+.gc-trail.under{stroke:var(--stadium);stroke-width:.95;opacity:.8}
+.gc-motion{pointer-events:none}
+.gc-under{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}
+.gc-sides{display:none}
+.gc-legend{display:flex;white-space:nowrap;gap:16px;margin-left:auto;font-size:13px;color:var(--mut)}
+.gc-legend span{display:inline-flex;align-items:center;gap:6px}
+.gc-legend i{flex:none;width:12px;height:12px;border-radius:50%;background:var(--mut);display:grid;place-items:center}
+.gc-legend .miss{background:none;border:2px solid var(--mut);position:relative}
+.gc-legend .miss::before,.gc-legend .miss::after{content:"";position:absolute;width:6px;height:1.5px;background:var(--mut);rotate:45deg}
+.gc-legend .miss::after{rotate:-45deg}
+
+/* Jersey numbers carry the team color everywhere a play is listed. */
+.gc-shirt{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;color-scheme:light;background:var(--home);color:white;font:600 15px/1 var(--sans);font-variant-numeric:tabular-nums}
+.gc-shirt.away{background:var(--away)}
+.gc-shirt.big{width:62px;height:62px;border-radius:10px;font:700 40px/1 var(--display)}
+
+/* The current play opens its replay. */
+.gc-now{display:grid;grid-template-columns:200px minmax(0,1fr) auto;align-items:center;gap:6px 20px;width:100%;padding:0;border:0;border-radius:12px;overflow:hidden;text-align:left;cursor:pointer;color:white;background:var(--stadium);font:400 15px/1.4 var(--sans);white-space:normal}
+.gc-poster{position:relative;grid-row:1/3;align-self:stretch;min-height:124px;display:grid;place-items:center;background:color-mix(in srgb,var(--on-stadium) 11%,var(--stadium)) center/cover}
+.gc-play{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--brand);color:var(--stadium)}
+.gc-play .ui-icon{fill:currentColor;translate:1px 0}
+.gc-now.plain{grid-template-columns:minmax(0,1fr) auto;padding-left:20px}
+.gc-now.plain .gc-then{grid-column:2}
+.gc-now.plain .gc-go{grid-column:1;padding-left:76px}
+.gc-who{display:flex;align-items:center;gap:14px;min-width:0;padding-top:14px;align-self:end}
+.gc-who b{display:block;font:700 30px/1.02 var(--display);text-transform:uppercase;overflow-wrap:anywhere}
+.gc-what{display:block;margin-top:4px;font-weight:600}
+.gc-what span{display:block;color:var(--on-stadium);font-weight:400;font-size:14px}
+.gc-then{grid-row:1/3;grid-column:3;padding-right:22px;text-align:right;color:var(--on-stadium);font-size:14px;display:grid}
+.gc-then strong{font:700 44px/1 var(--display);color:white;white-space:nowrap}
+.gc-go{grid-column:2;align-self:start;padding-bottom:14px;font-weight:600;font-size:14px;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--brand);text-decoration-thickness:2px}
+.gc-now:hover .gc-go{text-decoration-color:white}
+.gc-now:focus-visible{outline-offset:2px}
+
+/* Play log */
+.gc-log{min-width:0;display:flex;flex-direction:column}
+.gamecast h3{font:600 17px/1.3 var(--sans);letter-spacing:-.02em;margin:0 0 10px}
+.gd-play-list{position:relative;scrollbar-width:thin}
+.gd-play-period{position:sticky;top:0;z-index:2;display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:8px 2px;background:var(--card);color:var(--mut);font-size:13px}
+.gd-play-period b{font:700 21px/1 var(--display);color:var(--ink)}
+.gc-log .gd-play,.gd-play-log .gd-play{position:relative;gap:12px;padding:10px 4px 10px 0;min-height:60px;border-top:1px solid var(--line)}
+.gd-play-text{min-width:0;flex:1}
+.gd-play-text b{display:block;font-weight:600;line-height:1.3}
+.gd-play .gd-play-detail{color:var(--mut);font-size:14px;line-height:1.35}
+.gd-play.is-stat .gc-shirt{width:28px;height:28px;margin:0 4px;font-size:13px}
+.gd-play.is-stat{min-height:50px}
+.gd-play-score{flex:none;font:600 21px/1 var(--display);color:var(--mut)}
+.gd-play-score b{font-weight:600}
+.gd-play-score.home b:first-child,.gd-play-score.away b:last-child{color:var(--ink);font-weight:700}
+.gd-play .rp-open{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:44px;min-height:36px;padding:0 6px;border:0;background:none;color:var(--mut);font:600 14px/1 var(--sans);cursor:pointer;border-radius:8px}
+.gd-play .rp-open.tracked{min-width:62px;background:var(--gd-soft);color:var(--ink)}
+.gd-play .rp-open.tracked .ui-icon{width:14px;height:14px;fill:var(--brand);stroke:var(--brand)}
+.gd-play .rp-open:not(.tracked){min-width:62px}
+.gd-play .rp-open:not(.tracked) .ui-icon{width:17px}
+.gd-play .rp-open::after{content:"";position:absolute;inset:0}
+.gd-play:has(.rp-open):hover{background:var(--gd-soft)}
+.gd-play:has(.rp-open):hover .tracked{background:var(--card)}
+.gd-play .gd-edit{position:relative;z-index:1;flex:none;display:grid;place-items:center;width:40px;min-height:44px;margin-left:-4px;padding:0;border:0;border-radius:8px;background:none;color:var(--mut);cursor:pointer}
+.gd-play .gd-edit:hover{background:var(--gd-soft);color:var(--ink)}
+.gd-play .gd-edit .ui-icon{width:17px;height:17px}
+
+.gc-more{display:none;width:100%;margin-top:12px}
+
+/* Sections are underlined tabs. Filters are the segmented control. */
+.gd-details>.gd-tabs{display:flex;gap:26px;margin:-6px 0 18px;padding:0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none}
+.gd-details>.gd-tabs button{flex:none;min-height:48px;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--mut);font:600 16px/1.2 var(--sans)}
+.gd-details>.gd-tabs button[aria-pressed=true]{color:var(--ink);box-shadow:inset 0 -3px var(--brand)}
+
+/* Totals */
+.gc-block{min-width:0}
+.gc-splits table{width:100%;border-collapse:collapse}
+.gc-splits :is(th,td){padding:9px 0;border-top:1px solid var(--line);text-align:right;font:400 14px/1.3 var(--sans)}
+.gc-splits thead :is(th,td){border:0;padding-top:0}
+.gc-splits thead .club{width:26px;height:26px;display:inline-grid;vertical-align:middle}
+.gc-splits tbody th{text-align:left;color:var(--ink)}
+.gc-splits .area th{padding-left:14px;color:var(--mut)}
+.gc-splits .main :is(th,b){font-weight:600}
+.gc-splits td{width:30%;white-space:nowrap}
+.gc-splits td b{font-weight:600;font-size:15px}
+.gc-splits td span{display:inline-block;min-width:44px;color:var(--mut)}
+.gc-rim svg{display:block;width:min(100%,250px);margin:0 auto;background:none;border-radius:0}
+.gc-glass{fill:none;stroke:var(--mut);stroke-width:6;stroke-linecap:round}
+.gc-neck{fill:var(--mut)}
+.gc-ring{fill:none;stroke:var(--line);stroke-width:13}
+.gc-sector{fill:none;stroke:color-mix(in srgb,var(--brand) calc(var(--n)*100%),var(--card));stroke-width:13}
+.gc-rim text{text-anchor:middle;font:700 26px var(--display);fill:var(--ink)}
+.gc-rim text.none{fill:var(--mut);font-weight:600}
+.gc-rim .gc-total{font-size:25px}
+.gc-rim .gc-unit{font:400 14px var(--sans);fill:var(--mut)}
+.gc-rim p{margin:10px 0 12px;color:var(--mut);font-size:14px;line-height:1.45}
+.gc-rim .btn{display:inline-flex;align-items:center;gap:8px;min-height:44px}
+.gc-rim .btn .ui-icon{width:15px;height:15px}
+.gc-reels ul{list-style:none;margin:0;padding:0}
+.gc-reels button{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 4px 8px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:inherit;font:400 14px/1.3 var(--sans);text-align:left;cursor:pointer}
+.gc-reels button>span:nth-child(2){flex:1;min-width:0}
+.gc-reels button>span:nth-child(3){color:var(--mut);white-space:nowrap}
+.gc-reels b{font-weight:600;font-size:15px}
+.gc-reels small{display:block;color:var(--mut);font-size:13px}
+.gc-reels button>.ui-icon{width:15px;height:15px;fill:var(--brand);stroke:var(--brand)}
+.gc-reels button:hover{background:var(--gd-soft)}
+.gc-reel-icon{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--gd-soft)}
+.gc-reel-icon .ui-icon{width:18px}
+.gamecast .vh{position:absolute}
+.gc-log,.gc-block{position:relative}
+
+@container gamecast (min-width:560px){
+  .gamecast{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gc-main,.gc-log{grid-column:1/-1}
+  .gc-reels{grid-column:1/-1}
+  .gc-reels ul{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}
+}
+@container gamecast (min-width:900px){
+  .gamecast{grid-template-columns:repeat(12,minmax(0,1fr));gap:32px 28px}
+  .gc-main{grid-column:1/9}
+  .gc-log{grid-column:9/13;contain:size;min-height:0}
+  .gc-log .gd-play-list{flex:1;max-height:none;min-height:0}
+  .gc-splits{grid-column:1/5}
+  .gc-rim{grid-column:5/9}
+  .gc-reels{grid-column:9/13}
+  .gc-reels ul{display:block}
+  .gamecast:not(:has(.gc-rim)) :is(.gc-splits,.gc-reels){grid-column:span 6}
+  .gamecast:not(:has(.gc-rim)):not(:has(.gc-reels)) .gc-splits{grid-column:1/-1}
+}
+@container gamecast (max-width:559px){
+  /* One basket at a time, turned to face it. */
+  .gc-court{grid-template-columns:1fr}
+  .gc-half{position:relative;width:100%;aspect-ratio:1/var(--ratio);container-type:inline-size}
+  .gc-half svg{position:absolute;left:50%;top:50%;width:calc(var(--ratio)*100cqw);height:100cqw;rotate:90deg;translate:-50% -50%}
+  .gc-half.away svg{rotate:-90deg}
+  .gc-half.home :is(.court-shot text){rotate:-90deg}
+  .gc-half.away :is(.court-shot text){rotate:90deg}
+  .gc-court[data-show=home] .away,.gc-court[data-show=away] .home{display:none}
+  .gc-sides{display:inline-flex}
+  .gc-half image,.gc-half .gc-center{display:none}
+  .gd-play .gd-feet{display:none}
+  .gc-log .gd-play{gap:10px}
+  .gc-now{grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:center}
+  .gc-poster{grid-column:1/-1;grid-row:auto;aspect-ratio:16/9}
+  .gc-now.plain{padding-left:0}
+  .gc-now.plain .gc-then{grid-column:1}
+  .gc-now.plain .gc-go{grid-column:2;padding-left:0}
+  .gc-sides button{padding-inline:9px;gap:5px}
+  .gc-legend{gap:10px}
+  .gc-who{grid-column:1/-1;padding:14px 14px 0}
+  .gc-who b{font-size:29px}
+  .gc-shirt.big{width:54px;height:54px;font-size:35px}
+  .gc-then{grid-column:1;grid-row:auto;display:flex;align-items:baseline;gap:0 9px;flex-wrap:wrap;padding:12px 0 16px 14px;text-align:left}
+  .gc-then strong{font-size:32px}
+  .gc-go{grid-column:2;align-self:center;padding:0 14px 4px 0}
+  .gc-tools{gap:10px}
+  .gc-tools select{margin-left:0;max-width:none;flex:1}
+  .gc-periods{flex:1 0 100%}
+  .gc-periods button{flex:1;min-width:44px;min-height:44px;padding-inline:4px}
+  .gd-play .rp-open,.gd-play .rp-open.tracked,.gd-play .rp-open:not(.tracked){min-width:40px;width:40px;padding:0;font-size:0;gap:0}
+  .gd-play-list:not(.every)>li:nth-child(n+14){display:none}
+  .gc-more{display:block}
+  .gc-sides button{min-height:44px}
+  .gc-log .gd-play-list{max-height:none}
+}
+@media (prefers-reduced-motion:no-preference){
+  .court-shot.latest .gc-halo{animation:gc-halo 1.1s ease-out 2;transform-box:fill-box;transform-origin:center}
+  @keyframes gc-halo{from{scale:.7;opacity:0}40%{opacity:1}to{scale:1}}
+}
+
+/* The score stays in view while the page scrolls. */
+.score-strip{position:fixed;z-index:6;inset:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:24px;height:58px;padding:0 max(16px,50vw - 566px);background:var(--stadium);color:white;font-variant-numeric:tabular-nums;visibility:hidden;translate:0 -100%;transition:translate .16s ease-out,visibility 0s .16s}
+.score-away .score-strip{visibility:visible;translate:0 0;transition-delay:0s}
+.score-away .top{visibility:hidden}
+.score-strip button{border:0;background:none;color:inherit;cursor:pointer;padding:0;font:600 14px/1.2 var(--sans);min-height:58px;white-space:nowrap}
+.score-strip button:focus-visible{outline:3px solid white;outline-offset:-4px}
+.score-strip-score{display:flex;align-items:center;gap:14px;min-width:0}
+.score-strip-score>span{display:flex;align-items:center;gap:8px;min-width:0}
+.score-strip-score>.away{flex-direction:row-reverse}
+.score-strip .club{flex:none;width:28px;height:28px}
+.score-strip b{font:700 20px/1 var(--display);text-transform:uppercase;overflow:hidden;text-overflow:ellipsis}
+.score-strip strong{font:700 30px/1 var(--display)}
+.score-strip strong i{font-style:normal;margin:0 5px;color:var(--on-stadium)}
+.score-strip small{font-size:14px;color:var(--on-stadium)}
+.score-strip small.live{padding:4px 7px;border-radius:5px;background:color-mix(in srgb,var(--away) 75%,var(--stadium));color:white;color-scheme:light}
+.score-strip .short-tab{display:none}
+.score-strip-tabs{display:flex;gap:24px}
+.score-strip-tabs button{color:var(--on-stadium)}
+.score-strip-tabs button[aria-pressed=true]{color:white;box-shadow:inset 0 -3px var(--brand)}
+@media(max-width:900px){
+  .score-strip .long-tab{display:none}
+  .score-strip .short-tab{display:inline}
+}
+@media(max-width:620px){
+  .score-strip-tabs{display:none}
+  .score-strip{justify-content:center}
+}
+@media(prefers-reduced-motion:reduce){.score-strip{transition:none}}
+
+/* Tabs other than Summary keep the arena short so the game itself is on screen. */
+.fan-view .gd-wide{grid-template-columns:minmax(0,1fr)}
+.fan-view .gd-wide .gd-rail{display:none}
+@media(min-width:701px){
+  .fan-view.compact .match-banner .gd-scoreline{padding-block:2px 8px}
+  .fan-view.compact .match-banner .gd-score-team:not(.gd-forfeit-team) strong{font-size:84px}
+  .fan-view.compact .match-banner .club{width:66px;height:66px}
+  .fan-view.compact #game-scoreboard .gd-arena{padding-block:4px 14px}
+}
+
+/* Box score: a player's name opens their shots on the court. */
+.gd-details .gd-box{grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:28px 32px}
+.gd-player-link{border:0;padding:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px;text-decoration-thickness:1px}
+.gd-player-link::after{content:"";position:absolute;inset:0}
+.gd-team-stats table{border-collapse:collapse;width:100%}
+.gd-team-stats tbody tr{position:relative}
+.gd-team-stats tbody tr:has(.gd-player-link):hover{background:var(--gd-soft)}
+.gd-team-stats .n{white-space:nowrap}
+.gd-details .gd-team-stats tfoot :is(th,td){border-top:2px solid var(--line);font-weight:650;color:var(--ink);text-align:left}
+.gd-details .gd-team-stats tfoot td.n{text-align:right}
+.gd-details .gd-team-stats tfoot .gd-rates :is(th,td){border-top:0;padding-top:0;font-weight:400;color:var(--mut)}
+
+@media(min-width:1000px){
+  /* The controls follow the page, so a scorekeeper never scrolls back to record a play. */
+  .scoring-layout>.gd-rail{align-self:start;position:sticky;top:74px;max-height:calc(100dvh - 84px);overflow-y:auto;scrollbar-width:none}
+}
+.gd-page .gd-board .gd-arena .gd-score-team .gd-team-name{font-family:var(--display);font-weight:700;text-transform:uppercase}
+.gd-page:not(.gd-short-scorekeeper) .scoring-layout .gd-board .gd-arena .gd-score-team .gd-team-name{font-size:clamp(18px,3cqw,26px);line-height:1.05}
