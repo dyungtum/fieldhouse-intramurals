@@ -951,7 +951,7 @@ function teamsCard(L){
     const detail=[team.captain?`Captain ${nm(team.captain)}`:'No captain',plural(members.length,'player'),hasWaiver(L)?`${waivers} of ${members.length} waivers signed`:'',team.visibility==='public'?'Anyone can join':'Invite only'].filter(Boolean);
     return `<li><button type="button" class="row-open" data-act="teamInfo" data-id="${team.id}" aria-label="Open ${esc(team.name)}"></button>
       <span class="with-crest">${teamCrest(team.id)}<span><span class="who-name">${esc(team.name)}</span><span class="sub-line">${detail.map(esc).join(' · ')}</span></span></span>
-      <span class="row-end">${members.length<minimum?'<span class="pill bad">Short roster</span>':''}${L.slots?.length?leagueSlotSelect(L,team):''}${goIcon()}</span></li>`;
+      <span class="row-end">${members.length<minimum?'<span class="needs">Short roster</span>':''}${L.slots?.length?leagueSlotSelect(L,team):''}${goIcon()}</span></li>`;
   }).join('');
   return `<section class="card"><div class="card-head"><div><h2>${status[0]}</h2><p class="muted">${esc(status[1])}</p></div>${L.status==='complete'?'':`<button class="btn" data-act="toggleReg" data-id="${L.id}">${leagueRegistrationAction(L)}</button>`}</div></section>
   <section class="card"><h2>Teams<span class="count">${teams.length}${L.maxTeams?` of ${esc(L.maxTeams)}`:''}</span></h2>${rows?`<ul class="rows">${rows}</ul>`:`<p class="muted">${registration==='open'?'Teams show up here as captains create them.':'No teams yet.'}</p>`}</section>`;
