@@ -1,6 +1,7 @@
 // The Devices page: what this court unit still needs, and every phone, tablet and login that can use it.
 import {icon} from './identity.js';
 import {ask,escape,qr,sheet} from './dialog.js';
+import {slide} from './motion.js';
 
 const roleName={scorekeeper:'Scorekeeper',organizer:'Organizer'};
 const roleHint={scorekeeper:'Scores games, sets up tracking and reviews shots.',
@@ -16,21 +17,23 @@ function ago(at){
 export function readiness(status,connected,devices){
   const cameras=status?.cameras||[],online=[0,1].filter(j=>cameras[j]?.online);
   const synced=online.length===2&&cameras.every(c=>c.synchronized);
+  // Practice cameras are generated, so they never count as tested on a court.
+  const tested=!!status?.ready&&!!status.profile.approved&&status.version!=='Simulation';
   return [
     {name:'Cameras on',done:online.length===2,note:!connected?'The camera service is not answering.':online.length===2?`Both sending about ${Math.round(Math.min(cameras[0].fps,cameras[1].fps))} pictures a second.`:
       online.length?`Camera ${online[0]===0?2:1} has no picture. Check its cable.`:'No picture from either camera. Check the cables.',go:'health',verb:'Open diagnostics'},
     {name:'Cameras in step',done:synced,note:synced?'Both take each picture at the same moment.':'Waiting for both cameras to run together.',go:'health',verb:'Open diagnostics'},
     {name:'Scoring device added',done:devices>0,note:devices?devices===1?'1 phone, tablet or computer is paired.':`${devices} phones, tablets or computers are paired.`:'Pair the phone or tablet at the scorer’s table.',go:'add',verb:'Add a device'},
     {name:'Mounted and lined up',done:!!status?.ready,note:status?.ready?`Using ${status.profile.name||'the saved profile'}.`:'Mount the unit over a basket, then mark the court in each camera.',go:'align',verb:'Calibrate'},
-    {name:'Tested with real shots',done:!!status?.ready&&!!status.profile.approved,note:status?.ready&&status.profile.approved?'An organizer confirmed the test on this court.':'Until then, every shot waits for a person to confirm it.',go:'align',verb:'Open checks',later:!status?.ready},
+    {name:'Tested with real shots',done:tested,note:tested?'An organizer confirmed the test on this court.':status?.version==='Simulation'?'These cameras are simulated, so there is no real court to test.':'Until then, every shot waits for a person to confirm it.',go:'align',verb:'Open checks'},
   ];
 }
 export function devicesPage(root,{send,notify,problem,show}){
-  let info,status,connected=false,invite,open;
-  root.innerHTML=`<div class="columns even"><div class="card" id="unitCard"><div class="row"><h2 id="unitName"></h2><span id="unitState" class="pill"></span><button type="button" class="ghost sm" id="unitRename" aria-label="Rename this unit">${icon('pencil')}</button></div>
-      <ol class="rows ready" id="ready"></ol></div>
+  let info,status,connected=false,invite,open,ready;
+  root.innerHTML=`<div class="columns even" data-stagger><div class="card" id="unitCard"><div class="row"><h2 id="unitName"></h2><span id="unitState" class="pill"></span><button type="button" class="ghost sm" id="unitRename" aria-label="Rename this unit">${icon('pencil')}</button></div>
+      <details id="steps" open><summary>Every step is done</summary><ol class="rows ready" id="ready"></ol></details></div>
     <div class="access"><div class="card"><div class="row"><h2>Paired devices</h2><button type="button" class="pri" id="addDevice">${icon('plus')}Add device</button></div><div id="paired"></div></div>
-      <div class="card"><h2>Password sign-ins</h2><ul class="rows" id="logins"></ul></div></div></div>`;
+      <details class="card" id="passwords"><summary>Password sign-ins</summary><ul class="rows" id="logins"></ul></details></div></div>`;
   const find=id=>root.querySelector('#'+id);
   const set=(node,html)=>{if(node.dataset.key!==html){node.dataset.key=html;node.innerHTML=html;return true}};
   const post=async(action,input)=>{const next=await send(action,input);if(next.devices){info=next;draw()}return next};
@@ -39,10 +42,13 @@ export function devicesPage(root,{send,notify,problem,show}){
     if(!info)return;
     const steps=readiness(status,connected,info.devices.length),next=steps.find(s=>!s.done),left=steps.filter(s=>!s.done).length;
     find('unitName').textContent=info.unit;
+    // Once everything is done the list folds away. Until then it stays in view.
+    if(ready!==!left){ready=!left;find('steps').classList.toggle('all-done',ready);find('steps').open=!ready}
+    find('passwords').firstElementChild.textContent=`Password sign-ins (${info.accounts.length})`;
     find('unitState').className='pill '+(left?'':'ok');
     find('unitState').textContent=left?`${steps.length-left} of ${steps.length} ready`:'Ready';
     if(set(find('ready'),steps.map(s=>`<li class="${s.done?'done':s===next?'now':''}"><span class="mark" aria-hidden="true">${s.done?icon('check'):''}</span><span><span class="who-name">${s.name}<span class="vh">${s.done?', done':', to do'}</span></span><span class="sub-line">${escape(s.note)}</span></span>
-      ${!s.done&&!s.later?`<span class="row-end"><button type="button" class="${s===next&&s.go!=='add'?'btn':'ghost'} sm" data-go="${s.go}">${s.verb}</button></span>`:''}</li>`).join('')))
+      ${s===next?`<span class="row-end${s.go==='add'?' beside':''}"><button type="button" class="btn sm" data-go="${s.go}">${s.verb}</button></span>`:''}</li>`).join('')))
       for(const b of find('ready').querySelectorAll('[data-go]'))b.onclick=()=>b.dataset.go==='add'?add().catch(problem):show(b.dataset.go);
     const row=(name,sub,username,glyph,keep)=>`<li><span class="device">${icon(glyph)}<span><span class="who-name">${escape(name)}</span><span class="sub-line">${escape(sub)}</span></span></span>
       <span class="row-end">${username===info.you?'<span class="pill">You</span>':keep?'':`<button type="button" class="ghost sm dan" data-remove="${escape(username)}" aria-label="Remove ${escape(name)}">Remove</button>`}</span></li>`;
@@ -93,6 +99,7 @@ export function devicesPage(root,{send,notify,problem,show}){
     for(const b of body.querySelectorAll('[data-role]'))b.onclick=()=>{
       role=b.dataset.role;
       for(const x of body.querySelectorAll('[data-role]'))x.setAttribute('aria-pressed',x===b);
+      slide(dialog);
       again();
     };
     let count=0;
@@ -121,6 +128,7 @@ export function devicesPage(root,{send,notify,problem,show}){
       body.querySelector('[data-done]').focus();
     }
     timer=setInterval(tick,1000);
+    slide(dialog);
     again();
   }
   find('addDevice').onclick=guard(find('addDevice'),add);

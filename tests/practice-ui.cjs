@@ -76,6 +76,8 @@ async function check(){
     await play('two');
     assert.match(await page.locator('#result').innerText(),/paused/);
     await device.bringToFront();
+    const setup=device.locator('#setup > summary');
+    await setup.click();
     await device.locator('[name=policy][value=shadow]').check();
     await device.locator('#team [data-value=away]').click();
     await device.locator('#start').click();
@@ -85,6 +87,7 @@ async function check(){
     await device.locator('#miss').click();
     await device.waitForFunction(()=>document.querySelector('#results').innerText.includes('1 of 1'));
     assert.equal((await get()).scoring.events.length,2);
+    await setup.click();
     await device.locator('[name=policy][value=auto]').check();
     await device.locator('#start').click();
     await device.getByText(/Clear shots post by themselves/).waitFor();
@@ -133,11 +136,15 @@ async function check(){
     await device.locator('#name').fill('Bench test');
     await device.locator('#save').click();
     await device.getByText('Profile saved',{exact:true}).waitFor();
-    await device.locator('[data-profile="Bench test"]').getByText('In use').waitFor();
+    await device.locator('[data-profile="Bench test"]').getByText('In use').waitFor({state:'attached'});
+    await device.locator('#saved > summary').click();
     await device.getByRole('button',{name:'Use Simulation'}).click();
     await device.getByText('Profile loaded',{exact:true}).waitFor();
     assert.equal(await device.locator('#name').inputValue(),'Simulation');
-    await device.getByRole('button',{name:'Delete Bench test'}).click();
+    const more=device.getByRole('button',{name:'More actions for Bench test'});
+    // Scrolling closes an open menu, so bring the button into view first.
+    await more.scrollIntoViewIfNeeded();await device.waitForTimeout(100);await more.click();
+    await device.getByRole('menuitem',{name:'Delete Bench test'}).click();
     await device.getByRole('button',{name:'Delete profile'}).click();
     await device.locator('[data-profile="Bench test"]').waitFor({state:'detached'});
     assert.deepEqual(errors,[]);
