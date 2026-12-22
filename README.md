@@ -15108,6 +15108,7 @@ python3 -m http.server 3000
 | `assets/game-day.css` | Navigation, scoreboard, game flow and player history |
 | `assets/fieldhouse.css` | Shared typography, responsive match layout, event cards and dialogs |
 | `src/identity.js` | Shared icons and team crests |
+| `src/standings.js` | Pool standings order and tiebreakers |
 | `src/team-logos.js` | Default team logos, chosen from the team's name |
 | `src/app.js` | Workspace navigation, tournament and league management |
 | `src/game-day.js` | Scoreboard, scorekeeper, game stats, and player history |
