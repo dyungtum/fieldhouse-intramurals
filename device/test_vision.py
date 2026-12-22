@@ -1,4 +1,6 @@
 """Synthetic observations and local persistence tests. No camera or network required."""
+from collections import deque
+from concurrent.futures import Future
 import tempfile
 import unittest
 from pathlib import Path
@@ -7,7 +9,7 @@ import cv2
 from geometry import Camera, initial, layout, solve, value_and_spot
 from tracking import Shots, Tracks, locate, impact
 from detect import Motion
-from worker import DEFAULT, Storage, pair_frames
+from worker import DEFAULT, Storage, Worker, pair_frames
 
 CFG = dict(team='home', basket='left', freeThrow=False, revision=0, epoch='trial',
            colors=dict(home='#222222', away='#eeeeee'), rosters=dict(home=['12'], away=[]))
@@ -62,6 +64,12 @@ class Tests(unittest.TestCase):
         fitted = solve(p, DEFAULT, 0)
         self.assertLess(fitted['error'], .1)
         np.testing.assert_allclose(fitted['position'], cam.center, atol=.01)
+        self.assertEqual(set(fitted['residuals']), set(p['marks']))
+        by_hand = dict(fitted, manual=True, rotation=[v+.1 for v in fitted['rotation']])
+        for _ in range(2):  # preview, then save
+            by_hand = solve(by_hand, DEFAULT, 0)
+        self.assertTrue(by_hand['manual'])
+        np.testing.assert_allclose(by_hand['rotation'], np.array(fitted['rotation'])+.1)
         back = Camera(fitted).floor(cam.project([[19, 25, 0]])[0])
         np.testing.assert_allclose(back, [19, 25], atol=.01)
 
@@ -193,6 +201,28 @@ class Tests(unittest.TestCase):
             self.assertEqual(restarted.profile(), {'saved': 1})
             self.assertEqual(restarted.sync([]), [{'id': 'a'}])
             self.assertEqual(restarted.sync(['a']), [])
+
+    def test_profile_removal(self):
+        with tempfile.TemporaryDirectory() as root:
+            store = Storage(Path(root)/'vision.db')
+            store.profile('old', {'saved': 1})
+            store.profile('court', {'saved': 2})
+            with self.assertRaisesRegex(ValueError, 'in use'):
+                store.remove('court')
+            store.remove('old')
+            with self.assertRaisesRegex(ValueError, 'not found'):
+                store.remove('old')
+            self.assertEqual(store.profile(), {'saved': 2})
+
+    def test_number_reading_failure_keeps_tracking(self):
+        worker = object.__new__(Worker)
+        worker.errors, worker.read_times = deque(), deque()
+        job = Future()
+        job.set_exception(RuntimeError('bad crop'))
+        worker.reading = (job, {}, 'home', 0.)
+        worker.read_jersey(Tracks(), [], CFG, .1)
+        self.assertIsNone(worker.reading)
+        self.assertIn('bad crop', worker.errors[0])
 
 
 if __name__ == '__main__':

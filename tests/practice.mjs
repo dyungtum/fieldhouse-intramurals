@@ -15,7 +15,15 @@ import demo from '../src/demo-game.js';
 const game='demo-pool-second', host='127.0.0.1', port=Number(process.env.PRACTICE_PORT||8765);
 const origin='http://'+host+':'+port;
 const db=openDatabase(':memory:');
-const fixture=JSON.parse(readFileSync(new URL('../data/prototype.json',import.meta.url))).collections;
+// Sample dates are written relative to today, like @today+3T18:00. The browser demo expands them in src/prototype-store.js.
+const today=new Date(),pad=n=>String(n).padStart(2,'0');
+const sampleDate=(_,value)=>{
+  const match=typeof value==='string'&&/^@today([+-]\d+)(T\d{2}:\d{2})?$/.exec(value);
+  if(!match)return value;
+  const date=new Date(today.getFullYear(),today.getMonth(),today.getDate()+Number(match[1]));
+  return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}${match[2]||''}`;
+};
+const fixture=JSON.parse(readFileSync(new URL('../data/prototype.json',import.meta.url)),sampleDate).collections;
 const username='practice';
 provision(db,username,'organizer',randomUUID());
 transaction(db,data=>{
@@ -73,7 +81,7 @@ site.on('request',async (req,res)=>{
   if(Object.hasOwn(files,path)){
     if(path==='/practice')session(db,req,res,false,username);
     const [file,type]=files[path];
-    res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; img-src 'self' blob:; frame-ancestors 'none'"});
+    res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'"});
     return res.end(readFileSync(new URL(file,import.meta.url)));
   }
   if(path.startsWith('/drill/')){

@@ -79,6 +79,9 @@ export function pending(db){
 }
 export function update(db,user,body){
   requireValue(user.role==='organizer'||user.role==='scorekeeper');
+  const object=x=>x&&typeof x==='object'&&!Array.isArray(x);
+  requireValue(object(body.changes)&&Object.values(body.changes).every(patch=>object(patch)&&
+    Object.values(patch).every(row=>row===null||object(row))),'Check the changes and try again.',400);
   transaction(db,(data,version)=>{
     requireValue(body.version===version,'Changes arrived from another device. Refresh and try again.',409);
     const before=structuredClone(data),holds=pending(db);

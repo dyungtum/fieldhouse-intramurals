@@ -93,19 +93,22 @@ def solve(p, court, index):
         return (camera(v).project(obj)-xy).ravel()
 
     seed = p.get('position', start) + p['rotation']
-    if p.pop('manual', False):
+    # Keep the choice in the result. Dropping it here made the next save refit a pose set by hand.
+    if p.get('manual'):
         fit = np.array(seed)
     else:
         fit = min([least_squares(residual, seed[:5]+[r], loss='soft_l1', f_scale=4)
                    for r in {seed[5], -seed[5], 0}], key=lambda x: x.cost).x
     cam = camera(fit)
-    error = float(np.sqrt(np.mean(np.sum(residual(fit).reshape(-1, 2)**2, axis=1))))
+    misses = np.linalg.norm(residual(fit).reshape(-1, 2), axis=1)
+    error = float(np.sqrt(np.mean(misses**2)))
     if not error < 15 or not np.linalg.norm(fit[:3]-start) < 4:
         raise ValueError('Pose inconsistent with mount. Check orientation, lens and landmarks.')
     w, h = p['size']
     left, right, top, bottom = cam.rays([[0, h/2], [w-1, h/2], [w/2, 0], [w/2, h-1]])
     fov = lambda a, b: round(math.degrees(math.acos(np.clip(a@b, -1, 1))), 2)
     return dict(p, position=fit[:3].tolist(), rotation=fit[3:].tolist(), error=round(error, 3),
+                residuals={k: round(float(m), 1) for k, m in zip(pts, misses)},
                 fov=[fov(left, right), fov(top, bottom)])
 
 
