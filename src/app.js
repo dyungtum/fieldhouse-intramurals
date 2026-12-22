@@ -2093,6 +2093,8 @@ const A={
     const fromContent=navigating&&$('#main').contains(document.activeElement);
     // Choosing Leagues from inside a league goes back to the list.
     if(d.id==='manage'&&tab==='manage'&&(ctx.lp||ctx.lv))return goCampus(()=>{ctx.lp='';ctx.lv=''});
+    // Choosing Tournaments from inside a tournament does the same.
+    if(d.id==='tours'&&tab==='tours'&&ctx.tp)return A.tOpen({id:''});
     const localEvent=tab==='tours'&&d.id==='gameDay'&&ctx.tp&&!store.hasPublishedTournament(ctx.tp)?ctx.tp:'';
     if(navigating)saveCurrentView();
     if(navigating&&d.id==='tours'&&!ctx.tp)ctx.eventFilter='all';

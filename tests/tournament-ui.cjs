@@ -250,6 +250,9 @@ async function check(browser, { name, width, height, colorScheme }) {
   await openTab('door');
   await present(codes[1], 'Wrong event');
   assert.match(await page.innerText('.dres'), /Fieldhouse Hoops Classic/);
+  // The Tournaments tab always leads back to the list.
+  await page.click('.top [data-act=tab][data-id=tours]');
+  await page.locator('.tcard', { hasText: event }).waitFor();
 
   /* ---- Signed out ---- */
   await page.click('.top [data-act=switchRole]');
