@@ -1058,3 +1058,12 @@ button.court-agenda-game { cursor: pointer; }
 .pool-dot{display:inline-block;width:12px;height:12px;margin-right:7px;border-radius:4px}
 .court-agenda-game.coded .agenda-venue > span{flex:0 1 auto;max-width:calc(100% - 24px)}
 .bracket-plan{margin-top:20px}.bracket-plan > .dhead{margin-bottom:12px}.bracket-plan > .dhead h2{margin:0}.bracket-plan > p{margin:-6px 0 12px}.bracket-plan > .card + .card{margin-top:16px}
+/* Seeding editor */
+.seed-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px}
+.seed-division + .seed-division{margin-top:20px}
+.seed-list{padding:12px;border-radius:12px;background:var(--bg)}
+.seed-list h4{margin:0 0 4px}
+#modal .seed-list .seed-row{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;align-items:start;margin:0;padding:6px 0}
+#modal .seed-row > b{line-height:40px}
+#modal .seed-row select{width:100%;margin:0}
+.seed-row small{display:block;margin-top:2px;color:var(--mut);font-size:13px;font-weight:400}
