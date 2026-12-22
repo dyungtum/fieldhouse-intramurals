@@ -47,7 +47,8 @@
 .lt-box th:first-child{text-align:left;width:36%}
 .lt-box thead th{font-size:13px;color:var(--mut)}
 .lt-box .lt-team>*{font-weight:600;background:var(--gd-soft)}
-.lt-team .club{width:24px;height:24px;margin-right:10px;vertical-align:middle;display:inline-grid}
+.lt-team th span{display:flex;align-items:center;gap:10px;line-height:1.25}
+.lt-team .club{width:24px;height:24px;flex:none}
 .lt-welcome{display:block;padding:52px 5%;margin-bottom:18px;background-position:center 35%}
 .unit .lt-welcome h2{font:700 42px var(--display);text-transform:uppercase;margin:0}
 .lt-welcome p{margin:4px 0 24px;color:var(--on-stadium)}

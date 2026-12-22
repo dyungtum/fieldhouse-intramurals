@@ -157,7 +157,7 @@ function drawBar(){
   const s=describe(),c=data.config,on=tracking.includes(c.mode),waiting=pendingShots().length;
   $('bar').hidden=false;
   $('mode').className='pill '+(s.tone||'');$('mode').textContent=s.pill;
-  $('simulated').hidden=status?.version!=='Simulation';
+  $('simulated').hidden=!simulated();
   $('state').textContent=s.title;
   $('detail').textContent=s.detail;
   if(s.link){const a=el('a',s.link[1]);a.href=s.link[0];$('detail').append(' ',a)}
@@ -770,14 +770,17 @@ function coverage(){
   $('coverage').innerHTML=[['both','Both cameras',3],['one','Camera 1 only',1],['two','Camera 2 only',2],['none','Not seen',0]].map(([cls,label,k])=>
     `<div class="entry"><span><i class="swatch ${cls}"></i>${label}</span><b>${Math.round(100*count[k]/2499)}%</b></div>`).join('');
 }
+// Practice cameras are generated, so their mount never counts as tested on a court.
+const simulated=()=>status?.version==='Simulation';
 function gates(){
   const v=profile.views,online=status.cameras.filter(c=>c.online),under=(key,limit)=>v.every(x=>x[key]!=null&&x[key]<limit),apart=profile.baseline;
   rows($('gates'),[['Both cameras on and in step',online.length===2&&online.every(c=>c.synchronized),online.length<2?`${online.length} of 2 on`:'Not in step'],
     ['Both lenses measured, under 2 px',under('lensError',2),v.map(x=>x.lensError==null?'not measured':x.lensError+' px').join(', ')],
     ['Both cameras fit, under 4 px',under('error',4),v.map(x=>x.error==null?'not checked':x.error.toFixed(1)+' px').join(', ')],
     ['Cameras 75 to 210 mm apart',apart>75&&apart<210,apart?apart+' mm':'Not checked'],
-    ['Tested with real shots on this court',$('approved').checked,'Not yet']]
+    ['Tested with real shots on this court',!simulated()&&$('approved').checked,simulated()?'Simulated':'Not yet']]
     .map(([label,ok,text])=>[label,ok?'Done':capital(text),ok?'good':'']));
+  $('approved').closest('label').hidden=simulated();
 }
 
 // ---- Diagnostics ----

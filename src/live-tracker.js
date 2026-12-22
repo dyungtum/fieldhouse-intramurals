@@ -51,7 +51,7 @@ function box(g,plays){
     <tbody>${sides.map(s=>{
       const team=plays.filter(e=>e.side===s&&e.type!=='adjustment');
       const people=[...new Map(team.map(e=>[e.playerId,e])).values()];
-      return row(crest(g.clubs?.[s],g[s])+safe(g[s]),team,'lt-team '+s)+people.map(p=>row(name(p),team.filter(e=>e.playerId===p.playerId))).join('');
+      return row(`<span>${crest(g.clubs?.[s],g[s])}${safe(g[s])}</span>`,team,'lt-team '+s)+people.map(p=>row(name(p),team.filter(e=>e.playerId===p.playerId))).join('');
     }).join('')}</tbody></table></div>
     ${plays.some(e=>e.type==='adjustment')||g.opening?.home||g.opening?.away?'<small>Player totals exclude opening scores and adjustments.</small>':''}</section>`;
 }

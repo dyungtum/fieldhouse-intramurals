@@ -22,6 +22,7 @@
 .unit h2{font:600 17px/1.35 var(--sans);letter-spacing:-.01em;margin:0}
 .unit p{margin:0}
 .unit .muted,.unit small,.unit .note{font-size:14px;color:var(--mut);font-weight:400}
+.unit :is(.lt-score,.lt-call) small{color:var(--on-stadium)}
 .unit .card{padding:18px 20px;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
 .unit main a:not(.btn,.pri){color:var(--ink);font-weight:600}
 .unit a:is(.btn,.pri){display:inline-flex;align-items:center;text-decoration:none}
@@ -59,7 +60,7 @@
 /* A label at the left, the value that matters at the right. */
 .unit .entry,.unit .shot-line{display:flex;justify-content:space-between;align-items:center;gap:6px 14px;min-height:44px;padding:8px 0;font-variant-numeric:tabular-nums}
 .unit :is(.entry,.shot-line,.review)+:is(.entry,.shot-line,.review){border-top:1px solid var(--line)}
-.unit .entry b{font-weight:600;overflow-wrap:anywhere}
+.unit .entry b{font-weight:600;overflow-wrap:break-word}
 .unit .rows .entry>b:last-child{text-align:right}
 .unit .entry .good{display:inline-flex;align-items:center;gap:6px}
 .unit .entry .good .ui-icon{width:16px;height:16px;flex:none}
@@ -159,7 +160,7 @@
 .swatch.one{background:repeating-linear-gradient(45deg,var(--card) 0 2px,color-mix(in srgb,var(--mut) 50%,var(--card)) 2px 5px)}
 .swatch.two{background:repeating-linear-gradient(-45deg,var(--card) 0 2px,color-mix(in srgb,var(--mut) 50%,var(--card)) 2px 5px)}
 .swatch.none{background:var(--bg)}
-.unit .check{margin:10px 0;border-top:1px solid var(--line);padding-top:10px;font-size:15px}
+.unit .check{flex-wrap:nowrap;margin:10px 0;border-top:1px solid var(--line);padding-top:10px;font-size:15px}
 .unit .save{align-items:end}
 .unit .save label{flex:1;max-width:340px}
 

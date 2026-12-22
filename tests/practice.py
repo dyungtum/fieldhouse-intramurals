@@ -196,7 +196,7 @@ class PracticeUnit:
                         marks=layout(COURT),samples=[0,0],cameras=[dict(online=True, fps=30,
                         processing=30,synchronized=True) for _ in range(2)],network=['Loopback'],
                         version='Simulation',sync=True,latency=None,skew=None,temperature=None,
-                        cpu=None,memory=0,model=False,errors=[],pending=len(self.store.sync([])))
+                        cpu=None,memory=None,model=False,errors=[],pending=len(self.store.sync([])))
         if route=='run' and self.lock.acquire(blocking=False):
             try:
                 case, cfg = body['case'], body['config']
