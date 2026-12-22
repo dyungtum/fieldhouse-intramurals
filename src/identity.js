@@ -1,3 +1,5 @@
+import { teamLogo } from './team-logos.js';
+
 // Small, stroke-based controls. The text or the parent button provides the name.
 const paths = {
   list: '<path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1"/>',
@@ -43,6 +45,7 @@ const paths = {
 export const icon = key => `<svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[key]}</svg>`;
 
 // Keep the same club identity on the board, in results and in the schedule.
+// The sample clubs have their own artwork; every other team gets a default logo from its name.
 const clubs = new Map([
   ['demo-lightning', 'bolt'], ['demo-archive-lightning', 'bolt'],
   ['demo-select', 'summit'], ['demo-storm', 'storm'],
@@ -54,14 +57,17 @@ function clubArt(club) {
   try { return new URL('../assets/' + club + '.svg', import.meta.url).href; }
   catch { return `./assets/${club}.svg`; }
 }
+let nameOf = () => '';
+export const setTeamNames = lookup => { nameOf = lookup; };
 export function arenaMark(id) {
-  const club = clubs.get(id);
-  return `<span class="arena-mark" aria-hidden="true">${club ? `<img src="${clubArt(club)}" alt="">` : ''}</span>`;
+  const club = clubs.get(id), name = nameOf(id);
+  return `<span class="arena-mark" aria-hidden="true">${club ? `<img src="${clubArt(club)}" alt="">` : name ? teamLogo(name, '') : ''}</span>`;
 }
 export function crest(id, name) {
   const club = clubs.get(id);
   if (club) return `<img class="club" alt="" src="${clubArt(club)}" width="24" height="24">`;
-  if (!name) return '';
-  const initials = name.match(/\b[A-Za-z0-9]/g)?.slice(0, 2).join('').toUpperCase() || '•';
-  return `<span class="club monogram" aria-hidden="true">${initials}</span>`;
+  // An open bracket spot ("Seed 1", "Winner of Game 3") isn't a team yet, so it gets a blank badge.
+  if (!id) return name ? '<svg class="club team-logo open-spot" viewBox="0 0 100 100" width="24" height="24" aria-hidden="true"><path d="M50 7 86 17v32c0 21-14 35-36 43-22-8-36-22-36-43V17Z"/></svg>' : '';
+  const label = name || nameOf(id);
+  return label ? teamLogo(label) : '';
 }

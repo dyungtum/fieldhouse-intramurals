@@ -40,7 +40,7 @@ export function snapshot(db,user){
   for(const t of Object.values(data.tours)){
     if(t.archive)continue;
     const count=Object.values(data.tix).filter(x=>x.tour===t.id).length;
-    view.tours[t.id]={...pick(t,['id','sport','name','city','start','end','venues','days','gameLen','buffer','minRest','maxPerDay','guarantee','basis','bracket','bracketStart','fee','regClose','allowReg','status','tix']),sold:count};
+    view.tours[t.id]={...pick(t,['id','sport','name','city','start','end','venues','days','gameLen','buffer','minRest','maxPerDay','guarantee','basis','bracket','bracketStart','tiebreakers','fee','regClose','allowReg','status','tix']),sold:count};
     if(data.sports[t.sport])view.sports[t.sport]=pick(data.sports[t.sport],['id','name','allowTies']);
   }
   for(const name of ['teams','games','leagues','tix'])for(const x of Object.values(data[name])){

@@ -253,7 +253,7 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .cb-g.me{background:var(--gd-soft)}.cb-g.live{box-shadow:0 0 0 2px var(--hot)}
 .cb-now{position:absolute;left:0;right:0;height:2px;background:var(--hot);z-index:2;pointer-events:none}
 .cb-now span{position:absolute;left:0;top:-9px;font-size:13px;font-weight:700;background:var(--hot);color:#fff;border-radius:4px;padding:0 5px;line-height:16px}
-.pools{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))}
+.pools{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr))}
 .pool{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg)}
 .pool h4{margin:0 0 2px;font-family:"Barlow Condensed";font-size:20px}.pool td,.pool th{padding:6px 4px}
 .dhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.dhead i{width:14px;height:14px;border-radius:4px}
@@ -1066,7 +1066,75 @@ details.card > summary > h2 { margin: 0; }
 @media (min-width: 900px) { .card > .facts { display: grid; grid-template-columns: 1fr 1fr; column-gap: 48px; } }
 .dialog-actions { display: grid; gap: 8px; margin: 16px 0; }
 .form-left { display: flex; flex-wrap: wrap; gap: 8px; margin-right: auto; }
-.seed-list { margin: 4px 0 14px; padding-left: 24px; }
-.seed-list li { padding: 3px 0; }
+ol.seed-list { margin: 4px 0 14px; padding: 0 0 0 24px; background: none; }
+ol.seed-list li { padding: 3px 0; }
 .sheet .pick-row { display: flex; margin: 0; padding: 8px 0; border-top: 1px solid var(--line); }
 .sheet .pick-row small { display: block; color: var(--mut); font-weight: 400; }
+
+.switch-group{margin:16px 0 8px;font-size:13px;font-weight:700;color:var(--mut)}
+
+/* Building a schedule on the Schedule tab */
+.schedule-start h2,.schedule-draft h2{margin:0}
+.schedule-start-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:14px}
+.schedule-start-options .preset{height:100%;padding:16px}
+.schedule-start-options .preset b{display:flex;align-items:center;gap:8px}
+.schedule-draft h2{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.schedule-draft h2 .pill{font-weight:600}
+.schedule-draft-count{display:flex;flex-wrap:wrap;align-items:center;gap:0 5px;margin:6px 0 0;color:var(--mut)}
+.schedule-draft-count b{color:var(--ink)}
+.schedule-draft-count .fixture-warn{display:inline;margin:0;font-size:inherit}
+.schedule-draft .alert{margin:12px 0 0}
+.schedule-draft .unplaced-games{margin:14px 0 0}
+.schedule-draft .unplaced-games ol{max-height:420px;overflow:auto}
+.schedule-start-options .preset{align-content:start;justify-content:start}
+/* Closed bubbles take no space (they used to widen phone screens); on phones an open one sits at the bottom. */
+.info-tip:not(:hover,:focus-within,.open) .info-tip-body{display:none}
+@media(max-width:560px){.info-tip-body{position:fixed;top:auto;bottom:16px;left:16px;right:16px;width:auto;max-width:none}}
+
+/* Schedule colors: --dc is the division (or, with one division, the pool). Bracket games are dark cards with a trophy. */
+.cb-g{background:color-mix(in srgb,var(--dc) 9%,var(--card));border-color:color-mix(in srgb,var(--dc) 30%,var(--line));border-left-color:var(--dc)}
+.cb-g.playoff-game{--ink:#fff;--mut:#b9c6da;--hotink:#ffb199;color:#fff;background:light-dark(#14233c,#1d3154);border-color:light-dark(#14233c,#3a5180);border-left-color:var(--dc)}
+.cb-g.playoff-game .cb-warn{color:#ffc773}
+.cb-g.me{box-shadow:0 0 0 2px var(--brand)}
+.game-tag{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,var(--dc) 20%,var(--card));color:var(--ink);font:600 12px/16px var(--sans);white-space:nowrap}
+.game-tag .ui-icon{width:12px;height:12px;color:inherit}
+.game-tag.playoff-game{background:light-dark(#14233c,#2a426e);color:#fff}
+.game-tag.playoff-game .ui-icon{color:#f2c14e}
+.cb-g.playoff-game .game-tag{background:#ffffff1f}
+.unplaced-games li.coded{box-shadow:inset 4px 0 0 var(--dc,transparent)}
+.court-agenda-game.coded{box-shadow:inset 4px 0 0 var(--dc)}
+.tour-panel .court-agenda-game.coded{padding-left:16px}
+.court-agenda-game.coded .agenda-venue{flex-wrap:wrap}
+.unplaced-games li.coded{padding-left:14px}
+.schedule-key{display:flex;flex-wrap:wrap;gap:6px 16px;margin:12px 0;padding:0;list-style:none;font-size:13px;color:var(--mut)}
+.schedule-key li{display:inline-flex;align-items:center;gap:6px}
+.schedule-key i{flex:none;width:12px;height:12px;border-radius:4px}
+.schedule-key .key-pool{width:20px;height:14px;border:1px solid var(--mut);background:var(--card)}
+.schedule-key .key-bracket{display:inline-grid;place-items:center;width:20px;height:14px;background:light-dark(#14233c,#2a426e)}
+.schedule-key .key-bracket .ui-icon{width:10px;height:10px;color:#f2c14e}
+.pool-dot{display:inline-block;width:12px;height:12px;margin-right:7px;border-radius:4px}
+.court-agenda-game.coded .agenda-venue > span{flex:0 1 auto;max-width:calc(100% - 24px)}
+.bracket-plan{margin-top:20px}.bracket-plan > .dhead{margin-bottom:12px}.bracket-plan > .dhead h2{margin:0}.bracket-plan > p{margin:-6px 0 12px}.bracket-plan > .card + .card{margin-top:16px}
+/* Seeding editor */
+.seed-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px}
+.seed-division + .seed-division{margin-top:20px}
+.seed-list{padding:12px;border-radius:12px;background:var(--bg)}
+.seed-list h4{margin:0 0 4px}
+#modal .seed-list .seed-row{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;align-items:start;margin:0;padding:6px 0}
+#modal .seed-row > b{line-height:40px}
+#modal .seed-row select{width:100%;margin:0}
+.seed-row small{display:block;margin-top:2px;color:var(--mut);font-size:13px;font-weight:400}
+
+/* Pool standings and tiebreaker order */
+.pool abbr{text-decoration:none}
+.advanced-rules{margin:18px 0;border:1px solid var(--line);border-radius:12px;padding:0 16px}
+.advanced-rules summary{padding:14px 0;font-weight:650;cursor:pointer}
+.advanced-rules[open]{padding-bottom:16px}
+.tie-head{gap:6px}.tie-head h4{margin:0}
+.tie-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.tie-list li{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:grab;user-select:none}
+.tie-list li.dragging{cursor:grabbing;border-color:var(--ink);box-shadow:0 6px 18px #0003}
+.tie-list li.dragging .tie-rank{visibility:hidden}
+.tie-grip{flex:none;padding:8px 2px;color:var(--mut);touch-action:none}
+.tie-rank{flex:none;width:16px;color:var(--mut)}
+.tie-name{flex:1;min-width:0}.tie-name small{display:block;color:var(--mut);font-size:13px;font-weight:400}

@@ -46,7 +46,7 @@ function setCourt(s){
     const manual=s.kind==='Manual'||s.kind==='Correction';
     const side=s.play?.side||'home';
     const inset=manual?`<aside class="lt-rim lt-post"><div class="lt-angle">Scorekeeper</div>
-      ${crest(g.clubs[side],g[side])}<div class="lt-call"><b>${s.credit?'Reassigned':'+'+s.play.value+' points'}</b>
+      ${crest(g.clubs?.[side]||g[side],g[side])}<div class="lt-call"><b>${s.credit?'Reassigned':'+'+s.play.value+' points'}</b>
       <small>${safe((s.play||s.credit).playerName)}</small></div></aside>`:rimPanel();
     rink.innerHTML=`<div class="lt-dual">${floor(c,s.kind==='Manual'?'left':'right')}${inset}</div>`;
   }

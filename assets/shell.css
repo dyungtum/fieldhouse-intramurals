@@ -150,3 +150,10 @@ select:not([multiple], [size]) { appearance: none; padding-right: 34px !importan
 @media (forced-colors: active) {
   .seg button:is([aria-pressed=true], [aria-selected=true])::before { background: Highlight; }
 }
+
+/* Default team logos (src/team-logos.js), on the site and on the court unit. */
+.team-logo text { fill: white; font-family: "Barlow Condensed", sans-serif; font-weight: 700; }
+.logo-art { fill: white; color: white; }
+.logo-art .tone { fill: var(--light); }
+.logo-art .lines { fill: none; stroke: var(--edge); stroke-width: 6; }
+.open-spot { fill: none; stroke: currentColor; stroke-width: 6; stroke-dasharray: 12 9; opacity: .45; }

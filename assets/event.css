@@ -274,7 +274,7 @@ main .tour-heading:not(.event-hub) .event-title [data-act=tShare] { padding-inli
 
 /* Segmented filters: dates, divisions, directory and layout share one control. */
 .division-filter button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-size: 14px; }
-.division-filter i, .cb-g .tg i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.division-filter i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
 .division-filter span { color: var(--mut); font-variant-numeric: tabular-nums; }
 .schedule-options .schedule-dates { background: var(--gd-soft); border-radius: 9px; padding: 3px; gap: 1px; }
 .schedule-options .schedule-dates button { border: 0; border-radius: 7px; min-height: 40px; }
@@ -297,6 +297,10 @@ main .tour-heading:not(.event-hub) .event-title [data-act=tShare] { padding-inli
 .tour-panel .court-agenda-teams .lost strong { font-weight: 600; }
 .court-agenda-teams b .club { flex: none; }
 .court-agenda-teams .agenda-venue { display: block; }
+.tour-panel .agenda-venue .game-tag { display: inline-flex; width: auto; margin-left: 8px; font: 600 12px/16px var(--sans); }
+.unplaced-games li .btn { flex: none; white-space: nowrap; }
+.unplaced-games > .row { margin-bottom: 10px; }
+.tour-panel :is(.group-live,.tour-next-game) .agenda-venue .game-tag { background: color-mix(in srgb, white 16%, transparent); color: white; font: 600 12px/16px var(--sans); letter-spacing: 0; text-transform: none; }
 .court-agenda li.has-entry { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 12px; }
 .court-agenda .agenda-enter { white-space: nowrap; }
 .court-agenda .fixture-warn { color: var(--bad); }
@@ -317,15 +321,14 @@ main .tour-heading:not(.event-hub) .event-title [data-act=tShare] { padding-inli
 }
 
 /* Court board */
-.tour-panel .cb-g { border: 1px solid var(--line); box-shadow: none; }
+.tour-panel .cb-g { border-width: 1px 1px 1px 4px; box-shadow: none; }
 .tour-panel .cb-g .tg span:first-child { display: flex; align-items: center; gap: 5px; }
-.cb-g .tg i { background: var(--dc); }
-.tour-panel button.cb-g:hover { border-color: var(--ink); box-shadow: none; }
+.tour-panel button.cb-g:hover { border-color: var(--ink) var(--ink) var(--ink) var(--dc); box-shadow: none; }
 .tour-panel .cb-g .tm b { font: 700 14px/17px var(--sans); font-variant-numeric: tabular-nums; }
 .tour-panel .cb-g .tm.w { color: var(--ink); font-weight: 700; }
 .tour-panel .cb-g .tm.tbd { font-style: normal; }
 .tour-panel .cb-g:has(.tm.w) .tm:not(.w) { color: var(--mut); }
-.tour-panel .cb-g.me { background: var(--gd-soft); }
+.tour-panel .cb-g.me { box-shadow: 0 0 0 2px var(--brand); }
 .tour-panel .cb-g.live { border-color: var(--signal); box-shadow: inset 0 0 0 1px var(--signal); }
 .tour-panel .cb-g { z-index: 1; }
 .tour-panel .cb-col .cb-now { z-index: 0; }
@@ -357,10 +360,6 @@ main .tour-heading:not(.event-hub) .event-title [data-act=tShare] { padding-inli
 .division-title { display: flex; align-items: center; gap: 10px; margin: 6px 0 -4px; font: 680 20px/1.3 var(--sans); letter-spacing: -.035em; }
 .division-title:not(:first-child) { margin-top: 20px; }
 .division-title i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
-.seed-list { margin-top: 10px; }
-.seed-list .pool { border: 0; padding: 0; background: transparent; }
-.seed-list .pool h4 { font: 650 15px/1.4 var(--sans); }
-.seed-list ol { margin: 4px 0 0; padding-left: 22px; line-height: 1.8; }
 .division-card .pools { margin-top: 8px; gap: 8px 40px; grid-template-columns: repeat(auto-fit,minmax(min(100%,270px),1fr)); }
 .division-note { margin: 12px 0 0; font-size: 14px; }
 .tour-panel .pool td { font-variant-numeric: tabular-nums; }
@@ -458,7 +457,7 @@ main .tour-heading:not(.event-hub) .event-title [data-act=tShare] { padding-inli
 .pool-pick-team { display: grid; grid-template-columns: 24px minmax(0,1fr) 124px; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; font-weight: 600; }
 .pool-pick-team .club { width: 24px; height: 24px; }
 .pool-pick-team select { width: 100%; min-height: 40px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); font-size: 14px; }
-@media(max-width: 680px) { .pool-pick-team select { min-height: 44px; font-size: 16px; } }
+@media(max-width: 680px) { .pool-pick-team { grid-template-columns: 24px minmax(0,1fr) 148px; } .pool-pick-team select { min-height: 44px; font-size: 16px; } }
 
 /* Door */
 .tour-panel .door h2 { margin: 0; }
@@ -606,7 +605,7 @@ main:has(.tour-index) > .directory-heading { display: flex; flex-flow: row; alig
   .tour-panel :is(.group-live,.tour-next-game) .court-agenda:not(:has(> li:nth-child(4))) {
     .court-agenda-game { padding: 26px 24px; }
     .court-agenda-teams strong { font-size: 52px; }
-    .court-agenda-teams b { font: 700 24px/1.05 var(--display); text-transform: uppercase; }
+    .court-agenda-teams b:not(.game-tag) { font: 700 24px/1.05 var(--display); text-transform: uppercase; }
     .court-agenda-teams .club { width: 46px; height: 46px; }
   }
 }
@@ -614,7 +613,7 @@ main:has(.tour-index) > .directory-heading { display: flex; flex-flow: row; alig
   /* The time moves above the teams, so names and scores keep the whole width. */
   .tour-panel :is(.group-live,.tour-next-game) .court-agenda-game { grid-template-columns: minmax(0,1fr) 16px; gap: 12px 8px; padding: 14px; }
   .tour-panel :is(.group-live,.tour-next-game) .court-agenda-time { grid-column: 1 / -1; }
-  .tour-panel :is(.group-live,.tour-next-game) .court-agenda-teams b { font-size: 17px; }
+  .tour-panel :is(.group-live,.tour-next-game) .court-agenda-teams b:not(.game-tag) { font-size: 17px; }
   .tour-panel :is(.group-live,.tour-next-game) .court-agenda-teams strong { font: 700 32px/1 var(--display); }
   .tour-panel .has-entry .court-agenda-game { grid-template-columns: minmax(0,1fr); gap: 6px; }
   .tour-panel :is(.has-entry,.group-live,.tour-next-game) .court-agenda-time { display: flex; align-items: center; gap: 8px; padding: 0; color: var(--mut); }

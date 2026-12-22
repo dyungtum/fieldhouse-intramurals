@@ -628,8 +628,6 @@ button:not(:disabled):active { filter: brightness(.92); }
 .gd-page > .gd-heading h1 { text-transform: uppercase; letter-spacing: -.015em; }
 .gd-page[data-game-day-view]:not(.gd-short-scorekeeper) .gd-game, .gd-rail { display: grid; gap: 20px; }
 .club { vertical-align: middle; object-fit: contain; flex-shrink: 0; }
-.monogram { display: inline-grid; place-items: center; width: 24px; height: 24px; background: #254988; border: 1px solid white; color: white; border-radius: 50%; font: 700 13px/1 "Barlow Condensed", sans-serif; }
-.away .monogram { background: #aa2632; }
 .team-cell { display: flex; align-items: center; gap: 10px; }
 .court-agenda-teams .club,.pool td .club { margin-inline-end: 8px; }
 .court-agenda-teams b:has(.club) { display: flex; align-items: center; }

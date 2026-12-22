@@ -109,7 +109,7 @@ export function splits(events,teams,ids,fold){
     return `<td><b>${mine.length?made+'/'+mine.length:'–'}</b><span>${mine.length?pct(made,mine.length):''}</span></td>`;
   };
   return block('gc-splits','Shooting',`<table><thead><tr><th scope="col"><span class="vh">Shot</span></th>${sides.map(s=>
-    `<th scope="col">${crest(ids?.[s],teams[s])}<span class="vh">${safe(teams[s])}</span></th>`).join('')}</tr></thead><tbody>${rows.map(([label,test,cls=''])=>
+    `<th scope="col">${crest(ids?.[s]||teams[s],teams[s])}<span class="vh">${safe(teams[s])}</span></th>`).join('')}</tr></thead><tbody>${rows.map(([label,test,cls=''])=>
     `<tr class="${cls}"><th scope="row">${label}</th>${sides.map(s=>cell(s,test)).join('')}</tr>`).join('')}</tbody></table>`,fold);
 }
 

@@ -51,6 +51,8 @@ Rules:
 - Home blue and Away red only mean "home team" and "away team." Don't reuse them for other meanings.
 - Red only means something is wrong or live. Never use it for a normal button.
 
+**Schedule colors** (`TCOL` in `src/app.js`): each division gets its own color on schedule cards. In a one-division tournament the color shows the pool instead. Pool games are light, tinted cards. Bracket games are dark cards with a trophy. Always pair the color with a label, and keep the key above the schedule. These colors avoid orange, home blue, away red and status green on purpose.
+
 ## Typography
 
 | Font | Weights | Use it for |
@@ -168,6 +170,7 @@ Smooth and quiet. Motion shows where something came from or what changed. It nev
 The game header in the style guide is the signature piece:
 - Dark Stadium background, home team on the left in blue and away team on the right in red.
 - Team crest above each team name, with the team name in uppercase Barlow Condensed.
+- Teams get a default logo from `src/team-logos.js`. A mascot in the name picks the symbol (Wolves, a paw). Any other name shows its own initials. Never show a letter or mascot that isn't in the team's name.
 - A large Barlow Condensed score in the middle, with the LIVE badge and the period (Q2) between the two scores.
 - A quiet details line underneath: date and time, court, division.
 

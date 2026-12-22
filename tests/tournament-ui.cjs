@@ -97,9 +97,23 @@ async function check(browser, { name, width, height, colorScheme }) {
   await toast(/Added \d+ test teams/);
   await fits('The director’s teams');
   await page.locator('[data-act=tGen]').first().click();
-  await fits('The schedule builder');
-  await page.click('#ok');
-  // Saving asks once more before it closes registration.
+  // Build a draft on the Schedule tab, take one game off, put it back, then publish.
+  await page.click('[data-act=tBuild][data-b=random]');
+  await page.locator('.schedule-draft').waitFor();
+  await toast(/Draft built/);
+  await fits('The schedule draft');
+  await page.locator('.tour-panel [data-act=tGame]').first().click();
+  await page.click('[data-draft=off]');
+  await page.locator('.schedule-draft .unplaced-games').waitFor();
+  assert.equal(await page.locator('[data-act=tDraftPublish]').isDisabled(), true, 'a draft with a game to place cannot be published');
+  await fits('A draft with a game to place');
+  await page.click('[data-act=tDraftFill]');
+  await page.locator('.schedule-draft .unplaced-games').waitFor({ state: 'detached' });
+  await openTab('divs');
+  await page.locator('.bracket-plan').first().waitFor();
+  await openTab('board');
+  await page.click('[data-act=tDraftPublish]');
+  // Publishing asks once more before it closes registration.
   const confirm = page.locator('#modal #ok');
   await page.waitForTimeout(300);
   if (await confirm.count()) await confirm.click();
