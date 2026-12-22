@@ -3,12 +3,15 @@ import {icon} from './identity.js';
 import {periodLabel} from './scoring.js';
 import {ask,escape} from './dialog.js';
 import {devicesPage} from './devices.js';
+import {moreMenu} from './menu.js';
+import {enter,slide,tick} from './motion.js';
 const $=id=>document.getElementById(id);
 const el=(tag,text='',className='')=>{const node=document.createElement(tag);node.textContent=text;node.className=className;return node};
 const capital=s=>s[0].toUpperCase()+s.slice(1);
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const sides=['home','away'],tracking=['shadow','review','auto'];
 const other={home:'away',away:'home',left:'right',right:'left'};
+const choices={shadow:'Compare only',review:'Review every shot',auto:'Post verified shots'};
 const policies={shadow:'Compare only, so nothing reaches the scoreboard.',review:'Every shot waits for review.',auto:'Clear shots post by themselves. The rest wait for review.'};
 let data,status,staff,page='live',epoch,formEpoch,formDirty=false,refill=true,switching=false;
 let link='connecting',updated=0,skew=0;
@@ -21,6 +24,11 @@ const organizer=()=>staff?.role==='organizer';
 const clock=at=>new Date(at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
 
 // ---- Small pieces shared by every section ----
+for(const button of document.querySelectorAll('#nav button'))button.insertAdjacentHTML('afterbegin',icon(button.dataset.icon));
+$('barMore').innerHTML=moreMenu([{icon:'court',label:'Switch ends',hint:'Asks who attacks the watched basket',attrs:{id:'switch'}},
+  {icon:'close',label:'Stop tracking',attrs:{id:'stop'}}],{label:'More',name:'More tracking actions'});
+$('service').innerHTML=moreMenu([{icon:'timeline',label:'Test processing for 60 s',hint:'Pause tracking first',attrs:{id:'benchmark'}},
+  {icon:'camera',label:'Restart camera service',hint:'Pause tracking first',attrs:{id:'restart'}}],{name:'More camera service actions'});
 for(const node of document.querySelectorAll('[data-tip]')){
   node.className='info-tip';
   node.innerHTML=`<button type="button" class="info-tip-btn" aria-label="${escape(node.dataset.label)}" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.5v.01"/></svg></button><span class="info-tip-body" role="tooltip">${escape(node.dataset.tip)}</span>`;
@@ -86,20 +94,26 @@ function rows(node,list){
   const html=list.map(([label,value,tone])=>`<div class="entry"><span>${escape(label)}</span><b class="${tone||''}">${tone==='good'?icon('check'):''}${escape(value)}</b></div>`).join('');
   if(node.dataset.key!==html){node.dataset.key=html;node.innerHTML=html}
 }
-function show(next){
+function show(next,{record=next!==page}={}){
   page=next;
   for(const button of document.querySelectorAll('[data-page]')){
     const on=button.dataset.page===page;
     $(button.dataset.page).hidden=!on;
-    if(on){button.setAttribute('aria-current','page');button.scrollIntoView({block:'nearest',inline:'nearest'});$('heading').textContent=button.firstChild.textContent.trim()}
+    if(on){button.setAttribute('aria-current','page');$('heading').textContent=button.querySelector('span').textContent}
     else button.removeAttribute('aria-current');
   }
-  history.replaceState(null,'','#'+page);
+  if(record)history.pushState(null,'','#'+page);
   if(page==='devices')devices.load().catch(error);
   draw();
   scrollTo(0,0);
+  enter($(page),page);
 }
 for(const button of document.querySelectorAll('[data-page]'))button.onclick=()=>show(button.dataset.page);
+function pageFromHash(){
+  const name={review:'game',add:'devices'}[location.hash.slice(1)]||location.hash.slice(1);
+  return ['game','health',...organizer()?['align','devices']:[]].includes(name)?name:'live';
+}
+addEventListener('popstate',()=>show(pageFromHash(),{record:false}));
 
 const devices=devicesPage($('devices'),{send:(action,input)=>call(action,input,'pair'),notify,problem:error,show});
 // Last seen times and new sign-ins, while the page is open.
@@ -144,7 +158,7 @@ function describe(){
     if(c.team==='unknown')alerts.push({note:'No attacking team is set, so every shot needs a team.'});
     if(c.freeThrow)alerts.push({note:'Free throws are on. Each shot counts 1 point. Turn it off when play resumes.'});
     return {pill:'Tracking',tone:'hot',title:c.team==='unknown'?`Watching the ${c.basket} basket`:`${teamName(g,c.team)} attacks the ${c.basket} basket`,alerts,controls:true,
-      detail:`${g&&g.id!==selected?`${g.home} vs ${g.away}. `:''}${policies[c.mode]} Score the ${other[c.basket]} basket by hand.`};
+      lead:`Score the ${other[c.basket]} basket by hand.`,detail:`${policies[c.mode]}${g&&g.id!==selected?` Game: ${g.home} vs ${g.away}.`:''}`};
   }
   if(!status?.ready)return {pill:'Not calibrated',title:'The cameras are not ready to track',alerts:cameraAlerts(),calibrate:true,controls:paused,
     detail:`${status?.profile.ids?'The saved profile does not match the cameras connected now.':'Mount the unit over one basket, then line up both cameras.'} Until then, score by hand.${organizer()?'':' Ask an organizer to calibrate.'}`};
@@ -154,7 +168,7 @@ function describe(){
       detail:changed?'Choose the game again before tracking.':'Reopen it in the scorebook to keep tracking, or stop.'};
     const mode=resumePolicy();
     return {pill:'Paused',title:`Who attacks the ${c.basket} basket now?`,ask:true,controls:true,alerts:cameraAlerts(),
-      detail:`${g.period!==c.period?periodLabel(g.period)+' started. ':c.hold==='restart'?'The unit restarted. ':''}Shots are not being watched. ${mode!==c.policy&&c.policy==='auto'?'Automatic posting is unavailable, so shots will wait for review.':'After you resume: '+policies[mode][0].toLowerCase()+policies[mode].slice(1)}`};
+      lead:`${g.period!==c.period?periodLabel(g.period)+' started. ':c.hold==='restart'?'The unit restarted. ':''}Shots are not being watched.`,detail:`${mode!==c.policy&&c.policy==='auto'?'Automatic posting is unavailable, so shots will wait for review.':'After you resume: '+policies[mode][0].toLowerCase()+policies[mode].slice(1)}`};
   }
   return {pill:'Ready',tone:'ok',title:'Ready to track',alerts:cameraAlerts(),setup:true,
     detail:`Calibrated with ${status.profile.name||'the current profile'}.${status.canPost?'':' Automatic posting is not available yet, so shots wait for review.'}`};
@@ -163,20 +177,22 @@ function drawBar(){
   const s=describe(),c=data.config,on=tracking.includes(c.mode),waiting=pendingShots().length;
   // The Devices page lists what is missing itself.
   $('bar').hidden=page==='devices'&&!!s.calibrate;
+  // Away from the game, the bar drops its details.
+  $('bar').classList.toggle('slim',!!s.lead&&!['live','game'].includes(page));
   $('mode').className='pill '+(s.tone||'');$('mode').textContent=s.pill;
   $('simulated').hidden=!simulated();
   $('state').textContent=s.title;
-  $('detail').textContent=s.detail;
+  $('detail').replaceChildren(...s.lead?[el('b',s.lead),' ']:[],s.detail);
   if(s.link){const a=el('a',s.link[1]);a.href=s.link[0];$('detail').append(' ',a)}
   $('alerts').replaceChildren(...(s.alerts||[]).map(a=>el('li',a.note||a,a.note?'':'attn')));
-  const choices=$('choices');
-  choices.hidden=!s.ask;
+  const answers=$('choices');
+  answers.hidden=!s.ask;
   if(s.ask){
     const g=trackedGame(),likely=suggestion(),order=likely?[likely,other[likely]]:sides;
     const key=JSON.stringify([order.map(t=>g[t]),likely]);
-    if(choices.dataset.key!==key){
-      choices.dataset.key=key;
-      choices.replaceChildren(...order.map(team=>{
+    if(answers.dataset.key!==key){
+      answers.dataset.key=key;
+      answers.replaceChildren(...order.map(team=>{
         const b=el('button','Resume with '+g[team],team===likely?'pri':'btn');
         b.dataset.resume=team;b.onclick=()=>attempt(b,()=>resume(team));return b;
       }));
@@ -186,12 +202,13 @@ function drawBar(){
   $('pause').hidden=!live||!on;$('switch').hidden=!live||!on||!sides.includes(c.team);
   $('ft').hidden=!live||!on;$('ft').setAttribute('aria-pressed',!!c.freeThrow);
   $('stop').hidden=!live||c.mode==='stop';
+  $('barMore').hidden=$('switch').hidden&&$('stop').hidden;
   const next=link!=='ok'?'':waiting&&page!=='game'?'game':s.calibrate&&organizer()&&page!=='align'?'align':s.setup&&page!=='game'?'game':'';
   $('manage').hidden=!next;
   $('manage').className=s.ask?'btn':'pri';
   $('manage').textContent=next==='align'?'Calibrate cameras':waiting?waiting===1?'Review 1 shot':`Review ${waiting} shots`:'Set up tracking';
-  $('manage').onclick=()=>show(next);
-  $('waiting').hidden=!waiting;$('waiting').textContent=waiting;
+  $('manage').onclick=()=>{show(next);if(next==='game'&&!waiting)$('setup').open=true};
+  $('waiting').hidden=!waiting;$('waiting').innerHTML=waiting+'<span class="vh"> waiting for review</span>';
 }
 click('pause',async()=>{switching=false;await call('assign',{mode:'pause'});await refresh();notify('Tracking paused')});
 click('switch',async()=>{
@@ -230,17 +247,28 @@ const states={live:'Live',final:'Final',forfeit:'Forfeit'};
 function gameLabel(g){
   return `${g.home} vs ${g.away} · ${states[g.status]||(g.when?new Date(g.when).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'}):'Not scheduled')}`;
 }
+// Setup is the main thing until tracking starts. Then it folds to one line.
+let settled;
+function foldSetup(){
+  const c=data.config,now=c.game===selected&&c.mode!=='stop'&&c.hold!=='matchup';
+  $('game').dataset.tracking=now;
+  if(settled!==now)$('setup').open=!now;
+  settled=now;
+  $('setupNow').textContent=now?`${capital(c.basket)} basket · ${choices[c.mode]||choices[c.policy]||'Paused'}`:'';
+}
 function drawSetup(){
+  foldSetup();
   const g=selectedGame(),tours=[...new Set(data.games.map(x=>x.tour))],c=data.config;
   options($('tour'),tours.map(v=>[v,v]),g?.tour);
   $('tourField').hidden=tours.length<2;
   const list=data.games.filter(x=>x.tour===(g?.tour||tours[0])).sort((a,b)=>rank(a)-rank(b)||String(a.when||'').localeCompare(b.when||''));
   options($('match'),list.map(x=>[x.id,gameLabel(x)]),selected);
+  $('scorebook').hidden=!g||g.status==='live';
   $('scorebook').href=$('gameLink').href=g?'/?game='+encodeURIComponent(g.id)+'&section=gamecast':'/';
   const elsewhere=c.game&&c.game!==selected&&c.mode!=='stop'&&trackedGame();
   const note=!g?'Add a basketball game in Fieldhouse to begin.':g.status!=='live'?'This game is not open for scoring. Open it in the scorebook first.':
     elsewhere?`Tracking is set to ${elsewhere.home} vs ${elsewhere.away}. Starting here moves it to this game.`:'';
-  $('gameNote').hidden=!note;$('gameNote').textContent=note;
+  $('gameNote').hidden=!note;$('gameNote').firstChild.textContent=note;
   drawEnds();
   segment($('team'),'Attacking team',[...sides.map(s=>[s,g?.[s]||capital(s)]),['unknown','Not sure']],setup.team,v=>{setup.team=v;touched()});
   for(const s of sides)$(s+'Name').textContent=g?.[s]||capital(s);
@@ -295,6 +323,7 @@ click('start',async()=>{
     throw e;
   }
   switching=false;refill=true;await refresh();
+  if($('setup').open){$('setup').open=false;$('setup').firstElementChild.focus({preventScroll:true})}
   notify(same?'Changes applied':'Tracking started');
 });
 
@@ -323,8 +352,8 @@ function reviewCard(p){
   // An unconfirmed rim crossing only carries a guess, so a person chooses the result.
   const draft={team:sides.includes(p.team)?p.team:'',made:typeof p.made==='boolean'&&!/rim crossing/.test(p.reason)?p.made:'',points:[1,2,3].includes(p.points)?p.points:'',jersey:p.jersey||''};
   const all=['made','points','team','jersey'],missing=all.filter(k=>draft[k]==='');
-  let open=false;
-  box.innerHTML=`<div class="shot-line"><span><b class="who"></b><small class="what"></small></span><small class="age"></small></div>
+  let open=false,folded=false,chosen=false;
+  box.innerHTML=`<div class="shot-line"><span><b class="who"></b><small class="what"></small></span><small class="age"></small><button class="btn sm unfold">Review</button></div>
     <p class="why"></p><p class="near"></p><div class="answers"></div>
     <div class="row"><button class="record"></button><button class="dismiss"></button><button class="ghost edit">Change details</button></div>`;
   const find=s=>box.querySelector(s),answers=find('.answers');
@@ -341,6 +370,7 @@ function reviewCard(p){
   function paint(){
     const g=selectedGame(),n=p.near;
     if(!g)return;
+    box.classList.toggle('folded',folded&&!chosen);
     find('.who').textContent=playerName(g,draft.team,draft.jersey);
     find('.what').textContent=[draft.team?g[draft.team]:'Team unclear',
       draft.made===''?`${draft.points?draft.points+'-point shot':'Shot'}, result unclear`:shotName(draft.points,draft.made),periodLabel(p.period)].join(' · ');
@@ -367,11 +397,11 @@ function reviewCard(p){
     find('.edit').hidden=open||missing.length===all.length;
   }
   async function decide(input,message){
-    const next=box.nextElementSibling||box.previousElementSibling;
     await call('review',{id:p.id,...input});
     box.remove();
     await refresh();
-    (next?.isConnected?next.querySelector('button:enabled'):$('queueTitle'))?.focus({preventScroll:true});
+    const ready=[...$('queue').querySelectorAll('.review:not(.folded) button:enabled')].find(b=>b.getClientRects().length);
+    (ready||$('queueTitle')).focus({preventScroll:true});
     notify(message,'Undo',()=>takeBack(p.id));
   }
   find('.record').onclick=e=>attempt(e.currentTarget,()=>{
@@ -380,7 +410,8 @@ function reviewCard(p){
   });
   find('.dismiss').onclick=e=>attempt(e.currentTarget,()=>decide({dismiss:true},'Shot dismissed'));
   find('.edit').onclick=()=>{open=true;paint();answers.querySelector('button')?.focus({preventScroll:true})};
-  box.update=next=>{p=next;paint()};
+  find('.unfold').onclick=()=>{chosen=true;paint();box.querySelector('.answers button,.record:enabled,.dismiss')?.focus({preventScroll:true})};
+  box.update=(next,later)=>{p=next;folded=later;paint()};
   return box;
 }
 async function takeBack(id){
@@ -393,29 +424,36 @@ click('dismissAll',async()=>{
   if(!await ask(`Dismiss all ${list.length} waiting shots?`,'Nothing is added to the scoreboard. You can undo each one under Recent shots.','Dismiss all'))return;
   try{for(const p of list)await call('review',{id:p.id,dismiss:true})}finally{await refresh()}
 });
+let allRecent=false;
 const outcomes={posted:'Posted automatically',accepted:'Confirmed',dismissed:'Dismissed',shadow:'Compared only'};
+// One shot shows its buttons and keeps them while others arrive. The rest wait in one line each.
+let current;
 function drawReview(){
   const g=selectedGame(),pending=g?pendingShots():[],queue=$('queue'),cards=new Map();
   for(const node of [...queue.children]){
     if(pending.some(p=>p.id===node.dataset.id))cards.set(node.dataset.id,node);
     else node.remove();
   }
+  if(!pending.some(p=>p.id===current))current=pending[0]?.id;
+  pending.sort((a,b)=>(b.id===current)-(a.id===current));
   pending.forEach((p,i)=>{
     const node=cards.get(p.id)||reviewCard(p);
-    node.update(p);
+    node.update(p,p.id!==current);
     if(queue.children[i]!==node)queue.insertBefore(node,queue.children[i]||null);
   });
   if(!pending.length)queue.append(el('p',!g?'Choose a game first.':data.config.mode==='shadow'?'Nothing waits here while you compare.':'Nothing to check. New shots appear here.','muted'));
   $('queueTitle').textContent=pending.length?`Waiting for review (${pending.length})`:'Waiting for review';
   $('dismissAll').hidden=pending.length<4;
   const recent=g?data.history.filter(p=>p.decision!=='review'):[];
-  const key=JSON.stringify([recent,selected]);
+  $('recent').hidden=!recent.length;
+  const key=JSON.stringify([recent,selected,allRecent]);
   if($('history').dataset.key!==key){
     $('history').dataset.key=key;
-    $('history').replaceChildren(...recent.map(p=>{
+    $('history').replaceChildren(...recent.slice(0,allRecent?undefined:5).map(p=>{
       const row=el('div','','shot-line'),text=el('span'),off=p.changed==='removed'||['dismissed','shadow'].includes(p.decision);
       const who=playerName(g,p.team,p.jersey),what=typeof p.made==='boolean'?shotName(p.points,p.made):'Unclear shot';
-      text.append(el('b',who),el('small',`${what} · ${teamName(g,p.team)}`),el('small',[periodLabel(p.period),clock(p.captured),
+      const name=el('b',who);name.append(el('span',teamName(g,p.team)));
+      text.append(name,el('small',[what,`${periodLabel(p.period)}, ${clock(p.captured)}`,
         p.changed==='removed'?'Removed in the scorebook':p.changed==='edited'?'Edited in the scorebook':outcomes[p.decision]+(p.decision==='accepted'?' by '+p.actor:'')].join(' · ')));
       if(p.near&&!p.changed)text.append(el('small',`Possible double entry: a shot was entered by hand ${gap(p.near)}.`,'attn'));
       row.append(text,el('strong',off?'':p.made?'+'+p.points:'0'));
@@ -425,7 +463,11 @@ function drawReview(){
       }
       return row;
     }));
-    if(!recent.length)$('history').append(el('p','Shots the cameras detect are listed here.','muted'));
+    if(recent.length>5&&!allRecent){
+      const b=el('button',`Show all ${recent.length} shots`,'ghost');
+      b.onclick=()=>{allRecent=true;draw();$('history').children[5]?.querySelector('button')?.focus({preventScroll:true})};
+      $('history').append(b);
+    }
   }
   const m=data.metrics;
   $('truth').hidden=data.config.mode!=='shadow'||data.config.game!==selected;
@@ -451,14 +493,22 @@ function draw(){
   $('welcome').hidden=!!g||link!=='ok';
   updateTracker(g,data.config,data.version);
   $('score').hidden=!g;
-  if(g)$('score').innerHTML=`<strong>${escape(g.home)}</strong><div><b>${g.score.join(' – ')}</b><small>${periodLabel(g.period)} · ${states[g.status]||'Not started'}</small></div><strong>${escape(g.away)}</strong>`;
-  $('game').dataset.tracking=data.config.mode!=='stop'&&data.config.game===selected;
+  if(g){
+    const html=`<strong>${escape(g.home)}</strong><div><b>${g.score.join(' – ')}</b><small>${periodLabel(g.period)} · ${states[g.status]||'Not started'}</small></div><strong>${escape(g.away)}</strong>`;
+    if($('score').dataset.key!==html){
+      const before=$('score').querySelector('b')?.textContent;
+      $('score').dataset.key=html;$('score').innerHTML=html;
+      if(before&&before!==g.score.join(' – '))tick($('score').querySelector('b'));
+    }
+  }
   drawReview();drawSetup();drawDiagnostics();
   $('lock').hidden=!status;
   $('locked').hidden=link==='ok'&&!!status&&!tracking.includes(data.config.mode);
-  $('locked').textContent=link!=='ok'?'Calibration opens when this page reconnects.':status?'Tracking is on. Pause it to change the calibration.':'Waiting for the camera service. Calibration opens when it answers.';
+  const locked=link!=='ok'?'Calibration opens when this page reconnects.':status?'Tracking is on. Pause it to change the calibration.':'Waiting for the camera service. Calibration opens when it answers.';
+  if($('locked').textContent!==locked){$('locked').innerHTML=icon('lock');$('locked').append(el('span',locked))}
   if(status)drawCalibration();
   devices.update(status,data.connected);
+  slide();
 }
 let requestId=0;
 async function refresh(){
@@ -562,7 +612,9 @@ function drawProfiles(){
   const active=status.profile,edits=unsaved(),known=!!active.ids||status.ready;
   $('profileState').className='pill '+(edits?'partial':known?'ok':'');
   $('profileState').textContent=edits?'Unsaved changes':known?'Saved':'Not calibrated';
-  $('profileNote').textContent=!known?'Nothing is saved for this unit yet. Work through the steps below, then save.':
+  $('saved').hidden=!status.profiles.length;
+  $('saved').firstElementChild.textContent=`Saved profiles (${status.profiles.length})`;
+  $('profileNote').textContent=!known?'Nothing is saved for this unit yet. Work through the three steps, then save.':
     status.ready?`${active.name||'This profile'} is in use. The unit goes back to it after a restart.`:`${active.name} was made with different cameras. Line up both cameras again.`;
   const key=JSON.stringify([status.profiles,active.name]);
   if($('profiles').dataset.key===key)return;
@@ -570,8 +622,11 @@ function drawProfiles(){
   $('profiles').replaceChildren(...[...status.profiles].sort((a,b)=>(b===active.name)-(a===active.name)||a.localeCompare(b)).map(name=>{
     const row=el('div','','entry');row.dataset.profile=name;row.append(el('b',name));
     if(name===active.name){row.append(el('span','In use','pill ok'));return row}
-    const use=el('button','Use','btn'),remove=el('button','Delete','ghost'),actions=el('div','','row');
-    use.setAttribute('aria-label','Use '+name);remove.setAttribute('aria-label','Delete '+name);
+    const use=el('button','Use','btn'),actions=el('div','','row');
+    use.setAttribute('aria-label','Use '+name);
+    actions.append(use);
+    actions.insertAdjacentHTML('beforeend',moreMenu([{icon:'close',label:'Delete '+name,danger:true}],{name:'More actions for '+name,look:'ghost'}));
+    const remove=actions.querySelector('.more-items button');
     use.onclick=()=>attempt(use,async()=>{
       if(unsaved()&&!await ask(`Use ${name}?`,'Your unsaved changes to the current profile are lost.','Use profile'))return;
       load(await calibrate('load',{name}));await refresh();notify('Profile loaded');
@@ -580,7 +635,7 @@ function drawProfiles(){
       if(!await ask(`Delete ${name}?`,'This cannot be undone.','Delete profile',true))return;
       await calibrate('delete',{name});await refresh();notify('Profile deleted');
     });
-    actions.append(use,remove);row.append(actions);
+    row.append(actions);
     return row;
   }));
 }
@@ -589,6 +644,18 @@ function drawCalibration(){
   const v=view(),c=profile.court,count=Object.keys(v.marks).length,left=6-count;
   $('lock').disabled=tracking.includes(data.config.mode)||link!=='ok';
   drawProfiles();
+  // Number the three steps and point at the next one.
+  const good=profile.views.map(v=>v.error!=null&&v.error<4&&!wrong(v).length),steps=[good.every(Boolean),!!profile.coverage,!unsaved()&&status.ready];
+  // A later step only counts once the ones before it are done.
+  steps.forEach((done,j)=>{steps[j]=done&&(!j||steps[j-1])});
+  document.querySelectorAll('#lock .step').forEach((node,j)=>{
+    const state=steps[j]?'done':steps.indexOf(false)===j?'now':'';
+    if(node.dataset.state===state)return;
+    node.dataset.state=state;node.firstElementChild.innerHTML=steps[j]?icon('check')+'<span class="vh">Done</span>':j+1;
+  });
+  const measured=profile.views.every(v=>v.error!=null);
+  $('preview').className=(measured&&!steps[1]?'pri':'btn')+' edit';
+  $('save').className=steps[1]?'pri':'btn';
   $('courtSummary').textContent=`Court size: ${c.length} × ${c.width} ft${c.height?`, rim at ${c.height} ft`:''}`;
   // One camera at a time
   segment($('lens'),'Camera',[['0','Camera 1'],['1','Camera 2']],lensIndex,j=>{lensIndex=+j;placed='';cursor=null;frozen=false;advance();adjust();draw()});
@@ -601,7 +668,7 @@ function drawCalibration(){
   $('skip').hidden=!target||!!v.marks[target]||target==='Rim center';$('suggest').hidden=target!=='Rim center';
   $('freeze').textContent=frozen?'Show live picture':'Freeze picture';
   $('pose').disabled=!enough(v);
-  $('pose').className=v.error==null?'pri':'btn';
+  $('pose').className=(v.error==null?'pri':'btn')+' edit';
   const off=wrong(v);
   $('fitInfo').className=v.error==null?'muted':v.error<4&&!off.length?'good':'attn';
   $('fitInfo').textContent=v.error==null?enough(v)?'Enough points. Check how well they fit.':count>=5&&!v.marks['Rim center']?'Mark the center of the rim to finish.':'Mark at least six points, spread across the picture.':
@@ -737,7 +804,8 @@ click('fit',async()=>{profile.views[lensIndex]=await calibrate('lens',{view:view
 click('pose',async()=>{
   const j=lensIndex,solved=await calibrate('pose',{view:view(),court:profile.court});
   stale([]);profile.views[j]=solved;adjust();
-  notify(`Camera ${j+1} checked`);
+  if(profile.views[1-j].error==null)notify(`Camera ${j+1} checked`,`Line up camera ${2-j}`,()=>{$('lens').children[1-j].click();$('heading').scrollIntoView()});
+  else notify(`Camera ${j+1} checked`);
 });
 async function solveBoth(action){
   const short=profile.views.findIndex(v=>!enough(v));
@@ -776,16 +844,19 @@ function coverage(){
   ctx.strokeStyle=ink;ctx.lineWidth=4;ctx.strokeRect(2,2,996,836);
   ctx.strokeRect(across(mid+c.lane/2),down(c.ft),1000*c.lane/c.width,840-down(c.ft));
   ctx.beginPath();ctx.arc(across(mid),down(c.rim),14,0,7);ctx.stroke();
-  $('coverage').innerHTML=[['both','Both cameras',3],['one','Camera 1 only',1],['two','Camera 2 only',2],['none','Not seen',0]].map(([cls,label,k])=>
+  $('coverage').innerHTML=[['both','Both cameras',3],['one','Camera 1 only',1],['two','Camera 2 only',2],['unseen','Not seen',0]].map(([cls,label,k])=>
     `<div class="entry"><span><i class="swatch ${cls}"></i>${label}</span><b>${Math.round(100*count[k]/2499)}%</b></div>`).join('');
 }
 // Practice cameras are generated, so their mount never counts as tested on a court.
-const simulated=()=>status?.version==='Simulation';
+// Remember the answer, so the label stays when the camera service stops answering.
+let practice=false;
+const simulated=()=>practice=status?status.version==='Simulation':practice;
 function gates(){
+  const each=(key,none,text)=>profile.views.every(x=>x[key]==null)?none:profile.views.map(x=>x[key]==null?none:text(x[key])).join(', ');
   const v=profile.views,online=status.cameras.filter(c=>c.online),under=(key,limit)=>v.every(x=>x[key]!=null&&x[key]<limit),apart=profile.baseline;
   rows($('gates'),[['Both cameras on and in step',online.length===2&&online.every(c=>c.synchronized),online.length<2?`${online.length} of 2 on`:'Not in step'],
-    ['Both lenses measured, under 2 px',under('lensError',2),v.map(x=>x.lensError==null?'not measured':x.lensError+' px').join(', ')],
-    ['Both cameras fit, under 4 px',under('error',4),v.map(x=>x.error==null?'not checked':x.error.toFixed(1)+' px').join(', ')],
+    ['Both lenses measured, under 2 px',under('lensError',2),each('lensError','not measured',n=>n+' px')],
+    ['Both cameras fit, under 4 px',under('error',4),each('error','not checked',n=>n.toFixed(1)+' px')],
     ['Cameras 75 to 210 mm apart',apart>75&&apart<210,apart?apart+' mm':'Not checked'],
     ['Tested with real shots on this court',!simulated()&&$('approved').checked,simulated()?'Simulated':'Not yet']]
     .map(([label,ok,text])=>[label,ok?'Done':capital(text),ok?'good':'']));
@@ -794,6 +865,28 @@ function gates(){
 
 // ---- Diagnostics ----
 const known=(v,unit='')=>v==null?'Not measured':v+unit;
+// One plain answer: does it work, and if not, what to do.
+function verdict(errors){
+  const s=status,lost=s?[0,1].filter(j=>!s.cameras[j]?.online):[],busy=tracking.includes(data.config.mode);
+  const restart=organizer()&&!busy&&{go:'Restart camera service',run:()=>$('restart').click()};
+  const last=!organizer()?'ask an organizer to restart the camera service.':busy?'pause tracking, then restart the camera service.':'restart the camera service.';
+  if(link!=='ok')return {bad:true,title:'This page is not connected',note:`The details below are from ${clock(updated)}.`};
+  if(!data.connected||!s)return {bad:true,title:'The camera service is not answering',note:'Check that the unit has power. This page reconnects by itself.'};
+  if(lost.length)return {bad:true,title:lost.length===2?'Both cameras have no signal':`Camera ${lost[0]+1} has no signal`,note:`Check ${lost.length===2?'the cables. If they stay off':'its cable. If it stays off'}, ${last}`,...restart};
+  if(!s.cameras.every(c=>c.synchronized))return {bad:true,title:'The cameras are not in step',note:`Shots wait for review until they are. If this lasts, ${last}`,...restart};
+  if(s.temperature>=80)return {bad:true,title:'The unit is too hot',note:`It is at ${Math.round(s.temperature)} °C. Make sure nothing covers it.`};
+  if(s.pending>5)return {bad:true,title:'Shots are slow to arrive',note:`${s.pending} shots are waiting to reach Fieldhouse.`};
+  if(data.rejected?.count&&data.now-data.rejected.at<12*3600000)return {bad:true,title:'Check the score by hand',note:`The cameras sent ${data.rejected.count} unreadable ${data.rejected.count===1?'detection':'detections'}.`};
+  const note='Both cameras are on and in step.'+(errors?` ${errors===1?'One recent error is':errors+' recent errors are'} listed below.`:'');
+  if(!s.ready)return {title:'Working, but not calibrated',note,...organizer()&&{go:'Calibrate cameras',run:()=>show('align')}};
+  return {ok:true,title:'Everything is working',note};
+}
+function drawVerdict(errors){
+  const v=verdict(errors),kind=v.ok?'ok':v.bad?'bad':'';
+  if($('verdictMark').dataset.kind!==kind){$('verdictMark').dataset.kind=kind;$('verdictMark').className='big '+kind;$('verdictMark').innerHTML=icon(v.ok?'check':v.bad?'close':'scan')}
+  for(const [id,text] of [['verdict',v.title],['verdictNote',v.note]])if($(id).textContent!==text)$(id).textContent=text;
+  $('verdictGo').hidden=!v.go;$('verdictGo').textContent=v.go||'';$('verdictGo').onclick=v.run||null;
+}
 function drawDiagnostics(){
   const s=status,lost=data.rejected?.count&&data.now-data.rejected.at<12*3600000;
   rows($('deliveryRows'),[['Camera service',data.connected?'Connected':'Offline',data.connected?'good':'attn'],
@@ -801,11 +894,15 @@ function drawDiagnostics(){
     ...(lost?[['Unreadable detections skipped',data.rejected.count+'. Check the score by hand.','attn']]:[])]);
   const logs=[data.error,...(s?.errors||[]),...(s?.cameras||[]).map((c,j)=>c.error&&`Camera ${j+1}: ${c.error}`)].filter(Boolean);
   const key=logs.join('\n');
-  if($('logs').dataset.key!==key){$('logs').dataset.key=key;$('logs').replaceChildren(...(key?logs:['No errors reported.']).map(text=>el('p',text,key?'':'muted')))}
+  if($('logs').dataset.key!==key){$('logs').dataset.key=key;$('logs').replaceChildren(...logs.map(text=>el('p',text)))}
+  $('errors').hidden=!logs.length;$('errors').firstElementChild.textContent=`Recent errors (${logs.length})`;
   const busy=tracking.includes(data.config.mode);
-  $('benchmark').disabled=$('restart').disabled=busy||!s||s.benchmarking;
-  $('serviceNote').hidden=!busy;
-  $('benchmark').textContent=s?.benchmarking?'Testing…':'Test processing for 60 s';
+  for(const id of ['benchmark','restart']){
+    $(id).disabled=busy||!s||s.benchmarking;
+    $(id).querySelector('small').hidden=!busy;
+  }
+  $('benchmark').querySelector('span').firstChild.data=s?.benchmarking?'Testing…':'Test processing for 60 s';
+  drawVerdict(logs.length);
   if(!s){for(const id of ['cameraRows','deviceRows'])rows($(id),[['Status','No reply from the camera service','attn']]);return}
   // Zeros on a resting unit look like a fault.
   const working=busy||s.benchmarking,idle='Idle';
@@ -847,9 +944,9 @@ async function feed(j){
 async function init(){
   for(let j=0;j<2;j++)$('feeds').insertAdjacentHTML('beforeend',`<figure><canvas width="960" height="720" id="stream${j}" aria-label="Camera ${j+1}"></canvas><figcaption>Camera ${j+1}<span class="muted" id="cam${j}"></span></figcaption></figure>`);
   await refresh();
-  const start={review:'game',game:'game',health:'health',align:organizer()&&'align',devices:organizer()&&'devices'}[location.hash.slice(1)];
-  if(start)show(start);
-  if(location.hash==='#add'&&organizer()){show('devices');devices.add().catch(error)}
+  const start=pageFromHash();
+  if(start!=='live')show(start,{record:false});else enter(document.querySelector('main'),page);
+  if(location.hash==='#add'&&organizer())devices.add().catch(error);
   feed(0);feed(1);
   // One request at a time. On a slow network overlapping polls would each be thrown away as outdated.
   while(true){

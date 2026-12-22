@@ -1,6 +1,7 @@
 // Pairs this phone, tablet or computer, or sets up a court unit nobody owns yet.
 import {icon} from './identity.js';
 import {escape,qr} from './dialog.js';
+import {enter} from './motion.js';
 const stage=document.getElementById('stage');
 const find=s=>stage.querySelector(s);
 const roleName={scorekeeper:'scorekeeper',organizer:'organizer'};
@@ -21,7 +22,8 @@ function paint(html){
   const title=find('h1');
   title.tabIndex=-1;title.focus({preventScroll:true});
   scrollTo(0,0);
-  return ++screen;
+  enter(stage,'pair'+ ++screen);
+  return screen;
 }
 const steps=n=>`<ol class="progress" aria-label="Step ${n} of 3">${['Prove it’s yours','Your login','Check cameras'].map((name,i)=>`<li class="${i+1<n?'past':i+1===n?'on':''}"${i+1===n?' aria-current="step"':''}>${name}</li>`).join('')}</ol>`;
 function submit(form,run){
@@ -44,7 +46,7 @@ function enterCode(note=''){
   paint(`<h1>${unit.claimed?'Pair this device':'Enter a setup code'}</h1><p>${unit.claimed?'An organizer opens <b>Court camera</b>, then <b>Devices</b>, then <b>Add device</b>. Scan the code there, or type it here.':'Whoever installed the unit can make a setup code with <b>device/claim.sh</b>.'}</p>
     <form><label>Code<input name="code" class="code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" maxlength="12" required></label>
     <p class="err" role="alert">${escape(note)}</p><button class="pri">Continue</button></form>
-    ${unit.claimed?'<a href="/">Sign in with a password instead</a>':unit.fresh?'<button type="button" class="ghost" data-show>Show a code to the cameras instead</button>':''}`);
+    ${unit.claimed?'<a class="ghost" href="/">Sign in with a password instead</a>':unit.fresh?'<button type="button" class="ghost" data-show>Show a code to the cameras instead</button>':''}`);
   const input=find('[name=code]');
   input.addEventListener('input',()=>{
     const plain=input.value.toUpperCase().replace(/[^0-9A-Z]/g,'').slice(0,8);
@@ -81,9 +83,9 @@ function welcome(){
   find('[data-code]').onclick=()=>enterCode();
 }
 async function showCamera(){
-  const mine=paint(`${steps(1)}<h1>Show this to the unit</h1><p>Turn your screen toward either camera, about a hand’s length away (15 to 25 cm). Only someone standing next to the unit can do this.</p>
+  const mine=paint(`${steps(1)}<h1>Show this to the unit</h1><p>Turn your screen toward either camera, about a hand’s length away (15 to 25 cm).</p>
     <div class="code-card"><div class="qr" role="img" aria-label="Setup code for the unit’s cameras"></div></div><p class="look" role="status">Starting…</p>
-    <p class="muted">Turn your brightness to about half if it doesn’t read. On a desktop computer, open this page on a phone instead.</p>
+    <details><summary>Not reading?</summary><p class="muted">Turn your brightness to about half. On a desktop computer, open this page on a phone instead. The unit has to see the code itself, so only someone standing next to it can do this.</p></details>
     <button type="button" class="ghost" data-code>Use a setup code instead</button>`);
   find('[data-code]').onclick=()=>enterCode();
   const say=(text,state='')=>{const node=find('.look');if(node.textContent!==text)node.textContent=text;node.dataset.state=state};

@@ -68,12 +68,15 @@ async function main(){
     await page.goto(base+'/device?game='+game);
     page.state=text=>page.locator('#state').getByText(text).waitFor().catch(async e=>{console.log(await page.locator('main').innerText());throw e});
     page.tab=id=>page.locator(`[data-page=${id}]`).click();
+    // Scrolling closes an open menu, so bring the button into view first.
+    page.more=async(button,item)=>{const more=page.getByRole('button',{name:button});await more.scrollIntoViewIfNeeded();await page.waitForTimeout(100);await more.click();await page.getByRole('menuitem',{name:item}).click()};
     let n=0;
     page.look=async name=>{
       const over=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
       assert.ok(over<=1,name+' overflow '+over);
       assert.equal(await page.evaluate(()=>[...document.querySelectorAll('main *')].filter(x=>x.getClientRects().length&&x.childNodes.length&&!x.closest('svg,.lt')&&
         [...x.childNodes].some(t=>t.nodeType===3&&t.data.trim())&&parseFloat(getComputedStyle(x).fontSize)<13).map(x=>x.outerHTML)[0]),undefined,name+' small text');
+      if(process.env.SHOTS)await page.waitForTimeout(700);
       if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/${username}-${name}-${page.viewportSize().width}.png`,fullPage:true});
     };
     return page;
@@ -103,6 +106,10 @@ async function main(){
     // Two shots in a row: the second must not go stale because the first changed the score.
     detect({captured:Date.now()-9000,points:null,jersey:null,reason:'Check release location'});
     await page.locator('#queue .review').nth(1).waitFor();
+    // Only the first shot shows its buttons. The other opens from its own line.
+    assert.equal(await page.locator('#queue .record:visible').count(),1);
+    const clear=page.locator('#queue .review').filter({hasText:'Record 3 for'});
+    if(await clear.locator('.unfold').isVisible())await clear.locator('.unfold').click();
     const score=book().hs;
     await page.getByText('Record 3 for Lakeside Lightning',{exact:true}).click();
     await page.waitForFunction(()=>document.querySelectorAll('#queue .review').length===1);
@@ -171,6 +178,9 @@ async function main(){
     assert.equal(settings(db).mode,'review');
     // Setup edits that lost a race show the newer choice instead of overwriting it.
     await page.tab('game');
+    // Setup is folded to one line while tracking.
+    assert.equal(await page.locator('#start').isVisible(),false);
+    await page.getByText('Left basket · Review every shot').click();
     await page.locator('#team [data-value=unknown]').click();
     await second.locator('#ft').click();
     await second.getByText('Free throws are on.').waitFor();
@@ -187,6 +197,16 @@ async function main(){
     await page.getByText('Camera 2 has no signal. Shots wait for review until it returns.').waitFor();
     assert.equal(await page.locator('[name=policy][value=auto]').isDisabled(),true);
     await page.look('camera-lost');
+    // Diagnostics says it in one line and points at the fix. Back returns to the game.
+    await page.tab('health');
+    assert.equal(await page.locator('#verdict').innerText(),'Camera 2 has no signal');
+    await page.getByText('Check its cable. If it stays off, pause tracking, then restart the camera service.').waitFor();
+    await page.getByRole('button',{name:'More camera service actions'}).click();
+    assert.equal(await page.getByRole('menuitem',{name:/Restart camera service/}).isDisabled(),true);
+    await page.keyboard.press('Escape');
+    await page.look('verdict');
+    await page.goBack();
+    assert.equal(await page.locator('[aria-current=page]').getAttribute('data-page'),'game');
     unit.cameras[1].online=true;unit.down=true;
     await page.state('The camera service is not answering');
     await page.look('offline');
@@ -201,8 +221,9 @@ async function main(){
     await page.state('Summit Select attacks the left basket');
 
     // A new mount from nothing: stop, mark each camera, check it, save, replace and delete.
-    await page.locator('#stop').click();await page.yes('Stop tracking');
+    await page.more('More tracking actions','Stop tracking');await page.yes('Stop tracking');
     await page.state('Ready to track');
+    assert.equal(await page.getByRole('button',{name:'More tracking actions'}).isVisible(),false,'nothing left for the More menu');
     unit.ready=unit.canPost=false;unit.active='';unit.profiles={};
     await page.state('The cameras are not ready to track');
     await page.getByText('Nothing is saved for this unit yet.').waitFor();
@@ -237,12 +258,13 @@ async function main(){
     await page.locator('#save').click();
     await page.locator('#error').getByText(/Name the profile first/).waitFor();
     for(const name of ['North court','South court']){
+      if(name==='South court')await page.getByText('Saved profiles (1)').click();
       await page.locator('#name').fill(name);
       await page.locator('#save').click();
-      await page.locator(`[data-profile="${name}"]`).getByText('In use').waitFor();
+      await page.locator(`[data-profile="${name}"]`).getByText('In use').waitFor({state:name==='South court'?'visible':'attached'});
       assert.equal(await page.locator('#profileState').innerText(),'Saved');
     }
-    await page.getByRole('button',{name:'Delete North court'}).click();await page.yes('Delete profile');
+    await page.more('More actions for North court','Delete North court');await page.yes('Delete profile');
     await page.locator('[data-profile="North court"]').waitFor({state:'detached'});
     // Ready, but not approved: posting stays unavailable and says why.
     await page.tab('game');
