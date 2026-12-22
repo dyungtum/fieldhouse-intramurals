@@ -1,4 +1,4 @@
-# Run in PowerShell 7 from a reviewed checkout with a pushed commit.
+# Run in Windows PowerShell or PowerShell 7 from a reviewed checkout with a pushed commit.
 param([string]$PiHost='basketball.local', [string]$PiUser='pi', [switch]$CreateStaff)
 $ErrorActionPreference='Stop'
 if ($PiHost -notmatch '^[a-zA-Z0-9][a-zA-Z0-9.-]*$' -or $PiUser -notmatch '^[a-z_][a-z0-9_-]*$') {
@@ -26,5 +26,6 @@ if ($CreateStaff) {
     $install+="`nbash device/staff.sh director organizer`nbash device/staff.sh scorer scorekeeper"
 }
 $raw=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($install.Replace("`r",'')))
-ssh -t "$PiUser@$PiHost" ('bash -c "$(echo '+$raw+' | base64 -d)"')
+# No quotes in the remote command. Windows PowerShell 5.1 drops them.
+ssh -t "$PiUser@$PiHost" ('f=$(mktemp); echo '+$raw+' | base64 -d > $f; bash $f; s=$?; rm -f $f; exit $s')
 if ($LASTEXITCODE) { throw 'Check installation output before using the device.' }
