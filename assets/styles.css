@@ -1015,3 +1015,21 @@ button.court-agenda-game { cursor: pointer; }
 .unplaced-games li small{display:block}
 
 .switch-group{margin:16px 0 8px;font-size:13px;font-weight:700;color:var(--mut)}
+
+/* Building a schedule on the Schedule tab */
+.schedule-start h2,.schedule-draft h2{margin:0}
+.schedule-start-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:14px}
+.schedule-start-options .preset{height:100%;padding:16px}
+.schedule-start-options .preset b{display:flex;align-items:center;gap:8px}
+.schedule-draft h2{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.schedule-draft h2 .pill{font-weight:600}
+.schedule-draft-count{display:flex;flex-wrap:wrap;align-items:center;gap:0 5px;margin:6px 0 0;color:var(--mut)}
+.schedule-draft-count b{color:var(--ink)}
+.schedule-draft-count .fixture-warn{display:inline;margin:0;font-size:inherit}
+.schedule-draft .alert{margin:12px 0 0}
+.schedule-draft .unplaced-games{margin:14px 0 0}
+.schedule-draft .unplaced-games ol{max-height:420px;overflow:auto}
+.schedule-start-options .preset{align-content:start;justify-content:start}
+/* Closed bubbles take no space (they used to widen phone screens); on phones an open one sits at the bottom. */
+.info-tip:not(:hover,:focus-within,.open) .info-tip-body{display:none}
+@media(max-width:560px){.info-tip-body{position:fixed;top:auto;bottom:16px;left:16px;right:16px;width:auto;max-width:none}}
