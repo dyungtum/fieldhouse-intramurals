@@ -1035,7 +1035,7 @@ button.court-agenda-game { cursor: pointer; }
 .campus-team-head .with-crest { gap: 16px; }
 .campus-team-head .club { flex: none; width: 56px; height: 56px; font-size: 24px; }
 .campus-team-head .monogram { border: 0; background: var(--track); color: var(--ink); }
-.campus-team-head h1 { font-family: var(--display); }
+.campus-team-head h1 { font-family: var(--display); text-transform: uppercase; }
 .campus-team-head p { margin: 0; }
 .team-record { font: 700 clamp(36px,5vw,52px)/1 var(--display); font-variant-numeric: tabular-nums; }
 .team-actions { grid-column: 1/-1; }
