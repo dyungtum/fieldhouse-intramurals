@@ -38,6 +38,8 @@ Rules:
 
 **Schedule colors** (`TCOL` in `src/app.js`): each division gets its own color on schedule cards. In a one-division tournament the color shows the pool instead. Pool games are light, tinted cards. Bracket games are dark cards with a trophy. Always pair the color with a label, and keep the key above the schedule. These colors avoid orange, home blue, away red and status green on purpose.
 
+**Brackets** sit on a dark Stadium panel in both light and dark mode. Gold (or silver for a Silver bracket) marks only the winner's path and the champion.
+
 ## Typography
 
 | Font | Weights | Use it for |

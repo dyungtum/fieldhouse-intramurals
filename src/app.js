@@ -517,20 +517,20 @@ function bracketCard(lid,b,multi,st,withSetup){
     return v});
   const main=$('#main'),mainStyle=main&&getComputedStyle(main);
   const available=(main?.clientWidth||900)-(parseFloat(mainStyle?.paddingLeft)||0)-(parseFloat(mainStyle?.paddingRight)||0)-44;
-  const gap=28,step=Math.max(180,Math.min(344,Math.floor((available+gap)/(R+1)))),cardWidth=step-gap;
+  const gap=36,step=Math.max(222,Math.min(360,Math.floor((available-32+gap)/(R+1)))),cardWidth=step-gap;
   const labelSize=document.createElement('canvas').getContext('2d');
   if(labelSize)labelSize.font=`600 14px ${getComputedStyle(document.body).fontFamily}`;
   const measure=label=>labelSize?.measureText(label).width??label.length*8;
-  const roundList=ps.some(game=>(game.location&&measure(game.location)>cardWidth-24)||['home','away'].some(side=>{
+  // Names may wrap onto two lines. If even that isn't enough, show the list instead of the drawing.
+  const roundList=ps.some(game=>['home','away'].some(side=>{
     if(!game[side])return false;
-    const seed=game[side==='home'?'hSeed':'aSeed'];
-    const label=`${seed?seed+' ':''}${tName(game[side])}`;
-    return measure(label)>cardWidth-(done(game)||game.status==='live'?58:28);
+    const room=cardWidth-80-(done(game)||game.status==='live'?34:0),name=tName(game[side]);
+    return measure(name)>room*1.7||name.split(/\s+/).some(word=>measure(word)>room);
   }));
-  const cardHeight=116,rowHeight=cardHeight+16,top=34;
+  const cardHeight=140,rowHeight=cardHeight+20,top=38,champHeight=132;
   const X=round=>(round-1)*step;
   const Y=(round,slot)=>top+((slot+.5)*2**(round-1)-.5)*rowHeight;
-  const H=Y(1,by[1].length-1)+cardHeight+4,width=X(R+1)+cardWidth;
+  const H=Math.max(Y(1,by[1].length-1)+cardHeight,Y(R,0)+(cardHeight+champHeight)/2)+2,width=X(R+1)+cardWidth;
   const short=w=>{if(!w)return 'Time TBD';const[d,t]=w.split('T'),[y,m,da]=d.split('-').map(Number);return `${DAYS[new Date(y,m-1,da).getDay()]} ${m}/${da} · ${t12(t)} ${+t.split(':')[0]<12?'AM':'PM'}`};
   const matchAction=game=>game.home&&game.away?(game.tour?tournamentGameAction(game):role()!=='player'?'sheet':''):'';
   const matchButton=(game,number)=>{
@@ -545,8 +545,22 @@ function bracketCard(lid,b,multi,st,withSetup){
   const matchRow=(game,side,winner)=>{
     const id=game[side],seed=game[side==='home'?'hSeed':'aSeed'];
     const score=game.status==='forfeit'&&game.forfeit===id?'FF':game.status==='final'||game.status==='live'?(side==='home'?game.hs:game.as):null;
-    return `<span class="bk-t${id?'':' tbd'}${id&&winner===id?' w':''}${id&&mine.has(id)?' me':''}">
-      <span>${id&&seed?`<i aria-hidden="true">${esc(+seed+st-1)}</i>`:''}${esc(teamLabel(game,side,b))}</span>${score!=null?`<strong>${esc(score)}</strong>`:''}</span>`;
+    return `<span class="bk-t${id?'':' tbd'}${id&&winner===id?' w':''}${id&&winner&&winner!==id?' out':''}${id&&mine.has(id)?' me':''}">
+      <i aria-hidden="true">${id&&seed?esc(+seed+st-1):''}</i>${crest(id,teamLabel(game,side,b))}<span>${esc(teamLabel(game,side,b))}</span>${score!=null?`<strong>${esc(score)}</strong>`:''}</span>`;
+  };
+  const matchHead=(game,number)=>{
+    const status=game.status==='forfeit'?'Forfeit':game.status==='live'?liveScheduleLabel():game.status==='final'?'Final':'';
+    return `<span class="bk-w"><b>Game ${esc(number)}</b>${status?`<em class="${game.status==='live'?'live':''}">${esc(status)}</em>`:`<span>${esc(short(game.when))}</span>`}</span>`;
+  };
+  // Keep the court readable when a long venue name has to be cut.
+  const matchPlace=game=>{
+    const cut=(game.location||'').lastIndexOf(' · '),venue=cut<0?game.location||'':game.location.slice(0,cut),court=cut<0?'':game.location.slice(cut+3);
+    const when=['final','live','forfeit'].includes(game.status)?short(game.when):'';
+    return `<small class="bk-meta" title="${esc(game.location||'')}">${when?`<span>${esc(when)}</span>`:''}<span class="bk-venue">${esc(venue||(when?'':'Court TBD'))}</span>${court?`<span>${esc(court)}</span>`:''}</small>`;
+  };
+  const elbow=(x1,y1,x2,y2)=>{
+    const middle=(x1+x2)/2,turn=Math.min(10,Math.abs(y2-y1)/2),down=y2>y1?1:-1;
+    return Math.abs(y2-y1)<1?`M${x1} ${y1}H${x2}`:`M${x1} ${y1}H${middle-turn}Q${middle} ${y1} ${middle} ${y1+down*turn}V${y2-down*turn}Q${middle} ${y2} ${middle+turn} ${y2}H${x2}`;
   };
   for(let r=1;r<=R;r++){
     tx+=`<h4 class="bk-h" style="${position(X(r),0)}">${roundName(r,R)}</h4>`;
@@ -556,19 +570,19 @@ function bracketCard(lid,b,multi,st,withSetup){
       const next=by[r+1]?.[Math.floor(slot/2)];
       const nextCenter=next?Y(r+1,Math.floor(slot/2))+cardHeight/2:center;
       const advanced=winner&&(next?[next.home,next.away].includes(winner):champ===winner);
-      ln+=`<path${advanced?' class="bk-advanced"':''} d="M${x+cardWidth} ${center}H${x+cardWidth+gap/2}V${nextCenter}H${X(r+1)}"/>`;
+      ln+=`<path${advanced?' class="bk-advanced"':''} d="${elbow(x+cardWidth,center,X(r+1),nextCenter)}"/>`;
       const action=matchAction(game),tag=action?'button':'div';
-      const status=game.status==='forfeit'?'Forfeit':game.status==='live'?liveScheduleLabel():game.status==='final'?'Final':'';
-      tx+=`<${tag} class="bk-m" style="${position(x,y)};height:${cardHeight}px"${action?` type="button" data-act="${action}" data-id="${esc(game.id)}"`:''}>
-        <span class="bk-w"><b>Game ${sh.num[r+'_'+slot]}</b>${status?`<span>${esc(status)}</span>`:''}${action?'<span class="bk-open" aria-hidden="true">→</span>':''}</span>
+      tx+=`<${tag} class="bk-m${r===R?' bk-final':''}" style="${position(x,y)};height:${cardHeight}px"${action?` type="button" data-act="${action}" data-id="${esc(game.id)}"`:''}>
+        ${matchHead(game,sh.num[r+'_'+slot])}
         ${matchRow(game,'home',winner)}${matchRow(game,'away',winner)}
-        <small class="bk-meta"><span>${esc(short(game.when))}</span>${game.location?`<span title="${esc(game.location)}">${esc(game.location)}</span>`:''}</small>
+        ${matchPlace(game)}
         ${game.status==='forfeit'?`<span class="vh">${esc(forfeitSummary(game))}</span>`:''}</${tag}>`;
     });
   }
-  const champion=tName(champ),winnerTooLong=champ&&measure(champion)>cardWidth-26;
+  const champion=tName(champ),winnerTooLong=champ&&champion.split(/\s+/).some(word=>measure(word)*1.5>cardWidth-32);
+  const championCard=`<div class="bk-c${champ?' w':''}">${icon('trophy')}${champ?`<b>${crest(champ)}${esc(champion)}</b>`:`<span>Winner of Game ${sh.num[R+'_0']}</span>`}</div>`;
   tx+=`<h4 class="bk-h" style="${position(X(R+1),0)}">Champion</h4>
-    <div class="bk-c${champ?' w':''}" style="${position(X(R+1),Y(R,0)+(cardHeight-64)/2)}">${champ?`<b>${esc(champion)}</b>`:`<span>Winner of Game ${sh.num[R+'_0']}</span>`}</div>`;
+    <div class="bk-c-spot" style="${position(X(R+1),Y(R,0)+(cardHeight-champHeight)/2)};height:${champHeight}px">${championCard}</div>`;
   const byes=B-sh.n;
   const pending=!ps.some(g=>g.home||g.away);
   const seeding=leagueSeedOrder(S.leagues[lid],lgTeams(lid),lgGames(lid));
@@ -580,27 +594,21 @@ function bracketCard(lid,b,multi,st,withSetup){
       const next=sh.num[(index+2)+'_'+Math.floor(g.slot/2)];
       const winner=result(g)?.winner;
       return `<li id="${esc(bracketAnchor(number))}" tabindex="-1">
-        <span class="bracket-match-no">Game ${esc(number)}</span>
-        ${['home','away'].map(side=>{
-          const won=winner&&winner===g[side];
-          const score=(g.status==='final'||g.status==='live')?(side==='home'?g.hs:g.as):null;
-          const outcome=g.status==='forfeit'?(won?'Win by forfeit':'Forfeited'):score;
-          return `<div${won?' class="bracket-winner"':''}><b>${crest(g[side])}${esc(teamLabel(g,side))}</b>${outcome!=null?`<span>${esc(outcome)}</span>`:''}</div>`;
-        }).join('')}
-        <div class="bracket-match-meta"><small>${[g.when?short(g.when):'Time TBD',g.location].filter(Boolean).map(esc).join(' · ')}</small>${matchButton(g,number)}</div>
-        ${next?`<a class="bracket-next" href="#${esc(bracketAnchor(next))}" data-act="bracketJump" data-id="${esc(bracketAnchor(next))}">
+        ${matchHead(g,number)}${matchRow(g,'home',winner)}${matchRow(g,'away',winner)}
+        <div class="bracket-match-meta">${matchPlace(g)}${next?`<a class="bracket-next" href="#${esc(bracketAnchor(next))}" data-act="bracketJump" data-id="${esc(bracketAnchor(next))}">
           ${roundName(index+2,R)} · Game ${esc(next)} <span aria-hidden="true">→</span>
-        </a>`:''}
+        </a>`:''}${matchButton(g,number)}</div>
+        ${g.status==='forfeit'?`<span class="vh">${esc(forfeitSummary(g))}</span>`:''}
       </li>`;
     }).join('')}</ul></section>`).join('');
   const league=S.leagues[lid];
   const closed=league.tour?S.tours[league.tour]?.status==='complete':league.status==='complete';
   const started=ps.some(withGameRecords(S.incidents));
   const canArrange=ps.length&&(!started||needsEntrant(ps))&&!seeding.problem&&!closed&&(league.tour||bracketTimesReady(lid,b));
-  return `<div class="card${roundList||winnerTooLong?' bracket-list-only':''}"><div class="row sp"><h3 data-bracket-title="${esc(lid)}" tabindex="-1" style="margin:0">${esc(multi?b.name:'Playoff bracket')}</h3>${role()==='admin'&&!withSetup&&!bracketPlan?`<span class="row">${canArrange?`<button class="btn sm" data-act="arrange" data-id="${lid}" data-b="${esc(b.id)}">${started?'Complete lineup':'Arrange teams'}</button>`:''}<button class="btn sm" data-act="schedBracket" data-id="${lid}" data-b="${esc(b.id)}">${closed?'View':'Edit'} game times</button></span>`:''}${champ&&R>2?`<span class="bracket-champ-summary"><span class="pill hot">Champion</span> <b>${esc(champion)}</b></span>`:''}</div>
+  return `<div class="card bracket-card${/silver/i.test(b.name)?' silver':''}${roundList||winnerTooLong?' bracket-list-only':''}"><div class="row sp"><h3 data-bracket-title="${esc(lid)}" tabindex="-1" style="margin:0">${icon('trophy')}${esc(multi?b.name:'Playoff bracket')}</h3>${role()==='admin'&&!withSetup&&!bracketPlan?`<span class="row">${canArrange?`<button class="btn sm" data-act="arrange" data-id="${lid}" data-b="${esc(b.id)}">${started?'Complete lineup':'Arrange teams'}</button>`:''}<button class="btn sm" data-act="schedBracket" data-id="${lid}" data-b="${esc(b.id)}">${closed?'View':'Edit'} game times</button></span>`:''}${champ&&R>2?`<span class="bracket-champ-summary"><span class="pill hot">Champion</span> <b>${esc(champion)}</b></span>`:''}</div>
     <p class="muted">${bracketMeta.map(esc).join(' · ')}${pending&&seeding.problem&&!withSetup&&!bracketPlan?` · ${esc(seeding.problem)}`:''}${league.tour&&role()==='admin'&&seedingHelp(S.tours[league.tour])?` ${infoTip(seedingHelp(S.tours[league.tour]),'How seeding works')}`:''}</p>
     <div class="scroll bracket-diagram"><div class="bk" style="width:${width}px;height:${H}px"><svg width="${width}" height="${H}" aria-hidden="true">${ln}</svg>${tx}</div></div>
-    <div class="bracket-rounds">${rounds}<section><h4>Champion</h4><p class="${champ?'bracket-winner':'muted'}">${champ?esc(tName(champ)):'TBD'}</p></section></div></div>`;
+    <div class="bracket-rounds">${rounds}<section><h4>Champion</h4>${championCard}</section></div></div>`;
 }
 
 /* ---------- views ---------- */
