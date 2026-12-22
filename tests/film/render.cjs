@@ -10,7 +10,8 @@ const fs=require('node:fs');
    const page=await browser.newPage({viewport:{width:1920,height:1080}});
    page.on('pageerror',err=>console.error(err));
    page.on('console',msg=>{if(msg.type()==='error')console.error(msg.text())});
-   const entry=process.env.FILM||'replay';
+   const entry=process.env.FILM||'reels';
+   await page.addInitScript(options=>{window.options=options},{group:process.env.REEL,angle:process.env.ANGLE,vertical:process.env.VERTICAL==='1'});
    await page.route('**/*',async route=>{
      const url=new URL(route.request().url());
      if(url.origin!=='http://localhost')return route.abort();

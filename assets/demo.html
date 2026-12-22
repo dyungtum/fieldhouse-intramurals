@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/assets/live-tracker.css">
 <link rel="stylesheet" href="/assets/demo.css">
 <script type="module" src="/src/demo.js"></script>
+<link rel="stylesheet" href="/assets/replays.css">
 </head>
 <body class="showcase">
 <header><div><img alt="" width="34" src="/assets/mark.svg"><b>Fieldhouse</b><span>Winter Invitational</span><small>Simulation · 4 quarters</small></div></header>
@@ -22,7 +23,7 @@
 <button id="map" aria-pressed="false">Shot chart</button>
 <button id="hits" aria-pressed="false">Rim hits</button>
 <select id="player" aria-label="Filter shooter" hidden></select>
-<button id="watch" aria-haspopup="dialog">3D replay</button>
+<button id="watch" aria-haspopup="dialog">Watch reels</button>
 </div>
 <div id="floor"></div>
 <div id="transport">
@@ -45,11 +46,4 @@
 <details><summary>How this demo works</summary><p id="method"></p><p>The court shows fictional players and scripted movement. The ball and rim estimates come from the Pi processing paired synthetic images. Gaps in the line mean the ball was out of view. The highlighted arc marks an estimated sector. The backboard is always at the top in the close-up.</p>
 <p>Only the right basket is monitored. The other basket, the clock, referee calls and review decisions are scripted. This replay cannot change official games or access cameras.</p></details>
 </main>
-<dialog id="theater" aria-labelledby="reelTitle">
-  <div class="reel-header"><h2 id="reelTitle">3D replay</h2><span>Simulation</span><button class="ghost" id="closeReel">Close</button></div>
-  <video id="reel" preload="none" playsinline controls src="/assets/shot-replay.mp4" aria-label="Simulated rim contact from four angles and a game-winning three"></video>
-  <div id="chapters" aria-label="Replay chapters">
-    <button data-at="0">Front</button><button data-at="6">Left</button><button data-at="12">Back</button><button data-at="18">Right</button><button data-at="24">Game-winner</button>
-  </div>
-  <p>Illustrated from simulated ball tracks. Each highlight marks a rim sector. The winning shot’s flight is reconstructed across a gap in the observations.</p>
-</dialog></body></html>
+</body></html>

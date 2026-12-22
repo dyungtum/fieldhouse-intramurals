@@ -9,17 +9,18 @@ let html=read('assets/demo.html').replace(/<link rel="stylesheet" href="\/assets
     path.startsWith('fonts/')||path==='arena.webp'&&file==='live-tracker.css'?'url('+asset(path)+')':'none');
   return '<style>'+css+'</style>';
 }).replaceAll('/assets/mark.svg',asset('mark.svg'));
-html=html.replace('/assets/shot-replay.mp4',asset('shot-replay.mp4'));
+
 const scripts={};
-for(const file of ['identity','scoring','court','demo-game','live-tracker','demo']){
+for(const file of ['identity','scoring','three','replay-scene','replay-track','replay-video','replays','court','demo-game','live-tracker','demo']){
   let src=read('src/'+file+'.js').replaceAll('/assets/mark.svg',asset('mark.svg'));
   if(file==='identity'){
     src=src.replaceAll('./assets/${club}.svg','${embedded[club]}');
     src='const embedded='+JSON.stringify({bolt:asset('bolt.svg'),summit:asset('summit.svg')})+';\n'+src;
   }
   src=src.replace(/from '\.\/([-\w]+)\.js'/g,(_,target)=>"from '"+scripts[target]+"'");
+  src=src.replace("import('./replay-video.js')",()=> "import('"+scripts['replay-video']+"')");
   scripts[file]=uri('text/javascript',src);
 }
 html=html.replace('/src/demo.js',scripts.demo).replace('</body>','<!--\n'+
-  ['inter-OFL.txt','OFL.txt'].map(f=>read('assets/fonts/'+f)).join('\n')+'\n--></body>');
+  ['inter-OFL.txt','OFL.txt','../three-LICENSE.txt'].map(f=>read('assets/fonts/'+f)).join('\n')+'\n--></body>');
 writeFileSync(process.argv[2]||'../Fieldhouse-Demo.html',html);

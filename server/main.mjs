@@ -1,8 +1,8 @@
 import {createServer} from 'node:http';
 import {createServer as createTLS} from 'node:https';
-import {readFileSync,createReadStream} from 'node:fs';
+import {readFileSync} from 'node:fs';
 import {bridge} from './camera.mjs';
-import {readFile,stat} from 'node:fs/promises';
+import {readFile} from 'node:fs/promises';
 import {extname} from 'node:path';
 import {openDatabase,session,authenticate} from './accounts.mjs';
 import {requireValue,register,snapshot,transaction,update} from './store.mjs';
@@ -22,34 +22,6 @@ async function body(req){
     parts.push(chunk);
   }
   return Buffer.concat(parts).toString();
-}
-// Keep the public simulation seekable without buffering the movie on the Pi.
-async function replay(req,res){
-  const url=new URL('../assets/shot-replay.mp4',import.meta.url);
-  const {size}=await stat(url);
-  const range=req.headers.range;
-  let start=0,end=size-1;
-  const headers={'Content-Type':'video/mp4','Accept-Ranges':'bytes'};
-  if(range){
-    const match=/^bytes=(\d*)-(\d*)$/.exec(range);
-    if(match?.[1]){
-      start=Number(match[1]);
-      if(match[2])end=Math.min(end,Number(match[2]));
-    }else if(match?.[2])start=Math.max(0,size-Number(match[2]));
-    else start=size;
-    if(start>end){
-      res.writeHead(416,{'Content-Range':'bytes */'+size});
-      return res.end();
-    }
-    headers['Content-Range']=`bytes ${start}-${end}/${size}`;
-  }
-  headers['Content-Length']=end-start+1;
-  res.writeHead(range?206:200,headers);
-  if(req.method==='HEAD')return res.end();
-  const stream=createReadStream(url,{start,end});
-  res.on('close',()=>stream.destroy());
-  stream.on('error',()=>res.destroy());
-  stream.pipe(res);
 }
 async function serve(res,path,camera){
   if(path==='/')path='/index.html';
@@ -82,7 +54,6 @@ export function makeServer(db,env){
       res.setHeader('X-Content-Type-Options','nosniff');
       res.setHeader('Content-Security-Policy',"default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:");
       const path=new URL(req.url,origin).pathname;
-      if(path==='/assets/shot-replay.mp4'&&['GET','HEAD'].includes(req.method))return await replay(req,res);
       if(path==='/device'&&camera){
         requireValue(session(db,req,res,secure).role,'Sign in to Fieldhouse as staff first.');
         res.writeHead(200,{'Content-Type':types['.html']});

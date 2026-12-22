@@ -1,3 +1,4 @@
+import {openReplays,shotBook} from './replays.js';
 import {rimPanel,rimFrame,frameAt} from './court.js';
 import {crest} from './identity.js';
 import demo from './demo-game.js';
@@ -15,7 +16,7 @@ scenes.forEach((s,i)=>{
   s.start=total;s.number=i;s.duration=s.sample?4.8:3.55;
   s.settle=s.sample?2.32:.65;
   s.before=ledger.slice();
-  if(s.play)ledger.push(s.play);
+  if(s.play)ledger.push({...s.play,period:s.q,clock:s.clock,trace:s.sample});
   if(s.stat)ledger.push(s.stat);
   if(s.credit)ledger[ledger.length-1]={...ledger.at(-1),...s.credit};
   s.after=ledger.slice();total=Math.round((total+s.duration)*100)/100;
@@ -202,7 +203,11 @@ $('play').onclick=()=>{
 $('back').onclick=()=>hits?jump(misses.findLast(s=>s.number<index)?.number,true):jump(index-1);
 $('forward').onclick=()=>hits?jump(misses.find(s=>s.number>index)?.number,true):jump(index+1);
 $('timeline').oninput=e=>{hits=false;setTime(+e.target.value)};
-$('plays').onclick=e=>{const b=e.target.closest('[data-jump]');if(b)jump(+b.dataset.jump)};
+$('plays').onclick=e=>{const b=e.target.closest('[data-jump]');if(b){
+    const s=scenes[+b.dataset.jump];
+    if(s.play){chart=hits=false;setTime(s.start+s.settle+.01);screen(s.play.id)}
+    else jump(+b.dataset.jump)
+  }};
 $('quarters').onclick=e=>{if(e.target.dataset.q)jump(scenes.findIndex(s=>s.q===+e.target.dataset.q))};
 $('map').onclick=()=>{chart=true;hits=false;setTime(time)};
 $('hits').onclick=()=>jump(misses[0].number,true);
@@ -218,22 +223,10 @@ if(location.hostname==='127.0.0.1'&&new URLSearchParams(location.search).has('pr
 }
 if(new URLSearchParams(location.search).has('rim'))jump(misses[0].number,true);
 else setTime(0,auto);
-const movie=$('reel'), theater=$('theater');
-function screen(at){
+
+function screen(id,reel=false){
   setTime(time);
-  if(!theater.open)theater.showModal();
-  movie.currentTime=at;
-  movie.play().catch(()=>{ /* Native play controls remain available. */ });
+  openReplays({items:shotBook(ledger,g),id,simulation:true,reel});
 }
-$('watch').onclick=()=>screen(index===scenes.length-2?24:6*Math.max(0,misses.indexOf(scenes[index])));
-$('closeReel').onclick=()=>theater.close();
-theater.onclose=()=>movie.pause();
-$('chapters').onclick=e=>{if(e.target.dataset.at)screen(Number(e.target.dataset.at))};
-movie.ontimeupdate=()=>{
-  const chapter=6*Math.min(4,Math.floor(movie.currentTime/6));
-  for(const b of $('chapters').children)b.setAttribute('aria-pressed',+b.dataset.at===chapter);
-};
-if(new URLSearchParams(location.search).has('film')){
-  movie.muted=true;
-  screen(0);
-}
+$('watch').onclick=()=>screen(null,true);
+if(new URLSearchParams(location.search).has('film'))screen(null,true);

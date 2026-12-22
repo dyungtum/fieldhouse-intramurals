@@ -98,4 +98,4 @@
   .lt-call small{font-size:13px;line-height:1.2}
   .lt-angle{letter-spacing:.06em}
 }
-.lt-marks>g>circle,.lt-marks>g>text{scale:var(--aspect) 1}
+.lt-marks>g:not(.court-shot)>circle,.lt-marks>g>text{scale:var(--aspect) 1}

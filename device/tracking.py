@@ -121,7 +121,7 @@ def live_sample(t, obs, players, court, cfg):
     return dict(epoch=cfg['epoch'], players=visible, ball=ball)
 
 
-def impact(samples, center, diameter):
+def impact(samples, center, diameter, *, details=False):
     """Estimate a sector from a resolved velocity change at the rim tube.
 
     Five samples test a directly observed contact. Six can resolve a collision
@@ -134,6 +134,7 @@ def impact(samples, center, diameter):
         return
     p = np.array([point-center for _,point,_,_ in samples])
     p[:,2] += 16.087*times**2
+    at = 0.
     if len(samples)==5:
         incoming, outgoing = (p[0]-p[2])/times[0], (p[4]-p[2])/times[4]
         for i, v in [(1,incoming),(3,outgoing)]:
@@ -177,7 +178,10 @@ def impact(samples, center, diameter):
     if (incoming[2] < -3 and incoming @ normal < -4 and outgoing @ normal > 2
             and impulse @ normal > .85*np.linalg.norm(impulse)
             and np.linalg.norm(outgoing) < 1.12*np.linalg.norm(incoming)):
-        return ('front','right','back','left')[quadrant%4]
+        sector = ('front','right','back','left')[quadrant%4]
+        if details:
+            return samples[2][0]+float(at), sector, center+np.array([x,y,z])
+        return sector
 
 
 class Shots:
@@ -232,11 +236,9 @@ class Shots:
         self.trail.append((t, xyz, confidence, stereo and synchronized))
         if self.above is not None and radius < 3 and not self.contact:
             window = list(self.trail)[-6:]
-            sector = impact(window[-5:], self.center, self.court['diameter'])
-            if not sector and len(window)==6:
-                sector = impact(window, self.center, self.court['diameter'])
-            if sector:
-                self.contact = (self.trail[-3][0], sector)
+            self.contact = impact(window[-5:], self.center, self.court['diameter'], details=True)
+            if not self.contact and len(window)==6:
+                self.contact = impact(window, self.center, self.court['diameter'], details=True)
         if self.start_revision is None:
             self.start_revision = cfg['revision']
         if len(self.path) < 2:
@@ -303,10 +305,16 @@ class Shots:
         start = self.release[0]-.18 if self.release else t-1.8
         trace = [[round((at-t)*1000), *position(p,self.court,cfg['basket']), round(float(p[2]),2)]
                  for at,p,q,paired in self.trail if at>=start and paired and q>=.78]
-        sector = self.contact[1] if self.contact and calibrated and made is False and t-self.contact[0]<.95 else None
+        contact = None
+        if self.contact and calibrated and made is not None and t-self.contact[0]<.95:
+            when, side, center = self.contact
+            contact = dict(ms=round((when-t)*1000), sector=side, made=bool(made),
+                           ball=[*position(center, self.court, cfg['basket']), round(float(center[2]), 3)])
+        sector = contact['sector'] if contact and made is False else None
         self.reset()
         self.until = t+1.35
         return dict(id=str(uuid4()), epoch=cfg['epoch'], captured=wall_ms, revision=revision,
                     team=team, points=points, made=made, jersey=jersey, spot=spot,
                     confidence=round(float(quality), 3), verified=bool(verified and not reasons),
-                    trace=trace, sector=sector, court=self.court, reason=' · '.join(reasons))
+                    trace=trace, sector=sector, contact=contact, basket=cfg['basket'],
+                    court=self.court, reason=' · '.join(reasons))

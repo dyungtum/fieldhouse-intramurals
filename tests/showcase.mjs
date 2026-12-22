@@ -47,8 +47,8 @@ const push=(clock,title,caption,extra={})=>{
   const item={q:g.scoring.period,clock,title,caption,score:totals(),...extra};
   if(event&&event.version!==0&&extra.corrected)item.credit=player(event.side,event.jersey);
   else if(event&&extra.add){
-    const {id,type,side,playerName,playerId,jersey,value,made,spot,sector}=event;
-    item.play={id,type,side,playerName,playerId,jersey,value,made,spot,sector};
+    const {id,type,side,playerName,playerId,jersey,value,made,spot,sector,contact,basket,court}=event;
+    item.play={id,type,side,playerName,playerId,jersey,value,made,spot,sector,contact,basket,court};
   }
   // The scorer records these stats. The camera does not infer them.
   const manual={'5:42':['home',21,'assist'],'3:38':['home',33,'rebound'],

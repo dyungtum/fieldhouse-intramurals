@@ -17,7 +17,7 @@ function wood(){
 }
 const boards=wood();
 
-export function floor(c,end=''){
+export function floor(c,end='',marks=''){
   const {length:l,width:w,rim:r,ft,lane,arc,corner}=c;
   const half=w/2, edge=Math.min(corner,arc), join=r+Math.sqrt(arc*arc-edge*edge);
   const basket=`<g transform="translate(0 ${half})" stroke-width=".19">
@@ -45,7 +45,7 @@ export function floor(c,end=''){
     <g transform="translate(${l/2} ${half}) rotate(${end==='right'?90:end?-90:0})">
       <image href="/assets/mark.svg" x="-2.6" y="${end?-4.45:-2.15}" width="5.2" height="4.3"/></g>
     </g></g>
-    <g transform="${group} scale(${l/94} ${w/50})"><g class="lt-marks" style="--aspect:${94*w/(l*50)}"></g><g class="lt-motion"></g></g></svg>`;
+    <g transform="${group} scale(${l/94} ${w/50})"><g class="lt-marks" style="--aspect:${94*w/(l*50)}">${marks}</g><g class="lt-motion"></g></g></svg>`;
 }
 
 export function basketball(x,y,r,angle=0){
@@ -96,7 +96,8 @@ export function frameAt(trace,t){
 }
 
 export function rimFrame(panel,c,end,shot,trace,t,done,kind=''){
-  const sector=shot?.made===false&&Object.hasOwn(ringAngles,shot.sector)?shot.sector:null;
+  const reported=shot?.contact&&shot.contact.made===shot.made?shot.contact.sector:shot?.made===false?shot.sector:null;
+  const sector=Object.hasOwn(ringAngles,reported)?reported:null;
   const local=p=>[(end==='right'?25-p[2]:p[2]-25)*c.width/50,
     (end==='right'?94-p[1]:p[1])*c.length/94-c.rim];
   const active=frameAt(trace,t);
@@ -104,7 +105,7 @@ export function rimFrame(panel,c,end,shot,trace,t,done,kind=''){
     const [x,y]=local(p),d=Math.hypot(Math.hypot(x,y)-.75,p[3]-c.height);
     return d<best.d?{time:p[0],d}:best;
   },{d:Infinity});
-  const hit=sector&&(done||t>=closest.time-.01);
+  const hit=sector&&(done||t>=(shot?.contact?.ms??closest.time)-.01);
   const label=hit?sector[0].toUpperCase()+sector.slice(1)+' rim':
     !done?'In flight':shot?.made?'Made':shot?'Missed':kind==='Review'?'In review':'No score';
   const note=hit?'Estimated contact':!done?'Tracking shot':shot?.made?'+'+shot.value+(shot.value===1?' point':' points'):

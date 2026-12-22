@@ -95,25 +95,12 @@
 .lt-nav #watch{margin-left:auto;display:flex;align-items:center;gap:8px;color:var(--ink)}
 .lt-nav #watch:before{content:"";border:6px solid transparent;border-left:9px solid var(--brand);border-right:none}
 
-#theater{background:var(--stadium);color:white;width:min(1100px,96vw);max-width:96vw;max-height:94dvh;padding:0;border:0;border-radius:14px;box-shadow:var(--shadow)}
-#theater::backdrop{background:rgb(0 0 0/.75)}
-.reel-header,#chapters{display:flex;align-items:center;gap:14px;padding:8px 20px}
-.reel-header h2{font:600 18px var(--sans);margin:0}
-.reel-header span,#theater p{font-size:14px;color:var(--on-stadium)}
-#closeReel{margin-left:auto;color:white;min-height:40px}
-#reel{display:block;width:100%;max-height:calc(94dvh - 205px);min-height:180px;background:black;aspect-ratio:16/9}
-#chapters{gap:20px;flex-wrap:wrap;border-bottom:1px solid var(--mut);padding-block:0}
-#chapters button{background:none;color:var(--on-stadium);font:600 15px var(--sans);padding:12px 0;border:0;border-bottom:3px solid transparent;cursor:pointer}
-#chapters button[aria-pressed=true]{border-color:var(--brand);color:white}
-#theater p{margin:12px 20px 18px}
-#theater button:focus-visible{outline-color:white}
 .showcase #player:not([hidden])~#watch{display:none}
 @media(max-width:540px){
-  #chapters{justify-content:space-between;gap:6px;padding-inline:12px}
-  #chapters button,.lt-nav #watch{font-size:13px}
-  #theater p{font-size:13px;margin:12px}
+  .lt-nav #watch{font-size:13px}
   .showcase .lt-nav{gap:11px}
   .showcase .lt-nav button{font-size:13px}
   .lt-nav #watch{gap:4px}
 }
 @media(max-width:345px){.lt-nav #watch:before{display:none}.showcase .lt-nav{gap:8px}}
+@media(max-width:395px){.showcase .lt-nav{gap:9px}.lt-nav #watch:before{display:none}.showcase .lt-nav #hits{display:none}}

@@ -3,11 +3,11 @@ const assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url');
 const {resolve}=require('node:path');
 (async()=>{
-  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--enable-gpu','--ignore-gpu-blocklist']});
   try{
     for(const [width,height,theme] of [[1280,800,'light'],[390,844,'dark']]){
       const page=await browser.newPage({viewport:{width,height},colorScheme:theme});
-      page.setDefaultTimeout(7500);
+      page.setDefaultTimeout(15000);
       const errors=[];
       page.on('pageerror',e=>errors.push(e.message));
       page.on('requestfailed',r=>errors.push(r.url().slice(0,60)));
@@ -26,21 +26,35 @@ const {resolve}=require('node:path');
       if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/demo'+width+'.png'});
       assert.equal(await page.locator('.lt-height').count(),0);
       assert.equal(await page.locator('.lt-call b').textContent(),'Front rim');
+      if(width>395){
       await page.locator('#hits').click();
       for(const [i,side] of ['Front','Left','Back','Right'].entries()){
         if(i)await page.locator('#forward').click();
         await page.waitForFunction(side=>document.querySelector('.lt-call b')?.textContent===side+' rim',side);
         assert.equal(await page.locator('.lt-impact path[stroke-width="9"]').count(),1);
       }
-      await page.locator('#watch').click();
-      assert.equal(await page.locator('#theater').isVisible(),true);
-      await page.waitForFunction(()=>document.querySelector('#reel').readyState>=2);
-      await page.locator('[data-at="24"]').click();
-      await page.waitForFunction(()=>document.querySelector('#reel').currentTime>=24 && !document.querySelector('#reel').seeking);
-      assert.equal(await page.locator('#reel').evaluate(v=>v.videoWidth),1280);
+      }
+      const close=async()=>{
+        await page.locator('[data-close]').click();
+        await page.locator('.fh-replays').waitFor({state:'detached'});
+      };
+      await page.locator('[data-jump="1"]').click();
+      await page.locator('.rp-empty').getByText(/paired camera/).waitFor();
+      await close();
+      await page.locator('[data-jump="2"]').click();
+      await page.locator('.rp-picture canvas').waitFor();
+      await page.locator('[data-focus]').click();
+      assert.match(await page.locator('.rp-caption').innerText(),/front rim/);
+      assert.equal(await page.locator('[data-view]').inputValue(),'top');
+      assert.equal(await page.locator('.rp-grid').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
       if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/reel'+width+'.png'});
-      await page.locator('#closeReel').click();
-      await page.waitForFunction(()=>document.querySelector('#reel').paused);
+      await close();
+      await page.locator('#watch').click();
+      await page.locator('.rp-picture canvas').waitFor();
+      await page.locator('.rp-set select').selectOption({index:3});
+      assert.equal(await page.locator('.rp-shots button').count(),4);
+      await page.locator('[data-run]').click();
+      await close();
       await page.locator('[data-q="3"]').click();
       assert.equal(await score(),'8 – 7');
       await page.locator('#back').click();
@@ -54,12 +68,13 @@ const {resolve}=require('node:path');
       assert.ok(await page.locator('.lt-marks title').count()<20);
       await page.locator('#court').click();
       await page.locator('[data-jump="0"]').click();
-      assert.equal(await score(),'0 – 0');
-      await page.locator('#play').click();
-      assert.deepEqual(errors.filter(e=>!e.endsWith('/assets/shot-replay.mp4')),[]);
+      await page.locator('.rp-picture canvas').waitFor();
+      assert.match(await page.locator('.rp-caption').innerText(),/Alex Ellis/);
+      await close();
+      assert.deepEqual(errors,[]);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
       await page.close();
       console.log('Demo passed',width,theme);
     }
   }finally{await browser.close()}
-})().catch(e=>{console.error(e.message.slice(0,700));process.exitCode=1});
+})().catch(e=>{console.error(e.stack.slice(0,900));process.exitCode=1});

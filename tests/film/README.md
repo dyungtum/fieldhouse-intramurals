@@ -1,28 +1,26 @@
-# Rendering the simulated films
+# Gamecast replays
 
-The movies are generated from the fictional Winter Invitational in src/demo-game.js. They never connect to the cameras or official database. The local dashboard streams a small H.264 copy under assets. The standalone HTML embeds it for offline use.
+Open Gamecast from a staff or otherwise authorized game view. Choose a shot in the play list or on the chart. Use At rim for an overhead freeze. Watch reels groups tracked shots by result, contact, value or player. Save clip records the reconstruction locally when the browser supports canvas capture and MediaRecorder. Exports can include player names. Keep them within the authorized audience.
 
-The colored sector comes from the simulated detector output. For illustration, the renderer seats the ball against the tube at the closest observed frame. The animation does not measure a precise collision point or time. The winning three uses a gravity arc fitted to the synthetic release and rim crossing, including a gap near the apex. Net deformation and sounds are illustrative.
+The Pi stores paired ball coordinates and optional detector evidence in the scorebook. The viewer renders them on demand using WebGL 2. No game footage, audio, face images or rendered movies are stored by this feature. The court, net motion and ball rotation are illustrative. The renderer filters depth jitter away from the hoop, interpolates adjacent observations and hides the ball during gaps over 85 ms. A contact estimate needs a detected deflection. The highlighted rim segment is approximate, viewed facing the basket. A manual entry without a track only has details. Validation on an installed unit is still required.
 
-## Rebuild
+## Reproduce the synthetic demo
 
-Run from the repository root with Node, Playwright, Chromium, Three.js 0.180.0, FFmpeg, Python, NumPy and SciPy. These dependencies are for editing the films on a workstation. The Pi only serves the video.
-
-Set CHROME_BIN if Chromium is installed outside Playwright's default location. Set FFMPEG to the executable path if needed. Run render.cjs without the output argument to render preview stills.
+From the repository root, use Node with node:sqlite, the vision Python environment, Playwright, Chromium and FFmpeg. Set PYTHON, CHROME_BIN and FFMPEG to the executable paths as needed. The public demo has fictional players and synthetic observations. No access to a production game is required.
 
 ```powershell
-$env:FILM='replay'
-node tests/film/render.cjs ../rim-cut.mp4
-$env:FILM='winner'
-node tests/film/render.cjs ../win-cut.mp4
-python tests/film/sound.py
-ffmpeg -loglevel error -y -i ../rim-cut.mp4 -i ../rim.wav -c:v copy -c:a aac -b:a 160k -movflags +faststart ../Fieldhouse-Rim-Replay.mp4
-ffmpeg -loglevel error -y -i ../win-cut.mp4 -i ../win.wav -c:v copy -c:a aac -b:a 160k -movflags +faststart ../Fieldhouse-Game-Winner.mp4
-ffmpeg -loglevel error -y -i ../Fieldhouse-Rim-Replay.mp4 -i ../Fieldhouse-Game-Winner.mp4 -filter_complex "[0:v][0:a][1:v][1:a]concat=n=2:v=1:a=1[base][a];[base]scale=1280:720[v]" -map "[v]" -map "[a]" -threads 5 -c:v libx264 -crf 22 -preset fast -g 60 -c:a aac -b:a 128k -movflags +faststart assets/shot-replay.mp4
-
+node tests/showcase.mjs src/demo-game.js
 node tests/package-demo.mjs
 node tests/demo-ui.cjs
-node tests/render-demo.cjs
+node tests/practice-ui.cjs
+$env:REEL='Rim contact'
+$env:ANGLE='cut'
+$env:VERTICAL='0'
+node tests/film/render.cjs ../Fieldhouse-Rim-Breakdown.mp4
 ```
 
-The reel runs for 39 seconds. Each of the four misses runs for six seconds, followed by the winning three. Keep these chapter offsets aligned with assets/demo.html and src/demo.js.
+Omit the output path for preview frames. Other groups include Made baskets, Three-pointers, Free throws or a player's name. Set ANGLE to auto, side, rim or top and VERTICAL to 1 for portrait output. These silent films use the same renderer as Gamecast.
+
+To seed a loopback-only practice game, set PRACTICE_REELS=1, run node tests/practice.mjs and visit /gamecast on the displayed host. This process uses its own in-memory database and an automatic practice login. Keep it on loopback.
+
+The committed browser bundle is built from three@0.180.0 with esbuild. Retain assets/three-LICENSE.txt. To rebuild with these packages installed locally, run `esbuild tests/film/vendor.mjs --bundle --format=esm --minify --outfile=src/three.js`.

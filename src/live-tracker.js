@@ -1,3 +1,4 @@
+import {openReplays,shotBook} from './replays.js';
 import {floor,basketball,rimPanel,rimFrame,frameAt} from './court.js';
 import {crest} from './identity.js';
 import {periodLabel,playerStats,pointsFor,sides} from './scoring.js';
@@ -88,7 +89,7 @@ export function tracker(root,request){
         `<div class="lt-caption"><div><b>${e?name(e):'Waiting for the first play'}</b>
         <small>${e?action(e)+(dist!=null?' · '+dist.toFixed(1)+' ft':''):'The scorebook updates automatically.'}</small></div>
          ${!end&&e?.sector&&!e.made?`<small>${safe(e.sector)} rim · estimate</small>`:''}</div>
-        ${trace.length?`<div class="lt-controls"><button class="btn" data-replay>Replay</button>
+        ${trace.length?`<div class="lt-controls"><button class="btn" data-replay>Replay</button><button class="btn" data-reel>3D</button>
           <input type="range" aria-label="Replay time" min="${first}" max="${last}" value="${last}"/>
           <output></output></div>`:''}`}
       </section><section class="lt-list"><h2>Play-by-play</h2><div>${rows.reverse().join('')||'<p>Scoring plays will appear here.</p>'}</div></section>
@@ -129,6 +130,13 @@ export function tracker(root,request){
   root.onclick=ev=>{
     const b=ev.target.closest('button');
     if(!b)return;
+    if(b.hasAttribute('data-reel')){
+      const selected=g.plays[chosen],id=g.id;
+      const items=shotBook(g.plays,g,g.opening);
+      const allowed=()=>g?.id===id&&items.every(s=>g.plays.some(p=>p.id===s.play.id&&p.version===s.play.version&&!p.voided));
+      openReplays({items,id:selected.id,allowed,simulation:location.pathname==='/practice'});
+      return;
+    }
     if(b.hasAttribute('data-index')){
       chosen=+b.dataset.index;chart=false;following=false;
     }else if(b.hasAttribute('data-tab'))chart=b.dataset.tab==='map';

@@ -13,6 +13,8 @@
 <link rel="stylesheet" href="./assets/game-day.css">
 <link rel="stylesheet" href="./assets/event.css">
 <link rel="stylesheet" href="./assets/fieldhouse.css">
+<link rel="stylesheet" href="./assets/live-tracker.css">
+<link rel="stylesheet" href="./assets/replays.css">
 </head>
 <body>
 
@@ -39,15 +41,7 @@
 <div id="modal" hidden></div><div id="toast" hidden role="status"></div><div id="gd-feedback" class="vh" aria-live="polite" aria-atomic="true"></div><div id="gd-alert" class="vh" aria-live="assertive" aria-atomic="true"></div>
 
 <script defer src="./assets/vendor/qrcode-generator.js"></script>
-<script>
-  document.addEventListener('error', event => {
-    if (!event.target.matches?.('[data-fieldhouse-app]')) return;
-    const loading = document.querySelector('#main .gd-loading');
-    if (!loading) return;
-    loading.replaceWith(document.getElementById('startup-failure').content.cloneNode(true));
-    document.getElementById('startup-error-title').focus({ preventScroll: true });
-  }, true);
-</script>
+<script src="./src/startup.js"></script>
 <script type="module" src="./src/app.js" data-fieldhouse-app></script>
 </body>
 </html>

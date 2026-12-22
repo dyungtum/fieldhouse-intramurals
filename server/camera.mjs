@@ -62,7 +62,7 @@ function post(data,c,p,actor){
   const shooter=roster.length===1?roster[0]:null;
   data.games[g.id]=changeScore(g,{id:'vision-'+p.id,actor,at:new Date(p.captured).toISOString(),source:'camera',
     type:'shot',period:c.period,side:p.team,value:p.points,made:p.made,spot:p.spot,
-    trace:p.trace,sector:p.sector,court:p.court,
+    trace:p.trace,sector:p.sector,contact:p.contact,court:p.court,basket:c.basket,
     playerId:shooter?.id??null,playerName:shooter?.name||'',jersey:shooter?.number||''});
 }
 

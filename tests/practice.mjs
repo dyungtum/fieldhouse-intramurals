@@ -9,6 +9,8 @@ import {openDatabase,provision,session} from '../server/accounts.mjs';
 import {makeServer} from '../server/main.mjs';
 import {transaction} from '../server/store.mjs';
 import {assign,settings} from '../server/camera.mjs';
+import {changeScore} from '../src/scoring.js';
+import demo from '../src/demo-game.js';
 
 const game='demo-pool-second', host='127.0.0.1', port=Number(process.env.PRACTICE_PORT||8765);
 const origin='http://'+host+':'+port;
@@ -28,6 +30,20 @@ transaction(db,data=>{
   row.location='Simulation only';
   row.hs=row.as=0;
   row.scoring={period:1,events:[],audit:[],opening:{home:0,away:0}};
+  if(process.env.PRACTICE_REELS==='1'){
+    let selected=row;
+    const record=cmd=>{
+      selected=changeScore(selected,{id:randomUUID(),actor:username,at:new Date().toISOString(),...cmd});
+    };
+    for(const scene of demo.scenes){
+      if(selected.scoring.period!==scene.q)record({type:'period',period:scene.q});
+      if(scene.play)record({...scene.play,period:scene.q,source:scene.sample?'camera':'scorekeeper',trace:scene.sample});
+      if(scene.credit)record({...scene.credit,type:'correct',eventId:selected.scoring.events.at(-1).id,
+        period:scene.q,version:0,side:'home',value:2,made:true});
+      if(scene.stat)record({...scene.stat,period:scene.q,type:'stat',stat:scene.stat.type});
+    }
+    data.games[game]=selected;
+  }
 });
 
 const token=randomUUID();
@@ -49,6 +65,11 @@ site.on('request',async (req,res)=>{
   const fail=(status,error)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify({error}))};
   if(req.headers.host!==host+':'+port)return fail(403,'Local practice only.');
   const path=new URL(req.url,origin).pathname;
+  if(path==='/gamecast'){
+    session(db,req,res,false,username);
+    res.writeHead(302,{Location:'/?game='+game+'&section=gamecast'});
+    return res.end();
+  }
   if(Object.hasOwn(files,path)){
     if(path==='/practice')session(db,req,res,false,username);
     const [file,type]=files[path];

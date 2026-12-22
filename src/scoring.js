@@ -115,10 +115,19 @@ function extras(command) {
     if (!command.made && out.trace && ['front','back','left','right'].includes(command.sector)) {
       out.sector = command.sector;
     }
+    if (['left','right'].includes(command.basket)) out.basket = command.basket;
+    const hit = command.contact;
+    if (out.trace && hit?.made === command.made && ['front','right','back','left'].includes(hit.sector) &&
+        Number.isFinite(hit.ms) && hit.ms >= trace[0][0] && hit.ms <= trace.at(-1)[0] &&
+        Array.isArray(hit.ball) && hit.ball.length === 3 && hit.ball.every(Number.isFinite)) {
+      out.contact = {ms:hit.ms, ball:[...hit.ball], sector:hit.sector, made:command.made};
+    }
     const keys = ['length','width','rim','ft','lane','arc','corner','height'];
     if (keys.every(k=>Number.isFinite(command.court?.[k]) && command.court[k]>=0 && command.court[k]<=130)
         && command.court.length>20 && command.court.width>15) {
       out.court = Object.fromEntries(keys.map(k=>[k,command.court[k]]));
+      const diameter=command.court.diameter;
+      if (Number.isFinite(diameter)&&diameter>=.55&&diameter<=.85) out.court.diameter=diameter;
     }
   }
   return out;
