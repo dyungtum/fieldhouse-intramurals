@@ -218,7 +218,7 @@ async function check(browser, width, height, colorScheme) {
     await Promise.race([early.waitFor(), dialog.waitFor({ state: 'hidden' })]);
     if (await early.count()) await early.click();
     await dialog.waitFor({ state: 'hidden' });
-    assert.match(await main.locator('.game').first().innerText(), new RegExp(`${home}[\\s\\S]*${away}`));
+    await main.locator('.game', { hasText: new RegExp(`${home}[\\s\\S]*${away}`) }).first().waitFor();
   }
 
   await section('post');
