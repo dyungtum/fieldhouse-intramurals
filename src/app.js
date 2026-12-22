@@ -2,6 +2,8 @@ import { bracketDefs, estGames, feasibility, groupAgenda, includesBracket, nextG
 import { statsPanel } from './tournament-stats.js';
 import { startScanner, serviceFee, feeLabel, ticketAlphabet } from './tickets.js';
 import { crest, icon } from './identity.js';
+import { moreMenu } from './menu.js';
+import { enter, fadeAway, slide, tick } from './motion.js';
 import { collections, openPrototypeStore } from './prototype-store.js';
 import { authenticateDemo, canScore, canSeeTournamentStats, demoAccounts, readDemoSession, writeDemoSession } from './demo-auth.js';
 import * as gameDayModule from './game-day.js';
@@ -280,6 +282,7 @@ function closeM(){
   if(overlay.hidden)return;
   const message=closeMsg;
   closeMsg='';
+  fadeAway(overlay);
   overlay.hidden=true;
   overlay.innerHTML='';
   $('#main').inert=false;
@@ -621,6 +624,8 @@ function goCampus(move){
   renderWorkspacePage();
 }
 const TT={admin:[['tours','Tournaments'],['staff','Staff'],['wset','Settings']],official:[['tours','Tournaments'],['work','My games']],player:[['tours','Tournaments']]};
+const tabIcons={gameDay:'court',playerHistory:'stats',tours:'trophy',staff:'people',wset:'gear',home:'home',overview:'home',
+  leagues:'trophy',manage:'trophy',team:'people',people:'people',schedule:'games',standings:'stats',work:'whistle'};
 const TABS={
   player:[['home','Home'],['leagues','Leagues'],['team','My team'],['schedule','Schedule'],['standings','Standings']],
   official:[['work','My games'],['schedule','Schedule'],['standings','Standings'],['people','Players']],
@@ -1395,10 +1400,7 @@ function updateLiveMarkup(current,next){
   // Only the number that changed on an already open scoreboard moves.
   const scoreChanged = current.matches('[data-score]') && current.textContent !== next.textContent;
   updateLiveChildren(current,next);
-  if (scoreChanged && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    current.animate?.([{ transform:'translateY(4px)', opacity:.72 }, { transform:'translateY(0)', opacity:1 }],
-      { duration:210, easing:'ease-out' });
-  }
+  if(scoreChanged)tick(current);
   if(current.tagName==='SELECT'&&current.value!==next.value)current.value=next.value;
 }
 
@@ -1450,8 +1452,15 @@ function render(){
   const focusedTicket=ae?.matches('.tix')&&main.contains(ae)?ae.dataset.id:'';
   const readyTicket=focusedTicket&&!ae.classList.contains('used');
 
-  nav.hidden=!account;
-  const navHtml=tabs.map(([k,l])=>`<button type="button" data-act="tab" data-id="${k}"${k===tab?' aria-current="page"':''}>${l}</button>`).join('');
+  // One set of tabs for everyone. On a phone it is the bar at the bottom: up to five choices, the rest under More.
+  const room=tabs.length>5?4:5;
+  const here=k=>k===tab?' aria-current="page"':'';
+  const extra=tabs.slice(room);
+  const allGames={act:'gdFixtures',icon:'list',label:'All games'};
+  const barEnd=extra.length?moreMenu([...extra.map(([k,l])=>({act:'gdMenuTab',id:k,icon:tabIcons[k],label:l,on:k===tab})),'-',allGames],
+      {label:'More',name:'More',look:`bar-only${extra.some(([k])=>k===tab)?' here':''}`})
+    :tabs.length<5?`<button type="button" class="bar-only" data-act="gdFixtures" aria-haspopup="dialog">${icon('list')}<span>All games</span></button>`:'';
+  const navHtml=tabs.map(([k,l],i)=>`<button type="button" data-act="tab" data-id="${k}"${i>=room?' class="bar-extra"':''}${here(k)}>${icon(tabIcons[k])}<span>${l}</span></button>`).join('')+barEnd;
   if(nav.innerHTML!==navHtml){
     const position=nav.scrollLeft;
     nav.innerHTML=navHtml;
@@ -1460,15 +1469,11 @@ function render(){
   }
   const legacy=organizer&&(!['gameDay','playerHistory'].includes(tab)||tab==='gameDay'&&leagueGameDayActive());
   const previewName=R==='admin'?'Organizer':R==='official'?(M==='tour'?'Staff preview':'Official preview'):(M==='tour'?'Guest preview':'Player preview');
-  const headerGames=canScore(gameDayAccount())?'<button class="gd-header-button gd-header-games" type="button" data-act="gdFixtures" aria-haspopup="dialog">Games</button>':'';
-  const headerMenu=!hosted&&(organizer||account?.role==='scorekeeper')?'<button class="gd-header-button gd-header-menu" type="button" data-act="gdMenu" aria-haspopup="dialog">Menu</button>':'';
 
   // Demo mode: the name in the top right is a button that switches accounts (and, for organizers, preview roles).
   const whoName=!hosted&&(legacy||viewAs)?previewName:esc(account?.label||'');
-  const whoHtml=account?`${viewAs?'<button type="button" class="gd-header-button" data-act="previewLegacyRole" data-id="">Exit preview</button>':legacy&&!hosted?'':headerGames+headerMenu}<button class="gd-account-button" type="button" data-act="switchRole" aria-haspopup="dialog" aria-label="Account menu. ${viewAs?`Viewing as ${whoName}`:`Signed in as ${whoName}`}">${icon('user')}<span>${whoName}</span><span class="role-caret" aria-hidden="true"></span></button>`
-    :`<nav class="public-links" aria-label="Main">${tabs.map(([id,label])=>
-        `<button type="button" class="gd-public-nav" data-act="tab" data-id="${id}"${tab===id?' aria-current="page"':''}>${icon(id==='tours'?'trophy':'court')}${label}</button>`).join('')}</nav>
-      <button type="button" class="gd-header-button" data-act="signIn">${icon('user')}Sign in</button>`;
+  const whoHtml=account?`${viewAs?'<button type="button" class="gd-header-button" data-act="previewLegacyRole" data-id="">Exit preview</button>':''}<button class="gd-account-button" type="button" data-act="switchRole" aria-haspopup="dialog" aria-label="Account menu. ${viewAs?`Viewing as ${whoName}`:`Signed in as ${whoName}`}">${icon('user')}<span>${whoName}</span><span class="role-caret" aria-hidden="true"></span></button>`
+    :`<button type="button" class="gd-header-button" data-act="signIn">${icon('user')}Sign in</button>`;
   if(who.innerHTML!==whoHtml)who.innerHTML=whoHtml;
 
   try{
@@ -1544,7 +1549,16 @@ function render(){
   }
   gameDay.refreshOpenDialog(openSheet);
   sheetUpdates.get(openSheet)?.();
+  const [page,section]=sceneOf(main);
+  enter(main,page,section);
+  slide();
   remember();
+}
+/* Which screen is showing, and which tab inside it. Filters and live updates don't count as a new screen. */
+function sceneOf(main){
+  const open=main.querySelector('.tour-tabs [aria-selected=true], .league-tabs [aria-selected=true], .match-tabs [aria-pressed=true]');
+  const place=tab==='gameDay'?gameDay.selectedId():JSON.stringify([ctx.tp,ctx.lp,ctx.lv]);
+  return [[me,viewAs,md(),tab,place].join('|'),open?.dataset.id||open?.textContent.trim()||''];
 }
 
 /* ---------- actions ---------- */
@@ -2044,11 +2058,6 @@ const A={
     if(viewAs!==id)ctx.tt='';
     viewAs=id;closeM();render();
     if(tab==='tours')saveCurrentView();
-  },
-  gdMenu:()=>{
-    const views=[...$('#nav').querySelectorAll('button[data-act="tab"]')];
-    modal(`<div class="gd-sign-head"><h2>Go to</h2><button type="button" class="ghost sm" aria-label="Close" data-act="close">${icon('close')}</button></div>
-      <ul class="rows menu-rows">${views.map(view=>`<li><button type="button" class="row-open" data-act="gdMenuTab" data-id="${esc(view.dataset.id)}"${view.hasAttribute('aria-current')?' aria-current="page"':''} aria-label="${esc(view.textContent)}"></button><span class="who-name">${esc(view.textContent)}</span>${view.hasAttribute('aria-current')?icon('check'):goIcon()}</li>`).join('')}</ul>`);
   },
   gdMenuTab:({id})=>{
     closeM();

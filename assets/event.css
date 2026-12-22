@@ -21,7 +21,6 @@
 .tour-heading .tour-heading-row .pill { color: #fff; background: #ffffff21; border: 1px solid #ffffff4d; }
 .tour-heading .tour-heading-row .pill.ok { background: #1f6b4f; border-color: #2f8a68; }
 .event-hub .tour-tabs { gap: 26px; }
-.event-hub .tour-tabs button[aria-selected=true] { border-color: var(--brand); border-width: 3px; }
 .agenda-live { text-wrap: balance; margin-left: 4px; color: var(--signal); font-weight: 600; }
 @media (max-width: 800px) {
   .event-hub:is(.rim,.ball) .event-title { background-size: cover,auto 110%; background-image: linear-gradient(90deg,#08101eee,#08101eb0 65%,#08101e33),var(--cover); }
@@ -93,7 +92,7 @@
 .scan-entry { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; margin: 6px 0 12px; gap: 8px; }
 .scan-entry .ui-icon { margin-right: 4px; }
 .scanner { max-width: 440px; }
-#modal .scanner [hidden] { display: none; }
+:is(#modal,.modal-out) .scanner [hidden] { display: none; }
 .scanner .row { gap: 8px; }
 .scanner .row button { flex: auto; }
 .scanner p { margin: 12px 0; }
@@ -125,8 +124,7 @@ main:has(> .tour-heading) { padding-top: 0; }
 .event-hub .event-title .back:hover { text-decoration: underline; }
 .event-hub .back:focus-visible { outline-color: #fff; }
 .tour-heading .tour-tabs { margin-top: 0; background: var(--card); gap: clamp(14px,2vw,32px); }
-.tour-heading .tour-tabs button { min-height: 56px; border-width: 0 0 3px; }
-.tour-heading .tour-tabs button[aria-selected=true] { border-color: var(--brand); }
+.tour-heading .tour-tabs button { min-height: 56px; }
 .tour-heading .tour-tabs button:hover { color: var(--ink); }
 .tour-heading:not(.event-hub) h1 { font: 730 clamp(24px,3vw,36px)/1.2 var(--sans); letter-spacing: -.04em; }
 .tour-heading:not(.event-hub) .event-title { padding-bottom: 8px; }
@@ -527,12 +525,12 @@ main .tour-heading:not(.event-hub) .event-title [data-act=tShare] { padding-inli
 
 /* Setup wizard */
 .tour-setup-sheet .opt:has(input:checked) { border-color: var(--ink); background: transparent; }
-#modal .tour-setup-sheet .opt input { accent-color: var(--action); }
+:is(#modal,.modal-out) .tour-setup-sheet .opt input { accent-color: var(--action); }
 .tour-setup-sheet .wrow .x { min-width: 40px; min-height: 44px; font-size: 20px; }
-#modal .sheet.tour-setup-sheet .wrow { grid-template-columns: minmax(0,2.2fr) minmax(0,1fr) minmax(0,1fr) 44px; }
-#modal .sheet.tour-setup-sheet .wrow.v { grid-template-columns: minmax(0,1fr) 110px 44px; }
-#modal .sheet.tour-setup-sheet .wrow.d { grid-template-columns: minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr); }
-#modal .sheet.tour-setup-sheet .wrow .x { margin-bottom: 0; }
+:is(#modal,.modal-out) .sheet.tour-setup-sheet .wrow { grid-template-columns: minmax(0,2.2fr) minmax(0,1fr) minmax(0,1fr) 44px; }
+:is(#modal,.modal-out) .sheet.tour-setup-sheet .wrow.v { grid-template-columns: minmax(0,1fr) 110px 44px; }
+:is(#modal,.modal-out) .sheet.tour-setup-sheet .wrow.d { grid-template-columns: minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr); }
+:is(#modal,.modal-out) .sheet.tour-setup-sheet .wrow .x { margin-bottom: 0; }
 @media(max-width: 775px) {
   .sheet.tour-setup-sheet .wz.t6 { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 6px; }
   .sheet.tour-setup-sheet .wz.t6 button { justify-content: center; }
@@ -542,9 +540,9 @@ main .tour-heading:not(.event-hub) .event-title [data-act=tShare] { padding-inli
   .tour-setup-sheet .wz-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media(max-width: 600px) {
-  #modal .sheet.tour-setup-sheet .wrow { grid-template-columns: minmax(0,1fr) minmax(0,1fr) 44px; }
-  #modal .sheet.tour-setup-sheet .wrow.v { grid-template-columns: minmax(0,1fr) 78px 44px; }
-  #modal .sheet.tour-setup-sheet .wrow.d { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  :is(#modal,.modal-out) .sheet.tour-setup-sheet .wrow { grid-template-columns: minmax(0,1fr) minmax(0,1fr) 44px; }
+  :is(#modal,.modal-out) .sheet.tour-setup-sheet .wrow.v { grid-template-columns: minmax(0,1fr) 78px 44px; }
+  :is(#modal,.modal-out) .sheet.tour-setup-sheet .wrow.d { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
 }
 
 /* The whole card opens its event. The other buttons sit above that target. */

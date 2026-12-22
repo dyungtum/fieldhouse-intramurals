@@ -8,6 +8,19 @@ The visual reference is [`docs/style-guide.png`](docs/style-guide.png). Where th
 
 Game night at a gym: a dark navy arena, bright orange energy, clean white cards. Confident and sporty, never cluttered. Score and team names are the heroes. Everything else stays quiet.
 
+## Show less first
+
+A person should know what a screen is for, and what to press, within a second. Fieldhouse has a lot of features. Most of them wait one tap away instead of all standing on the screen at once.
+
+- **One screen answers one question.** Put that answer first and biggest: the score, the next game, what needs attention.
+- **One main action, at most two others.** Anything more goes in a **More menu** (below). Things people press many times in a game, such as Make and Miss, always stay out.
+- **One visible button per row.** The row itself opens the thing. Other row actions go in a three-dot More menu at the end of the row.
+- **One line of filters.** Show the filter people use most. Put the others in one More menu or fold-out named "Filters," and show how many are on.
+- **One line of secondary text.** Join at most three short facts with a middle dot. Don't repeat what the heading, the badge or the section already says.
+- **Long sections fold away.** Use `<details data-keep-open><summary>…</summary>…</details>`, named for what's inside. The chevron comes from `shell.css`. Don't add your own.
+- **Nothing gets lost.** Hide a feature one level down, never two, and never remove it. A price, a deadline that blocks someone, an error and an unpaid balance always stay in view.
+- Underlined text is for links inside sentences. An action is always a button or a menu item.
+
 ## Colors
 
 Use the CSS variables, never raw hex codes, so light and dark mode both work. They are all defined once, in `:root` at the top of `assets/fieldhouse.css`. `assets/styles.css` holds the shared controls that use them.
@@ -71,14 +84,18 @@ Rules:
 
 ## Navigation, tabs and switches
 
-There are two patterns. Don't add a third.
+There are four patterns. Don't add a fifth.
 
 | Pattern | Class | Use it for |
 |---|---|---|
-| Text tabs with a 3px orange underline | `#nav`, `.league-tabs`, `.tour-tabs` | Moving between sections of the app, a league or a tournament. |
+| Main navigation | `.tabbar` (`#nav`) | The sections of the app. Text tabs in the top bar on a computer. On a phone, a bar at the bottom with an icon and a word each. |
+| Text tabs with a 3px orange underline | `.league-tabs`, `.tour-tabs`, `.match-tabs`, or any strip with `data-tabs` | Moving between sections of a league, a tournament or a game. |
 | Segmented control | `.seg` | Changing what the same screen shows: a filter, a view, which of your teams. |
+| More menu | `moreMenu()` in `src/menu.js` | Actions people need less often. It drops down on a computer and slides up from the bottom on a phone. |
 
-- On a phone the tabs scroll sideways, the current one is always in view, and a fade marks the side that has more. Don't replace tabs with a dropdown.
+- The bottom bar holds three to five choices. When a role has more, the first four stay and the rest go under More. Every role gets the same bar in the same place.
+- Section tabs stay tabs on a phone. They scroll sideways, the current one is always in view, and a fade marks the side that has more.
+- `moreMenu(items, options)` takes a list such as `{act: 'gdShare', icon: 'share', label: 'Share game'}`. Write each item as a short verb phrase. Put a destructive one last, after `'-'`, with `danger: true`. Name the menu for screen readers: `{name: 'More actions for Court 1'}`.
 - Moving to another section goes through the browser history, so Back and Forward work.
 - Selected tabs use `aria-selected` or `aria-current`. Selected segments use `aria-pressed`.
 
@@ -109,7 +126,7 @@ Keep badge text to one or two words. Most badges are neutral; save the solid col
 ## Icons
 
 - One line-icon set lives in `src/identity.js`. Call it with `icon('name')`.
-- Available icons: overview, list, stats, timeline, check, close, people, user, arrow, right, scan, ticket, family, whistle, games, trophy, court, share, pin, lock, play, pause, prev, next, film, rim, expand, download, pencil, phone, tablet, computer, camera, plus.
+- Available icons: overview, list, stats, timeline, check, close, people, user, arrow, right, scan, ticket, family, whistle, games, trophy, court, share, pin, lock, play, pause, prev, next, film, rim, expand, download, pencil, phone, tablet, computer, camera, plus, home, gear, more.
 - Icons are 20px and use the text color (`currentColor`). Add a new icon to `identity.js` in the same thin outline style rather than pulling one from another library.
 
 ## Keep screens short: info bubbles
@@ -119,6 +136,16 @@ Fieldhouse should look clean and professional, so screens don't carry paragraphs
 - Put the *why* and *how to fix it* in an **info bubble**: a small ⓘ button right after the heading. It opens on hover, keyboard focus or tap. In code: `infoTip(text, label)`.
 - One bubble per heading, a few sentences at most.
 - Don't hide things people must act on, such as a warning before a risky action or a price. Those stay on screen.
+
+## Motion
+
+Smooth and quiet. Motion shows where something came from or what changed. It never decorates, and it never makes anyone wait.
+
+- `src/motion.js` runs it after each redraw: a new screen fades up block by block, a new tab only moves its own content, and blocks further down fade up as they scroll into view.
+- The orange underline and the raised segment slide to the new choice. Menus, dialogs and fold-outs ease open. A score ticks over when it changes.
+- Keep it between 120 and 380 milliseconds, and use `--ease`. Move things 12px at most, except a sheet that comes from the edge of the screen.
+- A live update never replays an entrance. Nothing loops, except the LIVE dot.
+- With "reduce motion" on, everything appears at once. Check `calm()` before any scripted motion.
 
 ## Layout and cards
 
@@ -168,3 +195,5 @@ The game header in the style guide is the signature piece:
 - [ ] Checked in light **and** dark mode, on a phone-width screen and a desktop.
 - [ ] New buttons, badges and icons reuse the existing classes.
 - [ ] Explanations sit in an info bubble, not in a paragraph on screen.
+- [ ] One main action and at most two others are in view. The rest is in a More menu.
+- [ ] It still works with "reduce motion" on.

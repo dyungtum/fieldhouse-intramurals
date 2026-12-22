@@ -29,10 +29,19 @@ async function check(browser, width, height, colorScheme) {
     if (shots) await page.screenshot({ path: `${shots}/${String(++count).padStart(2, '0')}-${name}-${width}-${colorScheme}.png` });
   };
   const go = async id => {
-    await page.locator(`#nav [data-act=tab][data-id=${id}]`).click();
-    assert.equal(await page.locator('#nav [aria-current=page]').getAttribute('data-id'), id);
-    // The current place has to be on screen, even when the tabs scroll.
-    const box = await page.locator('#nav [aria-current=page]').boundingBox();
+    const direct = page.locator(`#nav [data-act=tab][data-id=${id}]`);
+    if (await direct.isVisible()) await direct.click();
+    else {
+      // A phone shows four places. The rest slide up under More.
+      await page.click('#nav [data-menu]');
+      if (shots) await page.waitForTimeout(300);
+      await fits('more');
+      await page.locator(`.menu [data-act=gdMenuTab][data-id=${id}]`).click();
+      await page.locator('.menu').waitFor({ state: 'detached' });
+    }
+    assert.equal(await page.locator('#nav [data-act=tab][aria-current=page]').getAttribute('data-id'), id);
+    // The current place has to be on screen, in the bar or on the More button.
+    const box = await page.locator('#nav :is([data-act=tab][aria-current=page], .here):visible').boundingBox();
     assert.ok(box.x >= 0 && box.x + box.width <= width + 1, `The ${id} tab is out of view at ${width}px`);
     await fits(id);
   };
@@ -192,9 +201,7 @@ async function check(browser, width, height, colorScheme) {
   await page.locator('.top [data-act=switchRole]').click();
   if (await dialog.locator('[data-act=setMode][data-id=im][aria-pressed=true]').count()) await page.keyboard.press('Escape');
   else await dialog.locator('[data-act=setMode][data-id=im]').click();
-  const menu = page.locator('.gd-header-menu:visible');
-  if (await menu.count()) { await menu.click(); await dialog.locator('[data-act=gdMenuTab][data-id=manage]').click(); }
-  else await go('manage');
+  await go('manage');
   await openLeague(id);
   const section = async name => { await page.locator('#league-tab-' + name).click(); await fits('league-' + name); };
   await main.locator('[data-act=teamInfo]').first().click();
