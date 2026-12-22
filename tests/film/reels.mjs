@@ -20,7 +20,7 @@ for(const scene of demo.scenes){
 const all=shotBook(events,{home:'Lakeside Lightning',away:'Summit Select'},{home:0,away:0},{home:'demo-lightning',away:'demo-select'});
 const options=window.options||{};
 const [name,list,player]=collections(all).find(([name])=>name.includes(options.group||'Rim contact'));
-const reel=sequence(list,{card:options.angle==='clip'?0:2100});
+const reel=sequence(list,{card:2100});
 const shots=list.filter(s=>s.track);
 const canvas=document.createElement('canvas');
 canvas.width=options.vertical?1080:1920;canvas.height=options.vertical?1920:1080;

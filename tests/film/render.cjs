@@ -11,7 +11,7 @@ const fs=require('node:fs');
    page.on('pageerror',err=>console.error(err));
    page.on('console',msg=>{if(msg.type()==='error')console.error(msg.text())});
    const entry=process.env.FILM||'reels';
-   await page.addInitScript(options=>{window.options=options},{group:process.env.REEL,angle:process.env.ANGLE,vertical:process.env.VERTICAL==='1'});
+   await page.addInitScript(options=>{window.options=options},{group:process.env.REEL,vertical:process.env.VERTICAL==='1'});
    await page.route('**/*',async route=>{
      const url=new URL(route.request().url());
      if(url.origin!=='http://localhost')return route.abort();

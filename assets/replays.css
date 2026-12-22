@@ -129,6 +129,17 @@ dialog.fh-replays{color-scheme:dark;--panel:color-mix(in srgb,white 8%,var(--sta
   .fh-replays .rp-angles button{min-height:44px;padding:0 4px}
   .fh-replays .rp-speed{min-height:50px}
 }
+@media(max-width:620px) and (max-height:740px){
+  /* Short phones scroll the list under the picture. */
+  dialog.fh-replays{overflow-y:auto}
+  .fh-replays[open]{grid-template-rows:auto minmax(200px,40dvh) auto auto}
+  .rp-shots{flex:none;overflow:visible}
+}
+@media(max-width:360px){
+  .rp-score{gap:7px}
+  .rp-score small{display:none}
+  .rp-tools [data-focus]{padding-inline:10px}
+}
 @media(max-height:560px) and (min-width:621px){
   /* A phone turned sideways: the picture beside its controls. */
   dialog.fh-replays{width:100vw;height:100dvh;border-radius:0}
