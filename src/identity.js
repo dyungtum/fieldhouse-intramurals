@@ -20,6 +20,15 @@ const paths = {
   right: '<path d="m9 6 6 6-6 6"/>',
   pin: '<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/>',
   lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v1"/>',
+  play: '<path d="M7 4.5v15L19.5 12 7 4.5Z"/>',
+  pause: '<path d="M8 5v14m8-14v14"/>',
+  prev: '<path d="M18.5 5v14L8.5 12l10-7ZM5 5v14"/>',
+  next: '<path d="M5.5 5v14l10-7-10-7ZM19 5v14"/>',
+  film: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v16m8-16v16M3 9.3h5M3 14.7h5m8-5.4h5m-5 5.4h5"/>',
+  rim: '<path d="M7 14H3V3h18v11h-4"/><path d="M6 12h12M8 12l2 9h4l2-9m-6.8 4.5h5.6"/>',
+  expand: '<path d="M9 3H3v6m0-6 7 7m5 11h6v-6m0 6-7-7"/>',
+  download: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',
+  pencil: '<path d="M4 20h4L20 8l-4-4L4 16v4Zm9-13 4 4"/>',
 };
 
 export const icon = key => `<svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[key]}</svg>`;
@@ -30,13 +39,19 @@ const clubs = new Map([
   ['demo-select', 'summit'], ['demo-storm', 'storm'],
   ['demo-rush', 'rush'], ['demo-archive-rush', 'rush'],
 ]);
+// Pages may sit in a subfolder or import this module from another folder, so resolve art next to it.
+// A module inlined as a data: URI has no usable base. The single-file packager swaps the fallback path for embedded art.
+function clubArt(club) {
+  try { return new URL('../assets/' + club + '.svg', import.meta.url).href; }
+  catch { return `./assets/${club}.svg`; }
+}
 export function arenaMark(id) {
   const club = clubs.get(id);
-  return `<span class="arena-mark" aria-hidden="true">${club ? `<img src="./assets/${club}.svg" alt="">` : ''}</span>`;
+  return `<span class="arena-mark" aria-hidden="true">${club ? `<img src="${clubArt(club)}" alt="">` : ''}</span>`;
 }
 export function crest(id, name) {
   const club = clubs.get(id);
-  if (club) return `<img class="club" alt="" src="./assets/${club}.svg" width="24" height="24">`;
+  if (club) return `<img class="club" alt="" src="${clubArt(club)}" width="24" height="24">`;
   if (!name) return '';
   const initials = name.match(/\b[A-Za-z0-9]/g)?.slice(0, 2).join('').toUpperCase() || '•';
   return `<span class="club monogram" aria-hidden="true">${initials}</span>`;
