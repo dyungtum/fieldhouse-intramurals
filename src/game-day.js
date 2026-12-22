@@ -888,11 +888,12 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
       ${rows.length ? `<table aria-label="${esc(heading)}"><thead><tr>
         <th scope="col">Team</th><th class="n" scope="col" aria-label="Wins">W</th>
         <th class="n" scope="col" aria-label="Losses">L</th>${ties?'<th class="n" scope="col" aria-label="Ties">T</th>':''}
+        <th class="n" scope="col" aria-label="Points for">PF</th><th class="n" scope="col" aria-label="Points against">PA</th>
         <th class="n" scope="col" aria-label="Point differential">Diff</th></tr></thead>
-        <tbody>${rows.map(({t,w,l,gp,diff})=>`<tr>
+        <tbody>${rows.map(({t,w,l,gp,pf,pa,diff})=>`<tr>
           <th scope="row"><span class="team-cell">${crest(t.id,t.name)}${esc(t.name)}</span></th>
           <td class="n">${w}</td><td class="n">${l}</td>${ties?`<td class="n">${gp-w-l}</td>`:''}
-          <td class="n">${diff>0?'+':''}${diff}</td></tr>`).join('')}</tbody></table>`
+          <td class="n">${pf}</td><td class="n">${pa}</td><td class="n">${diff>0?'+':''}${diff}</td></tr>`).join('')}</tbody></table>`
         : `<p>${icon('court')}${esc(gameName(game))}</p>`}
       ${visibleTournament(game.tour) ? `<button class="btn" data-act="tOpen" data-id="${esc(game.tour)}" data-game="${esc(game.id)}">View schedule ${icon('arrow')}</button>` : ''}
     </section>`;

@@ -194,7 +194,7 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .cb-g.me{background:light-dark(#fff1ec,#2a1a14)}.cb-g.live{box-shadow:0 0 0 2px var(--hot)}
 .cb-now{position:absolute;left:0;right:0;height:2px;background:var(--hot);z-index:2;pointer-events:none}
 .cb-now span{position:absolute;left:0;top:-9px;font-size:11px;font-weight:700;background:var(--hot);color:#fff;border-radius:4px;padding:0 5px;line-height:16px}
-.pools{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))}
+.pools{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr))}
 .pool{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg)}
 .pool h4{margin:0 0 2px;font-family:"Barlow Condensed";font-size:20px}.pool td,.pool th{padding:6px 4px}
 .dhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.dhead i{width:14px;height:14px;border-radius:4px}
@@ -1067,3 +1067,17 @@ button.court-agenda-game { cursor: pointer; }
 #modal .seed-row > b{line-height:40px}
 #modal .seed-row select{width:100%;margin:0}
 .seed-row small{display:block;margin-top:2px;color:var(--mut);font-size:13px;font-weight:400}
+
+/* Pool standings and tiebreaker order */
+.pool abbr{text-decoration:none}
+.advanced-rules{margin:18px 0;border:1px solid var(--line);border-radius:12px;padding:0 16px}
+.advanced-rules summary{padding:14px 0;font-weight:650;cursor:pointer}
+.advanced-rules[open]{padding-bottom:16px}
+.tie-head{gap:6px}.tie-head h4{margin:0}
+.tie-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.tie-list li{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:grab;user-select:none}
+.tie-list li.dragging{cursor:grabbing;border-color:var(--ink);box-shadow:0 6px 18px #0003}
+.tie-list li.dragging .tie-rank{visibility:hidden}
+.tie-grip{flex:none;padding:8px 2px;color:var(--mut);touch-action:none}
+.tie-rank{flex:none;width:16px;color:var(--mut)}
+.tie-name{flex:1;min-width:0}.tie-name small{display:block;color:var(--mut);font-size:13px;font-weight:400}
