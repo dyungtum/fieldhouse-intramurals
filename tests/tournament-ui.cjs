@@ -43,6 +43,11 @@ async function check(browser, { name, width, height, colorScheme }) {
     await page.waitForFunction(source => new RegExp(source).test(document.querySelector('#toast:not([hidden])')?.textContent || ''), pattern.source);
     if (undo) await page.click('#toast .toast-undo');
   };
+  // A toast can land a frame before the list redraws.
+  const settles = async expected => {
+    for (let i = 0; i < 30 && JSON.stringify(await rows()) !== JSON.stringify(expected); i++) await page.waitForTimeout(100);
+    assert.deepEqual(await rows(), expected);
+  };
   const rows = () => page.locator('.court-agenda-game').evaluateAll(games => games.map(game => game.innerText.replace(/\s+/g, ' ')).sort());
 
   /* ---- Director: create, fill, schedule, change, score, seed, finish ---- */
@@ -114,14 +119,14 @@ async function check(browser, { name, width, height, colorScheme }) {
   assert.notDeepEqual(await rows(), planned);
   await toast(/^Moved to/, true);
   await toast(/Schedule restored/);
-  assert.deepEqual(await rows(), planned);
+  await settles(planned);
   await page.click('[data-act=tLate]');
   await fits('Running late');
   await page.fill('#lf', '08:00');
   await page.click('#lok');
   await toast(/^Pushed back/, true);
   await toast(/Schedule restored/);
-  assert.deepEqual(await rows(), planned);
+  await settles(planned);
 
   // Looking at the result boxes and leaving is not an edit.
   await firstGame.click();
