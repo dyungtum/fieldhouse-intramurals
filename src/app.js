@@ -218,7 +218,7 @@ function standings(lid,teams=lgTeams(lid),games=lgGames(lid)){
   return Object.values(R).map(r=>({...r,pct:r.gp?(r.w+r.ti/2)/r.gp:0,diff:r.pf-r.pa,spAvg:r.sp.length?r.sp.reduce((a,b)=>a+b,0)/r.sp.length:null}))
     .sort((a,b)=>b.pct-a.pct||b.w-a.w||b.diff-a.diff||a.t.name.localeCompare(b.t.name));
 }
-function leagueSeedOrder(league,teams,games){
+function leagueSeedOrder(league,teams,games,event=S.tours[league.tour]){
   if(league.noSeason)return {teams,problem:''};
   const regular=games.filter(game=>game.stage!=='playoff');
   const waiting=regular.filter(game=>!done(game)).length;
@@ -227,7 +227,7 @@ function leagueSeedOrder(league,teams,games){
   if(waiting)return {teams:[],problem:`${waiting} ${league.tour?'pool':'regular-season'} game${waiting===1?'':'s'} left before seeding.`};
   if(league.tour){
     const played=new Set(regular.flatMap(game=>[game.home,game.away]));
-    return {teams:seedOrder2(teams.filter(team=>played.has(team.id)),regular,tieOrder(S.tours[league.tour])).map(row=>row.t),problem:''};
+    return {teams:seedOrder2(teams.filter(team=>played.has(team.id)),regular,tieOrder(event)).map(row=>row.t),problem:''};
   }
   const minimum=+league.minSport||0;
   const eligible=standings(league.id,teams,games).filter(row=>row.gp&&(!minimum||(row.spAvg!==null&&row.spAvg>=minimum)));
@@ -506,7 +506,7 @@ function bracket(lid,{withSetup=false}={}){const bs=bracketsOf(lid);let st=1;ret
 function seedingHelp(T){
   if(T.bracket==='only')return '';
   const who=T.bracket==='top2'?'The top two teams in each pool go to the bracket, or the top four if there is only one pool. ':T.bracket==='gold'?'The top half of the seeds play in Gold and the rest play in Silver. ':'Every team goes to the bracket. ';
-  return `${who}Pool winners get the first seeds, then second-place teams, then third, and so on. Teams that finished in the same place are ordered by record. Ties go to ${tieText(T)}. You can rearrange teams after seeding.`;
+  return `${who}Pool winners get the first seeds, then second-place teams, then third, and so on. Teams that finished in the same place are ordered by record. Ties go to ${tieText(T)}. Brackets fill in on their own when pool play ends, and you can change the teams with Edit teams.`;
 }
 function bracketCard(lid,b,multi,st,withSetup){
   const sh=shape(b),{B,R,o}=sh,ps=bGames(lid,b.id),champ=champOf(lid,b.id),mine=new Set(myTeams().map(t=>t.id)),by=[];
@@ -604,9 +604,13 @@ function bracketCard(lid,b,multi,st,withSetup){
   const league=S.leagues[lid];
   const closed=league.tour?S.tours[league.tour]?.status==='complete':league.status==='complete';
   const started=ps.some(withGameRecords(S.incidents));
-  const canArrange=ps.length&&(!started||needsEntrant(ps))&&!seeding.problem&&!closed&&(league.tour||bracketTimesReady(lid,b));
-  return `<div class="card bracket-card${/silver/i.test(b.name)?' silver':''}${roundList||winnerTooLong?' bracket-list-only':''}"><div class="row sp"><h3 data-bracket-title="${esc(lid)}" tabindex="-1" style="margin:0">${icon('trophy')}${esc(multi?b.name:'Playoff bracket')}</h3>${role()==='admin'&&!withSetup&&!bracketPlan?`<span class="row">${canArrange?`<button class="btn sm" data-act="arrange" data-id="${lid}" data-b="${esc(b.id)}">${started?'Complete lineup':'Arrange teams'}</button>`:''}<button class="btn sm" data-act="schedBracket" data-id="${lid}" data-b="${esc(b.id)}">${closed?'View':'Edit'} game times</button></span>`:''}${champ&&R>2?`<span class="bracket-champ-summary"><span class="pill hot">Champion</span> <b>${esc(champion)}</b></span>`:''}</div>
-    <p class="muted">${bracketMeta.map(esc).join(' · ')}${pending&&seeding.problem&&!withSetup&&!bracketPlan?` · ${esc(seeding.problem)}`:''}${league.tour&&role()==='admin'&&seedingHelp(S.tours[league.tour])?` ${infoTip(seedingHelp(S.tours[league.tour]),'How seeding works')}`:''}</p>
+  const lineupLocked=withGameRecords(S.incidents);
+  const canArrange=ps.length&&!seeding.problem&&!closed&&(league.tour?!pending&&ps.some(game=>!lineupLocked(game)&&['home','away'].some(side=>entrantSeed(game,side))):(!started||needsEntrant(ps))&&bracketTimesReady(lid,b));
+  // Tell the director where these teams came from, and when a tie still needs their call.
+  const filledFrom=!canArrange||!league.tour||league.noSeason||role()!=='admin'?'':sameLineup(bracketLineup(league,lgGames(lid).filter(g=>g.stage==='playoff')),seeding)?'Filled from pool standings':'Teams edited by you';
+  const tieLeft=filledFrom.startsWith('Filled')&&seedOrder2(seeding.teams,lgGames(lid),tieOrder(S.tours[league.tour])).some(row=>row.tied);
+  return `<div class="card bracket-card${/silver/i.test(b.name)?' silver':''}${roundList||winnerTooLong?' bracket-list-only':''}"><div class="row sp"><h3 data-bracket-title="${esc(lid)}" tabindex="-1" style="margin:0">${icon('trophy')}${esc(multi?b.name:'Playoff bracket')}</h3>${role()==='admin'&&!withSetup&&!bracketPlan?`<span class="row">${canArrange?`<button class="btn sm" data-act="arrange" data-id="${lid}" data-b="${esc(b.id)}">${league.tour?'Edit teams':started?'Complete lineup':'Arrange teams'}</button>`:''}<button class="btn sm" data-act="schedBracket" data-id="${lid}" data-b="${esc(b.id)}">${closed?'View':'Edit'} game times</button></span>`:''}${champ&&R>2?`<span class="bracket-champ-summary"><span class="pill hot">Champion</span> <b>${esc(champion)}</b></span>`:''}</div>
+    <p class="muted">${bracketMeta.map(esc).join(' · ')}${pending&&seeding.problem&&!withSetup&&!bracketPlan?` · ${esc(seeding.problem)}`:''}${filledFrom&&!withSetup&&!bracketPlan?` · ${filledFrom}`:''}${league.tour&&role()==='admin'&&seedingHelp(S.tours[league.tour])?` ${infoTip(seedingHelp(S.tours[league.tour]),'How seeding works')}`:''}</p>${tieLeft&&!withSetup&&!bracketPlan?'<p class="bracket-tie">Some teams were still tied after every tiebreaker. Choose Edit teams to check them.</p>':''}
     <div class="scroll bracket-diagram"><div class="bk" style="width:${width}px;height:${H}px"><svg width="${width}" height="${H}" aria-hidden="true">${ln}</svg>${tx}</div></div>
     <div class="bracket-rounds">${rounds}<section><h4>Champion</h4>${championCard}</section></div></div>`;
 }
@@ -2055,8 +2059,8 @@ const A={
     const league=S.leagues[d.id];
     confirmM(`Remove ${b.name}${gs.length?` and its ${gs.length} game${gs.length>1?'s':''}`:''}?`,()=>saveLeagueBracket(league,bs,b,null),{submitLabel:'Remove bracket'})},
   arrange:d=>{
-    const T=S.tours[S.leagues[d.id]?.tour],started=lgGames(d.id).filter(g=>g.stage==='playoff').some(withGameRecords(S.incidents));
-    return T&&poolsDone(d.id)&&!started?seedModal(T,d.id,true):arrange(d.id,d.b);
+    const T=S.tours[S.leagues[d.id]?.tour];
+    return T&&poolsDone(d.id)?seedModal(T,d.id,true):arrange(d.id,d.b);
   },
   schedBracket:d=>bracketTimes(d.id,bracketsOf(d.id).find(x=>x.id===d.b)),
   seedAll:d=>seedAll(d.id),
@@ -2749,9 +2753,20 @@ function playoffResultChanges(games,before,after,{league,event,teams,incidents})
   const playoffs=fixtures.filter(game=>game.stage==='playoff');
   const leagueTeams=Object.values(teams).filter(team=>team.league===before.league);
   if(before.stage!=='playoff'){
-    if(!league||league.noSeason||!playoffs.some(game=>game.home||game.away))return changes;
+    if(!league||league.noSeason)return changes;
     if(['status','hs','as','forfeit','spH','spA'].every(field=>before[field]===after[field]))return changes;
-    const previous=leagueSeedOrder(league,leagueTeams,fixtures),updated=leagueSeedOrder(league,leagueTeams,fixtures.map(game=>game.id===before.id?after:game));
+    const latest=fixtures.map(game=>game.id===before.id?after:game),tour=event||S.tours[league.tour];
+    const previous=leagueSeedOrder(league,leagueTeams,fixtures,tour),updated=leagueSeedOrder(league,leagueTeams,latest,tour);
+    if(league.tour){
+      const lineup=bracketLineup(league,playoffs),filled=lineup.some(Boolean),automatic=filled&&sameLineup(lineup,previous);
+      // A lineup the director edited stays. An automatic one follows the standings.
+      if(filled&&(!automatic||sameLineup(lineup,updated)))return changes;
+      if(filled&&playoffs.some(withGameRecords(incidents)))throw new Error('This correction would change a bracket with check-ins, incidents, or results. The recorded score is still in place.');
+      const seeded=updated.problem?{}:autoSeed({league,event:tour,teams,fixtures:latest,incidents,previous});
+      if(filled&&!Object.keys(seeded).length)for(const game of playoffs)if(game.home||game.away)changes[game.id]={...game,home:null,away:null};
+      return Object.assign(changes,seeded);
+    }
+    if(!playoffs.some(game=>game.home||game.away))return changes;
     const order=seeding=>seeding.teams.map(team=>team.id).join(',');
     if(previous.problem===updated.problem&&order(previous)===order(updated))return changes;
     if(playoffs.some(withGameRecords(incidents)))throw new Error('This correction would change a bracket with check-ins, incidents, or results. The recorded score is still in place.');
@@ -3483,7 +3498,7 @@ function gameSheet(id,section){
     }
     const details=changedDetails();
     const before=new Set(initialCheckins),attendance=new Set(ci);
-    let rejected=[],needsCheckIn=false,reseed=false,missingRating='',earlyGame;
+    let rejected=[],needsCheckIn=false,reseed='',missingRating='',earlyGame;
     reviewCheckIn.hidden=true;error.textContent='';
     const ready=waitForDialogSave(sh,save);
     try{
@@ -3542,11 +3557,12 @@ function gameSheet(id,section){
           throw new Error('This game is scheduled for later.');
         }
         const changes=playoffResultChanges(games,current,updated,{league,event:records.tours[current.tour],teams:records.teams,incidents:records.incidents});
-        reseed=current.stage!=='playoff'&&Object.keys(changes).length>1;
+        const others=Object.values(changes).filter(game=>game.id!==current.id);
+        reseed=current.stage!=='playoff'&&others.length?others.some(game=>game.home||game.away)&&current.tour?'filled':'cleared':'';
         return changes;
       },checkInCollections);
       ready();
-      const message=reseed?'Game saved. Standings changed. Seed the bracket again.':'Game saved.';
+      const message=reseed==='filled'?'Game saved. The bracket now matches the final standings.':reseed?'Game saved. Standings changed, so the bracket teams were cleared.':'Game saved.';
       if(sh.isConnected){
         closeM();
         if(tab==='work'&&S.games[id]&&done(S.games[id])){
@@ -3709,7 +3725,7 @@ function tNext(T){const ts=tTeams(T.id),N=ts.length,gs=tGames(T.id),st=tStage(T)
     return{t:`${N} teams are in. Build the schedule`,s:'Build it randomly or place games yourself. Nobody else sees it until you publish.',a:'tGen',l:'Build schedule'}}
   if(st==='pool'){const left=gs.filter(g=>g.stage!=='playoff'&&!done(g)).length;return{t:`Pool play · ${left} game${left===1?'':'s'} left`,s:'Results update pool standings for everyone as they’re entered.',a:'tLate',l:'Running late?'}}
   const un=divs.filter(l=>bracketsOf(l.id).length&&poolsDone(l.id)&&!bSeeded(l.id));
-  if(un.length)return{t:`Pool play is finished. Seed the bracket${un.length>1?'s':''}`,s:'Seeds come from pool finish: pool winners first, then runners-up, ranked by record and point differential.',a:'tSeed',l:'Seed brackets'};
+  if(un.length)return{t:'Pool play is finished. Choose the bracket teams',s:'This bracket couldn’t be filled automatically. Review the seeds, then save.',a:'tSeed',l:'Choose teams'};
   const left=gs.filter(g=>g.stage==='playoff'&&!done(g)).length;return{t:`Bracket play · ${left} game${left===1?'':'s'} left`,s:'Winners move on automatically as results come in.',a:'tLate',l:'Running late?'}}
 function tWarn(T){if(T.status==='complete')return [];const ts=tTeams(T.id),out=[],un=ts.filter(t=>entryDue(T,t)>0),nr=ts.filter(t=>!(t.roster||[]).length);
   if(un.length){const partial=un.filter(t=>entryPaid(T,t)>0).length;out.push({t:`${un.length} team${un.length>1?'s still owe':' still owes'} entry fees`,s:`${money(un.reduce((sum,team)=>sum+entryDue(T,team),0))} outstanding${partial?`, including ${partial} partial payment${partial>1?'s':''}`:''}. Coaches can pay online from their team page, or you can record cash and check payments yourself.`,a:'ttab',tab:'teams',f:'owing',l:'View teams that owe'})}
@@ -3755,6 +3771,48 @@ function seedFill(games,plans){
   }
   return changes;
 }
+// The team in every seed of a division, across its brackets. Open spots are undefined.
+function bracketLineup(league,playoffs){
+  return (league.brackets||[]).flatMap(b=>{
+    const at={};
+    playoffs.filter(game=>bkey(game)===b.id).forEach(game=>['home','away'].forEach(side=>{const seed=entrantSeed(game,side);if(seed&&game[side])at[seed]=game[side]}));
+    return Array.from({length:+b.teams},(_,i)=>at[i+1]);
+  });
+}
+const sameLineup=(lineup,seeding)=>!seeding.problem&&lineup.every((id,i)=>id===seeding.teams[i]?.id);
+// Fills a tournament division's brackets from its final pool standings. `previous` is the seeding before this change:
+// a lineup that doesn't match it was edited by the director, so it stays as they set it.
+function autoSeed({league,event,teams,fixtures,incidents,previous}){
+  const playoffs=fixtures.filter(game=>game.stage==='playoff');
+  if(!league?.tour||!event||event.status==='complete'||league.noSeason||!league.brackets?.length||!playoffs.length)return {};
+  const leagueTeams=Object.values(teams).filter(team=>team.league===league.id),seeding=leagueSeedOrder(league,leagueTeams,fixtures,event);
+  if(seeding.problem)return {};
+  const lineup=bracketLineup(league,playoffs);
+  if(seeding.teams.length<lineup.length||sameLineup(lineup,seeding))return {};
+  if(lineup.some(Boolean)&&!(previous&&sameLineup(lineup,previous)))return {};
+  if(playoffs.some(withGameRecords(incidents)))return {};
+  let at=0;
+  const plan=league.brackets.map(b=>({b,sl:seeding.teams.slice(at,at+=+b.teams)}));
+  try{
+    const changes=seedFill(playoffs,plan);
+    validatePlayoffPlacement(Object.fromEntries(fixtures.map(game=>[game.id,game])),changes,{[league.id]:league},teams,{[event.id]:event});
+    return changes;
+  }catch(problem){return {}} // The director gets a prompt to choose the teams instead.
+}
+// Covers pool play that finished before automatic seeding existed, and results that didn't come through the scorebook.
+const seedAttempts=new Set();
+async function seedReadyBrackets(T){
+  await store.editMany('games',(games,{tours,leagues,teams,incidents})=>Object.assign({},...Object.values(leagues).filter(league=>league.tour===T.id).map(league=>{
+    const fixtures=Object.values(games).filter(game=>game.league===league.id);
+    return bracketLineup(league,fixtures.filter(game=>game.stage==='playoff')).some(Boolean)?{}:autoSeed({league,event:tours[T.id],teams,fixtures,incidents});
+  })),['tours','leagues','teams','incidents']);
+}
+function seedWhenReady(T){
+  const key=T.id+tGames(T.id).map(game=>game.status[0]).join('');
+  if(seedAttempts.has(key))return;
+  seedAttempts.add(key);
+  setTimeout(()=>seedReadyBrackets(T).catch(()=>{}));
+}
 // Seeds a tournament's brackets. Starts from the pool standings (or the current lineup when redoing it), and the
 // director can put any team in any seed, because tiebreakers differ between tournaments.
 const ord=n=>n+(['th','st','nd','rd'][n%100>10&&n%100<14?0:n%10]||'th');
@@ -3769,30 +3827,35 @@ function seedModal(T,only,redo=false){
     [...new Set(entrants.map(t=>t.pool||''))].forEach(pool=>rankRows(rows.filter(r=>(r.t.pool||'')===pool),rules).forEach((r,i)=>{
       info[r.t.id]=`${pool?`Pool ${pool}, `:''}${ord(i+1)} · ${r.w}–${r.l} · ${r.diff>0?'+':''}${r.diff}${level.has(r.t.id)?' · Still tied, your call':''}`}));
     let order=standing;
+    const playoffs=games.filter(game=>game.stage==='playoff'),fixed=new Set();
     if(redo){
-      const now=brackets.flatMap(b=>{const at={};bGames(L.id,b.id).forEach(g=>['home','away'].forEach(side=>{const seed=entrantSeed(g,side);if(seed)at[seed]=g[side]}));return Array.from({length:+b.teams},(_,i)=>at[i+1])});
+      const now=bracketLineup(L,playoffs);
       if(now.every(id=>standing.includes(id))&&new Set(now).size===now.length)order=[...now,...standing.filter(id=>!now.includes(id))];
+      // Teams stay put once their first bracket game has check-ins, an incident or a score.
+      const locked=withGameRecords(S.incidents);
+      playoffs.filter(locked).forEach(game=>['home','away'].forEach(side=>{if(entrantSeed(game,side)&&game[side])fixed.add(game[side])}));
     }
-    return {L,games,teams,brackets,info,standing,order:[...order],size:brackets.reduce((sum,b)=>sum+(+b.teams||0),0),bs:[]};
+    return {L,games,teams,brackets,info,standing,fixed,order:[...order],size:brackets.reduce((sum,b)=>sum+(+b.teams||0),0),bs:[]};
   });
+  if(plan.every(entry=>entry.order.slice(0,entry.size).every(id=>entry.fixed.has(id))))return toast('Every team has already started bracket play.');
   const short=plan.find(entry=>entry.order.length<entry.size);
   if(short)return toast(`${short.L.name} needs ${short.size} teams in its bracket. Only ${short.order.length} completed pool play.`);
   const plural=plan.length>1||plan[0].brackets.length>1?'s':'';
   const body=()=>plan.map((entry,p)=>{
     let at=0;
     const lists=entry.brackets.map(b=>{const from=at;at+=+b.teams;
-      return `<div class="seed-list"><h4>${esc(b.name)}</h4>${entry.order.slice(from,at).map((id,i)=>`<label class="seed-row"><b><span class="vh">Seed </span>${from+i+1}</b><span><select data-seed-at="${p}:${from+i}">${entry.standing.map(t=>`<option value="${esc(t)}"${t===id?' selected':''}>${esc(tName(t))}</option>`).join('')}</select><small>${esc(entry.info[id])}</small></span></label>`).join('')}</div>`}).join('');
+      return `<div class="seed-list"><h4>${esc(b.name)}</h4>${entry.order.slice(from,at).map((id,i)=>`<label class="seed-row"><b><span class="vh">Seed </span>${from+i+1}</b><span><select data-seed-at="${p}:${from+i}"${entry.fixed.has(id)?' disabled':''}>${entry.standing.filter(t=>t===id||!entry.fixed.has(t)).map(t=>`<option value="${esc(t)}"${t===id?' selected':''}>${esc(tName(t))}</option>`).join('')}</select><small>${esc(entry.info[id])}${entry.fixed.has(id)?' · Already playing':''}</small></span></label>`).join('')}</div>`}).join('');
     const out=entry.order.slice(entry.size);
     return `<section class="seed-division">${plan.length>1?`<h3>${esc(entry.L.name)}</h3>`:''}<div class="seed-lists">${lists}</div>${out.length?`<p class="muted"><b>Not in the bracket:</b> ${out.map(id=>`${esc(tName(id))} (${esc(entry.info[id])})`).join(', ')}</p>`:''}</section>`;
   }).join('');
-  const sh=modal(`<div class="row sp"><h3 style="margin:0">${redo?'Edit seeds':`Seed the bracket${plural}`} ${infoTip('Pool winners come first, then second-place teams, and so on. Teams that finished in the same place are ordered by record. Ties go to '+tieText(T)+'. Change any seed here if you need to.','How seeding works')}</h3><button class="ghost sm" type="button" data-seed-reset>Use standings order</button></div>
-    <p class="muted">Choose a team for any seed. The two teams swap places.</p>
+  const sh=modal(`<div class="row sp"><h3 style="margin:0">${redo?'Edit bracket teams':`Seed the bracket${plural}`} ${infoTip('Pool winners come first, then second-place teams, and so on. Teams that finished in the same place are ordered by record. Ties go to '+tieText(T)+'. Change any seed here if you need to.','How seeding works')}</h3><button class="ghost sm" type="button" data-seed-reset>Use standings order</button></div>
+    <p class="muted">Choose a team for any seed. The two teams swap places.${plan.some(entry=>entry.fixed.size)?' Teams that have started bracket play can’t move.':''}</p>
     <div data-seed-body>${body()}</div>
-    <p class="err" id="ferr" role="alert"></p><div class="row end"><button class="ghost" data-act="close">Cancel</button><button class="pri" id="ok">${redo?'Save seeds':`Seed bracket${plural}`}</button></div>`);
+    <p class="err" id="ferr" role="alert"></p><div class="row end"><button class="ghost" data-act="close">Cancel</button><button class="pri" id="ok">${redo?'Save teams':`Seed bracket${plural}`}</button></div>`);
   const holder=sh.querySelector('[data-seed-body]'),reset=sh.querySelector('[data-seed-reset]');
   const sync=()=>{
     plan.forEach(entry=>{let at=0;entry.bs.splice(0,entry.bs.length,...entry.brackets.map(b=>{const sl=entry.order.slice(at,at+(+b.teams)).map(id=>S.teams[id]);at+=+b.teams;return {b,sl}}))});
-    reset.hidden=plan.every(entry=>entry.order.every((id,i)=>id===entry.standing[i]));
+    reset.hidden=plan.some(entry=>entry.fixed.size)||plan.every(entry=>entry.order.every((id,i)=>id===entry.standing[i]));
   };
   holder.onchange=e=>{
     const spot=e.target.dataset.seedAt;if(!spot)return;
@@ -3819,19 +3882,20 @@ function saveSeedPreview(sheet,plan,afterSave){
           const currentTeams=Object.values(teams).filter(team=>team.league===L.id);
           const playoffGames=currentGames.filter(game=>game.stage==='playoff');
           if(division?.status==='complete'||tours[division?.tour]?.status==='complete')throw new Error('Results are locked. Reopen the competition before seeding.');
-          if(playoffGames.some(locked))throw new Error(bracketLineupLocked);
           if(!division||!sameScheduleRecords([L],[division],['brackets','minSport','noSeason'])||
             !sameScheduleRecords(entry.games,currentGames,['status','home','away','when','location','hs','as','forfeit','spH','spA','stage','bracket','round','slot','hSeed','aSeed','hBye','aBye'])||
             !sameScheduleRecords(entry.teams,currentTeams,['name','pool'])){
             throw new Error('Teams or results changed. Open the bracket again to review the latest seeds.');
           }
-          Object.assign(gameChanges,seedFill(playoffGames,bs));
+          const filled=Object.values(seedFill(playoffGames,bs)).filter(game=>['home','away','hSeed','aSeed'].some(field=>(game[field]??null)!==(games[game.id][field]??null)));
+          if(filled.some(game=>locked(games[game.id])))throw new Error(bracketLineupLocked);
+          Object.assign(gameChanges,Object.fromEntries(filled.map(game=>[game.id,game])));
           leagueChanges[L.id]={...division,status:'playoffs'};
         }
         validatePlayoffPlacement(games,gameChanges,leagues,teams,tours);
         return {games:gameChanges,leagues:leagueChanges};
       });
-      if(!sheet.isConnected){toast('Brackets seeded.');return;}
+      if(!sheet.isConnected){toast('Bracket teams saved.');return;}
       closeM();afterSave?.();render();
       const heading=$(`[data-bracket-title="${CSS.escape(plan[0].L.id)}"]`);
       if(heading){
@@ -3840,8 +3904,8 @@ function saveSeedPreview(sheet,plan,afterSave){
         const card=heading.closest('.card').getBoundingClientRect();
         const inset=$('.top').getBoundingClientRect().bottom+12;
         if(card.top<inset||card.bottom>innerHeight)scrollBy(0,card.top-inset);
-        announce('Brackets seeded.');
-      }else toast('Brackets seeded.');
+        announce('Bracket teams saved.');
+      }else toast('Bracket teams saved.');
     }catch(error){
       if(sheet.isConnected){sheet.querySelector('#ferr').textContent=errMsg(error);save.disabled=false;}
       else toast(errMsg(error));
@@ -4084,6 +4148,7 @@ function tourPage(T){
   agendaWarnings=!admin?new Map():drafting?draftWarnings(T):scheduleWarnings(T,games);
   const registration=tournamentRegistration(T),tickets=myTix(T.id);
   const mine=teams.filter(mineT),next=tNext(T);
+  if(admin&&!hosted&&T.status!=='complete'&&tDivs(T.id).some(l=>bracketsOf(l.id).length&&poolsDone(l.id)&&!bSeeded(l.id)))seedWhenReady(T);
   const info=['info','Event info',()=>tInfo(T)];
   const infoFirst=R==='player'&&registration==='open';
   const tabs=[
@@ -4356,7 +4421,7 @@ function tDivView(T){if(role()==='admin'&&!tournamentHasSchedule(T.id)&&T.status
     return `<div class="card"><div class="row sp"><div class="dhead"><i style="background:${dColor(L.id)}"></i><h2 style="margin:0">${esc(L.name)}</h2></div><span class="muted">${ts.length}${L.maxTeams?'/'+esc(L.maxTeams):''} teams${pools.length&&gs.length?` · ${pools.length} pool${pools.length>1?'s':''} ${infoTip(`Teams are ranked by record. Ties go to ${tieText(T)}. PF is points for and PA is points against.`,'How teams are ranked')}`:''}</span></div>
     ${pools.length&&gs.length?`<div class="pools${pools.length===1?' single-pool':''}" style="margin-top:12px">${pools.map(p=>poolCard(L,p,rankRows(rows.filter(r=>r.t.pool===p),tieOrder(T)))).join('')}</div>${cr?`<p class="muted" style="font-size:14px;margin-bottom:0">Includes ${cr} crossover game${cr>1?'s':''} between pools.</p>`:''}`
     :`<div class="list" style="margin-top:8px">${ts.map(t=>`<div class="row sp"><span><b><button class="team-link" type="button" data-act="tTeam" data-id="${esc(t.id)}">${esc(t.name)}</button></b>${t.club?` <span class="muted">· ${esc(t.club)}</span>`:''}</span>${A?entryPill(T,t):''}</div>`).join('')||'<p class="muted">No teams registered yet.</p>'}</div>`}
-    ${A&&pd&&bracketsOf(L.id).length&&!bSeeded(L.id)?`<div class="next"><div><span class="lbl">POOL PLAY FINISHED</span><b>Seed the ${esc(L.name)} bracket${bracketsOf(L.id).length>1?'s':''}</b></div><button class="pri" data-act="tSeed" data-id="${T.id}" data-b="${L.id}">Seed now</button></div>`:''}${gs.length?'':'<p class="muted" style="margin-bottom:0">Pools and brackets appear here once the schedule is published.</p>'}</div>${gs.length?bracket(L.id):''}`}).join('')||'<div class="card"><p class="muted">No divisions yet.</p></div>'}`}
+    ${A&&pd&&bracketsOf(L.id).length&&!bSeeded(L.id)?`<div class="next"><div><span class="lbl">POOL PLAY FINISHED</span><b>Choose the ${esc(L.name)} bracket teams</b></div><button class="pri" data-act="tSeed" data-id="${T.id}" data-b="${L.id}">Choose teams</button></div>`:''}${gs.length?'':'<p class="muted" style="margin-bottom:0">Pools and brackets appear here once the schedule is published.</p>'}</div>${gs.length?bracket(L.id):''}`}).join('')||'<div class="card"><p class="muted">No divisions yet.</p></div>'}`}
 
 const teamSearchTerms=query=>searchText(query).split(' ').filter(Boolean);
 const teamSearchText=team=>[team.name,team.club,team.coachName,team.email].map(value=>searchText(value||'')).join('\n');
@@ -4420,7 +4485,7 @@ const pick=list=>list[Math.floor(Math.random()*list.length)];
 const testScoreGames=(T,games=arr('games'))=>games.filter(g=>g.tour===T.id&&g.stage!=='playoff'&&g.status==='scheduled'&&g.home&&g.away);
 function testScoresTool(T){
   const n=T.status==='complete'?0:testScoreGames(T).length;
-  return n?`<div class="test-tool" role="note"><span><b>🧪 Testing only</b> Make up scores for ${pl1(n,'pool game')}, so you can try seeding. Not part of the real app.</span>
+  return n?`<div class="test-tool" role="note"><span><b>🧪 Testing only</b> Make up scores for ${pl1(n,'pool game')}, so you can see the brackets fill in. Not part of the real app.</span>
     <span class="row"><button class="btn sm" type="button" data-act="tTestScores" data-id="${esc(T.id)}">Fill in pool scores</button></span></div>`:'';
 }
 function testTeamsTool(T){
@@ -4610,7 +4675,7 @@ function tournamentDivisionUpdates({leagues,teams,games},event,previous,drafts){
 }
 
 function saveTournamentSetup(id,original,changes,previous,drafts,separate=false){
-  return store.editCollections(['tours','games','teams','leagues','sports'],records=>{
+  return store.editCollections(['tours','games','teams','leagues','sports','incidents'],records=>{
     const {tours,games,teams,sports}=records;
     const current=tours[id];
     const updates={};
@@ -4669,6 +4734,14 @@ function saveTournamentSetup(id,original,changes,previous,drafts,separate=false)
     }
     if(Object.keys(divisions).length)updates.leagues=divisions;
     if(Object.keys(changes).length)updates.tours={[id]:next};
+    if(changes.tiebreakers){
+      const reseeded=Object.assign({},...previous.map(({id:lid})=>records.leagues[lid]).filter(Boolean).map(league=>{
+        const fixtures=Object.values(games).filter(game=>game.league===league.id);
+        const before=leagueSeedOrder(league,Object.values(teams).filter(team=>team.league===league.id),fixtures,current);
+        return autoSeed({league,event:next,teams,fixtures,incidents:records.incidents,previous:before});
+      }));
+      if(Object.keys(reseeded).length)updates.games=reseeded;
+    }
     if(next.fee!==current.fee){
       const registered=Object.values(teams).filter(team=>team.tour===current.id&&team.entryFee==null);
       if(registered.length)updates.teams=Object.fromEntries(registered.map(team=>[team.id,{
@@ -4723,7 +4796,7 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
     w.divs.map(d=>[d.id,d.name,String(d.maxTeams),+d.poolSize])]);
   const originalDraft=wizardDraft();
   const tieList=()=>w.bracket==='only'?'':`<details class="advanced-rules"${advanced?' open':''}><summary>Advanced settings</summary>
-    <div class="row tie-head"><h4>Pool tiebreakers</h4>${infoTip('Used when teams finish pool play with the same record. The app starts at the top of the list. Head-to-head only counts if all the tied teams played each other. If teams are still tied, it moves to the next one. Changing this later updates the standings, but not brackets you have already seeded.','How tiebreakers work')}</div>
+    <div class="row tie-head"><h4>Pool tiebreakers</h4>${infoTip('Used when teams finish pool play with the same record. The app starts at the top of the list. Head-to-head only counts if all the tied teams played each other. If teams are still tied, it moves to the next one. Changing this later updates the standings and the bracket, unless you have edited the bracket teams or a bracket game has started.','How tiebreakers work')}</div>
     <p class="hint">Drag to reorder, or use the arrows. The top one is used first.</p>
     <ol class="tie-list">${tieOrder(w).map((rule,i,all)=>`<li data-tie="${rule}"><span class="tie-grip" aria-hidden="true">⠿</span><b class="tie-rank">${i+1}</b><span class="tie-name"><b>${TIEBREAKERS[rule].label}</b><small>${TIEBREAKERS[rule].note}</small></span>
       <button type="button" class="btn sm" data-x="tieUp" data-i="${i}" aria-label="Move ${TIEBREAKERS[rule].label} up"${i?'':' disabled'}>↑</button><button type="button" class="btn sm" data-x="tieDown" data-i="${i}" aria-label="Move ${TIEBREAKERS[rule].label} down"${i<all.length-1?'':' disabled'}>↓</button></li>`).join('')}</ol></details>`;
@@ -5892,7 +5965,8 @@ Object.assign(A,{
     await store.editMany('games',games=>Object.fromEntries(testScoreGames(S.tours[d.id],Object.values(games)).map(g=>{
       const hs=35+Math.floor(Math.random()*30),gap=1+Math.floor(Math.random()*15);
       return [g.id,{...g,status:'final',hs,as:Math.random()<.5?hs-gap:hs+gap}]})));
-    toast('Test scores added. The brackets are ready to seed.');
+    await seedReadyBrackets(S.tours[d.id]);
+    toast('Test scores added. The brackets filled in from the standings.');
   }),
   tTestTeams:d=>run(async()=>{let added=0;
     await store.editMany('teams',teams=>{
