@@ -252,7 +252,8 @@ async function check(browser, { name, width, height, colorScheme }) {
   assert.match(await page.innerText('.dres'), /Fieldhouse Hoops Classic/);
 
   /* ---- Signed out ---- */
-  await page.locator('[data-act=signOut]:visible').first().click();
+  await page.click('.top [data-act=switchRole]');
+  await page.click('#modal [data-act=signOut]');
   await page.locator('[data-act=signIn]:visible').first().waitFor();
   for (const query of ['?screen=tournaments', river, classic]) {
     await visit(query);
