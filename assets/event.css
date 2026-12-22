@@ -677,3 +677,10 @@ main:has(.tour-index) > .directory-heading { display: flex; flex-flow: row; alig
 @media(min-width: 776px) {
   .tour-setup-sheet .opt-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 10px; }
 }
+.tour-panel .schedule-tools ~ .court-agenda { margin-top: 12px; }
+@media(max-width: 370px) {
+  .schedule-tools .schedule-options { padding-right: 92px; }
+  .schedule-tools .tour-schedule-disclosure > summary:has(.filter-count)::after { display: none; }
+  .schedule-tools .tour-schedule-disclosure > summary { min-width: 88px; padding-inline: 8px; gap: 4px; }
+  .schedule-tools .schedule-dates button { padding-inline: 2px; letter-spacing: -.01em; white-space: nowrap; }
+}
