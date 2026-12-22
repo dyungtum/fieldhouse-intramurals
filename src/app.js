@@ -4346,7 +4346,7 @@ function tTeamsAdmin(T){
         `<button class="btn" data-act="tRegToggle" data-id="${esc(T.id)}" data-state="${open?'closed':'open'}">${registrationAction}</button>`}</div>`}
     </div>
   ${capacity?.over?`<p class="muted tournament-capacity-note">${pl1(capacity.short,'game')} won’t fit with a full field. See the warning above.</p>`:''}
-  ${hosted||scheduled||ended?'':testTeamsTool(T)}
+  ${hosted||scheduled?'':testTeamsTool(T)}
   ${hasFees?`<div class="tour-fees"><div><h3>Entry fees</h3><span class="muted">${hosted?'':'Demo payments · '}${fee?`${money(fee)} for new teams`:'New teams register free'}</span></div>
     <dl><div><dt>Collected</dt><dd>${money(collected)}</dd></div><div><dt>Outstanding</dt><dd>${money(due)}</dd></div></dl>
   </div>`:''}</section>`;
