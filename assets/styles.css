@@ -65,17 +65,18 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .game .side strong{font:700 24px/1 var(--display);font-variant-numeric:tabular-nums;text-align:right}
 .game .side.w{font-weight:700}
 .game .side.lost{color:var(--mut);font-weight:500}
-.game:not(.has-open,:has(.acts)) .teams{grid-column:1/-1}
 .game .where{grid-column:1;font-size:14px;color:var(--mut)}
 .game .where b{color:var(--ink);font-weight:600}
 .game .when{font-variant-numeric:tabular-nums}
 .game .acts{grid-column:2;grid-row:1/3;position:relative;z-index:1;flex-wrap:nowrap}
 .needs{color:var(--warn);font-weight:600}
-@media(min-width:820px){
+@media(min-width:1000px){
   .game{grid-template-columns:minmax(240px,380px) minmax(0,1fr) auto;gap:4px 28px}
-  .game .where{grid-column:2}
-  .game .acts,.has-open>.ui-icon{grid-column:3;grid-row:1}
+  .game .teams{grid-row:1}
+  .game .where{grid-column:2;grid-row:1}
+  .game .acts,.game.has-open>.ui-icon{grid-column:3;grid-row:1}
 }
+@media(max-width:999px){.game:not(.has-open,:has(.acts)) .teams{grid-column:1/-1}}
 @media(max-width:560px){
   .game .acts:is(:has(>:nth-child(2)),:has(>.pri)){grid-column:1/-1;grid-row:auto;margin-top:6px}
   .game:is(:has(.acts>:nth-child(2)),:has(.acts>.pri)) .teams{grid-column:1/-1}
@@ -94,6 +95,16 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .sub-line{display:block;font-size:14px;color:var(--mut);overflow-wrap:anywhere}
 .rows .row-end{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;justify-content:flex-end;position:relative;z-index:1}
 .rows .row-open~.row-end{pointer-events:none}.rows .row-open~.row-end :is(button,a,select){pointer-events:auto}
+@media(max-width:560px){
+  .rows>li:has(>.row-end>button~:is(button,.pill)){grid-template-columns:minmax(0,1fr)}
+  .rows>li>.row-end:has(>button~:is(button,.pill)){justify-content:flex-start}
+}
+@media(max-width:350px){
+  .rows>li:has(>.row-end>.btn){grid-template-columns:minmax(0,1fr)}
+  .rows>li>.row-end:has(>.btn){justify-content:flex-start}
+  .list>.rv{display:block}.list>.rv>.row{justify-content:space-between!important}
+  .list>.rv b{text-align:left!important}
+}
 .rows .num{font-weight:700;font-variant-numeric:tabular-nums}
 .with-crest{display:flex;align-items:center;gap:12px}
 .with-crest .club{width:32px;height:32px}
@@ -255,7 +266,7 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .cap{margin-top:12px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg)}.cap>b,.cap>span{display:block}.cap:not(.over) .prog i{background:var(--ok)}.cap.over>b{color:var(--bad)}.cap .prog{margin:8px 0 6px}
 .cap.over{border-color:var(--bad)}.cap.over .prog i{background:var(--bad)}
 .rv{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr);gap:6px 14px;margin:0}.rv dt{color:var(--mut)}.rv dd{margin:0;font-weight:600}
-.list>.rv{display:flex;flex-wrap:nowrap;align-items:center;padding:4px 0}.rv>.row{flex-wrap:nowrap}
+.list>.rv{display:flex;flex-wrap:nowrap;align-items:center;padding:4px 0}.rv>.row{flex-wrap:nowrap}.rv .back{flex:none}.rv>.muted{flex:0 0 40%}
 .pay{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg);margin:10px 0}
 .pay .row{padding:4px 0}.pay .tot{border-top:1px solid var(--line);margin-top:6px;padding-top:8px;font-weight:700}
 .checkout-heading{border-block-end:1px solid var(--line);padding-block-end:8px}
@@ -483,8 +494,6 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
   transform: translateY(-1px) rotate(45deg);
 }
 .gd-account-button:hover { text-decoration: underline; text-underline-offset: 3px; }
-.gd-role-choices { display: grid; gap: 8px; margin-top: 16px; grid-template-columns: repeat(3,minmax(0,1fr)); }
-.gd-role-choices [aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 .tour-fees { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 12px 24px; }
 .tour-fees h3 { margin: 0; }
 .tour-guest-handoff p { margin: 0; }
@@ -584,8 +593,6 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
   .stack td:not([data-l]) { padding-inline-start: 0; }
 }
 
-.sample-league-settings > summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 600; }
-.sample-league-settings > .row { padding-bottom: 8px; }
 .league-heading { margin-bottom: 4px; }
 .league-heading h1 { margin: 0; font-size: clamp(30px, 5vw, 44px); }
 .league-heading p { margin: 4px 0 0; }
@@ -597,7 +604,8 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 .campus-home .gd-panel > p { margin: 4px 0 14px; color: var(--mut); }
 /* The next game is a scoreboard band, so it keeps the Stadium colors in both themes. */
 .campus-next-game { --focus: white; display: grid; gap: 14px; border-radius: 14px; padding: 20px 24px; background: var(--stadium); color: white; }
-.campus-next-game.campus-hoops { background: var(--stadium) url(ball.webp) right 40% / auto 170% no-repeat; background-blend-mode: soft-light; }
+/* The photo fades into the band so there is no seam and the text keeps its contrast. */
+.campus-next-game.campus-hoops { background: linear-gradient(90deg, var(--stadium) 20%, color-mix(in srgb, var(--stadium) 45%, transparent)), var(--stadium) url(ball.webp) right 40% / auto 170% no-repeat; }
 .campus-next-game h2 { margin: 0; font-size: 15px; letter-spacing: 0; color: var(--on-stadium); }
 .campus-next-game p { margin: 0; }
 .campus-next-game .next-when { font-size: 17px; font-weight: 600; }
@@ -613,7 +621,7 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 @media (max-width: 480px) {
   .campus-next-game { padding: 16px; }
 }
-.league-progress { margin: 0 0 14px; border-block: 1px solid var(--line); }
+.league-progress { margin: 0; border-block: 1px solid var(--line); }
 .league-progress summary, .league-bracket-setup summary {
   padding-block: 10px;
   min-height: 44px;
@@ -1015,6 +1023,8 @@ button.court-agenda-game { cursor: pointer; }
 .league-entry h4 { margin-bottom: -8px; }
 .league-facts { margin-top: -10px; font-size: 14px; }
 .league-steps { font-size: 14px; }
+.rules-doc { margin: 8px 0; }
+.rules-doc .muted { font-size: 13px; font-weight: 400; }
 .league-more summary, .rules-doc summary { min-height: 44px; align-content: center; font-size: 14px; font-weight: 600; cursor: pointer; }
 .slot-list { list-style: none; margin: 8px 0 0; padding: 0; }
 .slot-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }

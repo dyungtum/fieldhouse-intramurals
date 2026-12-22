@@ -906,6 +906,7 @@ main:has(.tour-index) > .directory-heading h1, .gd-page:has(.scoring-layout) > .
 .tour-heading:not(.event-hub) .event-title :is(.btn,[data-act=tShare]) {
   background: #0a1429b0; color: white; border: 1px solid #ffffff5c;
 }
+.tour-heading:not(.event-hub) .event-title .event-links [data-act=tShare] { padding-inline: 12px; border-radius: 8px; }
 .tour-heading:not(.event-hub) .event-title :is(.btn,[data-act=tShare]):hover { background: #293854; }
 .tour-team-table .team-cell .club { height: 33px; width: 33px; font-size: 16px; }
 .tour-team-table [data-col=team] .team-link { font-size: 15px; font-weight: 660; letter-spacing: -.02em; text-decoration: none; }

@@ -2807,7 +2807,7 @@ function bracketTimes(lid,b,initialRound=1){const sh=shape(b),{B,R}=sh,gs=bGames
         ${[...new Set(['',...courts,p.loc])].map(location=>`<option value="${esc(location)}"${location===p.loc?' selected':''}>${esc(location||'Court TBD')}</option>`).join('')}</select>`
         :`<input aria-label="Game ${number} location" placeholder="Court or field" data-g="${r}_${i}" data-f="l" value="${esc(p.loc)}"${dn?' disabled':''}>`}</div>`}tx+='</section>';}
   const rounds=Array.from({length:R},(_,index)=>`<option value="${index+1}">${roundName(index+1,R)}</option>`).join('');
-  const m=modal(`<header class="row sp schedule-builder-heading"><div><h3 style="margin:0">Game times</h3><p class="muted bracket-editor-title">${esc(b.name)}</p></div><button class="ghost" data-act="close">Close</button></header>
+  const m=modal(`<header class="row sp schedule-builder-heading"><div><h3 style="margin:0">Game times</h3><p class="muted bracket-editor-title">${esc(b.name)}</p></div><button class="ghost" type="button" id="close-game-times">Close</button></header>
     <div class="schedule-builder-body">
     <details class="bracket-fill"${readOnly?' hidden':''}><summary>Fill a round</summary><div class="qf"><select id="qr" aria-label="Round to fill">${rounds}</select><input type="date" id="qd" aria-label="Date" value="${esc(tournament?.start||addDays(last,7))}"><input id="qt" aria-label="Start times" value="18:00, 19:00, 20:00" title="Start times, comma-separated"><input id="ql" aria-label="Locations" value="${esc(tournament?courts.slice(0,2).join(', '):'Court 1, Court 2')}" title="Locations, comma-separated"><button class="btn sm" id="qa">Fill round</button></div></details>
     <label class="bracket-editor-round"><span>Round</span><select id="bracket-editor-round" aria-label="Round" aria-controls="bracket-time-fields">${rounds}</select></label>
@@ -2824,6 +2824,13 @@ function bracketTimes(lid,b,initialRound=1){const sh=shape(b),{B,R}=sh,gs=bGames
   m.querySelector('#bracket-editor-round').onchange=event=>showRound(event.target.value);
   const inp=(k,f)=>m.querySelector(`[data-g="${k}"][data-f="${f}"]`);
   const save=m.querySelector('#sv'),review=m.querySelector('#review-game-times');
+  const times=()=>JSON.stringify([...m.querySelectorAll('[data-g]')].map(control=>control.value)),opened=times();
+  const requestClose=control=>{
+    if(times()===opened)return closeM();
+    confirmM('Discard these game times?',closeM,{submitLabel:'Discard changes',onCancel:()=>resumeModal(m,control)});
+  };
+  m.querySelector('#close-game-times').onclick=event=>requestClose(event.currentTarget);
+  onDraftEscape(m,requestClose);
   const stale='This bracket changed. Review the current game times.';
   review.onclick=async()=>{
     review.disabled=true;
@@ -3064,8 +3071,8 @@ function leagueForm(sport,step,pre={}){
   sel.onchange=()=>{if(sel.value!=='__new')return;const vals={};sh.querySelectorAll('[name]').forEach(el=>vals[el.name]=el.type==='checkbox'?el.checked:el.value);vals.sport=prev;
     form('Add a new sport',sportFields({}),async d=>{const id=rid();await put('sports',id,cleanSport(d));setTimeout(()=>leagueForm(id,step,vals),0)},{sub:'Save sport and go back',intro:'Roster rules are set once per sport and shared by every league of that sport. Your league details are kept.',onCancel:()=>leagueForm(prev,step,vals)})}}
 function rulesDocHTML(sp){const f=sp?.rulesFile;if(!f)return '';
-  if(f.kind==='pdf')return `<div class="row" style="margin:8px 0">${pdfButton(f,'rules')}<span class="muted" style="font-size:13px">${esc(f.name)}</span></div>`;
-  return `<details style="margin:8px 0"><summary style="cursor:pointer;font-weight:600">Read the rules <span class="muted" style="font-weight:400;font-size:13px">· ${esc(f.name)}</span></summary><div class="rulestext">${esc(f.text)}</div></details>`}
+  if(f.kind==='pdf')return `<div class="row rules-doc">${pdfButton(f,'rules')}<span class="muted">${esc(f.name)}</span></div>`;
+  return `<details class="rules-doc"><summary>Read the rules <span class="muted">${esc(f.name)}</span></summary><div class="rulestext">${esc(f.text)}</div></details>`}
 let mamP;
 function loadMammoth(){
   if(window.mammoth)return Promise.resolve(window.mammoth);
