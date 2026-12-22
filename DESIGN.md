@@ -36,6 +36,8 @@ Rules:
 - Home blue and Away red only mean "home team" and "away team." Don't reuse them for other meanings.
 - Red only means something is wrong or live. Never use it for a normal button.
 
+**Schedule colors** (`TCOL` in `src/app.js`): each division gets its own color on schedule cards. In a one-division tournament the color shows the pool instead. Pool games are light, tinted cards. Bracket games are dark cards with a trophy. Always pair the color with a label, and keep the key above the schedule. These colors avoid orange, home blue, away red and status green on purpose.
+
 ## Typography
 
 | Font | Weights | Use it for |
