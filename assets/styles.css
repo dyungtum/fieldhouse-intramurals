@@ -13,12 +13,10 @@ button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
 
 .top{background:var(--stadium);color:#fff;position:sticky;top:0;z-index:5}
 .bar{max-width:1248px;margin:0 auto;padding:12px max(4vw,14px) 0;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
-.brand{font-size:28px;font-weight:700;margin-right:auto}
 .who{font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 
 main{max-width:1248px;margin:0 auto;padding:22px max(4vw,14px) 80px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
 main,.sheet{overflow-wrap:anywhere}
-main .workspace-heading{margin:0}
 .workspace-heading h2{margin:0}
 #campus-team-title{font-size:clamp(30px,4vw,44px);margin-bottom:4px;overflow-wrap:anywhere}
 .card{background:var(--card);padding:20px}
@@ -410,7 +408,6 @@ button.cb-g{cursor:pointer}button.cb-g:hover{box-shadow:0 0 0 2px var(--dc)}
 @media(max-width:520px){.entry-payments li{grid-template-columns:minmax(0,1fr) auto}.entry-payments li>span:first-child{grid-column:1/-1;font-size:13px}}
 
 /* Tournament header and tabs share their leading edge with the schedule. */
-.brand { border: 0; padding: 0; background: transparent; color: #fff; text-align: left; cursor: pointer; }
 .tour-heading { min-width: 0; }
 .tcard h3 { margin: 0; font-size: 24px; }
 .tcard > .row + .row { margin-block-start: 12px; }
@@ -1065,7 +1062,7 @@ details.card > summary > h2 { margin: 0; }
 .facts { margin: 12px 0 0; }
 .facts > div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
 .facts dt { color: var(--mut); }
-.facts dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.facts dd { flex: none; max-width: 65%; margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 @media (min-width: 900px) { .card > .facts { display: grid; grid-template-columns: 1fr 1fr; column-gap: 48px; } }
 .dialog-actions { display: grid; gap: 8px; margin: 16px 0; }
 .form-left { display: flex; flex-wrap: wrap; gap: 8px; margin-right: auto; }

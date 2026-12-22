@@ -3,7 +3,6 @@
 .unit [hidden]{display:none!important}
 .unit .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .unit .top a{color:white;text-decoration:none}
-.unit .brand{display:inline-flex;align-items:center;min-height:44px;font-family:var(--display);line-height:1;text-transform:uppercase}
 .unit .who{gap:4px 14px}
 .unit .who a{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;font-weight:600}
 .unit .who a:hover{color:var(--on-stadium)}

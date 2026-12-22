@@ -126,7 +126,7 @@ Keep badge text to one or two words. Most badges are neutral; save the solid col
 ## Icons
 
 - One line-icon set lives in `src/identity.js`. Call it with `icon('name')`.
-- Available icons: overview, list, stats, timeline, check, close, people, user, arrow, right, scan, ticket, family, whistle, games, trophy, court, share, pin, lock, play, pause, prev, next, film, rim, expand, download, pencil, phone, tablet, computer, camera, plus, home, gear, more.
+- Available icons: overview, list, stats, timeline, check, close, people, user, arrow, right, scan, ticket, family, whistle, games, trophy, court, share, pin, lock, play, pause, prev, next, film, rim, expand, download, pencil, phone, tablet, computer, camera, plus, home, gear, filter, more.
 - Icons are 20px and use the text color (`currentColor`). Add a new icon to `identity.js` in the same thin outline style rather than pulling one from another library.
 
 ## Keep screens short: info bubbles

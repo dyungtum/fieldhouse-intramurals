@@ -330,7 +330,7 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
     const pick = p => {
       const known = p.id !== unassignedId;
       return `<button type="button" data-act="gdJersey" data-id="${esc(p.id)}" data-side="${p.side}"
-          aria-pressed="${p.id===player.id}" aria-label="${esc(playerOption(p))}" title="${esc(p.name)}"><b>${known ? `#${esc(p.number)}` : '?'}</b><span>${known ? esc(p.name.trim().split(/\s+/).at(-1)) : 'Not sure'}</span></button>`;
+          ${known ? '' : 'class="unsure" '}aria-pressed="${p.id===player.id}" aria-label="${esc(playerOption(p))}" title="${esc(p.name)}"><b>${known ? `#${esc(p.number)}` : '?'}</b><span>${known ? esc(p.name.trim().split(/\s+/).at(-1)) : 'Not sure'}</span></button>`;
     };
     return `<section class="gd-panel gd-controls" aria-labelledby="gd-control-title">
       <div class="gd-panel-head"><div class="gd-control-heading"><h2 id="gd-control-title">Scorekeeper</h2>
@@ -579,7 +579,7 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
   }
 
   function openGamePicker(renderRows, title = 'All games', history = false) {
-    const heading = `<div class="gd-sign-head"><h2 id="gd-picker-title">${esc(title)}</h2><button class="ghost" type="button" data-act="close">Close</button></div>`;
+    const heading = `<div class="gd-sign-head"><h2 id="gd-picker-title">${esc(title)}</h2><button type="button" data-act="close" class="ghost close-x" aria-label="Close">${icon('close')}</button></div>`;
     const sheet = openDialog(heading + renderRows());
     const setLayout = () => sheet.classList.toggle('gd-fixture-dialog', Boolean(sheet.querySelector('[data-fixture-search]')));
     sheet.classList.toggle('gd-history-games', history);
@@ -1452,7 +1452,7 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
 
   function shareLink(title, name, fieldLabel, url, description) {
     const sheet = openDialog(`<div class="gd-sign-head"><h2>${esc(title)}</h2>
-      <button class="ghost" type="button" data-act="close">Close</button></div>
+      <button type="button" data-act="close" class="ghost close-x" aria-label="Close">${icon('close')}</button></div>
       <p><strong>${esc(name)}</strong></p>
       <p class="muted">${esc(description)}</p>
       <label>${esc(fieldLabel)}<input type="url" value="${esc(url.href)}" readonly></label>
@@ -1485,7 +1485,7 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
     gdPlayLog: () => {
       const game = currentGame();
       if (!game || !canScore(account())) return;
-      const sheet = openDialog(`<div class="gd-sign-head"><h2>Play log</h2><button class="ghost" type="button" data-act="close">Close</button></div>
+      const sheet = openDialog(`<div class="gd-sign-head"><h2>Play log</h2><button type="button" data-act="close" class="ghost close-x" aria-label="Close">${icon('close')}</button></div>
         <label class="gd-field"><span>Period</span><select id="gd-log-period"><option value="0">All periods</option></select></label>
         <div id="gd-log-plays" aria-label="Recorded plays"></div>`);
       sheet.classList.add('gd-play-log');
@@ -1522,7 +1522,7 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
     gdLedger: () => {
       const game = currentGame();
       if (!usesShortScorekeeper(game)) return;
-      const sheet = openDialog(`<div class="gd-sign-head"><h2>Quarter scores</h2><button class="ghost" type="button" data-act="close">Close</button></div>${quarterScoreList(game)}<p class="gd-quarter-scroll" hidden>Scroll for more periods.</p>`);
+      const sheet = openDialog(`<div class="gd-sign-head"><h2>Quarter scores</h2><button type="button" data-act="close" class="ghost close-x" aria-label="Close">${icon('close')}</button></div>${quarterScoreList(game)}<p class="gd-quarter-scroll" hidden>Scroll for more periods.</p>`);
       sheet.classList.add('gd-quarter-dialog');
       updateQuarterScroll(sheet, true);
       liveDialogs.set(sheet, () => {

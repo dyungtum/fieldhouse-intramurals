@@ -120,8 +120,12 @@ async function main(){
     await desk.look('11-devices');
     await desk.getByRole('button',{name:'Add device'}).click();await add(desk);
     await desk.look('12-add');
+    // Closing the dialog cancels the code it showed.
+    const codes=()=>db.prepare('SELECT COUNT(*) n FROM pairing').get().n;
+    assert.equal(codes(),1);
     await desk.keyboard.press('Escape');
-    assert.equal(db.prepare('SELECT COUNT(*) n FROM pairing').get().n>0,true);
+    for(let i=0;i<40&&codes();i++)await desk.waitForTimeout(50);
+    assert.equal(codes(),0);
 
     // The scorekeeper sees no device controls. Removing the tablet signs it out.
     await tablet.getByRole('link',{name:'Open the court camera'}).click();

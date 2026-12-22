@@ -1,3 +1,4 @@
+import {icon} from './identity.js';
 // Round per paid ticket so the displayed quote matches every order size.
 const percent = 5, fixedCents = 50;
 export const feeLabel = `${percent}% + $${(fixedCents / 100).toFixed(2)}`;
@@ -16,7 +17,7 @@ export function ticketCode(payload) {
 
 export function startScanner(modal, onTicket) {
   const sheet = modal(`<div class="gd-sign-head"><h2>Scan ticket</h2>
-    <button class="btn" type="button" data-act="close">Close</button></div>
+    <button type="button" data-act="close" class="ghost close-x" aria-label="Close">${icon('close')}</button></div>
     <p data-instruction>Center one ticket in the frame to check it in.</p>
     <div class="scan-frame"><video muted playsinline></video></div>
     <p role="status">Starting camera…</p>

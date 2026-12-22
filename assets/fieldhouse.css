@@ -65,8 +65,6 @@ input:is([type=checkbox],[type=radio]) { accent-color: var(--action); }
   background: var(--stadium); color: white; border-color: #ffffff21;
   --mut: var(--on-stadium); --ink: white; --focus: white; --gd-focus: white;
 }
-.top .brand { gap: 7px; }
-.top .brand img { width: 1.08em; }
 .top .who { opacity: 1; }
 .top .gd-account-button, .top .gd-account { color: var(--on-stadium); }
 .top .gd-header-button {
@@ -312,7 +310,6 @@ main:has(> .fan-view) { padding-top: 0; }
 @media (max-width: 680px) {
   .top .gd-header-button, .top .gd-header-button[data-act=signIn] { font-size: 13px; }
   .gd-account, .gd-account-button { font-size: 13px; }
-  .top .brand { gap: 4px; }
   .fan-view #game-scoreboard .gd-arena {
     padding: 8px max(4vw,14px) 18px;
     background-size: 100% 100%,100% 100%,100% 100%;
@@ -374,7 +371,6 @@ main:has(> .fan-view) { padding-top: 0; }
   .match-meta { line-height: 1.4; }
 }
 @media (max-width: 370px) {
-  .top .brand { font-size: 20px; }
   .top .who { column-gap: 5px; }
   .match-event { font-size: 13px; }
   .match-meta .ui-icon { display: none; }
@@ -725,6 +721,9 @@ main:has(> .fan-view) { padding-top: 0; }
 .jersey-picks button { padding: 4px 2px; color: var(--ink); font-variant-numeric: tabular-nums; }
 .jersey-picks button[aria-pressed=true] { color-scheme: light; background: var(--home); border-color: var(--home); color: white; }
 .jersey-picks.away button[aria-pressed=true] { background: var(--away); border-color: var(--away); }
+/* Nobody picked yet is a quiet state, so the numbers stand out. */
+.jersey-picks .unsure b { font-weight: 600; color: var(--mut); }
+.jersey-picks button.unsure[aria-pressed=true] { color-scheme: inherit; background: var(--track); border-color: var(--field-line); color: var(--ink); }
 .gd-shot-actions .ui-icon { stroke-width: 2.4; width: 18px; }
 .gd-controls .gd-field select { font-weight: 600; }
 .gd-controls .gd-shot-row { margin-top: 10px; }

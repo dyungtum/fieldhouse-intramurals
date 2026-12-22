@@ -1272,7 +1272,7 @@ function bindAccountGroups(sheet){
     }
   });
 }
-const accountHead=(glyph,name,hint)=>`<div class="gd-sign-head"><h2 class="account-now"><span class="account-icon">${icon(glyph)}</span><span>${esc(name)}<small>${hint}</small></span></h2><button type="button" class="ghost sm" aria-label="Close" data-act="close">${icon('close')}</button></div>`;
+const accountHead=(glyph,name,hint)=>`<div class="gd-sign-head"><h2 class="account-now"><span class="account-icon">${icon(glyph)}</span><span>${esc(name)}<small>${hint}</small></span></h2><button type="button" class="ghost close-x" aria-label="Close" data-act="close">${icon('close')}</button></div>`;
 // On a court unit the same menu leads to the cameras and to pairing another phone.
 function hostedMenu(){
   const camera=document.querySelector('meta[name=fieldhouse-camera]'),organizer=account.role==='organizer';
@@ -1283,7 +1283,7 @@ function hostedMenu(){
   sheet.classList.add('gd-sign-in','account-menu');
 }
 function staffSignIn({note=''}={}){
-  const sheet=modal(`<div class="gd-sign-head"><h2><img alt="" width="27" height="22" src="./assets/mark.svg">Staff sign-in</h2><button type="button" class="ghost sm" aria-label="Close" data-act="close">${icon('close')}</button></div>
+  const sheet=modal(`<div class="gd-sign-head"><h2><img alt="" width="27" height="22" src="./assets/mark.svg">Staff sign-in</h2><button type="button" class="ghost close-x" aria-label="Close" data-act="close">${icon('close')}</button></div>
     ${note?`<p class="muted">${esc(note)}</p>`:''}<form id="staff-login">
       <label>Username<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
       <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
@@ -1343,7 +1343,7 @@ function signIn({id,intent,guestOnly=false,gameSection}={}){
     if(tab!=='tours'||ctx.tp!==id)A.tOpen({id});
     A[intent==='ticket'?'tBuy':'tRegister']({id});
   };
-  const sheet=modal(`<div class="gd-sign-head"><h2 id="gd-sign-title"><img alt="" width="27" height="22" src="./assets/mark.svg">Sign in</h2><button type="button" class="ghost sm" aria-label="Close" data-act="close">${icon('close')}</button></div>
+  const sheet=modal(`<div class="gd-sign-head"><h2 id="gd-sign-title"><img alt="" width="27" height="22" src="./assets/mark.svg">Sign in</h2><button type="button" class="ghost close-x" aria-label="Close" data-act="close">${icon('close')}</button></div>
     ${pending?`<p class="muted gd-sign-context">${intent==='ticket'?'Buy tickets':'Register a team'} · ${esc(pending.name)}</p>`:
       guestEvent?`<p class="muted gd-sign-context">${esc(guestEvent.name)}</p>`:''}
     <div class="gd-demo-accounts"><p>${gameSection?'Choose a demo account to view '+(gameSection==='plays'?'play-by-play':'the box score')+'.':'Choose a demo account. Changes stay in this browser.'}</p>
@@ -1429,7 +1429,8 @@ function updateLiveMarkup(current,next){
     if(!next.hasAttribute(name)&&!(name==='open'&&current.matches('details[data-keep-open]')))current.removeAttribute(name);
   }
   for(const {name,value} of next.attributes){
-    if(current.getAttribute(name)!==value)current.setAttribute(name,value);
+    // An open menu stays open through a live update.
+    if(current.getAttribute(name)!==value&&!(name==='aria-expanded'&&current.matches('[data-menu]')))current.setAttribute(name,value);
   }
   // Only the number that changed on an already open scoreboard moves.
   const scoreChanged = current.matches('[data-score]') && current.textContent !== next.textContent;
@@ -1797,7 +1798,7 @@ function leagueWizard(L,fresh,startAt){const edit=!!L,sorted=()=>arr('sports').s
   const addSport=()=>form('Add a new sport',sportFields({}),async d=>{const id=rid();await put('sports',id,cleanSport(d));w.sport=id;setTimeout(draw,60)},{sub:'Save sport and go back',intro:'Roster rules are set once per sport and shared by every league of that sport. You can add its rules document in the Rules step.',onCancel:draw});
   function draw(issue,{focusStep=false}={}){
     const last=step===WZ.length-1;
-    const sh=modal(`<header class="row sp schedule-builder-heading"><h3>${edit?'League settings':'New league'}</h3><button type="button" class="ghost" id="wx">Close</button></header>
+    const sh=modal(`<header class="row sp schedule-builder-heading"><h3>${edit?'League settings':'New league'}</h3><button type="button" id="wx" class="ghost close-x" aria-label="Close">${icon('close')}</button></header>
       <form id="wf" novalidate><div class="tour-setup-body">
       <div class="wz" role="group" aria-label="League setup steps">${WZ.map(([,label],i)=>`<button type="button" data-step="${i}" class="${i===step?'on':i<=seen?'ok':''}"${i>seen?' disabled':''}${i===step?' aria-current="step"':''}>${i+1}. ${label}</button>`).join('')}</div>
       ${banner?`<div class="filebox row sp"><span>League draft resumed</span><button type="button" class="ghost sm" id="fresh">Start over</button></div>`:''}<p class="step-count">Step ${step+1} of ${WZ.length}</p><h2 id="league-step-title" tabindex="-1">${WZ[step][1]}</h2>${body()}
@@ -2886,7 +2887,7 @@ function bracketTimes(lid,b,initialRound=1){const sh=shape(b),{B,R}=sh,gs=bGames
         ${[...new Set(['',...courts,p.loc])].map(location=>`<option value="${esc(location)}"${location===p.loc?' selected':''}>${esc(location||'Court TBD')}</option>`).join('')}</select>`
         :`<input aria-label="Game ${number} location" placeholder="Court or field" data-g="${r}_${i}" data-f="l" value="${esc(p.loc)}"${dn?' disabled':''}>`}</div>`}tx+='</section>';}
   const rounds=Array.from({length:R},(_,index)=>`<option value="${index+1}">${roundName(index+1,R)}</option>`).join('');
-  const m=modal(`<header class="row sp schedule-builder-heading"><div><h3 style="margin:0">Game times</h3><p class="muted bracket-editor-title">${esc(b.name)}</p></div><button class="ghost" type="button" id="close-game-times">Close</button></header>
+  const m=modal(`<header class="row sp schedule-builder-heading"><div><h3 style="margin:0">Game times</h3><p class="muted bracket-editor-title">${esc(b.name)}</p></div><button type="button" id="close-game-times" class="ghost close-x" aria-label="Close">${icon('close')}</button></header>
     <div class="schedule-builder-body">
     <details class="bracket-fill"${readOnly?' hidden':''}><summary>Fill a round</summary><div class="qf"><select id="qr" aria-label="Round to fill">${rounds}</select><input type="date" id="qd" aria-label="Date" value="${esc(tournament?.start||addDays(last,7))}"><input id="qt" aria-label="Start times" value="18:00, 19:00, 20:00" title="Start times, comma-separated"><input id="ql" aria-label="Locations" value="${esc(tournament?courts.slice(0,2).join(', '):'Court 1, Court 2')}" title="Locations, comma-separated"><button class="btn sm" id="qa">Fill round</button></div></details>
     <label class="bracket-editor-round"><span>Round</span><select id="bracket-editor-round" aria-label="Round" aria-controls="bracket-time-fields">${rounds}</select></label>
@@ -4306,9 +4307,9 @@ function tourCard(T){const ts=tTeams(T.id),n=tNext(T),A=role()==='admin',reg=tou
       ${eventPreview(T,reg,live)}
       ${detail?`<p class="event-details">${detail}</p>`:''}
       <div class="event-actions">
+        ${register?purchaseButton(T,'entry','Register a team',title):''}
         <button class="${A||register?'btn':'pri'} sm" data-act="tOpen" data-id="${esc(T.id)}" aria-describedby="${title}">${viewLabel}</button>
         ${available?purchaseButton(T,'ticket','Buy tickets',title):''}
-        ${register?purchaseButton(T,'entry','Register a team',title):''}
       </div>
     </div>
   </article>`;
@@ -4501,7 +4502,7 @@ function agendaRow(game,{previewBrackets,previewTime,shared=false,enter=false,da
     </span>
     <span class="court-agenda-teams">
       ${shared?`<small class="agenda-event">${esc(S.tours[game.tour]?.name)}</small>`:''}
-      ${team('home')}${team('away')}
+      ${team('home')}${team('away')}${score||game.status==='forfeit'?'':'<i class="agenda-vs" aria-hidden="true">vs</i>'}
       <small class="agenda-venue">${place}</small>
       ${previewBrackets&&game.when?`<small class="fixture-change" data-preview-start="${esc(game.when)}"${game.when<previewTime?'':' hidden'}>Start time passed</small>`:''}
       ${change?`<small class="fixture-change">${esc(change)}</small>`:''}
@@ -5115,7 +5116,7 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
       if(w.regClose&&w.regClose>(w.end||w.start))return error('Registration must close by the last tournament day.','[data-k="regClose"]');
     }
   };
-  const draw=(problem)=>{if(!edit&&(step>0||resumed))keepDraft();const sh=modal(`<header class="row sp schedule-builder-heading"><h3 style="margin:0">${edit?'Edit tournament':'New tournament'}</h3><button class="ghost sm" type="button" data-wizard-close>Close</button></header>
+  const draw=(problem)=>{if(!edit&&(step>0||resumed))keepDraft();const sh=modal(`<header class="row sp schedule-builder-heading"><h3 style="margin:0">${edit?'Edit tournament':'New tournament'}</h3><button type="button" data-wizard-close class="ghost close-x" aria-label="Close">${icon('close')}</button></header>
     <div class="tour-setup-body"><div class="wz t6" role="group" aria-label="Tournament setup steps">${TWZ.map(([key,label],index)=>`<button type="button" data-x="go" data-i="${index}" class="${index===step?'on':index<=seen?'ok':''}"${index>seen?' disabled':''}${index===step?' aria-current="step"':''}><span class="step-number">${index+1}</span> <span class="wz-label">${label}</span></button>`).join('')}</div>${showResumed?'<div class="filebox row sp"><span>Draft restored.</span><button type="button" class="ghost sm" data-x="fresh">Start over</button></div>':''}<h2>${TWZ[step][1]}</h2>${body(TWZ[step][0])}</div>
     <footer class="schedule-builder-actions"><p class="err" id="ferr" role="alert" tabindex="-1"></p><div class="row sp"><div class="row">${step?'<button type="button" class="btn" data-x="back">Back</button>':''}${edit?'':'<button type="button" class="ghost" data-x="later">Finish later</button>'}</div><div class="row">${edit&&step<TWZ.length-1?'<button type="button" class="btn" data-x="next">Next</button><button type="button" class="pri" data-x="save">Save changes</button>':`<button type="button" class="pri" data-x="next">${step===TWZ.length-1?(edit?'Save changes':capacity().over?'Create with registration closed':w.separate?`Create ${w.divs.length} tournaments`:'Create tournament'):'Next'}</button>`}</div></div></footer>`);
     sh.classList.add('wide','tour-setup-sheet');
@@ -5771,7 +5772,7 @@ function sharedCourts(chosen){
     return `<label class="opt"><input type="checkbox" value="${esc(t.id)}"${!eligible?' disabled':chosen?.includes(t.id)||!chosen&&t.series?' checked':''}>
       <span><b>${esc(t.name)}</b><small>${esc(tRange(t))} · ${esc(t.venues.map(v=>v.name).join(', '))}</small><small>${caption}</small></span></label>`;
   });
-  const sh=modal(`<header class="row sp schedule-builder-heading"><h3>Shared courts</h3><button class="ghost" data-act="close">Close</button></header>
+  const sh=modal(`<header class="row sp schedule-builder-heading"><h3>Shared courts</h3><button type="button" data-act="close" class="ghost close-x" aria-label="Close">${icon('close')}</button></header>
     <div class="schedule-builder-body"><p>Select tournaments to schedule together. Matching venue and court names share a calendar.</p>
       ${options.join('')||'<p>No upcoming tournaments.</p>'}</div>
     <footer class="schedule-builder-actions row sp"><span id="shared-count" aria-live="polite"></span><button class="pri" id="shared-preview">Preview schedule</button></footer>`);
@@ -5799,7 +5800,7 @@ function sharedPreview(plans){
   const now=nowS(),past=games.filter(g=>g.when&&g.when<now).length;
   const due=cents(plans.reduce((n,{T,ts})=>n+ts.reduce((a,t)=>a+entryDue(T,t),0),0));
   const canSave=plans.every(p=>p.P.games.length)&&games.every(g=>g.when&&g.location);
-  const sh=modal(`<header class="row sp schedule-builder-heading"><h3>Shared schedule</h3><button class="ghost" data-act="close">Close</button></header>
+  const sh=modal(`<header class="row sp schedule-builder-heading"><h3>Shared schedule</h3><button type="button" data-act="close" class="ghost close-x" aria-label="Close">${icon('close')}</button></header>
     <div class="schedule-builder-body"><p class="schedule-builder-summary">${plans.length} tournaments · ${games.length} games · ${pl1(days.size-(days.has('')?1:0),'day')}</p>
     ${problems.map(p=>`<p class="alert">${esc(p)}</p>`).join('')}
     ${past?`<p class="alert">${past} start times have passed.</p>`:''}
@@ -5857,7 +5858,7 @@ function genModal(T,redraw,kept){
   const summary=remaining
     ?`<b>Not every game fits ${infoTip(`${scheduled} ${count} have a time and court. ${esc(fitWhy({needed:total,slots:P.slots,placed:scheduled}))} ${fitFix}`,'Why, and how to fix it')}</b>${fitStats({needed:total,placed:scheduled,short:remaining})}`
     :scheduled?`<b>All ${pl1(total,'game')} fit.</b><span>${P.used} of ${pl1(P.slots,'court slot')} used · ${pl1(P.slots-P.used,'slot')} to spare.</span>`:'No games fit the current settings.';
-  const sh=modal(`<header class="row sp schedule-builder-heading"><h3 style="margin:0">Build the schedule</h3><button class="ghost" data-act="close">Close</button></header>
+  const sh=modal(`<header class="row sp schedule-builder-heading"><h3 style="margin:0">Build the schedule</h3><button type="button" data-act="close" class="ghost close-x" aria-label="Close">${icon('close')}</button></header>
     <div class="schedule-builder-body">
     <p class="schedule-builder-summary">${summary}</p>
     <div class="alert schedule-preview-notice" id="schedule-preview-notice" hidden>

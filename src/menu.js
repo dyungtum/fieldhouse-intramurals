@@ -83,6 +83,8 @@ function openMenu(button, last = false) {
 const options = () => [...layer.querySelectorAll('[role^=menuitem]:not(:disabled, [hidden])')];
 
 // The menu takes the first turn, so a choice runs with the menu closed and focus back on its button.
+// Unit tests load this module without a page.
+if (typeof document !== 'undefined') {
 document.addEventListener('click', event => {
   const button = event.target.closest?.('[data-menu]');
   if (button) {
@@ -119,5 +121,11 @@ document.addEventListener('keydown', event => {
   list.at(next % list.length)?.focus({preventScroll: false});
 }, true);
 addEventListener('resize', () => closeMenu({focus: false, instantly: true}));
-addEventListener('scroll', event => { if (layer && !layer.contains(event.target)) closeMenu({focus: false}); }, {capture: true, passive: true});
+// A menu follows its button while the page moves, and closes when the button leaves the screen.
+addEventListener('scroll', event => {
+  if (!layer || layer.contains(event.target) || layer.classList.contains('from-below')) return;
+  const {top, bottom} = trigger.getBoundingClientRect();
+  if (bottom < 0 || top > innerHeight) closeMenu({focus: false}); else place(layer.firstChild, trigger);
+}, {capture: true, passive: true});
 addEventListener('popstate', () => closeMenu({focus: false, instantly: true}));
+}

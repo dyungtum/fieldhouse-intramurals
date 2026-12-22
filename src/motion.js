@@ -6,8 +6,8 @@ const ease = 'cubic-bezier(.2,.75,.25,1)';
 const strips = '.tour-tabs, .league-tabs, .match-menu, .gd-tabs, [data-tabs]';
 function rise(element, delay = 0) {
   // A moving box would carry its absolutely placed children along, so a tab strip only fades.
-  const from = element.matches(strips) ? {opacity: 0} : {opacity: 0, transform: 'translateY(12px)'};
-  element.animate?.([from, from.transform ? {opacity: 1, transform: 'none'} : {opacity: 1}], {duration: 340, delay, easing: ease, fill: 'backwards'});
+  const from = element.matches(strips) ? {opacity: .15} : {opacity: .15, transform: 'translateY(12px)'};
+  element.animate?.([from, from.transform ? {opacity: 1, transform: 'none'} : {opacity: 1}], {duration: 320, delay, easing: ease, fill: 'backwards'});
 }
 // Below the fold, a block fades up the first time it scrolls into view.
 const later = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(entries => {
@@ -32,7 +32,7 @@ export function enter(root, page, section = '') {
   if (before?.page === page) {
     const strip = root.querySelector(strips);
     const after = [];
-    for (let next = strip?.nextElementSibling; next; next = next.nextElementSibling) after.push(next);
+    for (let next = strip?.nextElementSibling; next; next = next.nextElementSibling) if (!next.matches('.more')) after.push(next);
     if (!after.length) for (let next = strip?.parentElement?.nextElementSibling; next; next = next.nextElementSibling) after.push(next);
     if (after.length) list = after.length === 1 ? blocks({children: after}) : after;
   }
@@ -40,7 +40,7 @@ export function enter(root, page, section = '') {
   let turn = 0;
   for (const block of list) {
     if (!block.getClientRects().length) continue;
-    if (block.getBoundingClientRect().top < innerHeight) rise(block, Math.min(turn++, 7) * 38);
+    if (block.getBoundingClientRect().top < innerHeight) rise(block, Math.min(turn++, 7) * 34);
     else later?.observe(block);
   }
 }
@@ -70,7 +70,7 @@ export function slide(root = document) {
 /* A number that changed ticks over: the new one rises into place. */
 export function tick(element) {
   if (calm()) return;
-  element.animate?.([{transform: 'translateY(.32em)', opacity: 0}, {transform: 'translateY(-.04em)', opacity: 1, offset: .7}, {transform: 'none', opacity: 1}], {duration: 380, easing: 'ease-out'});
+  element.animate?.([{transform: 'translateY(.32em)', opacity: .25}, {transform: 'translateY(-.04em)', opacity: 1, offset: .7}, {transform: 'none', opacity: 1}], {duration: 380, easing: 'ease-out'});
 }
 
 /* A closing dialog fades out as a picture of itself, so the page underneath is ready at once. */

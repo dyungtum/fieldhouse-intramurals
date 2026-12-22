@@ -163,8 +163,9 @@ main:has(> .tour-heading) { padding-top: 0; }
 @media(min-width: 860px) {
   .tour-panel [data-tour-schedule] { position: relative; padding: 22px 24px; }
 }
+.agenda-vs { display: none; }
 /* Mirror the game scoreboard on wide court schedules. Keep a stacked pair on phones. */
-@media(min-width: 800px) {
+@media(min-width: 960px) {
   .tour-panel .court-agenda-teams {
     grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(170px,27%);
     column-gap: 20px;
@@ -174,12 +175,16 @@ main:has(> .tour-heading) { padding-top: 0; }
   }
   .tour-panel .court-agenda-teams > span + span { margin-top: 0; flex-direction: row-reverse; text-align: left; }
   .tour-panel .court-agenda-teams > span:first-of-type b { flex-direction: row-reverse; }
+  .tour-panel .court-agenda-teams { position: relative; }
+  .tour-panel .court-agenda-teams:has(> .agenda-vs) { column-gap: 48px; }
+  .tour-panel .court-agenda-teams:has(> .agenda-vs) > .agenda-venue { margin-left: -28px; }
+  .agenda-vs { display: block; position: absolute; grid-area: 1/1/2/2; top: 50%; right: -24px; translate: 50% -50%; font: 600 13px/1 var(--sans); color: var(--mut); }
   .tour-panel .court-agenda-teams .club { width: 36px; height: 36px; }
   .tour-panel .court-agenda-teams strong { min-width: 2ch; font: 700 32px/1 var(--display); }
   .tour-panel .court-agenda-teams .agenda-venue { align-self: center; padding-left: 16px; }
   .tour-panel .court-agenda-teams > :is(.fixture-change,.fixture-warn) { grid-column: 3; padding-left: 16px; }
 }
-@media(max-width: 799px) {
+@media(max-width: 959px) {
   .tour-panel .court-agenda-game { padding: 16px 0; grid-template-columns: 76px minmax(0,1fr) 16px; gap: 10px; }
   .court-agenda .court-agenda-time { font-size: 14px; align-self: start; padding-top: 2px; }
   .court-agenda-teams b { font-size: 14px; gap: 7px; }
@@ -297,12 +302,12 @@ main .tour-heading:not(.event-hub) .event-title [data-act=tShare] { padding-inli
 .court-agenda .fixture-warn { color: var(--bad); }
 .tour-next-game h2 { font-size: 17px; margin: 0; }
 .tour-panel .tour-next-game .court-agenda { margin-top: 8px; }
-@media(min-width: 800px) {
+@media(min-width: 960px) {
   .tour-panel .court-agenda-teams .club.monogram { font-size: 15px; }
   .has-entry .court-agenda-game > .ui-icon { display: none; }
   .tour-panel .has-entry .court-agenda-game { grid-template-columns: 112px minmax(0,1fr); }
 }
-@media(max-width: 799px) {
+@media(max-width: 959px) {
   .court-agenda li.has-entry { gap: 8px; }
   .tour-panel .has-entry .court-agenda-game { grid-template-columns: 74px minmax(0,1fr); }
   .has-entry .court-agenda-game > .ui-icon { display: none; }
@@ -554,6 +559,7 @@ main .tour-heading:not(.event-hub) .event-title [data-act=tShare] { padding-inli
 }
 
 /* Directory heading: title and button share a line on every screen. */
+@media(max-width: 350px) { main > .gd-heading.directory-heading h1 { font-size: 25px; } }
 main:has(.tour-index) > .directory-heading { display: flex; flex-flow: row; align-items: center; justify-content: space-between; gap: 12px; }
 .directory-heading .director-actions { width: auto; flex: none; flex-wrap: nowrap; gap: 8px; }
 .directory-heading .director-actions .pri, .tour-team-head :is(.btn,.pri):not(.more-btn) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: auto; min-height: 44px; }
@@ -596,7 +602,7 @@ main:has(.tour-index) > .directory-heading { display: flex; flex-flow: row; alig
 }
 .tour-panel :is(.group-live,.tour-next-game) button.court-agenda-game:hover { background: color-mix(in srgb,var(--stadium) 90%,white); }
 .tour-panel .court-agenda-time .agenda-live { display: inline-flex; align-items: center; justify-self: start; padding: 4px 9px; border-radius: 99px; background: var(--hot); color: white; }
-@media(min-width: 800px) {
+@media(min-width: 1100px) {
   .tour-panel :is(.group-live,.tour-next-game) .court-agenda:not(:has(> li:nth-child(4))) {
     .court-agenda-game { padding: 26px 24px; }
     .court-agenda-teams strong { font-size: 52px; }
@@ -604,7 +610,7 @@ main:has(.tour-index) > .directory-heading { display: flex; flex-flow: row; alig
     .court-agenda-teams .club { width: 46px; height: 46px; }
   }
 }
-@media(max-width: 799px) {
+@media(max-width: 959px) {
   /* The time moves above the teams, so names and scores keep the whole width. */
   .tour-panel :is(.group-live,.tour-next-game) .court-agenda-game { grid-template-columns: minmax(0,1fr) 16px; gap: 12px 8px; padding: 14px; }
   .tour-panel :is(.group-live,.tour-next-game) .court-agenda-time { grid-column: 1 / -1; }

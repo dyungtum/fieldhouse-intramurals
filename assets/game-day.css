@@ -28,8 +28,6 @@
 .top .bar { min-height: 64px; }
 
 .top .bar { padding-block: 8px; }
-.top .brand { min-height: 44px; font: 700 32px/1.2 var(--display); letter-spacing: -.02em; }
-.top .brand span { color: white; transform: skew(-9deg); }
 .who { opacity: 1; }
 .gd-account { color: #d9e5f4; font-weight: 600; }
 .gd-header-button {
@@ -56,7 +54,8 @@
   justify-content: space-between;
   gap: 10px 20px;
   flex-wrap: wrap;
-  margin: 4px 0 16px;
+  min-height: 48px;
+  margin: 0 0 16px;
 }
 .gd-heading h1 { font-size: clamp(32px, 4vw, 48px); letter-spacing: -.02em; }
 .gd-heading:has(.gd-heading-actions) { column-gap: 8px; }
@@ -332,11 +331,9 @@ button.gd-board-event { width: 100%; padding: 0; border: 0; background: none; te
 
 @media (max-width: 680px) {
   .top .bar { padding-top: 10px; flex-wrap: nowrap; column-gap: 8px; }
-  .top .brand { font-size: 27px; }
   .top .who { min-width: 0; flex-wrap: nowrap; }
   .top .who :is(.gd-account,.gd-account-button) { min-width: 0; line-height: 1.2; }
   .top .gd-header-button { padding-inline: 9px; white-space: nowrap; }
-  .gd-heading { margin-top: 0; margin-bottom: 10px; }
   .gd-layout { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .gd-game { gap: 12px; }
   .gd-panel { padding: 14px; }
@@ -615,8 +612,6 @@ main:has(.gd-short-scorekeeper) { padding-top: 8px; }
 
 /* Masthead and club identity */
 .ui-icon { display: inline-block; flex: none; vertical-align: middle; }
-.top .brand { padding-inline-end: 3px; display: flex; align-items: center; gap: 8px; font-size: 29px; text-transform: uppercase; letter-spacing: -.025em; flex: none; }
-.top .brand img { width: 1.25em; height: auto; }
 .gd-header-button[data-act="signIn"] {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   font-weight: 600; padding-inline: 16px; font-size: 15px;
@@ -639,9 +634,6 @@ button:not(:disabled):active { filter: brightness(.92); }
 .court-agenda-teams .club,.pool td .club { margin-inline-end: 8px; }
 .court-agenda-teams b:has(.club) { display: flex; align-items: center; }
 .court-agenda-teams > span:has(.club) + span { margin-top: 6px; }
-@media (max-width: 800px) {
-  .top .brand { font-size: 25px; gap: 5px; }
-}
 }
 @media (max-width: 680px) {
   .top .gd-header-button[data-act="signIn"] { padding-inline: 10px; font-size: 14px; gap: 5px; }
@@ -650,11 +642,9 @@ button:not(:disabled):active { filter: brightness(.92); }
   .gd-rail:not(:has(.gd-access)) { display: none; }
 }
 @media (max-width: 395px) {
-  .top .brand { font-size: 22px; }
   .gd-header-button .ui-icon { display: none; }
 }
 @media (max-width: 354px) {
-  .top .brand { font-size: 20px; }
   .top .gd-header-button[data-act="signIn"] { padding-inline: 8px; }
 }
 
