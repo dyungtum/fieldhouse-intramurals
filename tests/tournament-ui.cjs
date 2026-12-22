@@ -33,8 +33,18 @@ async function check(browser, { name, width, height, colorScheme }) {
     assert.deepEqual(wide, [], `${where} is wider than ${width}px`);
   };
   const closed = () => page.locator('#modal').waitFor({ state: 'hidden' });
+  // Actions people need less often sit in a More menu. Open it, then press the one that is wanted.
+  const fromMenu = async (menu, item) => {
+    // A scroll closes an open menu, so bring its button into view first.
+    await page.locator(menu).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(150);
+    await page.click(menu);
+    await page.locator(`.menu [role^=menuitem]${item}`).click();
+    await page.locator('.menu-layer:not([inert])').waitFor({ state: 'detached' });
+  };
   const openTab = async key => {
-    await page.click(`#tour-tab-${key}`);
+    if (await page.locator(`#tour-tab-${key}`).isVisible()) await page.click(`#tour-tab-${key}`);
+    else await fromMenu('.tour-tabs-more', `[data-tab=${key}]`);
     await page.locator(`#tour-tab-${key}[aria-selected=true]`).waitFor();
     await fits(`The ${key} tab`);
   };
@@ -83,10 +93,7 @@ async function check(browser, { name, width, height, colorScheme }) {
   await focused('#main h1');
   assert.match(await page.innerText('#main h1'), new RegExp(event, 'i'));
 
-  // Phones fold registration and fees away so the team list comes first.
-  const registration = page.locator('details.tour-registration:not([open]) > summary');
-  if (await registration.count()) await registration.click();
-  await page.click('[data-act=tTestTeams][data-n=all]');
+  await fromMenu('.tour-team-head [data-menu]', '[data-act=tTestTeams][data-n=all]');
   await toast(/Added \d+ test teams/);
   await fits('The director’s teams');
   await page.locator('[data-act=tGen]').first().click();
@@ -98,6 +105,7 @@ async function check(browser, { name, width, height, colorScheme }) {
   if (await confirm.count()) await confirm.click();
   await closed();
   await page.locator('#tour-tab-board[aria-selected=true]').waitFor();
+  await page.click('.tour-schedule-disclosure > summary');
   await page.click('[data-act=tLayout][data-id=courts]');
   await page.locator('.court-board, .cb').first().waitFor();
   await fits('The Courts view');
@@ -120,7 +128,7 @@ async function check(browser, { name, width, height, colorScheme }) {
   await toast(/^Moved to/, true);
   await toast(/Schedule restored/);
   await settles(planned);
-  await page.click('[data-act=tLate]');
+  await fromMenu('#tour-more', '[data-act=tLate]');
   await fits('Running late');
   await page.fill('#lf', '08:00');
   await page.click('#lok');

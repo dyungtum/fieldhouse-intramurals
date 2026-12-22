@@ -89,7 +89,7 @@ async function check(browser, width, colorScheme) {
   await switchTo('official');
   assert.equal(await page.locator('[data-act=tRegister]').count(), 0);
   await switchTo('');
-  assert.equal(await selectedTab(), 'teams');
+  assert.equal(await selectedTab(), 'info', 'organizers land on the overview');
   assert.equal(await page.locator('[data-act=tRegister]').count(), 0);
 
   await visit(classic + '&tab=info');
