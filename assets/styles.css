@@ -994,6 +994,8 @@ button.court-agenda-game { cursor: pointer; }
 .account-menu .account-out button { width: 100%; }
 .account-rows button[aria-pressed="true"] > svg:last-child { color: var(--ink); }
 
+.noscript { margin: 0; padding: 24px; text-align: center; font-weight: 600; }
+
 /* Settings */
 .mode-options { display: grid; gap: 8px; }
 .mode-option { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 64px; width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--card); text-align: left; cursor: pointer; }

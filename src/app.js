@@ -38,7 +38,7 @@ const savedScheduleFreshness=()=>{
   const timestamp=Date.parse(store?.scheduleUpdatedAt);
   if(!Number.isFinite(timestamp))return '';
   const saved=localISO(new Date(timestamp)),display=fmtWhen(saved);
-  return `Last refreshed ${saved.startsWith(today())?display.split(' · ')[1]:display}`;
+  return `Last updated ${saved.startsWith(today())?display.split(' · ')[1]:display}`;
 };
 function gameRoute(id,{push=false,view}={}){
   const url=new URL(location.href);
@@ -1233,9 +1233,9 @@ function bindAccountGroups(sheet){
     }
   });
 }
-function staffSignIn(){
+function staffSignIn({note=''}={}){
   const sheet=modal(`<div class="gd-sign-head"><h2><img alt="" width="27" height="22" src="./assets/mark.svg">Staff sign-in</h2><button type="button" class="ghost sm" aria-label="Close" data-act="close">${icon('close')}</button></div>
-    <form id="staff-login">
+    ${note?`<p class="muted">${esc(note)}</p>`:''}<form id="staff-login">
       <label>Username<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
       <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
       ${location.protocol==='https:'?`<label class="chk"><input type="checkbox" name="remember"> Stay signed in for 30 days</label><small class="muted">Use this on your own device only. Temporary setup accounts still expire after 12 hours.</small>`:''}
@@ -6785,6 +6785,7 @@ async function start(){
       };
       confirmOrder();
     }
+    if(hosted&&store.sessionEnded)staffSignIn({note:'Your session ended. Sign in to pick up where you left off.'});
     if(screen==='setup' && role()==='admin' && !linkedGame && !linkedEvent)tourWizard();
     if(guestInvitation(linkedEvent,params)){
       $('#main [data-guest-only="true"]')?.focus({preventScroll:true});
