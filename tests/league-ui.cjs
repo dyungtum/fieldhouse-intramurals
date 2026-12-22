@@ -48,10 +48,19 @@ async function check(browser, width, height, colorScheme) {
   const account = async key => {
     await page.click('.top [data-act=switchRole]');
     const row = dialog.locator(`[data-act=switchAccount][data-id="${names[key]}"]`);
+    // An organizer's demo accounts sit in a fold below the workspace.
+    const fold = dialog.locator('summary', { hasText: 'Switch demo account' });
+    if (await fold.count()) await fold.click();
     if (!await row.isVisible()) await dialog.getByRole('button', { name: 'Campus leagues' }).click();
     await fits('account');
     await row.click();
     await toast('Switched to');
+  };
+  // Opens the More menu that holds an action, then presses the action. Only one menu on the page may hold it.
+  const fromMenu = async act => {
+    await main.locator('.more', { has: page.locator(`.more-items [data-act=${act}]`) }).locator('[data-menu]').click();
+    await page.locator(`.menu [data-act=${act}]`).click();
+    await page.locator('.menu').waitFor({ state: 'detached' });
   };
   const signWaiverAndQuiz = async () => {
     await dialog.getByRole('heading', { name: /Waiver/ }).waitFor();
@@ -89,12 +98,14 @@ async function check(browser, width, height, colorScheme) {
   await fits('new-team');
 
   // A half-typed form asks before it closes.
-  await main.locator('[data-act=editTeam]').click();
+  await fromMenu('editTeam');
   await dialog.locator('[name=name]').fill('Something else');
   await page.keyboard.press('Escape');
   await dialog.getByRole('heading', { name: 'Discard these changes?' }).waitFor();
   await dialog.getByRole('button', { name: 'Discard changes' }).click();
   await dialog.waitFor({ state: 'hidden' });
+  // Closing a dialog that came from a menu puts focus back on the menu's button.
+  assert.equal(await page.evaluate(() => document.activeElement.matches('.campus-team-head [data-menu]')), true);
 
   await main.locator('[data-act=invite]').click();
   await dialog.locator('#pq').fill('sam');
@@ -119,7 +130,7 @@ async function check(browser, width, height, colorScheme) {
   await signWaiverAndQuiz();
   await toast('You joined Net Gains');
   assert.match(await main.locator('.rows').first().innerText(), /Morgan[\s\S]*Sam/);
-  await main.locator('[data-act=leaveTeam]').click();
+  await fromMenu('leaveTeam');
   await dialog.getByRole('heading', { name: 'Leave Net Gains?' }).waitFor();
   await page.keyboard.press('Escape');
 
@@ -242,8 +253,11 @@ async function check(browser, width, height, colorScheme) {
   assert.match(bracket, /Fast Break/);
   assert.match(bracket, /Second Half/);
   await fits('bracket');
-  await section('slots');
   await section('settings');
+  const slots = main.locator('details', { hasText: 'Weekly time slots' });
+  await slots.locator('summary').click();
+  await slots.locator('[data-act=addSlots]').waitFor();
+  await fits('league-slots');
 
   // Suspend a player, then clear the suspension.
   await go('people');
@@ -269,7 +283,7 @@ async function check(browser, width, height, colorScheme) {
   await go('manage');
   await openLeague(id);
   await section('settings');
-  await main.locator('[data-act=delLeague]').click();
+  await fromMenu('delLeague');
   await fits('delete-league');
   await dialog.getByRole('button', { name: 'Delete league' }).click();
   await toast('was deleted');

@@ -33,6 +33,7 @@ async function check(browser, width, colorScheme) {
   };
   const switchTo = async role => {
     await page.click('.top [data-act=switchRole]');
+    await page.locator('#modal summary', { hasText: 'Preview as' }).click();
     await page.click(`#modal [data-act=previewLegacyRole][data-id="${role}"]`);
   };
   const selectedTab = () => page.locator('.tour-tabs [aria-selected=true]').getAttribute('data-tab');
