@@ -82,9 +82,15 @@ input:is([type=checkbox],[type=radio]) { accent-color: var(--action); }
 }
 .top .gd-header-button[data-act="signIn"]:hover { background: var(--on-stadium); }
 .top .who button { flex: none; }
+.top .who .gd-account-button { flex: 0 1 auto; min-width: 0; }
+.top .gd-account-button > :is(.ui-icon,.role-caret) { flex: none; }
+.top .gd-account-button > span:not(.role-caret) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* While scoring, the header also holds Games and Menu. The account button keeps its icon and its full name for screen readers. */
 @media (max-width: 420px) {
   body:has(.gd-short-scorekeeper) .top .gd-account-button > span:not(.role-caret) { display: none; }
+}
+@media (max-width: 340px) {
+  .top .gd-header-button + .gd-account-button > span:not(.role-caret) { display: none; }
 }
 .top :is(button,select):focus-visible { outline-color: var(--focus); outline-offset: -2px; }
 @media (min-width: 960px) {
