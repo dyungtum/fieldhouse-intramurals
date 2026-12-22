@@ -10,7 +10,7 @@ const {once}=require('node:events');
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
  const fps=30;
  const render=spawn(process.env.FFMPEG||'ffmpeg',['-y','-hide_banner','-loglevel','error','-framerate',String(fps),
-  '-f','image2pipe','-vcodec','mjpeg','-i','-','-c:v','libx264','-pix_fmt','yuv420p','-preset','veryfast','-threads','3',
+  '-f','image2pipe','-vcodec','mjpeg','-i','-','-c:v','libx264','-vf','scale=in_range=pc:out_range=tv,format=yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-preset','veryfast','-threads','3',
   '-crf','17','-movflags','+faststart',resolve(output)],{stdio:['pipe','ignore','inherit']});
  try{
    const page=await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:1.5,colorScheme:'dark'});
