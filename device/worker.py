@@ -78,6 +78,13 @@ class Storage:
             row = db.execute("SELECT data FROM profiles JOIN preferences ON profiles.name=value WHERE preferences.name='active'").fetchone()
             return json.loads(row[0]) if row else None
 
+    def remove(self, name):
+        with self.db() as db:
+            if db.execute("SELECT 1 FROM preferences WHERE name='active' AND value=?", (name,)).fetchone():
+                raise ValueError('This profile is in use. Load another profile before deleting it.')
+            if not db.execute('DELETE FROM profiles WHERE name=?', (name,)).rowcount:
+                raise ValueError('Profile not found.')
+
 
 class Worker:
     def __init__(self, storage, sensors):
@@ -152,6 +159,11 @@ class Worker:
             if not job.done():
                 return
             self.reading = None
+            # One unreadable crop must not restart the loop and drop a shot in flight.
+            error = job.exception()
+            if error:
+                self.errors.append(('Number reading: '+str(error))[:180])
+                return
             number = job.result()
             self.read_times.append(stamp)
             if stamp-started < .65:
@@ -285,10 +297,15 @@ class Worker:
             return {'point': rim_hint(self.frame(i, False))}
         if action=='lens':
             return intrinsics(self.samples[i], body['view'])
+        if action=='pose':
+            return solve(body['view'], body['court'], i)
         name = str(body.get('name', '')).strip()[:60]
         if action=='load' and name:
             self.profile = self.store.profile(name)
             return self.profile
+        if action=='delete':
+            self.store.remove(name)
+            return {'ok': True}
         court = body['court']
         views = body['views']
         if len(views)!=2 or len(self.sensors)!=2 or any(v['size']!=list(SIZE) for v in views):
@@ -371,7 +388,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(403)
         try:
             size = int(self.headers['Content-Length'])
-            if size > 2_000_000:
+            if not 0 <= size <= 2_000_000:
                 return self.send_error(413)
             result = worker.handle(self.path[1:], json.loads(self.rfile.read(size)))
             data = result if isinstance(result, bytes) else json.dumps(result, allow_nan=False).encode()

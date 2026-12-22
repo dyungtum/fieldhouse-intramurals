@@ -13,12 +13,15 @@ const send=(res,obj,code=200)=>{
   res.writeHead(code,{'Content-Type':'application/json'});
   res.end(JSON.stringify(obj));
 };
-async function body(req){
+async function body(req,limit=2_000_000){
   const parts=[];
+  // Refuse a declared oversize body before reading it, so the sender gets the message
+  // instead of a dropped connection.
+  requireValue(!(req.headers['content-length']>limit),'Request too large.',413);
   let length=0;
   for await(const chunk of req){
     length+=chunk.length;
-    requireValue(length<=2_000_000,'Request too large.',413);
+    requireValue(length<=limit,'Request too large.',413);
     parts.push(chunk);
   }
   return Buffer.concat(parts).toString();
@@ -53,11 +56,12 @@ export function makeServer(db,env){
       res.setHeader('Referrer-Policy','no-referrer');
       res.setHeader('X-Content-Type-Options','nosniff');
       res.setHeader('Content-Security-Policy',"default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:");
+      requireValue(URL.canParse(req.url,origin),'Not found.',404);
       const path=new URL(req.url,origin).pathname;
       if(path==='/device'&&camera){
-        requireValue(session(db,req,res,secure).role,'Sign in to Fieldhouse as staff first.');
-        res.writeHead(200,{'Content-Type':types['.html']});
-        return res.end(await readFile(new URL('../device/index.html',import.meta.url)));
+        const staff=session(db,req,res,secure).role;
+        res.writeHead(staff?200:403,{'Content-Type':types['.html']});
+        return res.end(await readFile(new URL(staff?'../device/index.html':'../device/signin.html',import.meta.url)));
       }
       if(!path.startsWith('/api/'))return await serve(res,path,camera);
       if(path==='/api/webhook'&&req.method==='POST'){
@@ -70,7 +74,11 @@ export function makeServer(db,env){
         return send(res,state);
       }
       requireValue(req.method==='POST'&&req.headers.origin===origin.origin&&req.headers['content-type']==='application/json');
-      const input=JSON.parse(await body(req));
+      const onUnit=path.startsWith('/api/camera/');
+      let input;
+      const text=await body(req,onUnit?200_000:undefined);
+      try{input=JSON.parse(text)}catch{}
+      requireValue(input&&typeof input==='object'&&!Array.isArray(input),'Check the request and try again.',400);
       if(path==='/api/login'){
         throttle(req,'login',10);
         requireValue(typeof input.username==='string'&&typeof input.password==='string'&&input.password.length<500&&
@@ -83,8 +91,8 @@ export function makeServer(db,env){
         return send(res,{ok:true});
       }
       const user=session(db,req,res,secure);
-      if(path.startsWith('/api/camera/')&&camera){
-        requireValue(user.role==='organizer'||user.role==='scorekeeper');
+      if(onUnit&&camera){
+        requireValue(user.role==='organizer'||user.role==='scorekeeper','Sign in as staff to use the camera unit.',401);
         const result=await camera.handle(path.slice('/api/camera/'.length),user,input);
         if(Buffer.isBuffer(result)){
           res.writeHead(200,{'Content-Type':'image/jpeg'});

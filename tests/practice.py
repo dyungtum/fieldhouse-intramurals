@@ -178,7 +178,7 @@ class PracticeUnit:
         return [cam.identifier for cam in self.sensors]
 
     def handle(self, route, body):
-        if route=='calibrate' and body.get('action') in ('preview','save','load'):
+        if route=='calibrate' and body.get('action') in ('preview','save','load','delete','pose'):
             return worker.Worker.calibration(self,body)
         if route=='sync':
             ack = [key for key in body['ack'] if key in self.dropped]
@@ -192,7 +192,7 @@ class PracticeUnit:
         if route=='status':
             with self.store.db() as db:
                 names=[r[0] for r in db.execute('SELECT name FROM profiles')]
-            return dict(ready=True,canPost=True,profile=self.profile,profiles=names,cases=list(CASES),
+            return dict(ready=True,canPost=bool(self.profile.get('approved')),profile=self.profile,profiles=names,cases=list(CASES),
                         marks=layout(COURT),samples=[0,0],cameras=[dict(online=True, fps=30,
                         processing=30,synchronized=True) for _ in range(2)],network=['Loopback'],
                         version='Simulation',sync=True,latency=None,skew=None,temperature=None,
