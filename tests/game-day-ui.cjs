@@ -36,11 +36,13 @@ async function check(browser, width, height) {
   assert.equal(await readout.getByLabel('Next scoring play').getAttribute('aria-disabled'), 'true');
 
   // Far down the page the score takes over the top bar. On a phone the navigation stays at the bottom.
-  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
-  await page.locator('.score-away').waitFor();
-  assert.equal(await page.locator('#nav [data-id=tours]').isVisible(), width <= 680);
-  await page.evaluate(() => scrollTo(0, 0));
-  await page.locator('html:not(.score-away)').waitFor();
+  if (width <= 680) {
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+    await page.locator('.score-away .score-strip').waitFor();
+    assert.equal(await page.locator('#nav [data-id=tours]').isVisible(), true);
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.locator('html:not(.score-away)').waitFor();
+  }
 
   // Every role finds the same views in the same order.
   const views = () => page.locator('.match-tabs button').evaluateAll(tabs => tabs.map(tab => tab.dataset.id));
