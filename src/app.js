@@ -503,7 +503,7 @@ function bracket(lid,{withSetup=false}={}){const bs=bracketsOf(lid);let st=1;ret
 // Plain-language version of seedOrder2, for the bubble beside each tournament bracket.
 function seedingHelp(T){
   if(T.bracket==='only')return '';
-  const who=T.bracket==='top2'?'The top two teams in each pool go to the bracket. ':T.bracket==='gold'?'The top half of the seeds play in Gold and the rest play in Silver. ':'Every team goes to the bracket. ';
+  const who=T.bracket==='top2'?'The top two teams in each pool go to the bracket, or the top four if there is only one pool. ':T.bracket==='gold'?'The top half of the seeds play in Gold and the rest play in Silver. ':'Every team goes to the bracket. ';
   return `${who}Pool winners get the first seeds, then second-place teams, then third, and so on. Teams that finished in the same place are ordered by winning percentage, then point differential, then points scored. You can rearrange teams after seeding.`;
 }
 function bracketCard(lid,b,multi,st,withSetup){
