@@ -559,8 +559,8 @@ main .tour-heading:not(.event-hub) .event-title [data-act=tShare] { padding-inli
 }
 
 /* Directory heading: title and button share a line on every screen. */
-@media(max-width: 350px) { main > .gd-heading.directory-heading h1 { font-size: 25px; } }
 main:has(.tour-index) > .directory-heading { display: flex; flex-flow: row; align-items: center; justify-content: space-between; gap: 12px; }
+@media(max-width: 350px) { main:has(.tour-index) > .directory-heading { flex-wrap: wrap; } .directory-heading h1 { overflow-wrap: normal; } }
 .directory-heading .director-actions { width: auto; flex: none; flex-wrap: nowrap; gap: 8px; }
 .directory-heading .director-actions .pri, .tour-team-head :is(.btn,.pri):not(.more-btn) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: auto; min-height: 44px; }
 .directory-heading .director-actions .pri .ui-icon, .tour-team-head :is(.btn,.pri):not(.more-btn) .ui-icon { width: 17px; height: 17px; }
