@@ -93,11 +93,11 @@ main:has(> .fan-view) { padding-top: 0; }
 }
 .match-banner .arena-mark:first-child { left: 0; }
 .match-banner .arena-mark:nth-child(2) { right: 0; mask-image: linear-gradient(270deg,#000,transparent); }
-.match-banner .arena-mark img {
+.match-banner .arena-mark :is(img, svg) {
   position: absolute; top: 50%; left: -18%; transform: translateY(-50%) rotate(-12deg);
   height: 168%; width: 105%; object-fit: contain; filter: grayscale(1) brightness(2); opacity: .115;
 }
-.match-banner .arena-mark:nth-child(2) img { right: -18%; left: auto; transform: translateY(-50%) rotate(12deg); }
+.match-banner .arena-mark:nth-child(2) :is(img, svg) { right: -18%; left: auto; transform: translateY(-50%) rotate(12deg); }
 .match-event, .match-meta, .match-meta span { display: flex; align-items: center; justify-content: center; }
 .match-event { gap: 9px; text-align: center; min-height: 44px; font-weight: 610; font-size: 16px; }
 .match-event > .ui-icon { width: 18px; color: #ff8457; }
