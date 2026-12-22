@@ -65,7 +65,12 @@ const tournamentContext=()=>{
   const {tp,tt,tday,tdiv,tLayout,tCourt,tTeamQuery,tScheduleQuery,eventFilter}=ctx;
   return {tp,tt,tday,tdiv,tLayout,tCourt,tTeamQuery,tScheduleQuery,eventFilter};
 };
-const currentView=()=>({account:me,tab,game:tab==='gameDay'?gameDay.selectedId():'',tournament:tournamentContext()});
+// The open league, its tab and the filters travel with the page, so Back, Forward and reload return to the same place.
+const campusContext=()=>{
+  const {league,team,mine,lp='',lv='',lt='',pv='',sf=''}=ctx;
+  return {league,team,mine,lp,lv,lt,pv,sf};
+};
+const currentView=()=>({account:me,tab,game:tab==='gameDay'?gameDay.selectedId():'',tournament:tournamentContext(),campus:campusContext()});
 const saveCurrentView=focus=>gameRoute(new URL(location.href).searchParams.get('game'),{
   view:{...currentView(),...focus},
 });
@@ -82,8 +87,7 @@ try {
 const remember=()=>{
   try {
     if(account?.role==='organizer')localStorage.setItem(preferenceKey,JSON.stringify({ctx}));
-    const campus={league:ctx.league,team:ctx.team,mine:ctx.mine};
-    localStorage.setItem(viewKey,JSON.stringify({account:me,tab,viewAs,tournament:tournamentContext(),campus}));
+    localStorage.setItem(viewKey,JSON.stringify({account:me,tab,viewAs,tournament:tournamentContext(),campus:campusContext()}));
   } catch {}
 };
 
@@ -282,7 +286,7 @@ function closeM(){
   $('.top').inert=false;
   const {act,id}=modalFocus?.dataset||{};
   const visibleButton=button=>button?.getClientRects().length>0;
-  const replacement=act?[...document.querySelectorAll('button[data-act]')]
+  const replacement=act?[...document.querySelectorAll('[data-act]')]
     .find(button=>button.dataset.act===act&&button.dataset.id===id&&visibleButton(button)):null;
   const scoringFallback=act==='gdEdit'?$('#main [data-act="gdRecord"][data-id="made"]'):null;
   const target=modalFocus?.isConnected&&visibleButton(modalFocus)?modalFocus:replacement||
@@ -440,7 +444,7 @@ function pickPerson(title,onPick,filter=()=>true){
   const search=()=>{
     const q=sh.querySelector('#pq').value.trim().toLowerCase();
     const hits=Object.keys(S.people).filter(id=>filter(id)&&nm(id).toLowerCase().includes(q)).slice(0,30);
-    sh.querySelector('#pr').innerHTML=hits.length?hits.map(id=>`<button class="pick" data-pid="${esc(id)}">${esc(nm(id))}</button>`).join(''):'<p class="muted">No demo profiles match.</p>';
+    sh.querySelector('#pr').innerHTML=hits.length?hits.map(id=>`<button class="pick" data-pid="${esc(id)}">${esc(nm(id))}</button>`).join(''):`<p class="muted">${q?`No one matches “${esc(sh.querySelector('#pq').value.trim())}”.`:'No one is available to pick.'}</p>`;
     sh.querySelectorAll('.pick').forEach(b=>b.onclick=()=>onPick(b.dataset.pid));
   };
   sh.querySelector('#pq').oninput=search;
@@ -449,35 +453,45 @@ function pickPerson(title,onPick,filter=()=>true){
 }
 const lgOptions=(ls=arr('leagues'))=>ls.sort((a,b)=>lgName(a.id).localeCompare(lgName(b.id))).map(l=>[l.id,lgName(l.id)]);
 function leaguePicker(ls,all){
-  if(!ls.length)return '';if(!(all&&ctx.league==='*')&&!ls.find(l=>l.id===ctx.league))ctx.league=ls[0].id;
-  return `<label class="row" style="gap:10px;font-weight:600">League <select data-ctl="league" style="padding:9px;border-radius:10px;border:1px solid var(--line);background:var(--card);min-height:44px;max-width:100%">${[...(all?[['*','All leagues']]:[]),...lgOptions(ls)].map(([a,b])=>`<option value="${esc(a)}"${a===ctx.league?' selected':''}>${esc(b)}</option>`).join('')}</select></label>`;
+  if(!ls.length)return '';
+  if(!(all&&ctx.league==='*')&&!ls.find(l=>l.id===ctx.league))ctx.league=ls[0].id;
+  return `<label class="field inline">League <select id="campus-league" data-ctl="league">${[...(all?[['*','All leagues']]:[]),...lgOptions(ls)].map(([a,b])=>`<option value="${esc(a)}"${a===ctx.league?' selected':''}>${esc(b)}</option>`).join('')}</select></label>`;
 }
 
 /* ---------- shared renderers ---------- */
+const teamCrest=id=>crest(id,S.teams[id]?.name||'?');
+const goIcon=()=>icon('right').replace('ui-icon','ui-icon go');
+const plural=(n,one,many=one+'s')=>`${n} ${n===1?one:many}`;
+/* A game is one row: both teams with their scores, then when, where and who. The row itself opens the game sheet. */
 function gameRow(g,{showOfficials=true,openResult=false}={}){
-  const r=result(g),w=r?.winner,live=g.status==='live';
+  const R=role(),r=result(g),live=g.status==='live',over=done(g);
   const closed=!g.tour&&S.leagues[g.league]?.status==='complete';
-  const sc=g.status==='forfeit'?'Forfeit':g.status==='final'||live?`${g.hs??0}–${g.as??0}`:'';
-  const liveBadge=live?`<span class="pill${showingSavedSchedule()?'':' hot'}">${liveScheduleLabel()}</span>`:'';
-  const offs=showOfficials?((g.officials||[]).length?' · Officials: '+g.officials.map(o=>esc(nm(o))).join(', '):
-    offish()&&!done(g)?' · <b class="muted">No official assigned</b>':''):'';
-  let a='';const R=role();
-  if(R==='admin'&&!closed)a+=`<button class="btn sm" data-act="editGame" data-id="${g.id}">Edit</button><button class="btn sm" data-act="assign" data-id="${g.id}">Officials</button>`;
-  const editable=canEditGameSheet(g);
-  if(R!=='player'&&g.home&&g.away){
-    const action=openResult?'View result':editable?'Game sheet':'View game sheet';
-    const detail=`${teamLabel(g,'home')} vs ${teamLabel(g,'away')}${!openResult&&g.when?', '+fmtWhen(g.when):''}`;
-    a+=`<button class="btn sm${editable&&!openResult?' pri':''}" data-act="sheet" data-id="${g.id}"${openResult?' data-section="summary"':''}>${action}<span class="vh"> for ${esc(detail)}</span></button>`;
-  }
-  if(R==='official'&&!closed&&unstaffedLeagueGame(g))a+=`<button class="pri sm" data-act="pickup" data-id="${g.id}">Pick up game</button>`;
-  return `<div class="game"><div class="when">${liveBadge}${esc(fmtWhen(g.when))}</div><div class="teams"><span class="${w===g.home?'w':''}">${esc(teamLabel(g,'home'))}</span> <i>vs</i> <span class="${w===g.away?'w':''}">${esc(teamLabel(g,'away'))}</span>${g.stage==='playoff'?`<em class="tag">${esc(bracketsOf(g.league).length>1?bdef(g).name:'Playoffs')} · Game ${esc(gameNo(g)??'')} · ${esc(roundName(+g.round,shape(bdef(g)).R))}</em>`:''}</div><div class="score">${sc}</div><div class="where">${g.status==='forfeit'?`${esc(forfeitSummary(g))}<br>`:''}${esc(g.location||'Location TBD')} · ${esc(lgName(g.league))}${offs}</div>${a?`<div class="acts row">${a}</div>`:''}</div>`;
+  const editable=canEditGameSheet(g),canOpen=R!=='player'&&g.home&&g.away;
+  const side=key=>{
+    const id=g[key],won=Boolean(r?.winner&&r.winner===id),lost=Boolean(r?.loser&&r.loser===id);
+    const score=g.status==='forfeit'?(lost?'<small>Forfeit</small>':'<small>Win</small>'):g.status==='final'||live?g[key==='home'?'hs':'as']??0:'';
+    return `<span class="side${won?' w':lost?' lost':''}"><span>${id?teamCrest(id):''}${esc(teamLabel(g,key))}</span><strong>${score}</strong></span>`;
+  };
+  const stageNote=g.stage==='playoff'?`${bracketsOf(g.league).length>1?bdef(g).name:'Playoffs'}, ${roundName(+g.round,shape(bdef(g)).R)}`:'';
+  const unstaffed=!over&&g.home&&g.away&&!(g.officials||[]).length;
+  const officials=!showOfficials||!offish()?'':(g.officials||[]).length?` · ${g.officials.map(o=>esc(nm(o))).join(', ')}`:unstaffed?' · <span class="needs">No official</span>':'';
+  const matchup=`${teamLabel(g,'home')} vs ${teamLabel(g,'away')}`;
+  const actions=[
+    R==='admin'&&!closed&&unstaffed&&!g.tour?`<button type="button" class="btn sm" data-act="assign" data-id="${g.id}">Assign official<span class="vh"> to ${esc(matchup)}</span></button>`:'',
+    R==='admin'&&!closed?`<button type="button" class="btn sm" data-act="editGame" data-id="${g.id}">Edit<span class="vh"> ${esc(matchup)}</span></button>`:'',
+    R==='official'&&!closed&&unstaffedLeagueGame(g)?`<button type="button" class="pri sm" data-act="pickup" data-id="${g.id}">Pick up game<span class="vh">, ${esc(matchup)}</span></button>`:'',
+  ].filter(Boolean);
+  const open=canOpen?`<button type="button" class="row-open" data-act="sheet" data-id="${g.id}"${openResult?' data-section="summary"':''} aria-label="${openResult?'View result':editable?'Game sheet':'View game sheet'} for ${esc(matchup)}${g.when?`, ${esc(fmtWhen(g.when))}`:''}"></button>`:'';
+  return `<div class="game${canOpen?' has-open':''}">${open}<div class="teams">${side('home')}${side('away')}</div>
+    <div class="where"><b class="when">${live?`<span class="pill${showingSavedSchedule()?'':' hot'}">${liveScheduleLabel()}</span> `:''}${esc(fmtWhen(g.when))}</b> · ${esc(g.location||'Location TBD')}<br>${esc(lgName(g.league))}${stageNote?` · ${esc(stageNote)}`:''}${officials}</div>
+    ${actions.length?`<div class="acts row">${actions.join('')}</div>`:canOpen?goIcon():''}</div>`;
 }
 const gameList=(games,emptyMessage,options)=>games.length
   ?`<div>${games.map(game=>gameRow(game,options)).join('')}</div>`:`<p class="muted">${emptyMessage}</p>`;
 function standTable(lid){
   const rows=standings(lid),minimum=+S.leagues[lid]?.minSport||0;
-  if(!rows.length)return '<p class="muted">No teams in this league.</p>';
-  return `<table class="league-standings"><thead><tr><th scope="col">Team</th>
+  if(!rows.length)return '<p class="muted">No teams in this league yet.</p>';
+  return `<table class="league-standings standing"><thead><tr><th scope="col">Team</th>
     <th class="n" scope="col" aria-label="Wins, losses, and ties">W–L–T</th>
     <th class="n league-detail" scope="col" aria-label="Points for and against">PF–PA</th>
     <th class="n" scope="col" aria-label="Point difference">Diff</th>
@@ -485,11 +499,11 @@ function standTable(lid){
     ${rows.map((r,i)=>{
       const team=r.t,slot=slotOf(team),low=minimum&&r.spAvg!=null&&r.spAvg<minimum;
       const sport=r.spAvg===null?(minimum&&r.gp?'Unrated':'–'):r.spAvg.toFixed(1);
-      return `<tr><th scope="row"><span class="league-team"><span>${i+1}</span><b>${esc(team.name)}</b></span>
+      return `<tr><th scope="row"><span class="league-team"><span class="rank">${i+1}</span>${teamCrest(team.id)}<span><b>${esc(team.name)}</b>
         ${(team.members||[]).includes(me)?'<small>Your team</small>':''}
         ${slot?`<small>${esc(slotLabel(slot))}</small>`:''}
-        <small class="league-mobile-detail">PF–PA ${r.pf}–${r.pa}${sport==='–'?'':` · Sportsmanship ${esc(sport)}${low?' ↓':''}`}</small></th>
-        <td class="n">${r.w}–${r.l}–${r.ti}</td><td class="n league-detail">${r.pf}–${r.pa}</td>
+        <small class="league-mobile-detail">PF–PA ${r.pf}–${r.pa}${sport==='–'?'':` · Sportsmanship ${esc(sport)}${low?' ↓':''}`}</small></span></span></th>
+        <td class="n"><b>${r.w}–${r.l}–${r.ti}</b></td><td class="n league-detail">${r.pf}–${r.pa}</td>
         <td class="n">${r.diff>0?'+':''}${r.diff}</td>
         <td class="n league-detail${low?' low-sport':''}">${esc(sport)}${low?' <span aria-hidden="true">↓</span><span class="vh">, below the playoff minimum</span>':''}</td></tr>`;
     }).join('')}</tbody></table>`;
@@ -598,6 +612,14 @@ function renderWorkspacePage(){
   scrollTo(0,0);
   $('#main h1')?.focus({preventScroll:true});
 }
+/* Opening a league, a team or a filtered list adds a history entry, so Back returns to where the person was. */
+function goCampus(move){
+  const from=JSON.stringify(currentView());
+  saveCurrentView();
+  move();
+  gameRoute('',{push:JSON.stringify(currentView())!==from,view:currentView()});
+  renderWorkspacePage();
+}
 const TT={admin:[['tours','Tournaments'],['staff','Staff'],['wset','Settings']],official:[['tours','Tournaments'],['work','My games']],player:[['tours','Tournaments']]};
 const TABS={
   player:[['home','Home'],['leagues','Leagues'],['team','My team'],['schedule','Schedule'],['standings','Standings']],
@@ -614,13 +636,11 @@ function invitationList(invitations){
   const rows=invitations.map(team=>{
     const full=(team.members||[]).length>=(+sportOf(team.league).maxRoster||99);
     const action=full?'<span class="pill">Roster is full</span>':
-      `<button class="pri sm" data-act="acceptInv" data-id="${team.id}">Join team</button>`;
-    return `<div class="row sp">
-      <div><b>${esc(team.name)}</b><div class="muted">${esc(lgName(team.league))} · Captain ${esc(nm(team.captain))}</div></div>
-      <div class="row">${action}<button class="ghost sm" data-act="declineInv" data-id="${team.id}">Decline</button></div>
-    </div>`;
+      `<button class="pri sm" data-act="acceptInv" data-id="${team.id}">Join team<span class="vh"> ${esc(team.name)}</span></button>`;
+    return `<li><span class="with-crest">${teamCrest(team.id)}<span><span class="who-name">${esc(team.name)}</span><span class="sub-line">${esc(lgName(team.league))} · Captain ${esc(nm(team.captain))}</span></span></span>
+      <span class="row-end"><button class="ghost sm" data-act="declineInv" data-id="${team.id}">Decline<span class="vh"> ${esc(team.name)}</span></button>${action}</span></li>`;
   }).join('');
-  return `<section class="card"><h2 id="campus-invites-title" tabindex="-1">Team invitations</h2><div class="list">${rows}</div></section>`;
+  return `<section class="card"><h2 id="campus-invites-title" tabindex="-1">Team invitations</h2><ul class="rows">${rows}</ul></section>`;
 }
 
 function campusNextGame(game,teamIds){
@@ -629,14 +649,12 @@ function campusNextGame(game,teamIds){
   const league=S.leagues[game.league],live=game.status==='live';
   const checkin=league?.requireCheckin?(game.checkins?.includes(me)?'You’re checked in.':'Check in with the official before you play.'):'';
   const title=live?(showingSavedSchedule()?'In progress when last saved':'In progress'):'Next game';
-  const basketball = S.sports[league?.sport]?.name?.toLowerCase() === 'basketball';
+  const basketball=S.sports[league?.sport]?.name?.toLowerCase()==='basketball';
   return `<section class="campus-next-game${basketball?' campus-hoops':''}" aria-labelledby="next-campus-game">
     <h2 id="next-campus-game">${title}</h2>
-    <div class="campus-fixture">
-      <p>${esc(fmtWhen(game.when))} · <b>${esc(game.location||'Court TBD')}</b></p>
-      <div class="campus-matchup"><span>${esc(tName(team))}</span><small>vs</small><span>${esc(tName(opponent))}</span></div>
-      <p>${esc(lgName(game.league))}${game.stage==='playoff'?' · Playoffs':''}</p>
-    </div>${checkin?`<p class="campus-checkin">${checkin}</p>`:''}
+    <div class="campus-matchup"><span>${esc(tName(team))}</span><small>vs</small><span>${esc(tName(opponent))}</span></div>
+    <div><p class="next-when">${esc(fmtWhen(game.when))} · ${esc(game.location||'Court TBD')}</p>
+      <p class="next-detail">${esc(lgName(game.league))}${game.stage==='playoff'?' · Playoffs':''}${checkin?`<br>${checkin}`:''}</p></div>
   </section>`;
 }
 
@@ -652,19 +670,19 @@ V.home=()=>{
     const league=S.leagues[id];
     const needsWaiver=hasWaiver(league)&&!signed(id,me),needsQuiz=quizOn(league)&&!passedQuiz(id,me);
     if(!needsWaiver&&!needsQuiz)return '';
-    return `<div class="alert row sp"><strong>${needsWaiver?'Sign the waiver':'Pass the rules quiz'} for ${esc(lgName(id))} before you play.</strong>
+    return `<div class="warn"><b>${needsWaiver?'Sign the waiver':'Pass the rules quiz'} for ${esc(lgName(id))} before you play</b>
       <button class="pri" data-act="catchUp" data-id="${id}">${needsWaiver?'Sign waiver':'Take quiz'}</button></div>`;
   }).join('');
-  const teamCard=teams.length?`<section class="gd-panel campus-home-teams"><h2>My teams</h2><ul>${teams.map(team=>{
+  const teamCard=teams.length?`<section class="gd-panel campus-home-teams"><h2>My teams</h2><ul class="rows">${teams.map(team=>{
     const record=standings(team.league).find(row=>row.t.id===team.id);
-    return `<li><div><b>${esc(team.name)}</b><p>${esc(lgName(team.league))}</p></div>
-      ${record?`<strong class="cond"><span aria-hidden="true">${record.w}–${record.l}${record.ti?`–${record.ti}`:''}</span><span class="vh">${record.w} ${record.w===1?'win':'wins'}, ${record.l} ${record.l===1?'loss':'losses'}${record.ti?`, ${record.ti} ${record.ti===1?'tie':'ties'}`:''}</span></strong>`:''}
-      <button class="btn" data-act="viewTeamSchedule" data-id="${team.id}">Team schedule<span class="vh"> for ${esc(team.name)}</span></button></li>`;
+    return `<li><button type="button" class="row-open" data-act="openTeam" data-id="${team.id}" aria-label="Open ${esc(team.name)}"></button>
+      <span class="with-crest">${teamCrest(team.id)}<span><span class="who-name">${esc(team.name)}</span><span class="sub-line">${esc(lgName(team.league))}</span></span></span>
+      <span class="row-end">${record?`<span class="num"><span aria-hidden="true">${record.w}–${record.l}${record.ti?`–${record.ti}`:''}</span><span class="vh">${plural(record.w,'win')}, ${plural(record.l,'loss','losses')}${record.ti?`, ${plural(record.ti,'tie')}`:''}</span></span>`:''}${goIcon()}</span></li>`;
   }).join('')}</ul></section>`:'';
-  const cadence=next?campusNextGame(next,ids):teams.length?`<section class="gd-panel"><h2>No upcoming game</h2><p>Scheduled games will appear here.</p></section>`:
-    `<section class="gd-panel"><h2>Find a league</h2><p>Join a team or start your own when registration is open.</p><button class="pri" data-act="tab" data-id="leagues">Browse leagues</button></section>`;
+  const cadence=next?campusNextGame(next,ids):teams.length?`<section class="gd-panel"><h2>No upcoming game</h2><p>Your next game shows up here once it’s scheduled.</p></section>`:
+    `<section class="gd-panel empty"><h2>Find a league</h2><p class="muted">Join a team or start your own while registration is open.</p><button class="pri" data-act="tab" data-id="leagues">Browse leagues</button></section>`;
   const history=later.length||recent.length?`<div class="campus-home-results">
-    ${later.length?`<section class="gd-panel"><h2>Upcoming</h2>${gameList(later,'',{showOfficials:false})}</section>`:''}
+    ${later.length?`<section class="gd-panel"><h2>${next?'After that':'Upcoming'}</h2>${gameList(later,'',{showOfficials:false})}</section>`:''}
     ${recent.length?`<section class="gd-panel"><h2>Recent results</h2>${gameList(recent,'',{showOfficials:false})}</section>`:''}
   </div>`:'';
   return `<div class="gd-page campus-home" data-campus-home="${esc(me)}"><div class="gd-heading"><h1 tabindex="-1">Home</h1></div><div class="gd-game">
@@ -674,77 +692,125 @@ V.home=()=>{
   </div></div>`;
 };
 
+/* What someone still has to do before they can play in a league. Finished steps don't need a label. */
+function playerSteps(league){
+  return [
+    hasWaiver(league)&&!signed(league.id,me)?'sign the waiver':'',
+    quizOn(league)&&!passedQuiz(league.id,me)?'pass the rules quiz':'',
+  ].filter(Boolean);
+}
+function leagueEntry(l){
+  const teams=lgTeams(l.id),mine=teams.find(team=>(team.members||[]).includes(me)),sport=S.sports[l.sport]||{},max=+sport.maxRoster||99;
+  const registration=regState(l),full=l.maxTeams&&teams.length>=+l.maxTeams,listed=Boolean(S.fa[l.id+'_'+me]);
+  const steps=playerSteps(l),waiting=waitWaiver(l);
+  const facts=[l.division,seasonLabel(l),l.maxTeams?`${teams.length} of ${l.maxTeams} teams`:plural(teams.length,'team'),
+    registration!=='closed'&&l.regDeadline?`Register by ${fmtDate(l.regDeadline)}`:'',
+    `${sport.minRoster||'?'} to ${sport.maxRoster||'?'} players per team`].filter(Boolean);
+  const state=mine?'':registration==='soon'?`Registration opens ${fmtDate(l.regOpen)}`:registration!=='open'?'New teams closed':full?'League full':'';
+  const actions=mine?`<button class="btn" data-act="openTeam" data-id="${mine.id}">Open ${esc(mine.name)}</button>`:
+    `${state?'':`<button class="pri" data-act="newTeam" data-id="${l.id}">Create a team<span class="vh"> in ${esc(l.name)}</span></button>`}
+     <button class="btn" data-act="fa" data-id="${l.id}">${listed?'Leave the free agent list':'Join as a free agent'}<span class="vh"> in ${esc(l.name)}</span></button>`;
+  const joinable=mine?[]:teams.filter(team=>(team.members||[]).length<max);
+  const rows=joinable.map(team=>{
+    const invited=team.invites?.includes(me),pending=team.requests?.includes(me),direct=invited||team.visibility==='public';
+    const slot=slotOf(team),count=(team.members||[]).length;
+    const action=direct?`<button class="btn sm" data-act="joinTeam" data-id="${team.id}">Join<span class="vh"> ${esc(team.name)}</span></button>`:
+      pending?`<button class="ghost sm" data-act="cancelReq" data-id="${team.id}">Cancel<span class="vh"> request to join ${esc(team.name)}</span></button><span id="campus-request-${esc(team.id)}" class="pill" tabindex="-1">Request sent</span>`:
+      `<button class="btn sm" data-act="reqTeam" data-id="${team.id}">Ask to join<span class="vh"> ${esc(team.name)}</span></button>`;
+    return `<li><span class="with-crest">${teamCrest(team.id)}<span><span class="who-name">${esc(team.name)}</span><span class="sub-line">${count} of ${max} players${invited?' · You’re invited':direct?' · Anyone can join':''}${slot?' · '+esc(slotLabel(slot)):''}</span></span></span>
+      <span class="row-end">${action}</span></li>`;
+  }).join('');
+  const dates=timeline(l,true),slots=l.slots?.length?`<ul class="slot-list">${l.slots.map(slot=>{
+    const left=Math.max(0,slot.cap-slotUsed(l.id,slot.id));
+    return `<li><span>${esc(slotLabel(slot))} · ${esc(slot.locs.join(', '))}</span><b>${left?`${left} of ${esc(slot.cap)} open`:'Full'}</b></li>`;
+  }).join('')}</ul>`:'';
+  return `<section class="card league-entry" aria-labelledby="entry-${esc(l.id)}">
+    <div class="card-head"><h3 id="entry-${esc(l.id)}">${esc(l.name)}</h3><span class="pill">${esc(state||STAT[stage(l)]||'')}</span></div>
+    <p class="muted league-facts">${facts.map(esc).join(' · ')}</p>
+    ${waiting?'<p class="league-steps">The waiver isn’t posted yet. You can join once it is.</p>':steps.length?`<p class="league-steps">Before you play: ${esc(steps.join(' and '))}.</p>`:''}
+    ${listed&&!mine?'<p class="league-steps">You’re on the free agent list. Captains can invite you.</p>':''}
+    <div class="row league-actions">${actions}</div>
+    ${rows?`<h4>Teams you can join</h4><ul class="rows">${rows}</ul>`:''}
+    ${dates||slots?`<details class="league-more" data-keep-open><summary>${slots?'Dates and weekly times':'Season dates'}</summary>${dates}${slots}</details>`:''}
+  </section>`;
+}
 V.leagues=()=>{
   const ls=arr('leagues').filter(l=>l.status!=='complete');
   const title=`<div class="gd-heading" data-campus-leagues="${esc(me)}"><h1 tabindex="-1">Leagues</h1></div>`;
-  if(!ls.length)return `${title}<div class="card empty"><h2>No leagues yet</h2><p class="muted">The intramural office hasn’t opened any leagues.</p></div>`;
-  const by={};ls.forEach(l=>(by[l.sport]=by[l.sport]||[]).push(l));
-  return title+Object.entries(by).map(([sid,L])=>`<div class="card"><h2>${esc(S.sports[sid]?.name||'Sport')}</h2>${rulesDocHTML(S.sports[sid])}${S.sports[sid]?.rules?`<details><summary class="muted" style="cursor:pointer">Rule highlights</summary><p style="white-space:pre-wrap">${esc(S.sports[sid].rules)}</p></details>`:''}<div class="list">${L.map(l=>{
-    const ts=lgTeams(l.id),mineT=ts.find(t=>(t.members||[]).includes(me)),sp=S.sports[sid]||{},max=+sp.maxRoster||99;
-    const full=l.maxTeams&&ts.length>=+l.maxTeams,rs=regState(l),closed=rs!=='open';
-    const isFA=!!S.fa[l.id+'_'+me];
-    let act='';
-    if(mineT)act=`<button class="btn sm" data-act="openTeam" data-id="${mineT.id}">Manage ${esc(mineT.name)}</button>`;
-    else{
-      act+=closed?`<span class="pill">${rs==='soon'?'Registration opens '+esc(fmtDate(l.regOpen)):'Team registration closed'}</span>`:full?'<span class="pill">League full</span>':`<button class="pri sm" data-act="newTeam" data-id="${l.id}">Create a team</button>`;
-      act+=`<button class="btn sm" data-act="fa" data-id="${l.id}">${isFA?'Remove me from free agents':'List me as a free agent'}</button>`;
-    }
-    const joinable=mineT?[]:ts.filter(team=>(team.members||[]).length<max);
-    const joinRows=joinable.map(team=>{
-      const invited=team.invites?.includes(me),pending=team.requests?.includes(me);
-      const direct=invited||team.visibility==='public';
-      const access=invited?'Invited':direct?'Public':'Private';
-      const slot=slotOf(team),count=(team.members||[]).length;
-      const action=direct?`<button class="btn sm" data-act="joinTeam" data-id="${team.id}">Join</button>`:
-        pending?`<span id="campus-request-${esc(team.id)}" class="pill" tabindex="-1">Request sent</span>`:
-        `<button class="btn sm" data-act="reqTeam" data-id="${team.id}">Ask to join</button>`;
-      return `<div class="row sp" style="padding:6px 0">
-        <span>${esc(team.name)} <span class="muted">· ${count}/${max} · ${access}${slot?' · '+esc(slotLabel(slot)):''}</span></span>${action}
-      </div>`;
-    }).join('');
-    return `<div><div class="row sp"><div><b class="cond" style="font-size:22px">${esc(l.name)}</b> <span class="pill">${esc(STAT[stage(l)]||'')}</span>${hasWaiver(l)?` <span class="pill">${signed(l.id,me)?'Waiver signed':'Waiver required'}</span>`:waitWaiver(l)?' <span class="pill">Waiver coming soon</span>':''}${quizOn(l)?` <span class="pill">${passedQuiz(l.id,me)?'Rules quiz passed':'Rules quiz required'}</span>`:''}${l.requireCheckin?' <span class="pill">Check-in required</span>':''}<div class="muted">${[seasonLabel(l),l.division].filter(Boolean).map(esc).join(' · ')}${seasonLabel(l)||l.division?' · ':''}${ts.length}${l.maxTeams?'/'+esc(l.maxTeams):''} teams${l.regDeadline&&rs!=='closed'?' · Register by '+esc(fmtDate(l.regDeadline)):''} · Rosters ${esc(sp.minRoster||'?')}–${esc(sp.maxRoster||'?')} players</div>${l.slots?.length?`<details style="margin-top:4px"><summary class="muted" style="cursor:pointer">${l.slots.length} weekly time slots · ${l.slots.reduce((n,x)=>n+Math.max(0,x.cap-slotUsed(l.id,x.id)),0)} team spots open</summary>${l.slots.map(x=>{const left=Math.max(0,x.cap-slotUsed(l.id,x.id));return `<div style="font-size:14px;padding:2px 0">${esc(slotLabel(x))} · ${esc(x.locs.join(', '))} · <b>${left?left+' of '+esc(x.cap)+' open':'Full'}</b></div>`}).join('')}</details>`:''}</div><div class="row">${act}</div></div>${timeline(l,true)}
-    ${joinRows?`<div style="margin-top:8px"><div class="muted" style="font-size:14px">Teams you can join</div>${joinRows}</div>`:''}</div>`}).join('')}</div></div>`).join('');
+  if(!ls.length)return `${title}<div class="card empty"><h2>No leagues yet</h2><p class="muted">The intramural office hasn’t opened any leagues. Check back soon.</p></div>`;
+  // Leagues that are taking teams come first.
+  const rank=league=>({open:0,soon:1}[regState(league)]??2);
+  const bySport=new Map();
+  ls.sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name)).forEach(l=>bySport.set(l.sport,[...(bySport.get(l.sport)||[]),l]));
+  return title+[...bySport].map(([sid,leagues])=>{
+    const sport=S.sports[sid]||{};
+    return `<section class="sport-group"><h2>${esc(sport.name||'Sport')}${sport.rules?infoTip(esc(sport.rules),`${esc(sport.name||'Sport')} rule highlights`):''}</h2>${rulesDocHTML(sport)}
+      ${leagues.map(leagueEntry).join('')}</section>`;
+  }).join('');
 };
 
 V.team=()=>{
   const mt=myTeams();
-  if(!mt.length)return workspaceHeading('My team')+`<div class="card empty"><h2>No team yet</h2><button class="pri" data-act="tab" data-id="leagues">Browse leagues</button></div>`;
-  if(!mt.find(t=>t.id===ctx.team))ctx.team=mt[0].id;const t=S.teams[ctx.team],cap=t.captain===me,sp=sportOf(t.league),max=+sp.maxRoster||99,min=+sp.minRoster||0,mem=t.members||[];
-  const gs=lgGames(t.league).filter(g=>g.home===t.id||g.away===t.id);const r=standings(t.league).find(x=>x.t.id===t.id);
-  const fas=arr('fa').filter(f=>f.league===t.league&&!campusInviteProblem(t,f.player));
-  return `${mt.length>1?`<div class="row">${mt.map(x=>`<button class="${x.id===t.id?'pri':'btn'} sm" data-act="openTeam" data-id="${x.id}">${esc(x.name)}</button>`).join('')}</div>`:''}
-  <div class="card" data-campus-team="${esc(t.id)}"><div class="row sp"><div><h1 id="campus-team-title" tabindex="-1">${esc(t.name)}</h1><div class="muted">${esc(lgName(t.league))} · ${t.visibility==='public'?'Public — anyone can join':'Private — invite or request only'}</div>${slotOf(t)?`<div style="font-weight:600;margin-top:4px">Plays ${DAYL[slotOf(t).day]} at ${esc(slotOf(t).times.map(t12).join(' or '))} ${+slotOf(t).times.at(-1).split(':')[0]<12?'AM':'PM'}</div>`:''}</div><div class="cond" style="font-size:40px">${r?`${r.w}-${r.l}${r.ti?'-'+r.ti:''}`:'0-0'}</div></div>
-  ${mem.length<min?`<p class="alert">Roster minimum: ${min} registered players. You have ${mem.length}.${S.leagues[t.league]?.requireCheckin?' Add players before your first game.':''}</p>`:''}
-  <div class="row" style="margin-top:10px">${cap?`<button class="pri sm" data-act="invite" data-id="${t.id}">Invite players</button><button class="btn sm" data-act="editTeam" data-id="${t.id}">Team settings</button>`:''}<button class="ghost sm dan" data-act="leaveTeam" data-id="${t.id}">${cap&&mem.length<=1?'Delete team':'Leave team'}</button></div></div>
-  <div class="grid"><div class="card"><h3>Roster · ${mem.length}/${max}</h3><div class="list">${mem.map(p=>`<div class="row sp"><span>${esc(nm(p))}${p===t.captain?' <span class="pill hot">Captain</span>':''}${suspOf(p)?' <span class="pill bad">Suspended</span>':''}${!signed(t.league,p)?' <span class="pill bad">No waiver</span>':''}${!passedQuiz(t.league,p)?' <span class="pill bad">Quiz not passed</span>':''}</span>${cap&&p!==me?`<span class="row"><button class="ghost sm" data-act="makeCap" data-id="${t.id}" data-p="${esc(p)}">Make captain</button><button class="ghost sm dan" data-act="kick" data-id="${t.id}" data-p="${esc(p)}">Remove</button></span>`:''}</div>`).join('')}</div>
-  ${(t.invites||[]).length?`<p class="muted" style="margin-bottom:0">Invited: ${t.invites.map(i=>esc(nm(i))).join(', ')}</p>`:''}</div>
-  ${cap?`<div class="card"><h3>Join requests</h3>${(t.requests||[]).length?`<div class="list">${t.requests.map(p=>`<div class="row sp"><span>${esc(nm(p))}</span><span class="row"><button class="pri sm" data-act="approve" data-id="${t.id}" data-p="${esc(p)}">Approve</button><button class="ghost sm" data-act="deny" data-id="${t.id}" data-p="${esc(p)}">Deny</button></span></div>`).join('')}</div>`:'<p class="muted">No pending requests.</p>'}
-  <h3 style="margin-top:16px">Available free agents</h3>${fas.length?`<div class="list">${fas.map(f=>`<div class="row sp"><span>${esc(nm(f.player))}${f.note?` <span class="muted">— ${esc(f.note)}</span>`:''}</span><button class="btn sm" data-act="invFA" data-id="${t.id}" data-p="${esc(f.player)}">Invite</button></div>`).join('')}</div>`:'<p class="muted">None listed right now.</p>'}</div>`:''}</div>
-  <div class="card"><h3>Team schedule</h3>${gameList(gs,'No games scheduled yet.')}</div>`;
+  if(!mt.length)return workspaceHeading('My team')+`<div class="card empty"><h2>No team yet</h2><p class="muted">Join a team or start one while registration is open.</p><button class="pri" data-act="tab" data-id="leagues">Browse leagues</button></div>`;
+  if(!mt.find(t=>t.id===ctx.team))ctx.team=mt[0].id;
+  const t=S.teams[ctx.team],captain=t.captain===me,sp=sportOf(t.league),max=+sp.maxRoster||99,min=+sp.minRoster||0,members=t.members||[];
+  const games=lgGames(t.league).filter(g=>g.home===t.id||g.away===t.id),record=standings(t.league).find(x=>x.t.id===t.id),slot=slotOf(t);
+  const agents=arr('fa').filter(f=>f.league===t.league&&!campusInviteProblem(t,f.player));
+  const problemsOf=player=>[suspOf(player)?'Suspended':'',!signed(t.league,player)?'No waiver':'',!passedQuiz(t.league,player)?'Quiz not passed':''].filter(Boolean);
+  const roster=members.map(player=>{
+    const problems=problemsOf(player).map(text=>`<span class="pill bad">${text}</span>`).join('');
+    const open=captain&&player!==me;
+    return `<li>${open?`<button type="button" class="row-open" data-act="member" data-id="${t.id}" data-p="${esc(player)}" aria-label="Manage ${esc(nm(player))}"></button>`:''}
+      <span class="who-name">${esc(nm(player))}${player===me?' <span class="muted">(you)</span>':''}</span>
+      <span class="row-end">${problems}${player===t.captain?'<span class="pill">Captain</span>':''}${open?goIcon():''}</span></li>`;
+  }).join('')+(t.invites||[]).map(player=>`<li><span><span class="who-name">${esc(nm(player))}</span><span class="sub-line">Invited, not joined yet</span></span>
+      ${captain?`<span class="row-end"><button class="ghost sm" data-act="uninvite" data-id="${t.id}" data-p="${esc(player)}">Cancel invite<span class="vh"> for ${esc(nm(player))}</span></button></span>`:''}</li>`).join('');
+  const requests=captain&&(t.requests||[]).length?`<section class="card"><h2>Join requests</h2><ul class="rows">${t.requests.map(p=>`<li><span class="who-name">${esc(nm(p))}</span>
+      <span class="row-end"><button class="ghost sm" data-act="deny" data-id="${t.id}" data-p="${esc(p)}">Decline<span class="vh"> ${esc(nm(p))}</span></button><button class="pri sm" data-act="approve" data-id="${t.id}" data-p="${esc(p)}">Approve<span class="vh"> ${esc(nm(p))}</span></button></span></li>`).join('')}</ul></section>`:'';
+  const freeAgents=captain&&agents.length?`<section class="card"><h2>Free agents</h2><ul class="rows">${agents.map(f=>`<li><span><span class="who-name">${esc(nm(f.player))}</span>${f.note?`<span class="sub-line">${esc(f.note)}</span>`:''}</span>
+      <span class="row-end"><button class="btn sm" data-act="invFA" data-id="${t.id}" data-p="${esc(f.player)}">Invite<span class="vh"> ${esc(nm(f.player))}</span></button></span></li>`).join('')}</ul></section>`:'';
+  const side=requests+freeAgents;
+  const recordText=record?`${plural(record.w,'win')}, ${plural(record.l,'loss','losses')}${record.ti?`, ${plural(record.ti,'tie')}`:''}`:'No games yet';
+  return `${mt.length>1?`<div class="seg" role="group" aria-label="Your teams">${mt.map(x=>`<button type="button" data-act="openTeam" data-id="${x.id}" aria-pressed="${x.id===t.id}">${esc(x.name)}</button>`).join('')}</div>`:''}
+  <header class="campus-team-head" data-campus-team="${esc(t.id)}"><div class="with-crest">${teamCrest(t.id)}<div><h1 id="campus-team-title" tabindex="-1">${esc(t.name)}</h1>
+      <p class="muted">${esc(lgName(t.league))}${slot?` · ${DAYL[slot.day]} at ${esc(slot.times.map(t12).join(' or '))} ${+slot.times.at(-1).split(':')[0]<12?'AM':'PM'}`:''} · ${t.visibility==='public'?'Anyone can join':'Invite only'}</p></div></div>
+    <strong class="team-record"><span aria-hidden="true">${record?`${record.w}–${record.l}${record.ti?'–'+record.ti:''}`:'0–0'}</span><span class="vh">${recordText}</span></strong>
+    <div class="row team-actions">${captain?`<button class="pri" data-act="invite" data-id="${t.id}">Invite players</button><button class="btn" data-act="editTeam" data-id="${t.id}">Team settings</button>`:''}<button class="ghost dan" data-act="leaveTeam" data-id="${t.id}">${captain&&members.length<=1?'Delete team':'Leave team'}</button></div></header>
+  ${members.length<min?`<div class="warn"><div><b>${plural(min-members.length,'more player','more players')} needed</b><span class="muted">Teams need ${min} registered players${S.leagues[t.league]?.requireCheckin?' before the first game':''}.</span></div></div>`:''}
+  <div class="team-columns${side?' has-side':''}"><section class="card"><h2>Roster<span class="count">${members.length} of ${max}</span></h2><ul class="rows">${roster}</ul></section>
+  ${side?`<div class="team-side">${side}</div>`:''}
+  <section class="card team-games-card"><h2>Schedule</h2>${gameList(games,'No games scheduled yet.')}</section></div>`;
 };
 
 V.schedule=()=>{
   const title='<header class="gd-heading workspace-heading"><h1 id="campus-schedule-title" tabindex="-1">Schedule</h1></header>';
-  const ls=arr('leagues');if(!ls.length)return title+`<div class="card empty"><h2>No leagues yet</h2></div>`;const Rl=role(),staff=Rl!=='player';
-  if(!staff&&ctx.league==='*')ctx.league='';if(!ctx.league&&!staff&&myTeams()[0])ctx.league=myTeams()[0].league;
-  const pk=leaguePicker(ls,staff);let gs=ctx.league==='*'?arr('games').sort(byWhen):lgGames(ctx.league);const mids=myTeams().map(t=>t.id),sf=staff?(ctx.sf||'all'):'all';
-  if(!staff&&ctx.mine)gs=gs.filter(g=>mids.includes(g.home)||mids.includes(g.away));
-  if(sf==='late')gs=gs.filter(g=>!done(g)&&g.when&&g.when<nowS()&&g.home&&g.away);
-  if(sf==='unstaffed')gs=gs.filter(g=>!done(g)&&g.home&&g.away&&!(g.officials||[]).length&&(g.when||'')>=today());
-  const up=gs.filter(g=>!done(g)),fin=gs.filter(done).reverse();
-  const emptyUpcoming={late:'No past games need a result.',unstaffed:'No upcoming games need an official.'}[sf]||'No upcoming games.';
-  return `${title}<div class="row sp">${pk}${!staff?`<label class="row" style="gap:8px"><input type="checkbox" data-ctl="mine" ${ctx.mine?'checked':''} style="width:22px;height:22px"> Only my team’s games</label>`:''}${Rl==='admin'&&ctx.league!=='*'&&S.leagues[ctx.league]?.status!=='complete'?`<button class="btn" data-act="addGame" data-id="${ctx.league}">Add a game</button>`:''}</div>
-  ${staff?`<div class="seg">${[['all','All games'],['late','Needs a result'],['unstaffed','No official']].map(([k,l])=>`<button data-act="sf" data-id="${k}" aria-pressed="${k===sf}">${l}</button>`).join('')}</div>`:''}
-  <div class="card"><h3>${sf==='late'?'Waiting on a result':sf==='unstaffed'?'Upcoming games without an official':'Upcoming'}</h3>${gameList(up,emptyUpcoming)}</div>${sf==='all'?`<div class="card"><h3>Results</h3>${gameList(fin,'No results yet.')}</div>`:''}`;
+  const ls=arr('leagues');
+  if(!ls.length)return title+`<div class="card empty"><h2>No leagues yet</h2><p class="muted">Games appear here once a league has a schedule.</p></div>`;
+  const R=role(),staff=R!=='player';
+  if(!staff&&ctx.league==='*')ctx.league='';
+  if(!ctx.league&&!staff&&myTeams()[0])ctx.league=myTeams()[0].league;
+  const picker=leaguePicker(ls,staff),mine=myTeams().map(t=>t.id),filter=staff?(ctx.sf||'all'):'all';
+  let games=ctx.league==='*'?arr('games').sort(byWhen):lgGames(ctx.league);
+  if(!staff&&ctx.mine)games=games.filter(g=>mine.includes(g.home)||mine.includes(g.away));
+  if(filter==='late')games=games.filter(g=>!done(g)&&g.when&&g.when<nowS()&&g.home&&g.away);
+  if(filter==='unstaffed')games=games.filter(g=>!done(g)&&g.home&&g.away&&!(g.officials||[]).length&&(g.when||'')>=today());
+  const upcoming=games.filter(g=>!done(g)),results=games.filter(done).reverse();
+  const empty={late:'Every past game has a result.',unstaffed:'Every upcoming game has an official.'}[filter]||(!staff&&ctx.mine?'No upcoming games for your team.':'No upcoming games.');
+  const heading={late:'Waiting on a result',unstaffed:'No official yet'}[filter]||'Upcoming';
+  const addGame=R==='admin'&&ctx.league!=='*'&&S.leagues[ctx.league]?.status!=='complete'?`<button class="btn" data-act="addGame" data-id="${ctx.league}">Add a game</button>`:'';
+  return `${title}<div class="page-tools">${picker}${staff?'':`<label class="check"><input type="checkbox" id="campus-mine" data-ctl="mine"${ctx.mine?' checked':''}> Only my team’s games</label>`}${addGame}</div>
+  ${staff?`<div class="seg" role="group" aria-label="Show">${[['all','All games'],['late','Needs a result'],['unstaffed','No official']].map(([key,label])=>`<button type="button" data-act="sf" data-id="${key}" aria-pressed="${key===filter}">${label}</button>`).join('')}</div>`:''}
+  <section class="card"><h2>${heading}</h2>${gameList(upcoming,empty)}</section>${filter==='all'?`<section class="card"><h2>Results</h2>${gameList(results,'No results yet.')}</section>`:''}`;
 };
 
 V.standings=()=>{
-  const title=workspaceHeading('Standings');
-  const ls=arr('leagues');if(!ls.length)return title+`<div class="card empty"><h2>No leagues yet</h2></div>`;
-  if(!ctx.league&&myTeams()[0])ctx.league=myTeams()[0].league;
-  const pk=leaguePicker(ls),L=S.leagues[ctx.league];
-  if(L.noSeason)return `${title}<div class="row">${pk}</div>${bracket(ctx.league)||`<div class="card empty"><h2>${esc(lgName(ctx.league))}</h2><p class="muted">This is a playoffs-only league. The bracket will show here once it\u2019s set up.</p></div>`}`;
-  return `${title}<div class="row">${pk}</div><div class="card"><div class="row sp"><h2>${esc(lgName(ctx.league))}</h2><span class="pill">${esc(STAT[stage(L)]||'')}</span></div>${standTable(ctx.league)}${L.minSport&&!L.noPlayoffs?`<p class="muted" style="font-size:14px">Teams need a sportsmanship average of ${esc(L.minSport)} or higher to make playoffs. Officials rate each team 1–5 after every game.</p>`:''}</div>${bracket(ctx.league)}`;
+  const title=workspaceHeading('Standings'),ls=arr('leagues');
+  if(!ls.length)return title+`<div class="card empty"><h2>No leagues yet</h2><p class="muted">Standings appear here once a league has teams.</p></div>`;
+  if((!ctx.league||ctx.league==='*')&&myTeams()[0])ctx.league=myTeams()[0].league;
+  const picker=leaguePicker(ls),league=S.leagues[ctx.league];
+  if(league.noSeason)return `${title}<div class="page-tools">${picker}</div>${bracket(ctx.league)||`<div class="card empty"><h2>No bracket yet</h2><p class="muted">This league goes straight to playoffs. The bracket shows here once it’s set up.</p></div>`}`;
+  const minimum=league.minSport&&!league.noPlayoffs?infoTip(`Teams need a sportsmanship average of ${esc(league.minSport)} or higher to make playoffs. Officials rate each team from 1 to 5 after every game.`,'About sportsmanship'):'';
+  return `${title}<div class="page-tools">${picker}</div><section class="card"><div class="card-head"><h2>${esc({registration:'Preseason',season:'Regular season',playoffs:'Regular season',complete:'Final standings'}[stage(league)])}${minimum}</h2></div>${standTable(ctx.league)}</section>${bracket(ctx.league)}`;
 };
 
 V.work=()=>{
@@ -757,8 +823,8 @@ V.work=()=>{
   const resultTime=game=>Date.parse(game.resultAt||game.updated||game.when||'')||0;
   const recent=games.filter(game=>done(game)&&(game.resultBy===me||game.officials?.includes(me)))
     .sort((a,b)=>resultTime(b)-resultTime(a)).slice(0,3);
-  const sections=[['In progress',live],['Need a result',needs],['Upcoming assignments',upcoming],
-    ['Available to pick up',unstaffed.slice(0,25)],['Recent results',recent]]
+  const sections=[['In progress',live],['Needs a result',needs],['Upcoming',upcoming],
+    ['Open games',unstaffed.slice(0,25)],['Recent results',recent]]
     .filter(([,fixtures])=>fixtures.length);
   const tournament=md()==='tour';
   return `<div class="gd-page official-work" data-official-work="${esc(me)}">
@@ -767,15 +833,26 @@ V.work=()=>{
     </div><div class="gd-game">
     ${sections.length?sections.map(([heading,fixtures])=>`<section class="gd-panel"><h2>${heading}</h2>
       ${gameList(fixtures,'',{showOfficials:false,openResult:fixtures===recent})}</section>`).join(''):
-      '<section class="gd-panel"><h2>No games to officiate</h2><p class="muted">Upcoming assignments and unstaffed games will appear here.</p></section>'}
+      `<section class="gd-panel empty"><h2>No games to officiate</h2><p class="muted">Games you’re assigned to, and games that still need an official, show up here.</p></section>`}
     </div></div>`;
 };
 
 function allPlayers(){const s=new Set(Object.keys(S.people));arr('teams').forEach(t=>(t.members||[]).forEach(m=>s.add(m)));arr('incidents').forEach(x=>s.add(x.player));return [...s].filter(Boolean)}
 V.history=()=>{
-  const q=ctx.q.toLowerCase(),ps=allPlayers().filter(p=>nm(p).toLowerCase().includes(q)).sort((a,b)=>nm(a).localeCompare(nm(b)));
-  return `<div class="card"><label style="font-weight:600">Find a player<input id="q" data-ctl="q" value="${esc(ctx.q)}" placeholder="Name" style="display:block;width:100%;margin-top:6px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);min-height:44px"></label></div>
-  <div class="card"><div class="scroll"><table class="stack"><thead><tr><th>Player</th><th>Teams</th><th class="n">Technicals</th><th class="n">Ejections</th><th>Status</th><th></th></tr></thead><tbody>${ps.slice(0,200).map(p=>{const x=arr('incidents').filter(i=>i.player===p),s=suspOf(p);return `<tr><td><b>${esc(nm(p))}</b></td><td>${arr('teams').filter(t=>(t.members||[]).includes(p)).map(t=>esc(t.name)).join(', ')||'<span class="muted">None</span>'}</td><td class="n">${x.filter(i=>i.type==='technical').length}</td><td class="n">${x.filter(i=>i.type==='ejection').length}</td><td>${s?`<span class="pill bad">${esc(suspText(p))}</span>`:'<span class="pill ok">Eligible</span>'}</td><td><button class="btn sm" data-act="player" data-p="${esc(p)}">History</button></td></tr>`}).join('')||'<tr><td colspan="6" class="muted">No players match.</td></tr>'}</tbody></table></div></div>`;
+  const query=ctx.q.trim().toLowerCase(),matches=allPlayers().filter(p=>nm(p).toLowerCase().includes(query)).sort((a,b)=>Number(suspOf(b)>0)-Number(suspOf(a)>0)||nm(a).localeCompare(nm(b)));
+  const incidents=arr('incidents'),teams=arr('teams');
+  const rows=matches.slice(0,200).map(player=>{
+    const record=incidents.filter(incident=>incident.player===player),count=type=>record.filter(incident=>incident.type===type).length;
+    const technicals=count('technical'),ejections=count('ejection');
+    const detail=[teams.filter(team=>(team.members||[]).includes(player)).map(team=>team.name).join(', ')||'No team',
+      technicals?plural(technicals,'technical'):'',ejections?plural(ejections,'ejection'):''].filter(Boolean);
+    return `<li><button type="button" class="row-open" data-act="player" data-p="${esc(player)}" aria-label="Record for ${esc(nm(player))}"></button>
+      <span><span class="who-name">${esc(nm(player))}</span><span class="sub-line">${detail.map(esc).join(' · ')}</span></span>
+      <span class="row-end">${suspOf(player)?'<span class="pill bad">Suspended</span>':''}${goIcon()}</span></li>`;
+  }).join('');
+  return `<section class="card"><label class="field">Find a player<input id="q" type="search" data-ctl="q" value="${esc(ctx.q)}" placeholder="Name" autocomplete="off"></label>
+    <p class="muted list-count" role="status">${matches.length>200?`Showing 200 of ${matches.length} players. Search to narrow the list.`:matches.length?plural(matches.length,'player'):`No players match “${esc(ctx.q.trim())}”.`}</p>
+    ${rows?`<ul class="rows people-rows">${rows}</ul>`:''}</section>`;
 };
 
 function stage(L){if(L.status==='complete')return 'complete';const gs=lgGames(L.id);if(gs.some(g=>g.stage==='playoff'&&(g.home||g.away)))return 'playoffs';if(gs.some(g=>g.stage!=='playoff'))return 'season';return 'registration'}
@@ -800,7 +877,7 @@ function nextStep(L){const ts=lgTeams(L.id),N=ts.length,reg=lgGames(L.id).filter
     if(N<2)return{t:'Waiting for teams',s:`At least two teams are needed to schedule games.${L.regDeadline?' Registration closes '+fmtDate(L.regDeadline)+'.':''}`};
     if(!L.noSeason)return{t:`${N} teams are in. Build the schedule`,s:L.allowTeams?'Generating the schedule also closes registration.':'Creates the regular season for every team.',a:'genRR',l:'Generate schedule'}}
   const left=reg.filter(g=>!done(g)).length;
-  if(L.noPlayoffs)return left?{t:`Regular season · ${left} game${left===1?'':'s'} left`,s:'No playoffs in this league. The season ends after the last game.'}:{t:'Regular season finished',s:`Regular-season champion: ${standings(L.id)[0]?.t.name||'—'}. Close out the season.`,a:'complete',l:'Mark season complete'};
+  if(L.noPlayoffs)return left?{t:`Regular season · ${left} game${left===1?'':'s'} left`,s:'No playoffs in this league. The season ends after the last game.'}:{t:'Regular season finished',s:`Regular-season champion: ${standings(L.id)[0]?.t.name||'none yet'}. Close out the season.`,a:'complete',l:'Mark season complete'};
   if(L.noSeason){if(!bs.length)return{t:`${N} teams are in. Set up the bracket`,s:'Choose how many teams go in, then set the game times.',a:'ltab',tab:'post',l:'Set up bracket'};
     const un=bs.find(b=>!bracketTimesReady(L.id,b));if(un)return{t:`Set game times for ${un.name}`,s:'Teams can see when and where they play before the draw.',a:'schedBracket',b:un.id,l:'Set game times'};
     if(!bs.every(b=>bGames(L.id,b.id).some(g=>g.home||g.away)))return{t:'Draw the bracket',s:'Teams are placed in random order. You can rearrange them after.',a:'seedAll',l:'Draw bracket'}}
@@ -818,108 +895,146 @@ function nextStep(L){const ts=lgTeams(L.id),N=ts.length,reg=lgGames(L.id).filter
   }
   const pl=bs.flatMap(b=>bGames(L.id,b.id)).filter(g=>!done(g)).length;return{t:`Playoffs · ${pl} game${pl===1?'':'s'} left`,s:'Winners move on automatically as results come in.',a:'ltab',tab:'post',l:'View brackets'}}
 const stepBtn=(n,id,cls='pri')=>n.a?`<button class="${cls}" data-act="${n.a}" data-id="${id}"${n.b!=null?` data-b="${esc(n.b)}"`:''}${n.tab?` data-tab="${n.tab}"`:''}${n.f?` data-f="${n.f}"`:''}${n.state?` data-state="${n.state}"`:''}>${esc(n.l)}</button>`:'';
-function leagueCard(l,{showNext=true}={}){const n=showNext?nextStep(l):null;
-  const season=seasonLabel(l),count=lgTeams(l.id).length,details=[S.sports[l.sport]?.name,season,`${count} ${count===1?'team':'teams'}`].filter(Boolean);
-  const sampleBadge=l.sample&&!season.toLowerCase().includes('sample')?'<span class="pill">Sample</span>':'';
-  return `<div class="card lcard"><div class="row sp" style="align-items:flex-start"><div><h3 class="cond league-card-title">${esc(l.name)}</h3><div class="muted" style="font-size:14px">${details.map(esc).join(' · ')}</div></div><span class="row" style="gap:6px">${sampleBadge}<span class="pill">${STAT[stage(l)]}</span></span></div>
-  ${n?`<p class="league-next">${esc(n.t)}</p>`:''}<button class="btn" data-act="openL" data-id="${l.id}">Open league<span class="vh"> ${esc(l.name)}</span></button></div>`}
-const SAMPLE_BAR=()=>`<details class="sample-league-settings" data-keep-open><summary>Sample data</summary><div class="row">
-  ${!sampleL().length?'<button class="btn" data-act="demo">Load sample season</button>'
-    :`<button class="btn" data-act="toggleSamples">${ctx.showSample===false?'Show sample data':'Hide sample data'}</button>
-      <button class="btn" data-act="reloadSample">Reset sample season</button><button class="ghost dan" data-act="clearSample">Delete sample data</button>`}</div></details>`;
-
+/* Leagues are rows: name, sport and size, what happens next, then the stage. */
+function leagueRow(l){
+  const next=nextStep(l),season=seasonLabel(l);
+  const details=[S.sports[l.sport]?.name,season,plural(lgTeams(l.id).length,'team')].filter(Boolean);
+  return `<li><button type="button" class="row-open" data-act="openL" data-id="${l.id}" aria-label="Open ${esc(l.name)}"></button>
+    <span><span class="who-name">${esc(l.name)}</span><span class="sub-line">${details.map(esc).join(' · ')}</span><span class="sub-line">${esc(next.t)}</span></span>
+    <span class="row-end">${l.sample&&!season.toLowerCase().includes('sample')?'<span class="pill">Sample</span>':''}<span class="pill">${STAT[stage(l)]}</span>${goIcon()}</span></li>`;
+}
+const leagueRows=ls=>`<ul class="rows">${ls.map(leagueRow).join('')}</ul>`;
 V.overview=()=>{
   const ls=arr('leagues').sort((a,b)=>(a.sample?1:0)-(b.sample?1:0)||a.name.localeCompare(b.name));
-  const heading=`<div class="gd-heading"><h1 tabindex="-1">League overview</h1>${wzDraft?'':'<button class="pri" data-act="setup">New league</button>'}</div>`;
-  if(!ls.length)return `<div class="gd-page campus-overview">${heading}<div class="gd-game">${draftCard()}<section class="gd-panel"><h2>No leagues yet</h2>
-    <button class="btn" data-act="demo">${sampleL().length?'Show sample season':'Load sample season'}</button></section></div></div>`;
-  const late=arr('games').filter(g=>!done(g)&&g.when&&g.when<nowS()&&g.home&&g.away),unst=arr('games').filter(g=>!done(g)&&g.home&&g.away&&!(g.officials||[]).length&&(g.when||'')>=today()&&(g.when||'')<addDays(today(),14)),ready=arr('incidents').filter(x=>isSusp(x)&&!suspLeft(x));
-  const it=[];const pl=(n,a,b)=>n===1?a:b;
-
-  if(late.length)it.push(`<div class="att"><div><b>${late.length} ${pl(late.length,'game needs','games need')} a result</b><div class="muted" style="font-size:14px">Past games with no score entered.</div></div><button class="pri sm" data-act="goSched" data-id="late">Enter results</button></div>`);
-  if(unst.length)it.push(`<div class="att"><div><b>${unst.length} upcoming ${pl(unst.length,'game has','games have')} no official</b><div class="muted" style="font-size:14px">In the next two weeks.</div></div><button class="btn sm" data-act="goSched" data-id="unstaffed">Assign officials</button></div>`);
-  if(ready.length)it.push(`<div class="att"><div><b>${ready.length} ${pl(ready.length,'suspension is','suspensions are')} fully served</b><div class="muted" style="font-size:14px">These players are waiting to be cleared.</div></div><button class="btn sm" data-act="goPeople" data-id="susp">Review</button></div>`);
-  ls.forEach(l=>warnings(l).forEach(x=>it.push(`<div class="att"><div><b>${esc(l.name)}: ${esc(x.t)}</b><div class="muted" style="font-size:14px">${esc(x.s)}</div></div>${stepBtn(x,l.id,'btn sm')}</div>`)));
-  const queued=new Set();
-  ls.forEach(l=>{const n=nextStep(l);if(n.a&&n.a!=='ltab'){
-    queued.add(l.id);
-    it.push(`<div class="att"><div><b>${esc(n.t)}</b><div class="muted">${esc(l.name)}${n.s?` · ${esc(n.s)}`:''}</div></div>${stepBtn(n,l.id,'btn')}</div>`);
-  }});
+  const heading=`<div class="gd-heading"><h1 tabindex="-1">Home</h1>${wzDraft?'':'<button class="pri" data-act="setup">New league</button>'}</div>`;
+  if(!ls.length)return `<div class="gd-page campus-overview">${heading}<div class="gd-game">${draftCard()}<section class="gd-panel empty"><h2>No leagues yet</h2>
+    <p class="muted">Start your first league, or look around with a sample season.</p><button class="btn" data-act="demo">${sampleL().length?'Show sample season':'Load sample season'}</button></section></div></div>`;
+  const games=arr('games'),late=games.filter(g=>!done(g)&&g.when&&g.when<nowS()&&g.home&&g.away);
+  const unstaffed=games.filter(g=>!done(g)&&g.home&&g.away&&!(g.officials||[]).length&&(g.when||'')>=today()&&(g.when||'')<addDays(today(),14));
+  const served=arr('incidents').filter(x=>isSusp(x)&&!suspLeft(x));
+  const item=(title,detail,button)=>`<li><span><span class="who-name">${esc(title)}</span>${detail?`<span class="sub-line">${esc(detail)}</span>`:''}</span><span class="row-end">${button}</span></li>`;
+  const items=[];
+  if(late.length)items.push(item(`${plural(late.length,'game needs','games need')} a result`,'Played, but no score entered.',`<button class="btn sm" data-act="goSched" data-id="late">Enter results</button>`));
+  if(unstaffed.length)items.push(item(`${plural(unstaffed.length,'game has','games have')} no official`,'In the next two weeks.',`<button class="btn sm" data-act="goSched" data-id="unstaffed">Assign officials</button>`));
+  if(served.length)items.push(item(`${plural(served.length,'suspension is','suspensions are')} fully served`,'These players are waiting to be cleared.',`<button class="btn sm" data-act="goPeople" data-id="susp">Review</button>`));
+  ls.forEach(l=>warnings(l).forEach(x=>items.push(item(`${l.name}: ${x.t}`,x.s,stepBtn(x,l.id,'btn sm')))));
+  ls.forEach(l=>{const n=nextStep(l);if(n.a&&n.a!=='ltab')items.push(item(n.t,[l.name,n.s].filter(Boolean).join(' · '),stepBtn(n,l.id,'btn sm')))});
   return `<div class="gd-page campus-overview" data-campus-overview="${esc(me)}">${heading}<div class="gd-game">${draftCard()}
-    ${it.length?`<section class="gd-panel"><h2>Needs attention</h2><div>${it.join('')}</div></section>`:''}
-    <section class="campus-overview-leagues"><h2>Leagues</h2><div class="grid">${ls.map(league=>leagueCard(league,{showNext:!queued.has(league.id)})).join('')}</div></section>${SAMPLE_BAR()}
+    ${items.length?`<section class="gd-panel"><h2>To do</h2><ul class="rows">${items.join('')}</ul></section>`:''}
+    <section class="gd-panel"><h2>Leagues</h2>${leagueRows(ls)}</section>
   </div></div>`;
 };
 
-V.sports=()=>`<header class="gd-heading workspace-heading"><h1 tabindex="-1">Sports & rules</h1><button class="pri" data-act="newSport">New sport</button></header>${arr('sports').sort((a,b)=>a.name.localeCompare(b.name)).map(s=>`<div class="card"><div class="row sp"><h3 style="margin:0">${esc(s.name)}</h3><div class="row"><button class="btn sm" data-act="editSport" data-id="${s.id}">Edit rules</button><button class="ghost sm dan" data-act="delSport" data-id="${s.id}">Delete</button></div></div><p class="muted">Roster ${esc(s.minRoster)}–${esc(s.maxRoster)} players · Forfeit if fewer than ${esc(s.minToPlay||'?')} show · Ejection = ${esc(s.ejectionGames||0)}-game suspension, then must be cleared · Ties ${s.allowTies?'allowed':'not allowed'} · ${arr('leagues').filter(l=>l.sport===s.id).length} leagues</p>${s.rules?`<p style="white-space:pre-wrap;margin-bottom:0">${esc(s.rules)}</p>`:''}<div class="row" style="margin-top:12px"><button class="btn sm" data-act="uploadRules" data-id="${s.id}">${s.rulesFile?'Replace rules document':'Upload rules (PDF or Word)'}</button>${s.rulesFile?`<button class="ghost sm dan" data-act="removeRules" data-id="${s.id}">Remove document</button>`:''}</div>${rulesDocHTML(s)}</div>`).join('')||'<div class="card"><p class="muted">No sports yet.</p></div>'}`;
+const sportFacts=s=>[`Rosters ${s.minRoster} to ${s.maxRoster} players`,`Forfeit with fewer than ${s.minToPlay||'?'}`,
+  `Ejection is a ${s.ejectionGames||0}-game suspension`,`Ties ${s.allowTies?'allowed':'not allowed'}`];
+const sportRules=s=>`<p class="muted">${sportFacts(s).map(esc).join(' · ')}</p>${s.rules?`<p class="rules-text">${esc(s.rules)}</p>`:''}
+  <div class="row"><button class="btn sm" data-act="uploadRules" data-id="${s.id}">${s.rulesFile?'Replace rules document':'Upload rules document'}</button>${s.rulesFile?`<button class="ghost sm dan" data-act="removeRules" data-id="${s.id}">Remove document</button>`:''}</div>${rulesDocHTML(s)}`;
+V.sports=()=>`<header class="gd-heading workspace-heading"><h1 tabindex="-1">Sports and rules</h1><button class="pri" data-act="newSport">New sport</button></header>${arr('sports').sort((a,b)=>a.name.localeCompare(b.name)).map(s=>{
+  const used=arr('leagues').filter(l=>l.sport===s.id).length;
+  return `<section class="card"><div class="card-head"><h2>${esc(s.name)}<span class="count">${plural(used,'league')}</span></h2><span class="row">${used?'':`<button class="ghost sm dan" data-act="delSport" data-id="${s.id}">Delete<span class="vh"> ${esc(s.name)}</span></button>`}<button class="btn sm" data-act="editSport" data-id="${s.id}">Edit rules<span class="vh"> for ${esc(s.name)}</span></button></span></div>${sportRules(s)}</section>`;
+}).join('')||'<div class="card empty"><h2>No sports yet</h2><p class="muted">Add a sport to set its roster sizes and rules. Every league of that sport shares them.</p></div>'}`;
 
+const backTo=(act,label)=>`<button type="button" class="back" data-act="${act}" data-id="">${icon('right')}${label}</button>`;
 V.manage=()=>{
-  if(ctx.lv==='sports')return `<button class="back" data-act="lv" data-id="">← All leagues</button>`+V.sports();
+  if(ctx.lv==='sports')return `<div class="league-heading">${backTo('lv','All leagues')}</div>${V.sports()}`;
   const L=S.leagues[ctx.lp];if(L&&!(L.sample&&ctx.showSample===false))return leaguePage(L);
   const ls=arr('leagues').sort((a,b)=>(a.sample?1:0)-(b.sample?1:0)||a.name.localeCompare(b.name));
-  return `<header class="gd-heading workspace-heading"><h1 tabindex="-1">Leagues</h1><div class="row"><button class="btn" data-act="lv" data-id="sports">Sports & rules</button>${wzDraft?'':`<button class="pri" data-act="setup">New league</button>`}</div></header>${draftCard()}${ls.length?`<div class="grid">${ls.map(league=>leagueCard(league)).join('')}</div>`:`<div class="card empty"><h2>No leagues yet</h2><p class="muted">Explore a sample season while you set up your first league.</p><button class="btn" data-act="demo">Load a sample season</button></div>`}`;
+  return `<header class="gd-heading workspace-heading"><h1 tabindex="-1">Leagues</h1><div class="row"><button class="btn" data-act="lv" data-id="sports">Sports and rules</button>${wzDraft?'':`<button class="pri" data-act="setup">New league</button>`}</div></header>${draftCard()}
+  ${ls.length?`<section class="card">${leagueRows(ls)}</section>`:`<div class="card empty"><h2>No leagues yet</h2><p class="muted">Look around a sample season while you set up your first league.</p><button class="btn" data-act="demo">Load sample season</button></div>`}`;
 };
-function teamsCard(L){const sp=sportOf(L.id),ts=lgTeams(L.id),registration=regState(L);
-  const canOpen=registration==='closed';
-  return `<div class="card row sp" style="padding:14px 18px"><span><b>Team registration ${{open:'is open',soon:'is scheduled',closed:'is closed'}[registration]}.</b> <span class="muted">${{open:'Players can create teams'+(L.regDeadline?' until '+esc(fmtDate(L.regDeadline)):'')+'.',soon:'Players can create teams starting '+esc(fmtDate(L.regOpen))+'.',closed:'Players can’t create new teams.'}[registration]}</span></span>${L.status==='complete'?'':`<button class="${canOpen?'pri':'btn'} sm" data-act="toggleReg" data-id="${L.id}">${leagueRegistrationAction(L)}</button>`}</div>`+`<div class="card"><h3>Teams · ${ts.length}</h3>${ts.length?`<div class="scroll"><table class="stack"><thead><tr><th>Team</th><th>Captain</th><th class="n">Roster</th>${hasWaiver(L)?'<th class="n">Waivers</th>':''}${L.slots?.length?'<th>Time slot</th>':''}<th>Visibility</th><th></th></tr></thead><tbody>${ts.map(t=>{const n=(t.members||[]).length;return `<tr><td><b>${esc(t.name)}</b></td><td>${t.captain?esc(nm(t.captain)):'<span class="muted">None</span>'}</td><td class="n">${n}${n<(+sp.minRoster||0)?' <span class="pill bad">Short</span>':''}</td>${hasWaiver(L)?`<td class="n">${(t.members||[]).filter(p=>signed(L.id,p)).length}/${n}</td>`:''}${L.slots?.length?`<td>${leagueSlotSelect(L,t)}</td>`:''}<td>${t.visibility==='public'?'Public':'Private'}</td><td><button class="ghost sm dan" data-act="delTeam" data-id="${t.id}">Remove</button></td></tr>`}).join('')}</tbody></table></div>`:`<p class="muted">No teams yet.</p>`}</div>`;}
-function settingsCard(L){const sp=S.sports[L.sport]||{},row=(k,v)=>`<div class="row sp"><span class="muted">${k}</span><b>${v}</b></div>`;
-  return `<div class="card"><div class="row sp"><h3 style="margin:0">League settings</h3><button class="pri sm" data-act="editLeague" data-id="${L.id}">Edit settings</button></div>${timeline(L)||'<p class="muted">No season dates yet. Add them with Edit settings so everyone knows when things happen.</p>'}<div class="list" style="margin-top:10px">${row('Team registration',{open:'Open',soon:'Opens '+esc(fmtDate(L.regOpen)),closed:'Closed'}[regState(L)])}${row('Maximum teams',esc(L.maxTeams||'No limit'))}${row('Game length',`${leagueGameMinutes(L)} minutes`)}${row('Check-in before every game',L.requireCheckin?'Required':'Optional')}${row('Waiver',hasWaiver(L)?'Required':waitWaiver(L)?'<span style="color:var(--hotink)">Not uploaded yet</span>':'None')}${row('Rules quiz',quizOn(L)?`${L.quiz.questions.length} questions, ${L.quiz.pass} to pass`:'None')}${row('Playoffs',L.noPlayoffs?'None, regular season only':'Yes')}${row('Playoff sportsmanship minimum',esc(L.minSport||'None'))}</div></div>
-  <div class="card"><div class="row sp"><h3 style="margin:0">${esc(sp.name||'Sport')} rules</h3><button class="btn sm" data-act="editSport" data-id="${L.sport}">Edit rules</button></div><p class="muted" style="margin-bottom:0">Roster ${esc(sp.minRoster)}–${esc(sp.maxRoster)} players · forfeit if fewer than ${esc(sp.minToPlay||'?')} show · ejection means a ${esc(sp.ejectionGames||0)}-game suspension. These apply to every ${esc(sp.name||'')} league.</p><div class="row" style="margin-top:12px"><button class="btn sm" data-act="uploadRules" data-id="${L.sport}">${sp.rulesFile?'Replace rules document':'Upload rules (PDF or Word)'}</button>${sp.rulesFile?`<button class="ghost sm dan" data-act="removeRules" data-id="${L.sport}">Remove document</button>`:''}</div>${rulesDocHTML(sp)}</div>
-  <div class="card"><h3>Delete this league</h3><p class="muted">Removes its teams, schedule and results. This can’t be undone.</p><button class="btn dan" data-act="delLeague" data-id="${L.id}">Delete league</button></div>`}
-function leaguePage(L){const n=nextStep(L),ts=lgTeams(L.id),reg=lgGames(L.id).filter(g=>g.stage!=='playoff'),bs=bracketsOf(L.id);
-  const tabs=[['teams',`Teams (${ts.length})`],['sched','Schedule'],['post',L.noSeason?'Bracket':'Postseason'],['slots','Time slots'],['settings','Settings']].filter(([k])=>!(L.noSeason&&(k==='sched'||k==='slots')));if(!tabs.find(t=>t[0]===ctx.lt))ctx.lt='teams';
+function teamsCard(L){
+  const sport=sportOf(L.id),teams=lgTeams(L.id),registration=regState(L),minimum=+sport.minRoster||0;
+  const status={open:['Registration is open',`Players can create teams${L.regDeadline?` until ${fmtDate(L.regDeadline)}`:''}.`],
+    soon:['Registration is scheduled',`Players can create teams starting ${fmtDate(L.regOpen)}.`],closed:['Registration is closed','Players can’t create new teams.']}[registration];
+  const rows=teams.map(team=>{
+    const members=team.members||[],waivers=members.filter(p=>signed(L.id,p)).length;
+    const detail=[team.captain?`Captain ${nm(team.captain)}`:'No captain',plural(members.length,'player'),hasWaiver(L)?`${waivers} of ${members.length} waivers signed`:'',team.visibility==='public'?'Anyone can join':'Invite only'].filter(Boolean);
+    return `<li><button type="button" class="row-open" data-act="teamInfo" data-id="${team.id}" aria-label="Open ${esc(team.name)}"></button>
+      <span class="with-crest">${teamCrest(team.id)}<span><span class="who-name">${esc(team.name)}</span><span class="sub-line">${detail.map(esc).join(' · ')}</span></span></span>
+      <span class="row-end">${members.length<minimum?'<span class="pill bad">Short roster</span>':''}${L.slots?.length?leagueSlotSelect(L,team):''}${goIcon()}</span></li>`;
+  }).join('');
+  return `<section class="card"><div class="card-head"><div><h2>${status[0]}</h2><p class="muted">${esc(status[1])}</p></div>${L.status==='complete'?'':`<button class="btn" data-act="toggleReg" data-id="${L.id}">${leagueRegistrationAction(L)}</button>`}</div></section>
+  <section class="card"><h2>Teams<span class="count">${teams.length}${L.maxTeams?` of ${esc(L.maxTeams)}`:''}</span></h2>${rows?`<ul class="rows">${rows}</ul>`:`<p class="muted">${registration==='open'?'Teams show up here as captains create them.':'No teams yet.'}</p>`}</section>`;
+}
+function settingsCard(L){
+  const sport=S.sports[L.sport]||{},row=(key,value)=>`<div><dt>${key}</dt><dd>${value}</dd></div>`;
+  return `<section class="card"><div class="card-head"><h2>League settings</h2><button class="btn" data-act="editLeague" data-id="${L.id}">Edit settings</button></div>${timeline(L)||'<p class="muted">No season dates yet. Add them so everyone knows when things happen.</p>'}
+    <dl class="facts">${row('Registration',{open:'Open',soon:'Opens '+esc(fmtDate(L.regOpen)),closed:'Closed'}[regState(L)])}${row('Maximum teams',esc(L.maxTeams||'No limit'))}${row('Game length',`${leagueGameMinutes(L)} minutes`)}${row('Check-in before games',L.requireCheckin?'Required':'Optional')}${row('Waiver',hasWaiver(L)?'Required':waitWaiver(L)?'<span class="needs">Not uploaded yet</span>':'None')}${row('Rules quiz',quizOn(L)?`${plural(L.quiz.questions.length,'question')}, ${L.quiz.pass} to pass`:'None')}${row('Playoffs',L.noPlayoffs?'None, regular season only':'Yes')}${row('Sportsmanship needed for playoffs',esc(L.minSport||'None'))}</dl></section>
+  <section class="card"><div class="card-head"><h2>${esc(sport.name||'Sport')} rules${infoTip(`These apply to every ${esc((sport.name||'').toLowerCase())} league.`,'About shared rules')}</h2><button class="btn" data-act="editSport" data-id="${L.sport}">Edit rules</button></div>${sportRules({...sport,id:L.sport})}</section>
+  <section class="card"><div class="card-head"><div><h2>Delete this league</h2><p class="muted">Removes its teams, schedule and results. This can’t be undone.</p></div><button class="btn dan" data-act="delLeague" data-id="${L.id}">Delete league</button></div></section>`;
+}
+function leaguePage(L){
+  const next=nextStep(L),teams=lgTeams(L.id),regular=lgGames(L.id).filter(g=>g.stage!=='playoff'),brackets=bracketsOf(L.id);
+  const tabs=[['teams','Teams'],['sched','Schedule'],['post',L.noSeason?'Bracket':'Postseason'],['slots','Time slots'],['settings','Settings']].filter(([key])=>!(L.noSeason&&(key==='sched'||key==='slots')));
+  if(!tabs.some(([key])=>key===ctx.lt))ctx.lt='teams';
   const closed=L.status==='complete';
-  const champion=ctx.lt==='post'&&bs.length===1?champOf(L.id,bs[0].id):null;
-  const seeded=bs.length>0&&bs.every(b=>bGames(L.id,b.id).some(g=>g.home||g.away));
+  const champion=ctx.lt==='post'&&brackets.length===1?champOf(L.id,brackets[0].id):null;
+  const seeded=brackets.length>0&&brackets.every(b=>bGames(L.id,b.id).some(g=>g.home||g.away));
   const scheduleLock=regularScheduleLock(L.id,lgGames(L.id),S.incidents);
-  const nextTab=n.tab||({toggleReg:'teams',genRR:'sched',schedBracket:'post',seedAll:'post'})[n.a];
-  const mainAction=closed?stepBtn({a:'reopenSeason',l:'Reopen season'},L.id,'btn'):nextTab===ctx.lt?'':stepBtn(n,L.id);
+  const nextTab=next.tab||({toggleReg:'teams',genRR:'sched',schedBracket:'post',seedAll:'post'})[next.a];
+  const mainAction=closed?stepBtn({a:'reopenSeason',l:'Reopen season'},L.id,'btn'):nextTab===ctx.lt?'':stepBtn(next,L.id);
   const postseason=()=>{
-    if(L.noPlayoffs)return `<div class="card empty"><h3>No playoffs</h3><p class="muted">This league is regular season only. The team at the top of the standings is the champion.</p>${closed?'':`<button class="btn" data-act="addPlayoffs" data-id="${L.id}">Add playoffs to this league</button>`}</div>`;
+    if(L.noPlayoffs)return `<div class="card empty"><h2>No playoffs</h2><p class="muted">This league is regular season only. The team at the top of the standings is the champion.</p>${closed?'':`<button class="btn" data-act="addPlayoffs" data-id="${L.id}">Add playoffs</button>`}</div>`;
     const fixtures=bracket(L.id,{withSetup:!closed&&!seeded}),setup=closed?'':postCard(L,seeded);
     return seeded?fixtures+setup:setup+fixtures;
   };
-  const body={teams:()=>teamsCard(L),sched:()=>`<div class="card"><div class="row sp"><h3 style="margin:0">Regular season · ${reg.length} games</h3>${closed||scheduleLock?'':`<div class="row"><button class="btn sm" data-act="addGame" data-id="${L.id}">Add a game</button><button class="${reg.length?'btn':'pri'} sm" data-act="genRR" data-id="${L.id}">${reg.length?'Rebuild schedule':'Generate schedule'}</button></div>`}</div>${scheduleLock&&!closed?`<p class="muted">${esc(scheduleLock)}</p>`:''}${gameList(reg,'No games yet. Generate the schedule once teams are in.')}</div>`,post:postseason,slots:()=>slotCard(L),settings:()=>settingsCard(L)}[ctx.lt]();
+  const schedule=()=>{
+    const tools=closed||scheduleLock||teams.length<2?'':`<span class="row"><button class="btn" data-act="addGame" data-id="${L.id}">Add a game</button><button class="${regular.length?'btn':'pri'}" data-act="genRR" data-id="${L.id}">${regular.length?'Rebuild schedule':'Generate schedule'}</button></span>`;
+    return `<section class="card"><div class="card-head"><h2>Regular season<span class="count">${plural(regular.length,'game')}</span></h2>${tools}</div>${scheduleLock&&!closed?`<p class="muted">${esc(scheduleLock)}</p>`:''}${gameList(regular,teams.length>1?'No games yet. Generate the schedule when your teams are in.':'You need at least two teams to build a schedule.')}</section>`;
+  };
+  const body={teams:()=>teamsCard(L),sched:schedule,post:postseason,slots:()=>slotCard(L),settings:()=>settingsCard(L)}[ctx.lt]();
   return `<header class="league-heading">
-    <button class="back" data-act="lv" data-id="">← All leagues</button>
+    ${backTo('lv','All leagues')}
     <div class="row sp"><div><h1 id="league-title" tabindex="-1">${esc(L.name)}</h1><p class="muted">${[S.sports[L.sport]?.name,seasonLabel(L),L.division].filter(Boolean).map(esc).join(' · ')}</p></div>${mainAction}</div>
   </header>
   <details class="league-progress" data-keep-open>
-    <summary><span>Season progress</span>${champion?`<span class="league-champion">Champion · <b>${esc(tName(champion))}</b></span>`:`<span class="muted">${esc(ctx.lt==='post'?STAT[stage(L)]:n.t)}</span>`}</summary>
-    <div>${stepsHTML(L)}${timeline(L)}${n.s?`<p class="muted">${esc(n.s)}</p>`:''}</div>
+    <summary><span>${esc(STAT[stage(L)])}</span>${champion?`<span class="league-champion">Champion: <b>${esc(tName(champion))}</b></span>`:next.t.startsWith(STAT[stage(L)])?'':`<span class="muted">${esc(next.t)}</span>`}</summary>
+    <div>${stepsHTML(L)}${timeline(L)}${next.s?`<p class="muted">${esc(next.s)}</p>`:''}</div>
   </details>
-  <label class="league-picker"><span>League view</span><select id="league-view" data-ctl="leagueView">
-    ${tabs.map(([key,label])=>`<option value="${key}"${key===ctx.lt?' selected':''}>${label}</option>`).join('')}
-  </select></label>
-  <div class="seg league-tabs" data-league="${esc(L.id)}" role="tablist" aria-label="League">
+  <div class="league-tabs" data-league="${esc(L.id)}" role="tablist" aria-label="League">
     ${tabs.map(([key,label])=>`<button id="league-tab-${key}" type="button" role="tab" data-act="ltab" data-tab="${key}" aria-controls="league-panel" aria-selected="${key===ctx.lt}" tabindex="${key===ctx.lt?'0':'-1'}">${label}</button>`).join('')}
   </div><div class="league-panel" id="league-panel" role="tabpanel" tabindex="0" aria-labelledby="league-tab-${ctx.lt}">
-    ${warnings(L).map(x=>`<div class="warn"><div><b>${esc(x.t)}</b><span class="muted" style="font-size:14px">${esc(x.s)}</span></div>${stepBtn(x,L.id,'btn')}</div>`).join('')}${body}
-  </div>`}
+    ${warnings(L).map(x=>`<div class="warn"><div><b>${esc(x.t)}</b><span class="muted">${esc(x.s)}</span></div>${stepBtn(x,L.id,'btn')}</div>`).join('')}${body}
+  </div>`;
+}
 
 V.discipline=()=>{
-  const xs=arr('incidents').sort((a,b)=>(b.at||'').localeCompare(a.at||''));const act=xs.filter(isSusp);
-  const row=x=>`<div class="row sp"><div><b>${esc(nm(x.player))}</b> · ${esc(INC[x.type]||x.type)}${x.type==='suspension'?` (${esc(x.games)} game${x.games>1?'s':''}${x.cleared?`, cleared${x.clearedBy?' by '+esc(nm(x.clearedBy)):''}`:suspLeft(x)?`, ${suspLeft(x)} left`:', served, ready to clear'})`:''}<div class="muted" style="font-size:14px">${esc(fmtWhen(x.at))}${x.game&&S.games[x.game]?' · '+esc(tName(S.games[x.game].home))+' vs '+esc(tName(S.games[x.game].away)):''} · Logged by ${esc(nm(x.by))}${x.note?' — '+esc(x.note):''}</div></div><div class="row">${isSusp(x)?`<button class="btn sm" data-act="lift" data-id="${x.id}">Clear player</button>`:''}<button class="ghost sm dan" data-act="delInc" data-id="${x.id}">Delete</button></div></div>`;
-  return `<div class="row sp"><h2 style="margin:0">Discipline</h2><button class="pri" data-act="addSusp">Suspend a player</button></div><div class="card"><h3>Active suspensions</h3>${act.length?`<div class="list">${act.map(row).join('')}</div>`:'<p class="muted">No one is currently suspended.</p>'}<p class="muted" style="font-size:14px;margin-bottom:0">Suspended players can\u2019t be checked in until an official or admin clears them. Games served count up automatically to show when they\u2019re due.</p></div><div class="card"><h3>All incidents</h3>${xs.length?`<div class="list">${xs.slice(0,150).map(row).join('')}</div>`:'<p class="muted">Nothing logged yet.</p>'}</div>`;
+  const all=arr('incidents').sort((a,b)=>(b.at||'').localeCompare(a.at||'')),active=all.filter(isSusp);
+  const row=x=>{
+    const left=suspLeft(x),game=S.games[x.game],length=plural(+x.games||1,'game');
+    const what=x.type!=='suspension'?INC[x.type]||x.type:x.cleared?`Suspended ${length}, cleared${x.clearedBy?` by ${nm(x.clearedBy)}`:''}`:
+      left?`Suspended ${length}, ${left} left`:`Suspended ${length}, all served`;
+    return `<li><span><span class="who-name">${esc(nm(x.player))}</span><span class="sub-line">${[what,fmtWhen(x.at),game?`${tName(game.home)} vs ${tName(game.away)}`:'',`Logged by ${nm(x.by)}`].filter(Boolean).map(esc).join(' · ')}</span>${x.note?`<span class="sub-line">${esc(x.note)}</span>`:''}</span>
+      <span class="row-end"><button class="ghost sm dan" data-act="delInc" data-id="${x.id}">Delete<span class="vh"> record for ${esc(nm(x.player))}</span></button>${isSusp(x)?`<button class="btn sm" data-act="lift" data-id="${x.id}">Clear player<span class="vh"> ${esc(nm(x.player))}</span></button>`:''}</span></li>`;
+  };
+  const past=all.filter(x=>!isSusp(x));
+  return `<section class="card"><div class="card-head"><h2>Suspended now${infoTip('Suspended players can’t be checked in until an official or admin clears them. Games served count up on their own, so you can see when someone is due.','How suspensions work')}</h2><button class="btn" data-act="addSusp">Suspend a player</button></div>${active.length?`<ul class="rows">${active.map(row).join('')}</ul>`:'<p class="muted">No one is suspended.</p>'}</section>
+    <section class="card"><h2>Incident log</h2>${past.length?`<ul class="rows">${past.slice(0,150).map(row).join('')}</ul>`:'<p class="muted">Fouls, ejections and warnings from game sheets show up here.</p>'}</section>`;
 };
 
-V.staff=(withinPeople=false)=>{
-  if(md()==='tour')return tourStaff(withinPeople);
-  const ps=Object.keys(S.people).sort((a,b)=>nm(a).localeCompare(nm(b)));
-  const title=withinPeople?'<h2>Officials & roles</h2>':'<h1 tabindex="-1">Staff</h1>';
-  return `<header class="gd-heading workspace-heading">${title}<button class="pri" data-act="addOfficial">${md()==='tour'?'Add staff':'Add an official'}</button></header><div class="card"><p class="muted" style="margin-top:0">${md()==='tour'?'Staff can check guests in and enter scores. Choose Organizer in the header to preview the staff view.':'Assign demo officials here. Choose Organizer in the header to preview the official view.'}</p><div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Joined</th><th>Role</th></tr></thead><tbody>${ps.map(p=>`<tr><td><b>${esc(nm(p))}</b>${p===me?' <span class="pill">You</span>':''}</td><td>${esc(fmtDate((S.people[p].joined||'').slice(0,10)))}</td><td>${p===me?'Admin':`<select data-ctl="role" data-p="${esc(p)}" aria-label="Role for ${esc(nm(p))}" style="padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--card);min-height:40px"><option value="player"${S.roles[p]?.role!=='official'?' selected':''}>${md()==='tour'?'Fan / coach':'Player'}</option><option value="official"${S.roles[p]?.role==='official'?' selected':''}>${md()==='tour'?'Staff':'Official'}</option></select>`}</td></tr>`).join('')}</tbody></table></div></div>`;
-};
-
-// Tournament staff are officials and scorer's table workers only. Coaches and fans are customers, not staff.
+// Staff are officials and scorer's table workers. Players, coaches and fans don't belong on this list.
 const isStaff=p=>S.roles[p]?.role==='official';
-function tourStaff(withinPeople){
-  const ps=Object.keys(S.people).filter(p=>p===me||isStaff(p)).sort((a,b)=>a===me?-1:b===me?1:nm(a).localeCompare(nm(b)));
-  const title=withinPeople?'<h2>Staff</h2>':'<h1 tabindex="-1">Staff</h1>';
-  const rows=ps.map(p=>`<tr><td><b>${esc(nm(p))}</b>${p===me?' <span class="pill">You</span>':''}</td><td>${esc(fmtDate((S.people[p].joined||'').slice(0,10)))}</td><td>${p===me?'Director':'Staff'}</td><td>${p===me?'':`<button class="ghost sm" data-act="rmStaff" data-id="${esc(p)}">Remove</button>`}</td></tr>`).join('');
-  return `<header class="gd-heading workspace-heading">${title}<button class="pri" data-act="addOfficial">Add staff</button></header><div class="card"><p class="muted" style="margin-top:0">Staff are your officials and scorer’s table workers. They can check guests in and enter scores. Coaches and fans aren’t staff, so they don’t appear here.</p>${ps.length>1?'':'<p class="muted">No staff yet. Choose <b>Add staff</b> to add an official or scorer’s table worker.</p>'}<div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Joined</th><th>Role</th><th aria-label="Actions"></th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
-}
-V.people=()=>{if(role()!=='admin')return workspaceHeading('Players')+V.history();const pv=['players','susp','staff'].includes(ctx.pv)?ctx.pv:'players';
-  return workspaceHeading('People')+`<div class="seg">${[['players','Player records'],['susp','Suspensions'],['staff','Officials & roles']].map(([k,l])=>`<button data-act="pv" data-id="${k}" aria-pressed="${k===pv}">${l}</button>`).join('')}</div>`+{players:V.history,susp:V.discipline,staff:()=>V.staff(true)}[pv]()};
+V.staff=(withinPeople=false)=>{
+  const tour=md()==='tour',people=[...new Set([me,...Object.keys(S.roles).filter(isStaff)])]
+    .sort((a,b)=>a===me?-1:b===me?1:nm(a).localeCompare(nm(b)));
+  const title=withinPeople?`<h2>Officials${infoTip('Officials can pick up open games, check players in and record results.','What officials can do')}</h2>`:
+    `<h1 tabindex="-1">Staff${infoTip('Staff can check guests in and enter scores. Coaches and fans aren’t staff, so they don’t appear here.','What staff can do')}</h1>`;
+  const add=`<button class="${withinPeople?'btn':'pri'}" data-act="addOfficial">${tour?'Add staff':'Add an official'}</button>`;
+  const rows=people.map(p=>{
+    const joined=fmtDate((S.people[p]?.joined||'').slice(0,10));
+    return `<li><span><span class="who-name">${esc(nm(p))}${p===me?' <span class="muted">(you)</span>':''}</span><span class="sub-line">${p===me?(tour?'Director':'Admin'):tour?'Staff':'Official'}${joined?` · Joined ${esc(joined)}`:''}</span></span>
+      ${p===me?'':`<span class="row-end"><button class="ghost sm dan" data-act="rmStaff" data-id="${esc(p)}">Remove<span class="vh"> ${esc(nm(p))}</span></button></span>`}</li>`;
+  }).join('');
+  const list=`<ul class="rows">${rows}</ul>${people.length>1?'':`<p class="muted">${tour?'No staff yet. Add the people who work the door and the scorer’s table.':'No officials yet. Add one so games can be covered.'}</p>`}`;
+  return withinPeople?`<section class="card"><div class="card-head">${title}${add}</div>${list}</section>`:
+    `<header class="gd-heading workspace-heading">${title}${add}</header><section class="card">${list}</section>`;
+};
+V.people=()=>{
+  if(role()!=='admin')return workspaceHeading('Players')+V.history();
+  const view=['players','susp','staff'].includes(ctx.pv)?ctx.pv:'players',suspended=arr('incidents').filter(isSusp).length;
+  return workspaceHeading('People')+`<div class="seg" role="group" aria-label="Show">${[['players','Players'],['susp',`Discipline${suspended?` (${suspended})`:''}`],['staff','Officials']].map(([key,label])=>
+    `<button type="button" data-act="pv" data-id="${key}" aria-pressed="${key===view}">${label}</button>`).join('')}</div>`+{players:V.history,susp:V.discipline,staff:()=>V.staff(true)}[view]();
+};
 
 /* ---------- game day and demo access ---------- */
 // Saves one scorebook change (from the scorekeeper screen or the camera feed below).
@@ -1089,42 +1204,75 @@ function changeAccount(next){
   if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true})}
 }
 
-function signIn({id,intent,guestOnly=false,gameSection}={}){
-  if(hosted){
-    const sh=modal(`<h3>Staff sign-in</h3><form id="staff-login">
-      <label>Username<input name="username" autocomplete="username" required></label>
+const roleIcons={scorekeeper:'court', guest:'ticket', organizer:'trophy', parent:'family', player:'user', official:'whistle'};
+const roleHints={
+  guest:'Box scores and play-by-play', parent:'Your player’s games and stats',
+  organizer:'Registration, schedules and staff', scorekeeper:'Live scoring and ticket check-in',
+  official:'Assignments and game sheets', player:'Teams and league registration',
+};
+/* Demo accounts as rows, split by workspace. Sign-in and the account menu share these. */
+function accountGroups(accounts,attributes,campusFirst=false){
+  const rows=items=>items.map(demo=>`<button type="button" ${attributes(demo)}>
+    ${icon(roleIcons[demo.role])}<span>${esc(demo.label)}<small>${roleHints[demo.role]}</small></span>${icon(demo.id===me?'check':'right')}
+  </button>`).join('');
+  const campus=accounts.filter(demo=>demo.workspace==='im'),events=accounts.filter(demo=>demo.workspace!=='im');
+  if(!campus.length||!events.length)return `<div class="account-rows">${rows(accounts)}</div>`;
+  return `<div class="account-switch" role="group" aria-label="Account type">
+      <button type="button" aria-pressed="${!campusFirst}" aria-controls="event-accounts">Tournaments</button>
+      <button type="button" aria-pressed="${campusFirst}" aria-controls="campus-accounts">Campus leagues</button>
+    </div>
+    <div id="event-accounts" class="account-rows"${campusFirst?' hidden':''}>${rows(events)}</div>
+    <div id="campus-accounts" class="account-rows"${campusFirst?'':' hidden'}>${rows(campus)}</div>`;
+}
+function bindAccountGroups(sheet){
+  const groups=sheet.querySelectorAll('.account-switch button');
+  groups.forEach(button=>button.onclick=()=>{
+    for(const group of groups){
+      group.setAttribute('aria-pressed',String(group===button));
+      sheet.querySelector('#'+group.getAttribute('aria-controls')).hidden=group!==button;
+    }
+  });
+}
+function staffSignIn(){
+  const sheet=modal(`<div class="gd-sign-head"><h2><img alt="" width="27" height="22" src="./assets/mark.svg">Staff sign-in</h2><button type="button" class="ghost sm" aria-label="Close" data-act="close">${icon('close')}</button></div>
+    <form id="staff-login">
+      <label>Username<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
       <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
-      ${location.protocol==='https:'?'<label class="row"><input type="checkbox" name="remember"> Stay signed in for 30 days on this personal device</label><small class="muted">Temporary setup accounts still expire after 12 hours.</small>':''}
-      <p role="alert" class="err"></p>
-      <div class="row end"><button type="button" class="btn" data-act="close">Cancel</button><button class="pri" type="submit">Sign in</button></div>
+      ${location.protocol==='https:'?`<label class="chk"><input type="checkbox" name="remember"> Stay signed in for 30 days</label><small class="muted">Use this on your own device only. Temporary setup accounts still expire after 12 hours.</small>`:''}
+      <p role="alert" class="err" id="staff-login-error"></p>
+      <button class="pri" type="submit">Sign in</button>
     </form>`);
-    const form=sh.querySelector('form');
-    form.onsubmit=async event=>{
-      event.preventDefault();
-      const button=form.querySelector('.pri');
-      button.disabled=true;
-      try{await store.login(form.elements.username.value.trim(),form.elements.password.value,form.elements.remember?.checked)}
-      catch(e){sh.querySelector('.err').textContent=errMsg(e);button.disabled=false}
-    };
-    form.elements.username.focus();
-    return;
-  }
+  sheet.classList.add('gd-sign-in');
+  const form=sheet.querySelector('form'),error=sheet.querySelector('.err'),button=form.querySelector('.pri');
+  const {username,password}=form.elements;
+  const flag=on=>[username,password].forEach(input=>{
+    if(on){input.setAttribute('aria-invalid','true');input.setAttribute('aria-describedby',error.id)}
+    else{input.removeAttribute('aria-invalid');input.removeAttribute('aria-describedby')}
+  });
+  form.oninput=()=>{if(error.textContent){error.textContent='';flag(false)}};
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    error.textContent='';
+    button.disabled=true;
+    button.textContent='Signing in…';
+    try{await store.login(username.value.trim(),password.value,form.elements.remember?.checked)}
+    catch(e){
+      error.textContent=errMsg(e);
+      button.disabled=false;
+      button.textContent='Sign in';
+      if(!e.offline){flag(true);password.select();password.focus()}
+    }
+  };
+  username.focus();
+}
+function signIn({id,intent,guestOnly=false,gameSection}={}){
+  if(hosted)return staffSignIn();
   const pending=intent&&S.tours[id],guestEvent=guestOnly&&S.tours[id];
   const gameTour=gameSection&&S.games[gameDay.selectedId()]?.tour;
   const choices=gameTour?demoAccounts.filter(demo=>canSeeTournamentStats(gameDayAccount(demo),gameTour)):
     guestEvent?demoAccounts.filter(demo=>demo.role==='guest'):
     pending?demoAccounts.filter(demo=>canBuyAs(demo,id)):demoAccounts;
-  const campus=choices.filter(demo=>demo.workspace==='im');
-  const roleIcons={scorekeeper:'court', guest:'ticket', organizer:'trophy', parent:'family', player:'user', official:'whistle'};
-  const roleHints={
-    guest:'Box scores and play-by-play', parent:'Your player’s games and stats',
-    organizer:'Registration, schedules and staff', scorekeeper:'Live scoring and ticket check-in',
-    official:'Assignments and game sheets', player:'Teams and league registration'
-  };
-  const quickChoices=accounts=>accounts.map(demo=>
-    `<button type="button" data-demo-account="${esc(demo.id)}">
-      ${icon(roleIcons[demo.role])}<span>${esc(demo.label)}<small>${roleHints[demo.role]}</small></span>${icon('right')}
-    </button>`).join('');
+  const pick=demo=>`data-demo-account="${esc(demo.id)}"`;
   const resume=next=>{
     if((pending||guestEvent||gameTour)&&!choices.includes(next)){
       reject(`Choose ${choices.map(demo=>demo.label).join(' or ')} to continue.`);
@@ -1150,12 +1298,7 @@ function signIn({id,intent,guestOnly=false,gameSection}={}){
     ${pending?`<p class="muted gd-sign-context">${intent==='ticket'?'Buy tickets':'Register a team'} · ${esc(pending.name)}</p>`:
       guestEvent?`<p class="muted gd-sign-context">${esc(guestEvent.name)}</p>`:''}
     <div class="gd-demo-accounts"><p>${gameSection?'Choose a demo account to view '+(gameSection==='plays'?'play-by-play':'the box score')+'.':'Choose a demo account. Changes stay in this browser.'}</p>
-      ${campus.length?`<div class="account-switch" role="group" aria-label="Account type">
-        <button type="button" aria-pressed="true" aria-controls="event-accounts">Tournaments</button>
-        <button type="button" aria-pressed="false" aria-controls="campus-accounts">Campus leagues</button>
-      </div>`:''}
-      <div id="event-accounts" class="account-rows">${quickChoices(choices.filter(demo=>demo.workspace!=='im'))}</div>
-      ${campus.length?`<div id="campus-accounts" class="account-rows" hidden>${quickChoices(campus)}</div>`:''}
+      ${accountGroups(choices,pick)}
     </div>
     <details class="gd-credentials"><summary tabindex="0"><span class="gd-use-credentials">Use a username and password</span><span class="gd-back-to-accounts">Back to demo accounts</span></summary>
       <form id="gd-sign-form">
@@ -1193,13 +1336,7 @@ function signIn({id,intent,guestOnly=false,gameSection}={}){
     if(next)resume(next);
     else reject('That username or password doesn’t match a demo account.');
   };
-  const groups=sheet.querySelectorAll('.account-switch button');
-  groups.forEach(button=>button.onclick=()=>{
-    for(const group of groups){
-      group.setAttribute('aria-pressed',String(group===button));
-      sheet.querySelector('#'+group.getAttribute('aria-controls')).hidden=group!==button;
-    }
-  });
+  bindAccountGroups(sheet);
   sheet.querySelectorAll('[data-demo-account]').forEach(button=>{
     button.onclick=()=>resume(demoAccounts.find(demo=>demo.id===button.dataset.demoAccount));
   });
@@ -1211,6 +1348,23 @@ function signIn({id,intent,guestOnly=false,gameSection}={}){
 
 /* ---------- render ---------- */
 let rq=0;function queue(){if(!rq)rq=requestAnimationFrame(()=>{rq=0;render()})}
+
+/* The workspace tabs scroll on a phone. Keep the current one in view and mark the side that has more. */
+function markMoreTabs(nav=$('#nav')){
+  const more=[nav.scrollLeft>2?'start':'',nav.scrollLeft+nav.clientWidth<nav.scrollWidth-2?'end':''].filter(Boolean).join(' ');
+  if(more)nav.dataset.more=more;
+  else delete nav.dataset.more;
+}
+function revealCurrentTab(nav=$('#nav')){
+  const current=nav.querySelector('[aria-current="page"]')?.getBoundingClientRect(),view=nav.getBoundingClientRect();
+  if(current?.width&&(current.left<view.left+44||current.right>view.right-44)){
+    nav.scrollLeft+=current.left+current.width/2-view.left-view.width/2;
+  }
+  markMoreTabs(nav);
+}
+$('#nav').addEventListener('scroll',()=>markMoreTabs(),{passive:true});
+addEventListener('resize',()=>revealCurrentTab());
+document.fonts?.ready.then(()=>revealCurrentTab());
 
 function updateLiveMarkup(current,next){
   if(current.nodeName!==next.nodeName||current.id!==next.id||
@@ -1286,11 +1440,14 @@ function render(){
   const focusedTicket=ae?.matches('.tix')&&main.contains(ae)?ae.dataset.id:'';
   const readyTicket=focusedTicket&&!ae.classList.contains('used');
 
-  nav.classList.toggle('many-tabs',tabs.length>4);
   nav.hidden=!account;
-  const navHtml=tabs.map(([k,l])=>`<button type="button" data-act="tab" data-id="${k}"${k===tab?' aria-current="page"':''}>${l}</button>`).join('')+(tabs.length>4?`<label class="workspace-picker"><span>Workspace</span><select data-ctl="workspaceView" aria-label="Workspace">
-    ${tabs.map(([key,label])=>`<option value="${key}"${tab===key?' selected':''}>${label}</option>`).join('')}</select></label>`:'');
-  if(nav.innerHTML!==navHtml)nav.innerHTML=navHtml;
+  const navHtml=tabs.map(([k,l])=>`<button type="button" data-act="tab" data-id="${k}"${k===tab?' aria-current="page"':''}>${l}</button>`).join('');
+  if(nav.innerHTML!==navHtml){
+    const position=nav.scrollLeft;
+    nav.innerHTML=navHtml;
+    nav.scrollLeft=position;
+    revealCurrentTab(nav);
+  }
   const legacy=organizer&&(!['gameDay','playerHistory'].includes(tab)||tab==='gameDay'&&leagueGameDayActive());
   const previewName=R==='admin'?'Organizer':R==='official'?(M==='tour'?'Staff preview':'Official preview'):(M==='tour'?'Guest preview':'Player preview');
   const headerGames=canScore(gameDayAccount())?'<button class="gd-header-button gd-header-games" type="button" data-act="gdFixtures" aria-haspopup="dialog">Games</button>':'';
@@ -1298,8 +1455,8 @@ function render(){
 
   // Demo mode: the name in the top right is a button that switches accounts (and, for organizers, preview roles).
   const whoName=!hosted&&(legacy||viewAs)?previewName:esc(account?.label||'');
-  const whoHtml=account?`${!hosted?`<button class="gd-account-button" type="button" data-act="switchRole" aria-haspopup="dialog" aria-label="Switch account. Signed in as ${whoName}">${whoName}<span class="role-caret" aria-hidden="true"></span></button>${legacy||viewAs?'':headerGames+headerMenu}`
-    :`<span class="gd-account">${esc(account.label)}</span>${headerGames}${headerMenu}`}<button type="button" class="gd-header-button" data-act="signOut">Sign out</button>`
+  const whoHtml=account?!hosted?`${viewAs?'<button type="button" class="gd-header-button" data-act="previewLegacyRole" data-id="">Exit preview</button>':legacy?'':headerGames+headerMenu}<button class="gd-account-button" type="button" data-act="switchRole" aria-haspopup="dialog" aria-label="Account menu. ${viewAs?`Viewing as ${whoName}`:`Signed in as ${whoName}`}">${icon('user')}<span>${whoName}</span><span class="role-caret" aria-hidden="true"></span></button>`
+    :`<span class="gd-account">${esc(account.label)}</span>${headerGames}${headerMenu}<button type="button" class="gd-header-button" data-act="signOut">Sign out</button>`
     :`<nav class="public-links" aria-label="Main">${tabs.map(([id,label])=>
         `<button type="button" class="gd-public-nav" data-act="tab" data-id="${id}"${tab===id?' aria-current="page"':''}>${icon(id==='tours'?'trophy':'court')}${label}</button>`).join('')}</nav>
       <button type="button" class="gd-header-button" data-act="signIn">${icon('user')}Sign in</button>`;
@@ -1398,7 +1555,7 @@ const saveDraft=d=>{
     else localStorage.removeItem(draftKey);
   }catch(e){toast('This browser could not save your draft.')}
 };
-const draftCard=()=>wzDraft?`<div class="card att draftcard" style="padding:16px 18px"><div><b>Unfinished league${wzDraft.w?.name?': '+esc(wzDraft.w.name):''}</b><div class="muted" style="font-size:14px">Saved as a draft${wzDraft.at?' '+esc(fmtWhen(wzDraft.at)):''}. It hasn\u2019t been created yet.</div></div><span class="row"><button class="pri sm" data-act="setup">Continue setup</button><button class="ghost sm" data-act="dropDraft">Discard</button></span></div>`:'';
+const draftCard=()=>wzDraft?`<section class="card draftcard"><div class="card-head"><div><h2>${wzDraft.w?.name?`Finish setting up ${esc(wzDraft.w.name)}`:'Finish setting up your league'}</h2><p class="muted">Draft saved${wzDraft.at?' '+esc(fmtWhen(wzDraft.at)):''}. Players can’t see it yet.</p></div><span class="row"><button class="ghost" data-act="dropDraft">Discard draft</button><button class="pri" data-act="setup">Continue setup</button></span></div></section>`:'';
 const defaultSB=()=>({nights:{1:['18:00','19:00','20:00','21:00'],2:['18:00','19:00','20:00','21:00'],3:['18:00','19:00','20:00','21:00'],4:['18:00','19:00','20:00','21:00']},links:[],locs:[{id:'c1',name:'Court 1'}],offc:[],cap:'',mode:'times'});
 const addHour=t=>{const[h,m]=(t||'17:00').split(':').map(Number);return `${pad(Math.min(23,h+1))}:${pad(m)}`};
 const ap=t=>`${t12(t)} ${+t.split(':')[0]<12?'AM':'PM'}`;
@@ -1428,10 +1585,10 @@ function mountSlotBuilder(el,st){normSB(st);let sel={day:null,times:[]};
     const addNight=free.length?`<select data-addday aria-label="Add a night"><option value="">+ Night</option>${free.map(i=>`<option value="${i}">${DAYL[i]}</option>`).join('')}</select>`:'';
     const body=st.mode==='times'?`<div class="nights">${days.map(d=>`<div class="night"><div class="nh"><b>${DAYS[d]}</b><button type="button" class="x" data-rmday="${d}" aria-label="Remove ${DAYL[d]}">×</button></div>${st.nights[d].map((t,j)=>`<div class="trow"><span class="tchip"><select data-d="${d}" data-j="${j}" aria-label="${DAYL[d]} game time">${TIMEOPTS(t)}</select><button type="button" class="x" data-rmt="${d}_${j}" aria-label="Remove time">×</button></span>${multi?`<div class="cps">${st.locs.map(c=>{const on=!st.offc.includes(`${d}|${t}|${c.id}`);return `<button type="button" class="cp${on?' on':''}" data-ct="${d}|${t}|${c.id}" aria-pressed="${on}" title="${esc(c.name)}" aria-label="${esc(c.name)} at ${DAYL[d]} ${ap(t)}: ${on?'available':'not available'}">${esc(abbr(c.name))}</button>`}).join('')}</div>`:''}</div>`).join('')}<button type="button" class="mini" data-addt="${d}">+ Time</button></div>`).join('')}<div class="night addn">${addNight}</div></div>`
       :`<div class="nights">${days.map(d=>{const ls=st.links.filter(l=>+l.day===d),un=unlinked(st,d);return `<div class="night"><div class="nh"><b>${DAYS[d]}</b></div>${[...ls.map(l=>({k:'l',t:l.times[0],l})),...un.map(t=>({k:'u',t}))].sort((a,b)=>a.t.localeCompare(b.t)).map(x=>x.k==='l'?`<div class="lk"><div><b>${esc(andList(x.l.times.map(t=>t12(t))))} ${+x.l.times[x.l.times.length-1].split(':')[0]<12?'AM':'PM'}</b><small>${capL(x.l)} teams</small></div><button type="button" class="x" data-unlink="${x.l.id}" aria-label="Unlink this slot">×</button></div>`:`<button type="button" class="tb${sel.day===d&&sel.times.includes(x.t)?' on':''}" data-pick="${d}_${x.t}" aria-pressed="${sel.day===d&&sel.times.includes(x.t)}">${ap(x.t)}</button>`).join('')}</div>`}).join('')}</div>
-        <div class="linkbar"><span>${sel.times.length?`<b>${DAYS[sel.day]} ${esc(andList(sel.times.map(t=>t12(t))))}</b>`:'Tap times on one night, then link them.'}</span><span class="row"><button type="button" class="pri sm" data-link${sel.times.length?'':' disabled'}>Link as a slot</button>${loose?`<button type="button" class="btn sm" data-pairall>Pair the rest in twos</button>`:''}</span></div>`;
+        <div class="linkbar"><span>${sel.times.length?`<b>${DAYS[sel.day]} ${esc(andList(sel.times.map(t=>t12(t))))}</b>`:'Tap times on one night, then link them.'}</span><span class="row"><button type="button" class="btn sm" data-link${sel.times.length?'':' disabled'}>Link as a slot</button>${loose?`<button type="button" class="btn sm" data-pairall>Pair the rest in twos</button>`:''}</span></div>`;
     const courts=`<div class="row courts" style="gap:8px"><b class="lbl2">Courts</b>${st.locs.map((l,i)=>`<span class="tchip"><input data-loc="${i}" value="${esc(l.name)}" aria-label="Court ${i+1} name" placeholder="Court name">${multi?`<span class="ab">${esc(abbr(l.name))}</span><button type="button" class="x" data-rml="${i}" aria-label="Remove ${esc(l.name)}">×</button>`:''}</span>`).join('')}<button type="button" class="mini" data-addl>+ Court</button></div>`;
     el.innerHTML=courts+tabs+body+`<div class="sgfoot"><div><div class="row" style="gap:8px"><b class="lbl2">Teams per slot</b><label class="chk" style="margin:0"><input type="checkbox" id="capauto"${st.cap?'':' checked'}> Auto</label>${st.cap?`<input type="number" min="2" id="capn" value="${esc(st.cap)}" style="width:90px;margin:0" aria-label="Teams per slot">`:''}</div><div class="hint" style="margin-top:2px">How many teams can sign up for each slot. Auto fits 2 teams per game.</div></div>
-      <div class="sumbox" aria-live="polite"><b>${typeof plan==='string'?0:plan.length} slot${typeof plan!=='string'&&plan.length===1?'':'s'}</b>${loose?` <span style="color:var(--hotink)">· ${loose} game time${loose===1?' isn’t':'s aren’t'} in a slot yet</span>`:typeof plan!=='string'?' <span class="muted">· each team picks one</span>':''}${st.mode==='times'&&!st.links.length?` <button type="button" class="back" data-mode="link" style="min-height:0;padding:0 0 0 6px">Next: make slots →</button>`:''}</div>`;
+      <div class="sumbox" aria-live="polite"><b>${typeof plan==='string'?0:plan.length} slot${typeof plan!=='string'&&plan.length===1?'':'s'}</b>${loose?` <span style="color:var(--hotink)">· ${loose} game time${loose===1?' isn’t':'s aren’t'} in a slot yet</span>`:typeof plan!=='string'?' <span class="muted">· each team picks one</span>':''}${st.mode==='times'&&!st.links.length?` <button type="button" class="btn sm" data-mode="link">Make slots</button>`:''}</div>`;
     const q=x=>el.querySelectorAll(x);
     q('[data-mode]').forEach(b=>b.onclick=()=>{st.mode=b.dataset.mode;sel={day:null,times:[]};draw()});
     q('[data-addday]').forEach(sl=>sl.onchange=()=>{if(sl.value==='')return;const d=+sl.value,pd=days[days.length-1],prev=st.nights[pd];st.nights[d]=prev?[...prev]:['18:00','19:00'];if(prev)st.offc=[...st.offc,...st.offc.filter(k=>k.startsWith(pd+'|')).map(k=>d+k.slice(String(pd).length))];draw()});
@@ -1579,11 +1736,11 @@ function leagueWizard(L,fresh,startAt){const edit=!!L,sorted=()=>arr('sports').s
         ${w.quiz.questions.length?`<label style="margin-top:14px">Passing score<span class="hint">How many of the ${w.quiz.questions.length} questions players need right.</span><input id="qp" type="number" min="1" max="${w.quiz.questions.length}" value="${esc(w.quiz.pass)}" placeholder="${Math.ceil(w.quiz.questions.length*.8)}"></label>`:''}</div>`:''}`;
     const r=(i,label,val)=>`<div class="row sp rv"><span class="muted">${label}</span><span class="row" style="gap:12px;justify-content:flex-end"><b style="text-align:right">${val}</b><button type="button" class="back" data-go="${i}">Change<span class="vh"> ${esc(label.toLowerCase())}</span></button></span></div>`;
     const sl=!w.hasSeason?'Not used':w.useSlots?(edit&&L.slots?.length?`${L.slots.length} slots`:(()=>{const p=slotPlan();return typeof p==='string'?'Not finished':`${p.length} slots`})()):'None';
-    return `<p class="hint">Check everything once more. You can change any of it later from the league’s Settings.</p><div class="list">${r(0,'League',esc(w.name)+(w.division?' · '+esc(w.division):''))}${r(0,'Sport',esc(s?.name||'—'))}${r(1,'Format',{both:'Regular season, then playoffs',season:'Regular season only',bracket:'Playoffs only (one-time bracket)'}[w.format]||'—')}${w.hasSeason?r(1,'Weekly time slots',sl):''}${r(2,'Dates',DATES.filter(([d])=>w[d]&&showDate(d)).map(([d,l])=>`${l}: ${esc(fmtDate(w[d]))}`).join('<br>')||'None yet')}${r(3,'Maximum teams',w.limitTeams==='slots'?`${slotCapTotal()} (fills the time slots)`:w.limitTeams===true?esc(w.maxTeams):'No limit')}${w.playoffs&&w.hasSeason?r(3,'Sportsmanship minimum',w.hasMin?esc(w.minSport):'No minimum'):''}${r(4,'Game length',esc(w.gameMinutes)+' minutes')}${r(4,'Check-in',w.requireCheckin?'Required every game':'Optional')}${r(5,'Waiver',w.waiverMode==='file'?((wfile||w.waiverFile)?esc((wfile||w.waiverFile).name):`Upload later<br><small style="color:var(--hotink);font-weight:500">${w.requireCheckin?'No one can check in until it\u2019s posted':'Players could play before signing'}</small>`):w.waiverMode==='text'?'Typed waiver':'None')}${r(6,'Rules document',file?esc(file.name)+' (uploads when you save)':s?.rulesFile?esc(s.rulesFile.name):'None')}${r(6,'Rules quiz',w.quizOn?`${w.quiz.questions.length} questions, ${esc(w.quiz.pass)} to pass`:'None')}</div>`};
+    return `<p class="hint">Check everything once more. You can change any of it later from the league’s Settings.</p><div class="list">${r(0,'League',esc(w.name)+(w.division?' · '+esc(w.division):''))}${r(0,'Sport',esc(s?.name||'Not picked'))}${r(1,'Format',{both:'Regular season, then playoffs',season:'Regular season only',bracket:'Playoffs only (one-time bracket)'}[w.format]||'Not picked')}${w.hasSeason?r(1,'Weekly time slots',sl):''}${r(2,'Dates',DATES.filter(([d])=>w[d]&&showDate(d)).map(([d,l])=>`${l}: ${esc(fmtDate(w[d]))}`).join('<br>')||'None yet')}${r(3,'Maximum teams',w.limitTeams==='slots'?`${slotCapTotal()} (fills the time slots)`:w.limitTeams===true?esc(w.maxTeams):'No limit')}${w.playoffs&&w.hasSeason?r(3,'Sportsmanship minimum',w.hasMin?esc(w.minSport):'No minimum'):''}${r(4,'Game length',esc(w.gameMinutes)+' minutes')}${r(4,'Check-in',w.requireCheckin?'Required every game':'Optional')}${r(5,'Waiver',w.waiverMode==='file'?((wfile||w.waiverFile)?esc((wfile||w.waiverFile).name):`Upload later<br><small style="color:var(--hotink);font-weight:500">${w.requireCheckin?'No one can check in until it\u2019s posted':'Players could play before signing'}</small>`):w.waiverMode==='text'?'Typed waiver':'None')}${r(6,'Rules document',file?esc(file.name)+' (uploads when you save)':s?.rulesFile?esc(s.rulesFile.name):'None')}${r(6,'Rules quiz',w.quizOn?`${w.quiz.questions.length} questions, ${esc(w.quiz.pass)} to pass`:'None')}</div>`};
   const addSport=()=>form('Add a new sport',sportFields({}),async d=>{const id=rid();await put('sports',id,cleanSport(d));w.sport=id;setTimeout(draw,60)},{sub:'Save sport and go back',intro:'Roster rules are set once per sport and shared by every league of that sport. You can add its rules document in the Rules step.',onCancel:draw});
   function draw(issue,{focusStep=false}={}){
     const last=step===WZ.length-1;
-    const sh=modal(`<header class="row sp schedule-builder-heading"><h3 style="margin:0">${edit?'League settings':'New league'}</h3><button type="button" class="ghost" id="wx">Close</button></header>
+    const sh=modal(`<header class="row sp schedule-builder-heading"><h3>${edit?'League settings':'New league'}</h3><button type="button" class="ghost" id="wx">Close</button></header>
       <form id="wf" novalidate><div class="tour-setup-body">
       <div class="wz" role="group" aria-label="League setup steps">${WZ.map(([,label],i)=>`<button type="button" data-step="${i}" class="${i===step?'on':i<=seen?'ok':''}"${i>seen?' disabled':''}${i===step?' aria-current="step"':''}>${i+1}. ${label}</button>`).join('')}</div>
       ${banner?`<div class="filebox row sp"><span>League draft resumed</span><button type="button" class="ghost sm" id="fresh">Start over</button></div>`:''}<h2 id="league-step-title" tabindex="-1">${WZ[step][1]}</h2>${body()}
@@ -1847,13 +2004,21 @@ const A={
   close:closeM,
   signIn,
   signOut:()=>hosted?store.logout().catch(e=>toast(errMsg(e))):changeAccount(null),
+  // One menu for who is signed in, what they manage, what they see, and signing out.
   switchRole:()=>{
-    if(hosted)return;
-    const group=(title,list)=>`<h3 class="switch-group">${title}</h3><div class="gd-role-choices">${list.map(a=>`<button class="btn" type="button" data-act="switchAccount" data-id="${esc(a.id)}" aria-pressed="${a.id===account?.id}">${esc(a.label)}</button>`).join('')}</div>`;
-    const preview=account?.role==='organizer'?`<h3 class="switch-group">Preview as (stay signed in as organizer)</h3><div class="gd-role-choices">${(md()==='tour'?['Director','Staff','Fan / coach']:['Admin','Official','Player']).map((label,i)=>{const key=['','official','player'][i];return `<button class="btn" type="button" data-act="previewLegacyRole" data-id="${key}" aria-pressed="${key===viewAs}">${label}</button>`}).join('')}</div>`:'';
-    modal(`<div class="gd-sign-head"><h2>Switch account</h2><button type="button" class="ghost" data-act="close">Close</button></div>
-      <p class="muted" style="margin-top:0">Demo accounts. Switching keeps you on the same tournament or game when that account can see it.</p>
-      ${group('Tournaments',demoAccounts.filter(a=>!a.workspace))}${group('Intramurals',demoAccounts.filter(a=>a.workspace))}${preview}`);
+    if(hosted||!account)return;
+    const organizer=account.role==='organizer',tour=md()==='tour';
+    const choices=(act,items,selected)=>`<div class="seg">${items.map(([key,label])=>
+      `<button type="button" data-act="${act}" data-id="${key}" aria-pressed="${key===selected}">${label}</button>`).join('')}</div>`;
+    const sheet=modal(`<div class="gd-sign-head"><h2>Account</h2><button type="button" class="ghost sm" aria-label="Close" data-act="close">${icon('close')}</button></div>
+      <p class="account-now">${icon(roleIcons[account.role])}<span><b>${esc(account.label)}</b><small>${roleHints[account.role]}</small></span></p>
+      ${organizer?`<section><h3>Workspace</h3>${choices('setMode',[['tour','Tournaments'],['im','Intramural leagues']],md())}</section>
+      <section><h3>Preview as${infoTip(tour?'See what each role sees while you stay signed in. In the fan and coach preview, no team or ticket is saved.':'See what each role sees while you stay signed in.','About previews')}</h3>
+        ${choices('previewLegacyRole',tour?[['','Director'],['official','Staff'],['player','Fan or coach']]:[['','Admin'],['official','Official'],['player','Player']],viewAs)}</section>`:''}
+      <section><h3>Switch demo account</h3>${accountGroups(demoAccounts,demo=>`data-act="switchAccount" data-id="${esc(demo.id)}" aria-pressed="${demo.id===me}"`,account.workspace==='im')}</section>
+      <div class="account-out"><button type="button" class="btn" data-act="signOut">Sign out</button></div>`);
+    sheet.classList.add('gd-sign-in','account-menu');
+    bindAccountGroups(sheet);
   },
   switchAccount:({id})=>{
     const next=demoAccounts.find(a=>a.id===id);if(!next||hosted)return;
@@ -1864,13 +2029,6 @@ const A={
     if(gameLink)gameDay.open?.(gameLink);
     toast(`Switched to ${next.label}.`);
   },
-  legacyRole:()=>{
-    if(account?.role!=='organizer')return;
-    const labels=md()==='tour'?['Director','Staff','Fan / coach']:['Admin','Official','Player'];
-    modal(`<div class="gd-sign-head"><h2>Preview workspace</h2><button type="button" class="ghost" data-act="close">Close</button></div>
-      ${md()==='tour'?'<p class="muted">Try registration and checkout in Fan / coach preview. No team or ticket will be saved.</p>':''}
-      <div class="gd-role-choices">${['','official','player'].map((key,i)=>`<button class="btn" data-act="previewLegacyRole" data-id="${key}" aria-pressed="${key===viewAs}">${labels[i]}</button>`).join('')}</div>`);
-  },
   previewLegacyRole:({id})=>{
     if(account?.role!=='organizer'||!['','official','player'].includes(id))return;
     if(viewAs!==id)ctx.tt='';
@@ -1879,9 +2037,8 @@ const A={
   },
   gdMenu:()=>{
     const views=[...$('#nav').querySelectorAll('button[data-act="tab"]')];
-    modal(`<div class="gd-sign-head"><h2>Workspace</h2><button class="ghost" type="button" data-act="close">Close</button></div>
-      <div class="gd-role-choices">${views.map(view=>`<button class="btn" type="button" data-act="gdMenuTab" data-id="${esc(view.dataset.id)}"${view.hasAttribute('aria-current')?' aria-current="page"':''}>${esc(view.textContent)}</button>`).join('')}
-      <button class="btn gd-menu-signout" type="button" data-act="signOut">Sign out</button></div>`);
+    modal(`<div class="gd-sign-head"><h2>Go to</h2><button type="button" class="ghost sm" aria-label="Close" data-act="close">${icon('close')}</button></div>
+      <ul class="rows menu-rows">${views.map(view=>`<li><button type="button" class="row-open" data-act="gdMenuTab" data-id="${esc(view.dataset.id)}"${view.hasAttribute('aria-current')?' aria-current="page"':''} aria-label="${esc(view.textContent)}"></button><span class="who-name">${esc(view.textContent)}</span>${view.hasAttribute('aria-current')?icon('check'):goIcon()}</li>`).join('')}</ul>`);
   },
   gdMenuTab:({id})=>{
     closeM();
@@ -1924,6 +2081,8 @@ const A={
     const publicNavigation=!account&&tab!==d.id;
     const navigating=tab!==d.id;
     const fromContent=navigating&&$('#main').contains(document.activeElement);
+    // Choosing Leagues from inside a league goes back to the list.
+    if(d.id==='manage'&&tab==='manage'&&(ctx.lp||ctx.lv))return goCampus(()=>{ctx.lp='';ctx.lv=''});
     const localEvent=tab==='tours'&&d.id==='gameDay'&&ctx.tp&&!store.hasPublishedTournament(ctx.tp)?ctx.tp:'';
     if(navigating)saveCurrentView();
     if(navigating&&d.id==='tours'&&!ctx.tp)ctx.eventFilter='all';
@@ -1951,22 +2110,27 @@ const A={
     A.tab({id:'schedule'});
     $('#campus-schedule-title')?.focus({preventScroll:true});
   },
-  manageL:d=>{ctx.lp=d.id;ctx.lv='';tab='manage';renderWorkspacePage()},
-  openL:d=>{ctx.lp=d.id;ctx.lv='';ctx.lt='teams';tab='manage';renderWorkspacePage()},
-  lv:d=>{ctx.lv=d.id;if(!d.id)ctx.lp='';renderWorkspacePage()},
+  openL:d=>goCampus(()=>{ctx.lp=d.id;ctx.lv='';ctx.lt='teams';tab='manage'}),
+  lv:d=>goCampus(()=>{ctx.lv=d.id;if(!d.id)ctx.lp=''}),
   ltab:d=>{
+    const from=JSON.stringify(currentView());
+    saveCurrentView();
     if(d.id&&S.leagues[d.id])ctx.lp=d.id;
     ctx.lt=d.tab;tab='manage';render();
-    const picker=$('#league-view');
-    const selected=picker?.getClientRects().length?picker:document.getElementById('league-tab-'+d.tab);
+    gameRoute('',{push:JSON.stringify(currentView())!==from,view:currentView()});
+    const selected=document.getElementById('league-tab-'+d.tab);
     selected?.focus({preventScroll:true});
     selected?.scrollIntoView({block:'nearest',inline:'nearest'});
   },
   pv:d=>{ctx.pv=d.id;render()},
   sf:d=>{ctx.sf=d.id;render()},
-  goSched:d=>{ctx.sf=d.id;ctx.league='*';tab='schedule';renderWorkspacePage()},
-  goPeople:d=>{ctx.pv=d.id;tab='people';renderWorkspacePage()},
-  dropDraft:()=>{saveDraft(null);wzFiles={};render();toast('Draft discarded.')},
+  goSched:d=>goCampus(()=>{ctx.sf=d.id;ctx.league='*';tab='schedule'}),
+  goPeople:d=>goCampus(()=>{ctx.pv=d.id;tab='people'}),
+  dropDraft:()=>{
+    const draft=wzDraft,files=wzFiles;
+    saveDraft(null);wzFiles={};render();
+    toast('Draft discarded.',()=>{saveDraft(draft);wzFiles=files;render()});
+  },
   addWaiver:d=>leagueWizard(S.leagues[d.id],false,WZ.findIndex(x=>x[0]==='waiver')),
   catchUp:d=>gate(d.id,()=>{toast('You\u2019re all set to play.');render()}),
   addPlayoffs:d=>run(()=>upd('leagues',d.id,{noPlayoffs:false})),
@@ -1991,10 +2155,18 @@ const A={
   setup:()=>leagueWizard(),
   newSport:()=>form('New sport',sportFields({}),async d=>{await put('sports',rid(),cleanSport(d))}),
   editSport:d=>form('Edit sport',sportFields(S.sports[d.id]),async x=>{const{id:_,...rest}=S.sports[d.id];await put('sports',d.id,{...rest,...cleanSport(x)})}),
-  delSport:d=>{if(arr('leagues').some(l=>l.sport===d.id))return toast('Delete this sport’s leagues first.');confirmM('Delete this sport?',()=>del('sports',d.id))},
+  delSport:d=>{if(arr('leagues').some(l=>l.sport===d.id))return toast('Delete this sport’s leagues first.');confirmM(`Delete ${S.sports[d.id]?.name||'this sport'}?`,()=>del('sports',d.id),{summary:'Its roster sizes and rules are removed.',submitLabel:'Delete sport'})},
   newLeague:()=>A.setup(),
   editLeague:d=>leagueWizard(S.leagues[d.id]),
-  delLeague:d=>confirmM('Delete this league, its teams and its games? This can’t be undone.',async()=>{await batch([...lgGames(d.id).map(g=>()=>del('games',g.id)),...lgTeams(d.id).map(t=>()=>del('teams',t.id))]);await del('leagues',d.id);ctx.league='';ctx.lp=''}),
+  delLeague:d=>{
+    const league=S.leagues[d.id];
+    if(!league||role()!=='admin')return;
+    confirmM(`Delete ${league.name}?`,async()=>{
+      await deleteLeague(d.id);
+      ctx.league='';ctx.lp='';ctx.lv='';render();
+      toast(`${league.name} was deleted.`);
+    },{summary:`This removes ${plural(lgTeams(d.id).length,'team')}, ${plural(lgGames(d.id).length,'game')} and their records. It can’t be undone.`,submitLabel:'Delete league'});
+  },
   toggleReg:d=>{
     const league=S.leagues[d.id];
     if(role()!=='admin'||!league||league.status==='complete')return;
@@ -2009,12 +2181,12 @@ const A={
   },
   delTeam:d=>{const team=S.teams[d.id];if(!team)return;if(arr('games').some(g=>g.home===d.id||g.away===d.id))return toast(teamOnScheduleMessage(team));confirmM(`Remove ${team.name}?`,()=>removeUnscheduledTeam(team),{submitLabel:'Remove team'})},
   genRR:d=>{const league=S.leagues[d.id],ts=lgTeams(d.id),lock=regularScheduleLock(d.id,lgGames(d.id),S.incidents);if(lock)return toast(lock);if(ts.length<2)return toast('Need at least two teams.');if(league.slots?.length)return genSlots(d.id);
-    form('Generate regular season',[...slotFields('First game day').map(f=>f.k==='date'&&S.leagues[d.id].seasonStart?{...f,value:S.leagues[d.id].seasonStart}:f),{k:'cycles',label:'Times each team plays each other',type:'select',value:1,options:[[1,'Once'],[2,'Twice']]},{k:'wipe',label:'Replace regular-season games without records',type:'check',value:true}],async x=>{
+    form('Generate schedule',[...slotFields('First game day').map(f=>f.k==='date'&&S.leagues[d.id].seasonStart?{...f,value:S.leagues[d.id].seasonStart}:f),{k:'cycles',label:'Times each team plays each other',type:'select',value:1,options:[[1,'Once'],[2,'Twice']]},{k:'wipe',label:'Replace regular-season games without records',type:'check',value:true}],async x=>{
       const s=slots(x);if(typeof s==='string')return s;let rounds=rr(ts.map(t=>t.id));if(+x.cycles===2)rounds=[...rounds,...rounds.map(r=>r.map(([a,b])=>[b,a]))];
       const planned=rounds.flatMap((pairings,round)=>pairings.map(([home,away],index)=>
         blankGame(d.id,home,away,slotAt(s,addDays(x.date,7*round),index))));
       const saved=await saveRegularSchedule(league,ts,planned,x.wipe);
-      toast(scheduleSavedMessage(saved));},{sub:'Generate',intro:`Round robin for ${ts.length} teams, one round per week. Games reserve ${leagueGameMinutes(S.leagues[d.id])} minutes.`})},
+      toast(scheduleSavedMessage(saved));},{sub:'Generate schedule',intro:`Every team plays every other team, one round a week. ${ts.length} teams, ${leagueGameMinutes(S.leagues[d.id])} minutes a game.`})},
   preset:d=>{const N=lgTeams(d.id).length;if(N<2)return toast('Add at least two teams first.');if(d.k==='split'&&N<4)return toast('You need at least four teams for two brackets.');
     const mk=(name,teams)=>({id:rid(),name,teams});
     const bs=d.k==='all'?[mk('Playoffs',N)]:d.k==='top'?[mk('Playoffs',Math.min(4,N))]:[mk('Upper bracket',Math.ceil(N/2)),mk('Lower bracket',Math.floor(N/2))];
@@ -2059,12 +2231,18 @@ const A={
     mountSlotBuilder(sh.querySelector('#sbx'),st);
     sh.querySelector('#sa').onclick=()=>{const p=builderPlan(st);if(typeof p==='string')return sh.querySelector('#ferr').textContent=p;const cur=S.leagues[d.id].slots||[],add=p.filter(v=>!cur.some(x=>x.day===v.day&&x.times.join()===v.times.join()));
       run(async()=>{await upd('leagues',d.id,{slots:[...cur,...add].sort((a,b)=>a.day-b.day||a.times[0].localeCompare(b.times[0]))});closeM();toast(`Added ${add.length} time slot${add.length===1?'':'s'}.`)})}},
-  delSlot:d=>run(()=>store.editMany('leagues',(leagues,{teams})=>{
-    const league=leagues[d.id];
-    if(!league||league.status==='complete')throw new Error('This league’s time slots are locked.');
-    if(Object.values(teams).some(team=>team.league===d.id&&team.slot===d.s))throw new Error('Teams are signed up for this slot. Move them first.');
-    return {[d.id]:{...league,slots:(league.slots||[]).filter(slot=>slot.id!==d.s)}};
-  },['teams'])),
+  delSlot:d=>run(async()=>{
+    let removed;
+    await store.editMany('leagues',(leagues,{teams})=>{
+      const league=leagues[d.id];
+      if(!league||league.status==='complete')throw new Error('This league’s time slots are locked.');
+      if(Object.values(teams).some(team=>team.league===d.id&&team.slot===d.s))throw new Error('Teams are signed up for this slot. Move them first.');
+      removed=(league.slots||[]).find(slot=>slot.id===d.s);
+      return {[d.id]:{...league,slots:(league.slots||[]).filter(slot=>slot.id!==d.s)}};
+    },['teams']);
+    if(removed)toast(`Removed ${slotLabel(removed)}.`,()=>run(()=>store.edit('leagues',d.id,league=>
+      (league.slots||[]).some(slot=>slot.id===removed.id)?league:{...league,slots:[...(league.slots||[]),removed].sort((a,b)=>a.day-b.day||a.times[0].localeCompare(b.times[0]))})));
+  }),
   addGame:d=>gameForm(d.id,null),
   editGame:d=>S.games[d.id]?.tour?tGameModal(d.id):gameForm(S.games[d.id].league,S.games[d.id]),
   assign:d=>officialsForm(d.id),
@@ -2078,7 +2256,13 @@ const A={
   sheet:d=>gameSheet(d.id,d.section),
   player:d=>playerModal(d.p),
   lift:d=>clearSusp(d.id),
-  delInc:d=>confirmM('Delete this record?',()=>del('incidents',d.id)),
+  delInc:d=>{
+    const record=S.incidents[d.id];
+    if(!record)return;
+    const name=nm(record.player),type=record.type==='suspension'?'suspension':(INC[record.type]||'incident').toLowerCase();
+    confirmM(`Delete the ${type} for ${name}?`,async()=>{await del('incidents',d.id);toast('Record deleted.')},{
+      summary:isSusp(record)?`${name} can check in again once this is gone. To keep the record, clear the player instead.`:'This removes it from the player’s record.',submitLabel:'Delete record'});
+  },
   addSusp:()=>pickPerson('Suspend which player?',p=>suspForm(p)),
   uploadRules:d=>{const i=document.createElement('input');i.type='file';i.accept='.pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document';i.onchange=()=>{if(i.files[0])run(()=>saveRules(d.id,i.files[0]))};i.click()},
   removeRules:d=>confirmM('Remove the uploaded rules document?',async()=>{
@@ -2089,8 +2273,18 @@ const A={
     });
     await dropAsset(previous);
   }),
-  addOfficial:()=>pickPerson(md()==='tour'?'Add staff':'Make someone an official',p=>run(async()=>{await put('roles',p,{role:'official'});if(!S.people[p])toast('Saved. They’ll appear in the list after they open Fieldhouse.');closeM()}),md()==='tour'?p=>p!==me&&!isStaff(p):undefined),
-  rmStaff:({id})=>run(async()=>{const name=nm(id);await del('roles',id);toast(`${name} is no longer staff.`)}),
+  addOfficial:()=>pickPerson(md()==='tour'?'Add staff':'Add an official',p=>run(async()=>{
+    await put('roles',p,{role:'official'});
+    closeM();
+    toast(`${nm(p)} is now ${md()==='tour'?'on staff':'an official'}.`);
+  }),p=>p!==me&&!isStaff(p)),
+  rmStaff:({id})=>run(async()=>{
+    const name=nm(id),previous=S.roles[id];
+    if(!previous)return;
+    await del('roles',id);
+    const {id:_,...record}=previous;
+    toast(`${name} is no longer ${md()==='tour'?'staff':'an official'}.`,()=>run(()=>put('roles',id,record)));
+  }),
   demo:()=>run(showSampleSeason),
   reloadSample:()=>confirmM('Reset the sample leagues and tournaments?',async()=>{
     await store.resetSamples(sampleRemovals);
@@ -2114,7 +2308,7 @@ const A={
     summary:'Removes sample leagues, tournaments and their records from this browser. Local sample edits will be lost.',
     submitLabel:'Delete sample data',
   }),
-  newTeam:d=>gate(d.id,()=>{const L=S.leagues[d.id];form(`New team · ${lgName(d.id)}`,[{k:'name',label:'Team name',req:1},{k:'visibility',label:'Who can join',type:'select',value:'private',options:[['private','Private — invite or approve requests'],['public','Public — anyone can join']]},...slotField(L)],async x=>{
+  newTeam:d=>gate(d.id,()=>{const L=S.leagues[d.id];form(`New team in ${lgName(d.id)}`,[{k:'name',label:'Team name',req:1},{k:'visibility',label:'Who can join',type:'select',value:'private',options:TEAM_VISIBILITY},...slotField(L)],async x=>{
     const id=rid(),player=me,freeAgent=d.id+'_'+player;
     await store.editCollections(['leagues','teams','waivers','quizzes','fa'],records=>{
       const {leagues,teams,fa}=records,league=leagues[d.id];
@@ -2136,9 +2330,27 @@ const A={
     });
     openLeagueTeam(id);
   },{sub:'Create team',confirmCancel:true})}),
-  fa:d=>{const k=d.id+'_'+me;if(S.fa[k])return run(()=>del('fa',k));form('List me as a free agent',[{k:'note',label:'Note for captains (optional)',ph:'Positions, availability…'}],async x=>{await put('fa',k,{league:d.id,player:me,note:x.note,at:nowS()})},{sub:'List me'})},
+  fa:d=>{
+    const key=d.id+'_'+me,listed=S.fa[key];
+    if(listed)return run(async()=>{
+      const {id:_,...record}=listed;
+      await del('fa',key);
+      toast('You’re off the free agent list.',()=>run(()=>put('fa',key,record)));
+    });
+    form('Join as a free agent',[{k:'note',label:'Note for captains (optional)',ph:'Positions, nights you can play'}],async x=>{
+      await put('fa',key,{league:d.id,player:me,note:x.note,at:nowS()});
+      toast('You’re on the free agent list.');
+    },{sub:'Add me to the list',intro:`Captains in ${esc(lgName(d.id))} will see your name and can invite you.`,confirmCancel:true});
+  },
   joinTeam:d=>campusJoinGate(d.id,()=>joinTeam(d.id)),
   reqTeam:d=>campusJoinGate(d.id,()=>requestCampusJoin(d.id)),
+  cancelReq:d=>run(async()=>{
+    const player=me;
+    await store.edit('teams',d.id,team=>({...team,requests:(team.requests||[]).filter(id=>id!==player)}));
+    render();
+    $(`#main [data-act="reqTeam"][data-id="${CSS.escape(d.id)}"]`)?.focus({preventScroll:true});
+    toast('Request canceled.');
+  }),
   acceptInv:d=>campusJoinGate(d.id,()=>joinTeam(d.id)),
   declineInv:d=>run(async()=>{
     const recipient=me;
@@ -2155,7 +2367,7 @@ const A={
     const team=S.teams[d.id];
     if((team?.members||[]).length>=(+sportOf(team?.league).maxRoster||99))return toast('That roster is full.');
     const available=player=>!campusInviteProblem(S.teams[d.id],player);
-    if(!Object.keys(S.people).some(available))return toast('No available campus demo players for this league.');
+    if(!Object.keys(S.people).some(available))return toast('Everyone who can join is already on a team or invited.');
     pickPerson('Invite a player',player=>run(async()=>{
       await sendCampusInvite(d.id,player);
       closeM();
@@ -2168,7 +2380,7 @@ const A={
     toast(`Invited ${nm(d.p)}.`);
   }),
   editTeam:d=>{const t=S.teams[d.id],L=S.leagues[t.league],locked=arr('games').some(g=>g.home===t.id||g.away===t.id);
-    form('Team settings',[{k:'name',label:'Team name',value:t.name,req:1},{k:'visibility',label:'Who can join',type:'select',value:t.visibility,options:[['private','Private — invite or approve requests'],['public','Public — anyone can join']]},...(locked?[]:slotField(L,t))],async x=>{
+    form('Team settings',[{k:'name',label:'Team name',value:t.name,req:1},{k:'visibility',label:'Who can join',type:'select',value:t.visibility,options:TEAM_VISIBILITY},...(locked?[]:slotField(L,t))],async x=>{
       await store.editMany('teams',(teams,{leagues,games})=>{
         const current=teams[d.id],league=leagues[current?.league];
         if(!current||!league||current.captain!==me)throw new Error('This team can no longer be edited from your account.');
@@ -2182,22 +2394,81 @@ const A={
         return {[d.id]:{...current,name:x.name,visibility:x.visibility,...(slotChanged?{slot:x.slot||null}:{})}};
       },['leagues','games']);
     },{intro:locked&&L.slots?.length?'Your schedule is set, so ask the intramural office to change your time slot.':'',confirmCancel:true})},
-  makeCap:d=>confirmM(`Make ${nm(d.p)} captain? You’ll lose captain controls.`,()=>editAsCaptain(d.id,team=>{
-    if(!team.members?.includes(d.p))throw new Error('This player is no longer on the roster.');
-    return {...team,captain:d.p};
-  })),
-  kick:d=>confirmM(`Remove ${nm(d.p)} from the team?`,()=>editAsCaptain(d.id,team=>({...team,members:(team.members||[]).filter(player=>player!==d.p)}))),
-  approve:d=>run(()=>addLeaguePlayer(d.id,d.p,true)),
-  deny:d=>run(()=>editAsCaptain(d.id,team=>({...team,requests:(team.requests||[]).filter(player=>player!==d.p)}))),
+  // Everything a captain can do with one player, opened from the roster row.
+  member:d=>{
+    const team=S.teams[d.id];
+    if(team?.captain!==me||!team.members?.includes(d.p))return;
+    const issues=[suspOf(d.p)?suspText(d.p):'',!signed(team.league,d.p)?'Hasn’t signed the waiver':'',!passedQuiz(team.league,d.p)?'Hasn’t passed the rules quiz':''].filter(Boolean);
+    modal(`<h3>${esc(nm(d.p))}</h3><p class="muted">${esc(team.name)}. ${issues.length?esc(issues.join('. '))+'.':'Ready to play.'}</p>
+      <div class="dialog-actions"><button type="button" class="btn" data-act="makeCap" data-id="${esc(d.id)}" data-p="${esc(d.p)}">Make captain</button>
+      <button type="button" class="btn dan" data-act="kick" data-id="${esc(d.id)}" data-p="${esc(d.p)}">Remove from team</button></div>
+      <div class="row end"><button type="button" class="ghost" data-act="close">Close</button></div>`);
+  },
+  makeCap:d=>confirmM(`Make ${nm(d.p)} the captain?`,async()=>{
+    await editAsCaptain(d.id,team=>{
+      if(!team.members?.includes(d.p))throw new Error('This player is no longer on the roster.');
+      return {...team,captain:d.p};
+    });
+    toast(`${nm(d.p)} is now the captain.`);
+  },{summary:'You stay on the team but can’t manage the roster anymore.',submitLabel:'Make captain'}),
+  kick:d=>confirmM(`Remove ${nm(d.p)} from the team?`,async()=>{
+    await editAsCaptain(d.id,team=>({...team,members:(team.members||[]).filter(player=>player!==d.p)}));
+    toast(`${nm(d.p)} was removed from the team.`);
+  },{summary:'You can invite them again later.',submitLabel:'Remove player'}),
+  uninvite:d=>run(async()=>{
+    await editAsCaptain(d.id,team=>({...team,invites:(team.invites||[]).filter(player=>player!==d.p)}));
+    $('#campus-team-title')?.focus({preventScroll:true});
+    toast(`Invitation for ${nm(d.p)} canceled.`,()=>run(()=>sendCampusInvite(d.id,d.p)));
+  }),
+  approve:d=>run(async()=>{
+    await addLeaguePlayer(d.id,d.p,true);
+    $('#campus-team-title')?.focus({preventScroll:true});
+    toast(`${nm(d.p)} joined the team.`);
+  }),
+  deny:d=>run(async()=>{
+    await editAsCaptain(d.id,team=>({...team,requests:(team.requests||[]).filter(player=>player!==d.p)}));
+    $('#campus-team-title')?.focus({preventScroll:true});
+    toast(`Declined ${nm(d.p)}’s request.`,()=>run(()=>editAsCaptain(d.id,team=>
+      (team.requests||[]).includes(d.p)||(team.members||[]).includes(d.p)?team:{...team,requests:[...(team.requests||[]),d.p]})));
+  }),
+  // The organizer's look at one league team: who is on it and who still can't play.
+  teamInfo:d=>{
+    const team=S.teams[d.id],league=S.leagues[team?.league];
+    if(!league||role()!=='admin')return;
+    const members=team.members||[],scheduled=arr('games').some(game=>game.home===team.id||game.away===team.id);
+    const rows=members.map(player=>{
+      const problem=checkInIssue(league.id,player);
+      return `<li><span class="who-name">${esc(nm(player))}</span><span class="row-end">${problem?`<span class="pill bad">${esc(problem)}</span>`:''}${player===team.captain?'<span class="pill">Captain</span>':''}</span></li>`;
+    }).join('');
+    const removal=league.status==='complete'?'':scheduled?'<p class="muted">This team is on the schedule. Remove its games before removing the team.</p>':'';
+    modal(`<h3 class="with-crest">${teamCrest(team.id)}<span>${esc(team.name)}</span></h3><p class="muted">${esc([league.name,slotOf(team)?slotLabel(slotOf(team)):'',team.visibility==='public'?'Anyone can join':'Invite only'].filter(Boolean).join(' · '))}</p>
+      ${rows?`<ul class="rows">${rows}</ul>`:'<p class="muted">No players yet.</p>'}${(team.invites||[]).length?`<p class="muted">Invited: ${esc(team.invites.map(nm).join(', '))}</p>`:''}${removal}
+      <div class="row end">${league.status==='complete'||scheduled?'':`<button type="button" class="ghost dan" data-act="delTeam" data-id="${esc(team.id)}">Remove team</button>`}<button type="button" class="btn" data-act="close">Close</button></div>`);
+  },
   leaveTeam:d=>{const t=S.teams[d.id];if(t.captain===me&&t.members.length>1)return toast('Make someone else captain before you leave.');
-    if(t.captain===me)return confirmM('Delete this team?',()=>deleteCampusTeam(t.id));
+    if(t.captain===me)return confirmM(`Delete ${t.name}?`,async()=>{await deleteCampusTeam(t.id);toast(`${t.name} was deleted.`)},{summary:'You’re the only player, so the team goes away. This can’t be undone.',submitLabel:'Delete team'});
     const player=me;
-    confirmM('Leave this team?',()=>store.edit('teams',t.id,team=>{
-      if(team.captain===player)throw new Error('You’re now the captain. Open My team to review the roster before leaving.');
-      return {...team,members:(team.members||[]).filter(member=>member!==player)};
-    }));
+    confirmM(`Leave ${t.name}?`,async()=>{
+      await store.edit('teams',t.id,team=>{
+        if(team.captain===player)throw new Error('You’re now the captain. Open My team to review the roster before leaving.');
+        return {...team,members:(team.members||[]).filter(member=>member!==player)};
+      });
+      toast(`You left ${t.name}.`);
+    },{summary:t.visibility==='public'?'You can join again while there’s room.':'You’ll need a new invitation to come back.',submitLabel:'Leave team'});
   }
 };
+const TEAM_VISIBILITY=[['private','Invite only'],['public','Anyone can join']];
+/* A league goes with everything that points at it, in one write, so a failure never leaves half a league behind. */
+function deleteLeague(id){
+  return store.editCollections(['leagues','teams','games','incidents','fa'],({leagues,teams,games,incidents,fa})=>{
+    if(!leagues[id]||leagues[id].tour)throw new Error('This league is no longer available.');
+    const gone=(rows,match)=>Object.fromEntries(Object.values(rows).filter(match).map(row=>[row.id,null]));
+    const removed=gone(games,game=>game.league===id);
+    return {leagues:{[id]:null},teams:gone(teams,team=>team.league===id),games:removed,
+      // A suspension that is still being served follows the player to their other leagues.
+      incidents:gone(incidents,incident=>incident.game in removed&&!isSusp(incident)),fa:gone(fa,agent=>agent.league===id)};
+  });
+}
 function editAsCaptain(id,change){
   const captain=me;
   return store.edit('teams',id,team=>{
@@ -2286,10 +2557,8 @@ async function addLeaguePlayer(id,player,approval=false){
   });
 }
 function openLeagueTeam(id){
-  ctx.team=id;ctx.league=S.teams[id]?.league||'';tab='team';
   closeM();
-  render();
-  scrollTo(0,0);
+  goCampus(()=>{ctx.team=id;ctx.league=S.teams[id]?.league||'';tab='team'});
   requestAnimationFrame(()=>$('#campus-team-title')?.focus({preventScroll:true}));
 }
 async function joinTeam(id){
@@ -2376,8 +2645,8 @@ function officialsForm(id){
   const rows=officials.map(person=>{
     const booked=leagueOfficialBooking(game,person,fixtures,S.leagues);
     const assigned=(game.officials||[]).includes(person);
-    return `<label class="ci"><input type="checkbox" value="${esc(person)}"${assigned?' checked':booked?' disabled':''}> ${esc(nm(person))}
-      ${booked?`<span class="pill bad">Booked ${esc(fmtWhen(booked.when))}${booked.location?' · '+esc(booked.location):''}</span>`:''}</label>`;
+    return `<label class="check pick-row"><input type="checkbox" value="${esc(person)}"${assigned?' checked':booked?' disabled':''}>
+      <span>${esc(nm(person))}${person===me?' <span class="muted">(you)</span>':''}${booked?`<small>Booked ${esc(fmtWhen(booked.when))}${booked.location?' at '+esc(booked.location):''}</small>`:''}</span></label>`;
   }).join('');
   const sheet=modal(`<h3>Officials for ${esc(teamLabel(game,'home'))} vs ${esc(teamLabel(game,'away'))}</h3>
     <p class="muted">${esc(fmtWhen(game.when))}${game.location?' · '+esc(game.location):''}</p>${rows}
@@ -2388,17 +2657,26 @@ function officialsForm(id){
     try{
       await saveLeagueOfficials(id,[...sheet.querySelectorAll('input:checked')].map(input=>input.value),game);
       if(sheet.isConnected)closeM();
+      toast('Officials saved.');
     }catch(error){
       if(sheet.isConnected){sheet.querySelector('.err').textContent=errMsg(error);button.disabled=false;}
     }
   };
 }
 function slotCard(L){const sl=L.slots||[];
-  return `<div class="card"><div class="row sp"><h3 style="margin:0">Weekly time slots</h3><button class="btn sm" data-act="addSlots" data-id="${L.id}">Add time slots</button></div>${sl.length?`<p class="muted">Teams pick one slot when they register. “Generate regular season” then schedules each slot as its own group on its night.</p><div class="scroll"><table class="stack"><thead><tr><th>Slot</th><th>Locations</th><th class="n">Teams</th><th></th></tr></thead><tbody>${sl.map(x=>`<tr><td><b>${esc(slotLabel(x))}</b></td><td>${esc(x.locs.join(', '))}</td><td class="n">${slotUsed(L.id,x.id)}/${esc(x.cap)}</td><td><button class="ghost sm dan" data-act="delSlot" data-id="${L.id}" data-s="${esc(x.id)}">Remove</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted" style="margin-bottom:0">None. Teams aren’t tied to a night, and the schedule generator uses the dates and times you give it. Add slots if teams should sign up for a weekly night and time.</p>'}</div>`}
+  const closed=L.status==='complete';
+  const rows=sl.map(x=>{
+    const used=slotUsed(L.id,x.id);
+    return `<li><span><span class="who-name">${esc(slotLabel(x))}</span><span class="sub-line">${esc(x.locs.join(', '))}</span></span>
+      <span class="row-end">${closed||used?'':`<button class="ghost sm dan" data-act="delSlot" data-id="${L.id}" data-s="${esc(x.id)}">Remove<span class="vh"> ${esc(slotLabel(x))}</span></button>`}<span class="num">${used}<small> of ${esc(x.cap)} teams</small></span></span></li>`;
+  }).join('');
+  return `<section class="card"><div class="card-head"><h2>Weekly time slots${infoTip('Teams pick one slot when they sign up. The schedule then treats each slot as its own group, playing on its own night.','How time slots work')}</h2>${closed?'':`<button class="btn" data-act="addSlots" data-id="${L.id}">Add time slots</button>`}</div>${
+    rows?`<ul class="rows">${rows}</ul>`:'<p class="muted">No time slots. Teams aren’t tied to a night, and you choose dates and times when you generate the schedule.</p>'}</section>`}
 function slotDates(day,start,n,skip){let d=start;for(let i=0;i<7&&wday(d)!==day;i++)d=addDays(d,1);const out=[];for(let k=0;out.length<n&&k<200;k++){if(!skip.has(d))out.push(d);d=addDays(d,7)}return out}
 function genSlots(lid){const L=S.leagues[lid],ts=lgTeams(lid),none=ts.filter(t=>!slotOf(t));
   const gs=L.slots.map(sl=>({sl,ids:ts.filter(t=>t.slot===sl.id).map(t=>t.id)})).filter(x=>x.ids.length);
-  form('Generate regular season by time slot',[{k:'date',label:'Season starts the week of',type:'date',value:L.seasonStart||addDays(today(),7),req:1},{k:'weeks',label:'Weeks of regular season',type:'number',min:1,value:L.seasonStart&&L.seasonEnd?weeksBetween(L.seasonStart,L.seasonEnd):Math.max(3,...gs.map(x=>x.ids.length-(x.ids.length%2?0:1))),req:1},{k:'skip',label:'Dates to skip, like holidays (YYYY-MM-DD, comma-separated)',ph:'2027-03-16, 2027-03-17'},{k:'wipe',label:'Replace regular-season games without records',type:'check',value:true}],async x=>{
+  const alone=gs.filter(group=>group.ids.length<2).map(group=>tName(group.ids[0]));
+  form('Generate schedule',[{k:'date',label:'Season starts the week of',type:'date',value:L.seasonStart||addDays(today(),7),req:1},{k:'weeks',label:'Weeks of regular season',type:'number',min:1,value:L.seasonStart&&L.seasonEnd?weeksBetween(L.seasonStart,L.seasonEnd):Math.max(3,...gs.map(x=>x.ids.length-(x.ids.length%2?0:1))),req:1},{k:'skip',label:'Dates to skip, like holidays (YYYY-MM-DD, comma-separated)',ph:'2027-03-16, 2027-03-17'},{k:'wipe',label:'Replace regular-season games without records',type:'check',value:true}],async x=>{
     const weeks=Math.min(+x.weeks||0,30);if(!weeks)return 'Enter the number of weeks.';if(list(x.skip).some(v=>!/^\d{4}-\d{2}-\d{2}$/.test(v)))return 'Write skip dates like 2027-03-16.';
     const skip=new Set(list(x.skip)),planned=[];
     for(const {sl,ids} of gs){
@@ -2419,7 +2697,7 @@ function genSlots(lid){const L=S.leagues[lid],ts=lgTeams(lid),none=ts.filter(t=>
     if(!planned.length)return 'Assign at least two teams to the same weekly slot.';
     const saved=await saveRegularSchedule(L,ts,planned,x.wipe);
     toast(scheduleSavedMessage(saved));},
-  {sub:'Generate',intro:`Each slot plays as its own group on its night, at its own times. ${gs.map(g=>`${esc(slotLabel(g.sl))}: ${g.ids.length} team${g.ids.length>1?'s':''}`).join(' · ')||'No teams have picked a slot yet.'}${none.length?` <b>${none.length} team${none.length>1?'s haven’t':' hasn’t'} picked a slot and won’t be scheduled.</b>`:''}`})}
+  {sub:'Generate schedule',intro:`Each slot plays as its own group on its night. ${gs.map(g=>`${esc(slotLabel(g.sl))}: ${plural(g.ids.length,'team')}`).join(' · ')||'No teams have picked a slot yet.'}${none.length?` <b>${plural(none.length,'team hasn’t','teams haven’t')} picked a slot and won’t be scheduled.</b>`:''}${alone.length?` <b>${esc(alone.join(', '))} ${alone.length>1?'are each':'is'} alone in a slot and won’t be scheduled.</b>`:''}`})}
 function saveLeagueBracket(league,brackets,bracket,replacement){
   const resetsGames=!replacement||+replacement.teams!==+bracket.teams;
   return store.editCollections(['leagues','games','incidents'],({leagues,games,incidents})=>{
@@ -2434,7 +2712,7 @@ function saveLeagueBracket(league,brackets,bracket,replacement){
 }
 
 function postCard(L,seeded){const bs=bracketsOf(L.id),teams=lgTeams(L.id),games=lgGames(L.id),N=teams.length,seeding=leagueSeedOrder(L,teams,games);
-  if(!bs.length)return `<div class="card"><h3>Postseason</h3><p class="muted" style="margin-top:0">Pick a format to start. You can rename brackets, change how many teams each one takes, or add more brackets afterwards.</p><div class="presets">${[['all','Everyone makes it',`One bracket with all ${N} teams. Top seeds get byes if the numbers don’t work out evenly.`],['top','Top teams only',`One bracket with the top ${Math.min(4,N)} teams. Change the number after.`],['split','Two brackets',`Upper bracket for the top half (${Math.ceil(N/2)} teams) and lower bracket for the bottom half (${Math.floor(N/2)}).`]].map(([k,t,x])=>`<button class="preset" data-act="preset" data-id="${L.id}" data-k="${k}"><b>${t}</b><span>${x}</span></button>`).join('')}</div><button class="btn sm" data-act="addBracket" data-id="${L.id}" style="margin-top:10px">Build a custom bracket</button></div>`;
+  if(!bs.length)return `<div class="card"><h2>Pick a playoff format</h2><p class="muted">You can rename brackets and change their sizes afterwards.</p><div class="presets">${[['all','Everyone makes it',`One bracket with all ${N} teams. Top seeds get byes if the numbers don’t work out evenly.`],['top','Top teams only',`One bracket with the top ${Math.min(4,N)} teams. Change the number after.`],['split','Two brackets',`Upper bracket for the top half (${Math.ceil(N/2)} teams) and lower bracket for the bottom half (${Math.floor(N/2)}).`]].map(([k,t,x])=>`<button class="preset" data-act="preset" data-id="${L.id}" data-k="${k}"><b>${t}</b><span>${x}</span></button>`).join('')}</div><button class="btn" data-act="addBracket" data-id="${L.id}">Build a custom bracket</button></div>`;
   const locked=withGameRecords(S.incidents);
   const missingTimes=bs.find(b=>!bracketTimesReady(L.id,b));
   const timingAction=missingTimes?stepBtn({a:'schedBracket',b:missingTimes.id,l:'Set game times'},L.id):'';
@@ -2444,7 +2722,7 @@ function postCard(L,seeded){const bs=bracketsOf(L.id),teams=lgTeams(L.id),games=
     const status=ch?`Champion · ${esc(tName(ch))}`:!ready?(b===missingTimes?'':'Game times not set'):seeded?'Seeded':'Scheduled, waiting for seeds';
     const started=gs.some(locked);
     const times=b===missingTimes?'':stepBtn({a:'schedBracket',b:b.id,l:ready?'Change game times':'Set game times'},L.id,'btn sm');
-    return `<div class="row sp"><div><b class="cond" style="font-size:21px">${esc(b.name)}</b><div class="muted" style="font-size:14px">${esc(b.teams)} teams · seeds ${a}–${a+(+b.teams)-1}${status?' · '+status:''}</div></div><div class="row">${times}${ready&&(!started||needsEntrant(gs))&&!seeding.problem?`<button class="btn sm" data-act="arrange" data-id="${L.id}" data-b="${esc(b.id)}">${started?'Complete lineup':'Arrange teams'}</button>`:''}<button class="btn sm" data-act="editBracket" data-id="${L.id}" data-b="${esc(b.id)}">${started?'Rename':'Edit'}</button>${!started?`<button class="ghost sm dan" data-act="delBracket" data-id="${L.id}" data-b="${esc(b.id)}">Remove</button>`:''}</div></div>`}).join('');
+    return `<div class="row sp"><div><span class="who-name">${esc(b.name)}</span><span class="sub-line">${esc(b.teams)} teams · seeds ${a}–${a+(+b.teams)-1}${status?' · '+status:''}</span></div><div class="row">${times}${ready&&(!started||needsEntrant(gs))&&!seeding.problem?`<button class="btn sm" data-act="arrange" data-id="${L.id}" data-b="${esc(b.id)}">${started?'Complete lineup':'Arrange teams'}</button>`:''}<button class="btn sm" data-act="editBracket" data-id="${L.id}" data-b="${esc(b.id)}">${started?'Rename':'Edit'}</button>${!started?`<button class="ghost sm dan" data-act="delBracket" data-id="${L.id}" data-b="${esc(b.id)}">Remove</button>`:''}</div></div>`}).join('');
   const started=games.some(game=>game.stage==='playoff'&&locked(game));
   const short=seeding.teams.length<used;
   const canRepair=bs.some(bracket=>needsEntrant(bGames(L.id,bracket.id)));
@@ -2459,9 +2737,9 @@ function postCard(L,seeded){const bs=bracketsOf(L.id),teams=lgTeams(L.id),games=
   const seedingLabel=L.noSeason?(seeded?'Redraw bracket':'Draw bracket'):(seeded?'Reseed from standings':'Seed from standings');
   const seedButton=started||missingTimes?'':`<button class="${seeded?'btn':'pri'} sm" data-act="seedAll" data-id="${L.id}"${seeding.problem||short?' disabled':''}>${seedingLabel}</button>`;
   const clearButton=!started&&games.some(game=>game.stage==='playoff'&&(game.home||game.away))?`<button class="ghost sm" data-act="clearPlayoffSeeds" data-id="${L.id}">Clear seeds</button>`:'';
-  const heading=`<div class="row sp postseason-heading">${seeded?'':'<h3 tabindex="-1">Set up postseason</h3>'}${timingAction}</div>`;
+  const heading=`<div class="row sp postseason-heading">${seeded?'':'<h2 tabindex="-1">Set up postseason</h2>'}${timingAction}</div>`;
   const tools=`<div class="row postseason-tools"><button class="btn sm" data-act="addBracket" data-id="${L.id}">Add bracket</button>${seedButton}${clearButton}</div>`;
-  const content=`${heading}<p class="muted" style="font-size:14px">${esc(summary)}</p>${ratingDetails}${lowDetails}${tools}<div class="list">${rows}</div>`;
+  const content=`${heading}<p class="muted">${esc(summary)}</p>${ratingDetails}${lowDetails}${tools}<div class="list">${rows}</div>`;
   return seeded?`<details class="card league-bracket-setup" data-keep-open><summary>Bracket setup</summary><div>${content}</div></details>`:`<div class="card league-bracket-setup">${content}</div>`;
 }
 const scheduleSavedMessage=({scheduled,preserved})=>`Scheduled ${scheduled} new ${scheduled===1?'game':'games'}.${preserved?` Kept ${preserved} existing ${preserved===1?'fixture':'fixtures'} with game records.`:''}`;
@@ -2610,7 +2888,7 @@ function bracketTimes(lid,b,initialRound=1){const sh=shape(b),{B,R}=sh,gs=bGames
         closeM();
         if(fromPostseasonStep&&tab==='manage'&&ctx.lp===lid&&ctx.lt==='post'){
           render();
-          const next=$('.postseason-heading [data-act="schedBracket"]')||$('.postseason-tools [data-act="seedAll"]:enabled')||$('.postseason-heading h3');
+          const next=$('.postseason-heading [data-act="schedBracket"]')||$('.postseason-tools [data-act="seedAll"]:enabled')||$('.postseason-heading h2');
           next?.focus({preventScroll:true});
           next?.scrollIntoView({block:'center'});
         }
@@ -2714,7 +2992,7 @@ function seedAll(lid){const L=S.leagues[lid],bs=bracketsOf(lid),teams=lgTeams(li
   let st=0;const plan=bs.map(b=>{const sl=ordered.slice(st,st+(+b.teams));st+=+b.teams;return{b,sl}});const short=plan.find(p=>p.sl.length<+p.b.teams);
   if(short)return toast(`Not enough eligible teams to fill ${short.b.name}. Make it smaller or remove a bracket.`);
   if(bs.some(b=>bGames(lid,b.id).some(withGameRecords(S.incidents))))return toast(bracketLineupLocked);
-  const sh=modal(`<h3>${L.noSeason?'Draw the bracket':'Seed the postseason'}</h3><p class="muted">${L.noSeason?'Teams were drawn in random order. Cancel to draw again.':'From the current standings'}${!L.noSeason&&ms?`, skipping teams below a ${esc(ms)} sportsmanship average`:''}.</p>${plan.map(p=>`<b class="cond" style="font-size:20px">${esc(p.b.name)}</b><ol style="margin:4px 0 12px;padding-left:22px">${p.sl.map(team=>`<li>${esc(team.name)}</li>`).join('')}</ol>`).join('')}<p class="err" id="ferr" role="alert"></p><div class="row end"><button class="ghost" data-act="close">Cancel</button><button class="pri" id="ok">Seed brackets</button></div>`);
+  const sh=modal(`<h3>${L.noSeason?'Draw the bracket':'Seed the postseason'}</h3><p class="muted">${L.noSeason?'Teams were drawn in random order. Cancel to draw again.':'From the current standings'}${!L.noSeason&&ms?`, skipping teams below a ${esc(ms)} sportsmanship average`:''}.</p>${plan.map(p=>`<h4>${esc(p.b.name)}</h4><ol class="seed-list">${p.sl.map(team=>`<li>${esc(team.name)}</li>`).join('')}</ol>`).join('')}<p class="err" id="ferr" role="alert"></p><div class="row end"><button class="ghost" data-act="close">Cancel</button><button class="pri" id="ok">Seed brackets</button></div>`);
   saveSeedPreview(sh,[{L,teams,games,bs:plan}],()=>{
     if(tab!=='manage'||ctx.lp!==lid||ctx.lt!=='post'){
       saveCurrentView();
@@ -2977,7 +3255,8 @@ function needQuiz(lid,then){
 const waitWaiver=L=>!!L?.waiverPending&&!hasWaiver(L);
 const gate=(lid,then)=>needWaiver(lid,()=>needQuiz(lid,then));
 function clearSusp(xid,after){const x=S.incidents[xid],left=suspLeft(x);
-  confirmM(left?`${nm(x.player)} still has ${left} game${left>1?'s':''} left on this suspension. Clear them anyway?`:`Clear ${nm(x.player)} to play again?`,async()=>{await upd('incidents',xid,{cleared:true,clearedBy:me,clearedAt:nowS()});after&&after()})}
+  confirmM(`Clear ${nm(x.player)} to play?`,async()=>{await upd('incidents',xid,{cleared:true,clearedBy:me,clearedAt:nowS()});if(after)after();else toast(`${nm(x.player)} is cleared to play.`)},{
+    summary:left?`They still have ${plural(left,'game')} left on this suspension.`:'They’ve served the whole suspension.',submitLabel:'Clear player'})}
 function confirmM(msg,fn,{summary='',submitLabel='Confirm',onCancel,onError}={}){
   const sh=modal(`<h3>${esc(msg)}</h3>${summary?`<p class="muted">${esc(summary)}</p>`:''}<p class="err" id="ferr" role="alert"></p>
     <div class="row end"><button class="ghost" type="button" ${onCancel?'data-confirm-cancel':'data-act="close"'}>Cancel</button><button class="pri" id="ok">${esc(submitLabel)}</button></div>`);
@@ -3012,12 +3291,12 @@ function gameForm(lid,g){let ts=lgTeams(lid).map(t=>[t.id,t.name]);
     return {[g.id]:null};
   },['leagues','incidents']),{submitLabel:'Delete game'});
   if(gameStarted(g)){
-    modal(`<h3>Edit game</h3><p><b>${esc(teamLabel(g,'home'))} vs ${esc(teamLabel(g,'away'))}</b></p><p class="muted">${esc(fmtWhen(g.when))} · ${esc(g.location||'Location TBD')}</p><p>Game time and teams are locked after play starts. Open the game sheet to correct a result.</p><div class="row end"><button class="btn" type="button" data-act="close">Close</button></div>`);
+    modal(`<h3>${esc(teamLabel(g,'home'))} vs ${esc(teamLabel(g,'away'))}</h3><p class="muted">${esc(fmtWhen(g.when))} · ${esc(g.location||'Location TBD')}</p><p>The time and teams are locked once play starts. Use the game sheet to correct a result.</p><div class="row end"><button class="ghost" type="button" data-act="close">Close</button>${done(g)?'':`<button class="btn" type="button" data-act="assign" data-id="${esc(g.id)}">Change officials</button>`}<button class="pri" type="button" data-act="sheet" data-id="${esc(g.id)}">Open game sheet</button></div>`);
     return;
   }
   if(g?.stage==='playoff'){
     const bracket=bdef(g);
-    const sheet=modal(`<h3>Edit playoff game</h3><p><b>${esc(teamLabel(g,'home',bracket))} vs ${esc(teamLabel(g,'away',bracket))}</b></p><p class="muted">${esc(fmtWhen(g.when))} · ${esc(g.location||'Location TBD')}</p><p>Change this fixture in ${esc(bracket.name)} to keep the playoff rounds in order.</p><div class="row end"><button class="ghost" type="button" data-act="close">Close</button><button class="pri" type="button" data-bracket-times>Edit bracket times</button></div>`);
+    const sheet=modal(`<h3>Edit playoff game</h3><p><b>${esc(teamLabel(g,'home',bracket))} vs ${esc(teamLabel(g,'away',bracket))}</b></p><p class="muted">${esc(fmtWhen(g.when))} · ${esc(g.location||'Location TBD')}</p><p>Playoff times are set in ${esc(bracket.name)} so the rounds stay in order.</p><div class="row end"><button class="ghost" type="button" data-act="close">Close</button>${g.home&&g.away?`<button class="btn" type="button" data-act="assign" data-id="${esc(g.id)}">Change officials</button>`:''}<button class="pri" type="button" data-bracket-times>Edit bracket times</button></div>`);
     sheet.querySelector('[data-bracket-times]').onclick=()=>bracketTimes(lid,bracket,+g.round);
     return;
   }
@@ -3055,15 +3334,23 @@ function gameForm(lid,g){let ts=lgTeams(lid).map(t=>[t.id,t.name]);
       if(problem)throw new Error(problem);
       return {[id]:next};
     },['leagues','teams','incidents']);
-  },{left:g&&!hasGameActivity(g)&&!recordedIncident?`<button type="button" class="ghost dan" id="dg" style="margin-right:auto">Delete game</button>`:''});
+  },{left:g?`<span class="form-left">${g.home&&g.away&&g.officials?.length?'<button type="button" class="btn" id="go">Change officials</button>':''}${!hasGameActivity(g)&&!recordedIncident?'<button type="button" class="ghost dan" id="dg">Delete game</button>':''}</span>`:'',confirmCancel:true});
+  if($('#go'))$('#go').onclick=()=>officialsForm(g.id);
   if($('#dg'))$('#dg').onclick=remove;
 }
-function suspForm(p,game){form(`Suspend ${nm(p)}`,[{k:'games',label:'Games',type:'number',min:1,value:1,req:1},{k:'note',label:'Reason',type:'area'}],async x=>{await put('incidents',rid(),{player:p,type:'suspension',games:+x.games||1,note:x.note,by:me,at:nowS(),from:game?.when||nowS(),game:game?.id||''})},{sub:'Suspend'})}
+function suspForm(p,game){form(`Suspend ${nm(p)}`,[{k:'games',label:'Number of games',type:'number',min:1,value:1,req:1},{k:'note',label:'Reason',type:'area'}],async x=>{
+  if(!Number.isSafeInteger(+x.games)||+x.games<1)return {message:'Enter a whole number of games, 1 or more.',control:$('#modal [name="games"]')};
+  await put('incidents',rid(),{player:p,type:'suspension',games:+x.games,note:x.note,by:me,at:nowS(),from:game?.when||nowS(),game:game?.id||''});
+  toast(`${nm(p)} is suspended for ${plural(+x.games,'game')}.`);
+},{sub:'Suspend player',confirmCancel:true})}
 
 function playerModal(p){
   const xs=arr('incidents').filter(x=>x.player===p).sort((a,b)=>(b.at||'').localeCompare(a.at||''));const ts=arr('teams').filter(t=>(t.members||[]).includes(p));
   const att=arr('games').filter(g=>(g.checkins||[]).includes(p)).length;const s=suspOf(p);
-  const sh=modal(`<h3>${esc(nm(p))}</h3><p>${s?`<span class="pill bad">${esc(suspText(p))}</span>`:'<span class="pill ok">Eligible</span>'} · Checked in to ${att} game${att===1?'':'s'}</p><p class="muted">Teams: ${ts.map(t=>esc(t.name)+' ('+esc(lgName(t.league))+')').join(', ')||'none'}</p><h3>Record</h3>${xs.length?`<div class="list">${xs.map(x=>`<div><b>${esc(INC[x.type]||x.type)}</b>${x.type==='suspension'?` · ${esc(x.games)} game(s)${x.cleared?' · cleared':` · ${servedOf(x)} served`}`:''} <span class="muted">· ${esc(fmtWhen(x.at))} · by ${esc(nm(x.by))}</span>${x.note?`<div>${esc(x.note)}</div>`:''}</div>`).join('')}</div>`:'<p class="muted">Clean record.</p>'}<div class="row end">${s&&offish()?'<button class="btn" id="cl">Clear to play</button>':''}${role()==='admin'?'<button class="btn" id="su">Suspend</button>':''}<button class="pri" data-act="close">Done</button></div>`);
+  const sh=modal(`<h3>${esc(nm(p))}</h3><p>${s?`<span class="pill bad">${esc(suspText(p))}</span>`:'<span class="pill ok">Can play</span>'}</p>
+    <dl class="facts"><div><dt>Games played</dt><dd>${att}</dd></div>${ts.map(t=>`<div><dt>${esc(lgName(t.league))}</dt><dd>${esc(t.name)}</dd></div>`).join('')||'<div><dt>Team</dt><dd>None</dd></div>'}</dl>
+    <h4>Record</h4>${xs.length?`<ul class="rows">${xs.map(x=>`<li><span><span class="who-name">${esc(INC[x.type]||x.type)}${x.type==='suspension'?`, ${plural(+x.games||1,'game')}`:''}</span><span class="sub-line">${[fmtWhen(x.at),`Logged by ${nm(x.by)}`,x.type!=='suspension'?'':x.cleared?'Cleared':`${servedOf(x)} served`].filter(Boolean).map(esc).join(' · ')}</span>${x.note?`<span class="sub-line">${esc(x.note)}</span>`:''}</span></li>`).join('')}</ul>`:'<p class="muted">Nothing on record.</p>'}
+    <div class="row end"><button class="ghost" data-act="close">Close</button>${role()==='admin'?'<button class="btn" id="su">Suspend</button>':''}${s&&offish()?'<button class="pri" id="cl">Clear to play</button>':''}</div>`);
   const b=sh.querySelector('#su');if(b)b.onclick=()=>suspForm(p);
   const c=sh.querySelector('#cl');if(c)c.onclick=()=>{const hs=holdsOf(p);const go=i=>i<hs.length?clearSusp(hs[i].id,()=>go(i+1)):toast(`${nm(p)} is cleared to play.`);go(0)};
 }
@@ -3114,17 +3401,17 @@ function gameSheet(id,section){
     return playerName(id);
   }
   const playerOptions=players=>players.map(player=>`<option value="${esc(player)}">${esc(incidentLabel(player))}</option>`).join('');
-  const ratings=[['','Not rated'],[5,'5 — Excellent'],[4,'4 — Good'],[3,'3 — Average'],[2,'2 — Poor'],[1,'1 — Unacceptable']];
+  const ratings=[['','Not rated'],[5,'5, excellent'],[4,'4, good'],[3,'3, average'],[2,'2, poor'],[1,'1, unacceptable']];
   const attribution=!g.tour&&done(g)&&g.resultBy?`<p class="muted">Result recorded by ${esc(nm(g.resultBy))}.</p>`:'';
   const resultSummary=readOnly?`<div class="game-result-record">
     <p><b>${esc(g.status==='forfeit'?forfeitSummary(g):g.status==='final'?'Final':g.status==='live'?'In progress':'Scheduled')}</b></p>
-    ${g.status!=='forfeit'? `<dl>${[[H.name,g.hs],[W.name,g.as]].map(([name,score])=>`<div><dt>${esc(name)}</dt><dd>${esc(score??'—')}</dd></div>`).join('')}</dl>`:''}
+    ${g.status!=='forfeit'? `<dl>${[[H.name,g.hs],[W.name,g.as]].map(([name,score])=>`<div><dt>${esc(name)}</dt><dd>${esc(score??'No score')}</dd></div>`).join('')}</dl>`:''}
     ${!g.tour||g.spH||g.spA?`<h4>Sportsmanship</h4><dl>${[[H.name,g.spH],[W.name,g.spA]].map(([name,rating])=>`<div><dt>${esc(name)}</dt><dd>${esc(ratings.find(([value])=>+value===+rating)?.[1]||'Not rated')}</dd></div>`).join('')}</dl>`:''}
     ${g.notes?`<h4>Game notes</h4><p class="game-notes-record">${esc(g.notes)}</p>`:''}
     ${scoreManaged? `<button type="button" class="btn sm" data-act="gdOpen" data-id="${esc(id)}">View scorebook</button>`:''}
   </div>`:'';
-  const renderIncidents=()=>arr('incidents').filter(incident=>incident.game===id).map(incident=>`<div>${esc(incident.playerName||playerName(incident.player))} · <b>${esc(INC[incident.type])}</b>${incident.note?' — '+esc(incident.note):''}</div>`).join('')||(readOnly?'<p class="muted">No incidents recorded.</p>':'');
-  const checkIn=`<h3 id="game-sheet-check-in" tabindex="-1">Check-in ${readOnly?'':req?'<span class="pill hot">Required</span>':'<span class="pill">Optional</span>'}</h3>${req&&!readOnly?`<p class="muted" style="margin-top:0">Each team needs ${rosterMinimum?`${rosterMinimum} registered players and `:''}${esc(+sp.minToPlay||1)} eligible players checked in to start.</p>`:''}<div id="game-sheet-rosters" class="two">${roster(H)}${roster(W)}</div>`;
+  const renderIncidents=()=>arr('incidents').filter(incident=>incident.game===id).map(incident=>`<div>${esc(incident.playerName||playerName(incident.player))} · <b>${esc(INC[incident.type])}</b>${incident.note?'. '+esc(incident.note):''}</div>`).join('')||(readOnly?'<p class="muted">No incidents recorded.</p>':'');
+  const checkIn=`<h3 id="game-sheet-check-in" tabindex="-1">Check-in ${readOnly?'':`<span class="pill">${req?'Required':'Optional'}</span>`}</h3>${req&&!readOnly?`<p class="muted" style="margin-top:0">Each team needs ${rosterMinimum?`${rosterMinimum} registered players and `:''}${esc(+sp.minToPlay||1)} eligible players checked in to start.</p>`:''}<div id="game-sheet-rosters" class="two">${roster(H)}${roster(W)}</div>`;
   /* Tournaments don't use check-ins or sportsmanship ratings; the sections stay in the DOM, hidden, so the save logic is unchanged. */
   const checkInBlock=tournamentGame?`<div hidden>${checkIn}</div>`:checkIn;
   const jumps=(readOnly?[['result','Result'],['check-in','Check-in'],['incidents','Incidents']]:[['check-in','Check-in'],['result','Result'],['incidents','Incidents']]).filter(([target])=>!tournamentGame||target!=='check-in');
@@ -3136,7 +3423,7 @@ function gameSheet(id,section){
       `<div data-readiness="${esc(team.id)}"><b>${esc(team.name||'TBD')}</b><span role="status"></span></div>`).join('')}</div>`:''}</header>
   <div class="game-sheet-body">
   ${readOnly?'':checkInBlock}
-  <h3 id="game-sheet-result" tabindex="-1" style="margin-top:${readOnly?0:12}px">Result</h3>${attribution}${readOnly?resultSummary+checkInBlock:`<p id="result-review" class="muted" role="status" hidden></p><div class="game-result-fields"><label class="game-result-status">Status<select id="st"><option value="scheduled">Scheduled</option><option value="live">In progress</option><option value="final">Final</option><option value="ffH">Forfeit — ${esc(H.name)} forfeits</option><option value="ffA">Forfeit — ${esc(W.name)} forfeits</option></select></label>
+  <h3 id="game-sheet-result" tabindex="-1" style="margin-top:${readOnly?0:12}px">Result</h3>${attribution}${readOnly?resultSummary+checkInBlock:`<p id="result-review" class="muted" role="status" hidden></p><div class="game-result-fields"><label class="game-result-status">Status<select id="st"><option value="scheduled">Scheduled</option><option value="live">In progress</option><option value="final">Final</option><option value="ffH">${esc(H.name)} forfeits</option><option value="ffA">${esc(W.name)} forfeits</option></select></label>
   <label data-result-score>${esc(H.name)} score<input id="hs" type="number" min="0" inputmode="numeric"></label><label data-result-score>${esc(W.name)} score<input id="as" type="number" min="0" inputmode="numeric"></label>
   ${ratingFloor?`<p class="game-result-status muted">Rate both teams before saving a final score. Teams need a ${esc(ratingFloor.toFixed(1))} average to qualify for playoffs.</p>`:''}
   <div class="game-ratings"${tournamentGame?' hidden':''}><label>${esc(H.name)} sportsmanship<select id="spH">${ratings.map(([v,l])=>`<option value="${v}"${String(g.spH??'')===String(v)?' selected':''}>${l}</option>`).join('')}</select></label>
@@ -3415,7 +3702,7 @@ function gameSheet(id,section){
       const draft=draftResult(),saved=gameResult(current);
       const stateName=result=>[...status.options].find(option=>option.value===result.status)?.textContent||'Scheduled';
       const feedback=sh.querySelector('#result-review');
-      const scoreLabel=result=>`${result.home||'—'}–${result.away||'—'}`;
+      const scoreLabel=result=>result.home||result.away?`${result.home||0}–${result.away||0}`:'no score';
       if(current.scoring){
         scoreManaged=true;
         baseline=saved;
@@ -3440,7 +3727,7 @@ function gameSheet(id,section){
       };
       if(sameResult(draft,saved)){applyResult(saved);return;}
       const option=(label,key,result)=>`<label><input type="radio" name="result-choice" value="${key}"${key==='saved'?' checked':''}><span><b>${label}</b><span>${esc(stateName(result))}</span>
-        ${result.status.startsWith('ff')?'':`<span>${esc(H.name)} · ${esc(result.home||'—')}<br>${esc(W.name)} · ${esc(result.away||'—')}</span>`}</span></label>`;
+        ${result.status.startsWith('ff')?'':`<span>${esc(H.name)}: ${esc(result.home||'no score')}<br>${esc(W.name)}: ${esc(result.away||'no score')}</span>`}</span></label>`;
       const options=`<fieldset class="game-detail-options"><legend>Result to keep</legend>${option('Use saved result','saved',saved)}${option('Use my result','draft',draft)}</fieldset>`;
       reviewChoices('Review current result','Choose the result to keep. Your other edits stay in the draft.',options,'Apply choice',()=>resumeModal(sh,review),resolution=>{
         applyResult(resolution.querySelector('[name="result-choice"]:checked').value==='saved'?saved:draft);
@@ -6257,16 +6544,18 @@ V.wset=()=>{const M=md();return workspaceHeading('Settings')+`<div class="card">
     `<button class="btn sm" data-act="toggleSamples">${ctx.showSample===false?'Show sample data':'Hide sample data'}</button><button class="btn sm" data-act="reloadSample">Reset sample data</button><button class="ghost sm dan" data-act="clearSample">Delete sample data</button>`
     :`<button class="btn sm" data-act="${M==='tour'?'demoTour':'demo'}">Load sample data</button>`}</span></div>`};
 A.setMode=({id})=>{
-  if(role()!=='admin'||!MODES[id]||md()===id)return;
-  const [modeName]=MODES[id];
-  confirmM(`Switch this workspace to ${modeName.toLowerCase()}?`,async()=>{
+  // Switching is instant because it only changes what this browser shows. Nothing is lost.
+  if(account?.role!=='organizer'||!MODES[id])return;
+  if(md()===id)return closeM();
+  run(async()=>{
     await put('settings','org',{mode:id});
     viewAs='';tab=id==='im'?'overview':'tours';
-    Object.assign(ctx,{tp:'',tt:'',tCourt:'',tTeamQuery:'',tScheduleQuery:''});
+    Object.assign(ctx,{tp:'',tt:'',tCourt:'',tTeamQuery:'',tScheduleQuery:'',lp:'',lv:''});
     closeM();
     gameRoute('',{view:currentView()});
     renderWorkspacePage();
-  },{summary:'This changes the organizer workspace in this browser.',submitLabel:'Switch workspace'});
+    toast(id==='im'?'Now managing intramural leagues.':'Now managing tournaments.');
+  });
 };
 const sampleL=()=>isSample('leagues').filter(l=>!l.tour);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;
@@ -6325,8 +6614,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.info-tip.open').forEach(t=>t.classList.remove('open'))});
 document.addEventListener('change',e=>{const c=e.target.dataset?.ctl;if(!c)return;
   if(c==='teamPool'){const t=S.teams[e.target.dataset.id];if(t)saveTeamPools(t.league,x=>x.id===t.id?e.target.value:(x.pool||''));return}
-  if(c==='workspaceView'){A.tab({id:e.target.value});$('#nav select')?.focus({preventScroll:true});return}
-  if(c==='leagueView'){A.ltab({tab:e.target.value});return}
+
   if(c==='tourView'){A.ttab({tab:e.target.value,focus:false});return}
   if(c==='tourCourt'||c==='tourDivision'||c==='tourDay'){
     if(c==='tourCourt')ctx.tCourt=e.target.value;
@@ -6342,7 +6630,7 @@ document.addEventListener('change',e=>{const c=e.target.dataset?.ctl;if(!c)retur
   if(c==='league'){ctx.league=e.target.value;render()}
   if(c==='mine'){ctx.mine=e.target.checked;render()}
   if(c==='teamSlot')changeLeagueSlot(e.target);
-  if(c==='role'){const p=e.target.dataset.p,v=e.target.value;run(()=>v==='official'?put('roles',p,{role:'official'}):del('roles',p))}
+
 });
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(queue,250)});
 let displayedDay=today();
@@ -6361,6 +6649,7 @@ addEventListener('popstate',event=>{
   if(view.account===undefined||view.account===me){
     tab=view.tab;
     if(view.tournament)Object.assign(ctx,view.tournament);
+    if(view.campus)Object.assign(ctx,view.campus);
     const game=S.games[view.game];
     if(tab==='gameDay'&&game&&gameDay.canOpen(game))gameDay.open(view.game);
   }else tab='gameDay';
@@ -6451,7 +6740,7 @@ async function start(){
     store=await open((collection,records)=>{
       S[collection]=records;
       queue();
-    },error=>toast(errMsg(error)));
+    },error=>{toast(errMsg(error));queue()});
     if(hosted){
       account=store.account;
       me=account?.id||'';

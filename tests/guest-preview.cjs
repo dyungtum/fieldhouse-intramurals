@@ -32,8 +32,8 @@ async function check(browser, width, colorScheme) {
     await page.locator('#tour-panel').waitFor();
   };
   const switchTo = async role => {
-    await page.click('[data-act=legacyRole]');
-    await page.click(`[data-act=previewLegacyRole][data-id="${role}"]`);
+    await page.click('.top [data-act=switchRole]');
+    await page.click(`#modal [data-act=previewLegacyRole][data-id="${role}"]`);
   };
   const drafts = () => page.evaluate(() => Object.keys(sessionStorage).filter(k => k.startsWith('fieldhouse-registration-draft:')));
   const fillTeam = async name => {
