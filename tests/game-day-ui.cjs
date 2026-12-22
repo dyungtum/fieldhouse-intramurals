@@ -45,6 +45,13 @@ async function check(browser, width, height) {
     assert.equal(await game.getAttribute('aria-current'), 'true');
     assert.equal(await page.locator('[data-child-points]').textContent(), points);
   }
+  // The linked player's own shots open in 3D, from their own game.
+  const chart = page.locator('.player-shots .court-shot:visible');
+  assert.ok(await chart.count() > 1);
+  await page.locator('.player-shots [data-act=gdReels]').click();
+  await page.locator('dialog.fh-replays').waitFor();
+  assert.match(await page.locator('.rp-who').innerText(), /Alex Ellis/i);
+  await page.locator('dialog.fh-replays [data-close]').click();
 
   await page.goto(base + '?signin=scorekeeper');
   const make = page.locator('[data-act=gdRecord][data-id=made]');

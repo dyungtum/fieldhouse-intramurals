@@ -499,7 +499,7 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
         ${!personal && event.playerId ? `<span class="vh"> · ${esc(teamName(game[event.side]))}</span>` : ''}
         ${personal ? (event.version ? '<span class="gd-play-detail">Corrected</span>' : '') : `<span class="gd-play-detail">${describe(event)}${range}${detail ? ` · ${esc(detail)}` : ''}</span>`}
       </span>${result}
-      ${shot && score ? `<button type="button" class="rp-open${tracked ? ' tracked' : ''}" data-act="gdShotReplay" data-id="${esc(event.id)}" aria-label="${tracked ? 'Watch in 3D:' : 'Shot details:'} ${esc(name)}, ${describe(event).toLowerCase()}, play ${playNumber}">${tracked ? `${icon('play')}3D` : icon('right')}</button>` : ''}
+      ${shot && (score || personal && canSeeTournamentStats(account(), game.tour)) ? `<button type="button" class="rp-open${tracked ? ' tracked' : ''}" data-act="gdShotReplay" data-id="${esc(event.id)}"${personal ? ` data-b="${esc(game.id)}"` : ''} aria-label="${tracked ? 'Watch in 3D:' : 'Shot details:'} ${esc(name)}, ${describe(event).toLowerCase()}, ${personal ? periodLabel(event.period) : `play ${playNumber}`}">${tracked ? `${icon('play')}3D` : icon('right')}</button>` : ''}
       ${editable ? `<button class="gd-edit" type="button" data-act="gdEdit" data-id="${esc(event.id)}" title="${shot || stat ? 'Edit' : 'Remove'}"
         aria-label="${stat ? 'Edit '+stat.toLowerCase()+' by' : shot ? (event.playerId?'Edit shot by':'Edit unassigned shot for') : 'Remove adjustment for'} ${esc(name)}">${icon(shot || stat ? 'pencil' : 'close')}</button>` : ''}
     </li>`;
@@ -632,19 +632,20 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
 
   if(typeof document!=='undefined')document.addEventListener?.('keydown',e=>{
     if(e.target.matches?.('.court-shot[data-act]')&&['Enter',' '].includes(e.key)){
-      e.preventDefault();showReplay(e.target.dataset.id);
+      e.preventDefault();showReplay(e.target.dataset.id,'',e.target.dataset.b);
     }
   });
-  function showReplay(id,reel=''){
-    const game=currentGame();
+  function showReplay(id,reel='',from=''){
+    const find=()=>from?records.games[from]:currentGame();
+    const game=find();
     if(!game||!canSeeTournamentStats(account(),game.tour))return;
     const {events,opening}=scoringState(game);
     const items=shotBook(events,{home:teamName(game.home),away:teamName(game.away)},opening,{home:game.home,away:game.away});
     if(id&&!items.some(s=>s.play.id===id))return;
     const versions=new Map(items.map(({play})=>[play.id,play.version]));
     const allowed=()=>{
-      const fresh=currentGame();
-      if(fresh?.id!==game.id||!canSeeTournamentStats(account(),fresh.tour))return false;
+      const fresh=find();
+      if(fresh?.id!==game.id||!visible(fresh)||!canSeeTournamentStats(account(),fresh.tour))return false;
       const live=new Map(scoringEvents(fresh).map(e=>[e.id,e]));
       return [...versions].every(([key,v])=>live.has(key)&&!live.get(key).voided&&live.get(key).version===v);
     };
@@ -1020,6 +1021,23 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
     </div>`;
   }
 
+  // One player's shots on their own basket, with a reel when any were tracked.
+  function playerShots(game, childId, credits) {
+    const shots = credits.filter(event => event.type === 'shot');
+    const located = shots.filter(event => event.spot);
+    if (!located.length || !canSeeTournamentStats(account(), game.tour)) return '';
+    const { opening, events } = scoringState(game);
+    const teams = { home: teamName(game.home), away: teamName(game.away) }, ids = { home: game.home, away: game.away };
+    const items = shotBook(events, teams, opening, ids);
+    const reel = collections(items).find(([, , player]) => player?.playerId === childId);
+    const tracked = shots.filter(event => event.trace?.length > 1).length;
+    const last = located.at(-1), size = events.findLast(event => event.court)?.court || youthCourt;
+    return `<section class="player-shots"><div class="player-shots-head"><h3>Shot chart</h3>
+      ${reel ? `<button type="button" class="btn" data-act="gdReels" data-id="${esc(reel[0])}" data-b="${esc(game.id)}">${icon('play')} Watch ${tracked === 1 ? 'shot' : `${tracked} shots`} in 3D</button>` : ''}</div>
+      ${court({ shots: located, teams, side: last.side, court: size, action: event => `data-act="gdShotReplay" data-id="${esc(event.id)}" data-b="${esc(game.id)}"` })}
+      <div class="gc-under">${legend}${located.length < shots.length ? `<span class="gd-feet">${shots.length - located.length} without a location</span>` : ''}</div></section>`;
+  }
+
   function playerGame(game, childId, stats) {
     const credits = scoringEvents(game).filter(event => isChildPlay(event, childId));
     const counted = new Set(credits.map(shot => shot.id));
@@ -1052,6 +1070,7 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
         <div><dt aria-label="Field goal percentage">FG%</dt><dd>${percentage(fieldGoals('makes'), fieldGoals('attempts'))}</dd></div>
         <div><dt aria-label="Free throw percentage">FT%</dt><dd>${percentage(stats.byValue[1].makes, stats.byValue[1].attempts)}</dd></div>
       </dl>
+      <div class="player-shooting">${playerShots(game, childId, credits)}<div>
       <h3>Shooting</h3>
       <ul class="shot-strip">${shotValues.map(n => {
         const { makes, attempts } = stats.byValue[n];
@@ -1066,6 +1085,7 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
           const line = playerStats(credits.filter(play => play.period === period));
           return `<tr><th scope="row">${periodLabel(period)}</th><td class="n">${line.points}</td><td class="n">${line.rebounds}</td><td class="n">${line.assists}</td><td class="n">${line.makes}/${line.attempts}</td></tr>`;
       }).join('')}</tbody></table>` : ''}
+      </div></div>
       <h3>Play log</h3>
       ${removed.size ? `<p class="gd-note" role="status">${removed.size} ${removedShots?(removed.size===1?'shot was':'shots were'):(removed.size===1?'play was':'plays were')} removed from this player’s stats.</p>` : ''}
       ${credits.length ? `<ol class="gd-play-list" tabindex="0" aria-label="Recorded plays">${credits.slice().reverse().map(event => shotRow(event, game, false, true)).join('')}</ol>`
@@ -1526,8 +1546,8 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
       const list = document.querySelector('.gc-log .gd-play-list');
       if (list) list.scrollTop = 0;
     },
-    gdShotReplay: ({id}) => showReplay(id),
-    gdReels: ({ id }) => showReplay(null, id || 'Tracked shots'),
+    gdShotReplay: ({ id, b }) => showReplay(id, '', b),
+    gdReels: ({ id, b }) => showReplay(null, id || 'Tracked shots', b),
     gdSection: ({ id }) => {
       const game = currentGame();
       if (!game) return;

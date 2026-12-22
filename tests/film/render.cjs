@@ -32,7 +32,7 @@ const fs=require('node:fs');
      return;
    }
    const proc=spawn(process.env.FFMPEG||'ffmpeg',['-y','-hide_banner','-loglevel','error','-framerate',String(fps),
-     '-f','image2pipe','-vcodec','mjpeg','-i','-','-c:v','libx264','-pix_fmt','yuv420p','-preset','veryfast','-threads','5','-crf','16','-movflags','+faststart',process.argv[2]],{stdio:['pipe','ignore','inherit']});
+     '-f','image2pipe','-vcodec','mjpeg','-i','-','-c:v','libx264','-vf','scale=in_range=pc:out_range=tv,format=yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-preset','veryfast','-threads','5','-crf','16','-movflags','+faststart',process.argv[2]],{stdio:['pipe','ignore','inherit']});
    const exit=once(proc,'exit');
    try{
      const durations=await page.evaluate(()=>window.durations||[6,6,6,6]);

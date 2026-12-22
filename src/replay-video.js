@@ -181,6 +181,11 @@ export function video(output,{simulation=false}={}){
     ctx.globalAlpha=show;
     logo(x,y-(tall?330:250)*k,60*k);
     text('FIELDHOUSE',x+88*k,y-(tall?281:201)*k,58*k);
+    if(simulation){
+      const at=x+(88+20)*k+measure('FIELDHOUSE',58*k),w2=measure('Simulation',24*k,'text')+40*k;
+      plate(at,y-(tall?325:245)*k,w2,46*k,'#fff');
+      text('Simulation',at+w2/2,y-(tall?293:213)*k,24*k,{face:'text',align:'center',fill:tone.navy});
+    }
     const size=(tall?150:158)*k,room=w*(tall?.66:.56),words=title.name.toUpperCase().split(' ');
     const lines=[];
     for(const word of words){

@@ -268,3 +268,15 @@
 }
 .gd-page .gd-board .gd-arena .gd-score-team .gd-team-name{font-family:var(--display);font-weight:700;text-transform:uppercase}
 .gd-page:not(.gd-short-scorekeeper) .scoring-layout .gd-board .gd-arena .gd-score-team .gd-team-name{font-size:clamp(18px,3cqw,26px);line-height:1.05}
+
+/* Player history: one basket, the player's own shots. */
+.player-shots{margin-bottom:24px}
+.player-shots-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin-bottom:8px}
+.player-shots .gc-court{grid-template-columns:1fr}
+.player-shots .gc-court[data-show=home] .away,.player-shots .gc-court[data-show=away] .home{display:none}
+.player-game-title{gap:12px}
+@container (min-width:680px){
+  .player-shooting:has(.player-shots){display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px}
+  .player-shooting>div>h3:first-child{min-height:44px;display:flex;align-items:center}
+}
+.player-shots .gc-under{margin-top:10px}
