@@ -981,6 +981,8 @@ button.court-agenda-game { cursor: pointer; }
 .account-menu .seg button { flex: 1; }
 .account-menu .account-out { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 .account-menu .account-out button { width: 100%; }
+.account-menu .account-out p { margin: 0 0 12px; font-size: 14px; }
+.gd-sign-in .pair-link { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; }
 .account-rows button[aria-pressed="true"] > svg:last-child { color: var(--ink); }
 
 .noscript { margin: 0; padding: 24px; text-align: center; font-weight: 600; }

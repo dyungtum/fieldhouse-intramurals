@@ -213,3 +213,81 @@
  .unit .seg.cameras{max-width:none}
  .unit .save :is(label,button){flex:1 1 100%;max-width:none}
 }
+
+/* Devices */
+.unit .access{display:grid;gap:16px;align-content:start}
+#unitCard #unitRename{min-width:44px;padding:0;margin-left:-6px;color:var(--mut)}
+#unitCard>.row:first-child>h2{margin-right:0;overflow-wrap:anywhere}
+#unitCard #unitState{order:3;margin-left:auto}
+.unit .card>.row>.pri{display:inline-flex;align-items:center;gap:8px}
+.unit .rows{margin-top:6px}
+.ready>li{grid-template-columns:28px minmax(0,1fr) auto!important}
+.ready .mark{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:2px solid var(--line);color:var(--card)}
+.ready .mark .ui-icon{width:15px;height:15px;stroke-width:3}
+.ready .done .mark{background:var(--ok);border-color:var(--ok)}
+.ready .now .mark{border-color:var(--brand)}
+.ready>li:not(.done,.now) .who-name{color:var(--mut)}
+.unit .device{display:flex;align-items:center;gap:12px;min-width:0}
+.unit .device>.ui-icon{flex:none;width:22px;height:22px;color:var(--mut)}
+.unit .none{padding:18px 0 4px;display:grid;gap:4px}
+.unit .none b{font-weight:600}
+
+/* Dialogs */
+.unit-dialog{width:min(460px,100% - 24px);max-height:calc(100dvh - 24px);overflow:auto;padding:20px 24px 24px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);box-shadow:0 24px 70px #0006}
+.unit-dialog::backdrop{background:color-mix(in srgb,var(--stadium) 65%,transparent)}
+.unit-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 -10px 8px 0;background:none;color:inherit}
+.unit-dialog header h2{font-size:20px}
+.unit-dialog header .ghost{min-width:44px;padding:0;display:grid;place-items:center;color:var(--mut)}
+.unit-dialog form.row{justify-content:flex-end;margin-top:20px}
+.unit-dialog form:not(.row){display:grid;gap:14px}
+.unit-dialog form>.row{justify-content:flex-end}
+.unit .err{color:var(--bad);font-weight:600;font-size:14px}
+.unit .err:empty{display:none}
+.unit .code-card{justify-self:center;width:100%;max-width:300px;margin:4px auto;padding:10px;border:1px solid var(--line);border-radius:14px;background:white;line-height:0;transition:opacity .2s}
+.unit .code-card.old{opacity:.12}
+.unit .qr{aspect-ratio:1}
+.unit .qr svg{display:block;width:100%;height:auto}
+.invite{display:grid;gap:12px}
+.invite .code-card{max-width:220px}
+.unit .how{margin:0;padding-left:22px;display:grid;gap:4px;font-size:15px}
+.unit .typed{font-size:14px;color:var(--mut)}
+.unit .typed b{color:var(--ink);font-weight:600;overflow-wrap:anywhere}
+.unit .typed .digits{font-variant-numeric:tabular-nums;letter-spacing:.06em;white-space:nowrap}
+.unit .wait{display:flex;align-items:center;gap:10px;min-height:44px;padding-top:10px;border-top:1px solid var(--line);font-size:14px;font-weight:600}
+.unit .print{font:500 13px/1.6 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.invite .ends-row{display:grid;grid-template-columns:1fr 1fr}
+.invite .ends-row button{justify-content:center}
+.paired-now{display:grid;justify-items:center;gap:4px;padding:16px 0;text-align:center}
+.paired-now b{font-size:18px;font-weight:600;overflow-wrap:anywhere}
+.unit .big{display:grid;place-items:center;width:56px;height:56px;margin-bottom:6px;border-radius:50%;background:var(--gd-soft);color:var(--ink)}
+.unit .big .ui-icon{width:28px;height:28px}
+.unit .paired-now .big,.unit .big.ok{background:var(--ok);color:var(--card)}
+
+/* Pairing and first-time setup */
+.pairing header .row{min-height:56px}
+.pairing #unit{color:var(--on-stadium);font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pairing .pair{width:min(480px,100%);margin:28px auto;padding:28px;display:grid;gap:16px}
+.pairing .pair h1{font:700 34px/1.02 var(--display);text-transform:uppercase;letter-spacing:0;margin:0;outline:none;overflow-wrap:anywhere}
+.pairing form{display:grid;gap:14px}
+.pairing .pair :is(.pri,.btn,.ghost):not(.with-show *){width:100%;justify-content:center;min-height:48px;text-align:center}
+.pairing .pair .big{margin:0}
+.pairing .code{font:600 24px/1 var(--sans)!important;letter-spacing:.12em;text-align:center;text-transform:uppercase;min-height:56px!important;font-variant-numeric:tabular-nums}
+.pairing .code::placeholder{color:color-mix(in srgb,var(--mut) 55%,transparent)}
+.pairing .pair>a:not(.btn,.pri){justify-self:center;min-height:44px;display:flex;align-items:center;font-size:14px}
+.with-show{display:grid;grid-template-columns:1fr auto;gap:4px}
+.pairing .progress{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pairing .progress li{padding-top:8px;border-top:4px solid var(--line);font-size:13px;font-weight:600;color:var(--mut)}
+.pairing .progress :is(.on,.past){color:var(--ink)}
+.pairing .progress .past{border-color:var(--ok)}
+.pairing .progress .on{border-color:var(--brand)}
+.pairing .look{display:flex;align-items:center;justify-content:center;gap:10px;text-align:center;font-weight:600;min-height:44px}
+:is(.pairing .look,.unit .wait):not([data-state=bad]):not(:has(button)):before{content:'';flex:none;width:9px;height:9px;border-radius:50%;background:var(--brand);animation:waiting 1.4s ease-in-out infinite}
+.pairing .look[data-state=near]:before{background:var(--ok)!important}
+.pairing .look[data-state=bad]{color:var(--bad)}
+@keyframes waiting{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.unit *:before{animation:none!important}.unit .code-card{transition:none}}
+@media(max-width:760px){
+ .pairing .pair{padding:20px;margin:0 auto}
+ .pairing .pair h1{font-size:30px}
+ .unit-dialog{padding:16px 18px 20px}
+}

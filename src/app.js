@@ -1233,6 +1233,16 @@ function bindAccountGroups(sheet){
     }
   });
 }
+// On a court unit the same menu leads to the cameras and to pairing another phone.
+function hostedMenu(){
+  const camera=document.querySelector('meta[name=fieldhouse-camera]'),organizer=account.role==='organizer';
+  const link=(href,glyph,label,hint)=>`<a href="${href}">${icon(glyph)}<span>${label}<small>${hint}</small></span>${icon('right')}</a>`;
+  const sheet=modal(`<div class="gd-sign-head"><h2>Account</h2><button type="button" class="ghost sm" aria-label="Close" data-act="close">${icon('close')}</button></div>
+    <p class="account-now">${icon(account.paired?'phone':roleIcons[account.role])}<span><b>${esc(account.label)}</b><small>${account.role==='organizer'?'Organizer':'Scorekeeper'}${account.paired?' · Paired device':''}</small></span></p>
+    ${camera?`<section class="account-rows">${link('/device','camera','Court camera','Live tracking, review and calibration')}${organizer?link('/device#add','phone','Add a phone or tablet','Scan a code to pair it'):''}</section>`:''}
+    <div class="account-out">${account.paired?'<p class="muted">Signing out unpairs this device. An organizer can pair it again.</p>':''}<button type="button" class="btn" data-act="signOut">Sign out</button></div>`);
+  sheet.classList.add('gd-sign-in','account-menu');
+}
 function staffSignIn({note=''}={}){
   const sheet=modal(`<div class="gd-sign-head"><h2><img alt="" width="27" height="22" src="./assets/mark.svg">Staff sign-in</h2><button type="button" class="ghost sm" aria-label="Close" data-act="close">${icon('close')}</button></div>
     ${note?`<p class="muted">${esc(note)}</p>`:''}<form id="staff-login">
@@ -1241,7 +1251,7 @@ function staffSignIn({note=''}={}){
       ${location.protocol==='https:'?`<label class="chk"><input type="checkbox" name="remember"> Stay signed in for 30 days</label><small class="muted">Use this on your own device only. Temporary setup accounts still expire after 12 hours.</small>`:''}
       <p role="alert" class="err" id="staff-login-error"></p>
       <button class="pri" type="submit">Sign in</button>
-    </form>`);
+    </form><a class="btn pair-link" href="/pair">${icon('phone')}Pair this device with a code</a>`);
   sheet.classList.add('gd-sign-in');
   const form=sheet.querySelector('form'),error=sheet.querySelector('.err'),button=form.querySelector('.pri');
   const {username,password}=form.elements;
@@ -1455,8 +1465,7 @@ function render(){
 
   // Demo mode: the name in the top right is a button that switches accounts (and, for organizers, preview roles).
   const whoName=!hosted&&(legacy||viewAs)?previewName:esc(account?.label||'');
-  const whoHtml=account?!hosted?`${viewAs?'<button type="button" class="gd-header-button" data-act="previewLegacyRole" data-id="">Exit preview</button>':legacy?'':headerGames+headerMenu}<button class="gd-account-button" type="button" data-act="switchRole" aria-haspopup="dialog" aria-label="Account menu. ${viewAs?`Viewing as ${whoName}`:`Signed in as ${whoName}`}">${icon('user')}<span>${whoName}</span><span class="role-caret" aria-hidden="true"></span></button>`
-    :`<span class="gd-account">${esc(account.label)}</span>${headerGames}${headerMenu}<button type="button" class="gd-header-button" data-act="signOut">Sign out</button>`
+  const whoHtml=account?`${viewAs?'<button type="button" class="gd-header-button" data-act="previewLegacyRole" data-id="">Exit preview</button>':legacy&&!hosted?'':headerGames+headerMenu}<button class="gd-account-button" type="button" data-act="switchRole" aria-haspopup="dialog" aria-label="Account menu. ${viewAs?`Viewing as ${whoName}`:`Signed in as ${whoName}`}">${icon('user')}<span>${whoName}</span><span class="role-caret" aria-hidden="true"></span></button>`
     :`<nav class="public-links" aria-label="Main">${tabs.map(([id,label])=>
         `<button type="button" class="gd-public-nav" data-act="tab" data-id="${id}"${tab===id?' aria-current="page"':''}>${icon(id==='tours'?'trophy':'court')}${label}</button>`).join('')}</nav>
       <button type="button" class="gd-header-button" data-act="signIn">${icon('user')}Sign in</button>`;
@@ -2006,7 +2015,8 @@ const A={
   signOut:()=>hosted?store.logout().catch(e=>toast(errMsg(e))):changeAccount(null),
   // One menu for who is signed in, what they manage, what they see, and signing out.
   switchRole:()=>{
-    if(hosted||!account)return;
+    if(!account)return;
+    if(hosted)return hostedMenu();
     const organizer=account.role==='organizer',tour=md()==='tour';
     const choices=(act,items,selected)=>`<div class="seg">${items.map(([key,label])=>
       `<button type="button" data-act="${act}" data-id="${key}" aria-pressed="${key===selected}">${label}</button>`).join('')}</div>`;
@@ -6889,6 +6899,7 @@ async function start(){
       };
       confirmOrder();
     }
+    if(hosted&&!account&&params.has('signin'))staffSignIn();
     if(hosted&&store.sessionEnded)staffSignIn({note:'Your session ended. Sign in to pick up where you left off.'});
     if(screen==='setup' && role()==='admin' && !linkedGame && !linkedEvent)tourWizard();
     if(guestInvitation(linkedEvent,params)){

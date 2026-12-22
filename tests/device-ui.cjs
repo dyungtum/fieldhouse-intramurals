@@ -63,7 +63,7 @@ async function main(){
     context.setDefaultTimeout(8000);
     const page=await context.newPage();
     page.on('pageerror',e=>errors.push(e.message));
-    page.on('dialog',d=>d.accept());
+    page.yes=name=>page.locator('.unit-dialog').getByRole('button',{name,exact:true}).click();
     if(username)assert.equal((await context.request.post(base+'/api/login',{headers:{origin:base},data:{username,password}})).status(),200);
     await page.goto(base+'/device?game='+game);
     page.state=text=>page.locator('#state').getByText(text).waitFor().catch(async e=>{console.log(await page.locator('main').innerText());throw e});
@@ -201,7 +201,7 @@ async function main(){
     await page.state('Summit Select attacks the left basket');
 
     // A new mount from nothing: stop, mark each camera, check it, save, replace and delete.
-    await page.locator('#stop').click();
+    await page.locator('#stop').click();await page.yes('Stop tracking');
     await page.state('Ready to track');
     unit.ready=unit.canPost=false;unit.active='';unit.profiles={};
     await page.state('The cameras are not ready to track');
@@ -242,7 +242,7 @@ async function main(){
       await page.locator(`[data-profile="${name}"]`).getByText('In use').waitFor();
       assert.equal(await page.locator('#profileState').innerText(),'Saved');
     }
-    await page.getByRole('button',{name:'Delete North court'}).click();
+    await page.getByRole('button',{name:'Delete North court'}).click();await page.yes('Delete profile');
     await page.locator('[data-profile="North court"]').waitFor({state:'detached'});
     // Ready, but not approved: posting stays unavailable and says why.
     await page.tab('game');

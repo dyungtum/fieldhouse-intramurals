@@ -85,7 +85,6 @@ async function check(){
     await device.locator('#miss').click();
     await device.waitForFunction(()=>document.querySelector('#results').innerText.includes('1 of 1'));
     assert.equal((await get()).scoring.events.length,2);
-    device.on('dialog',d=>d.accept());
     await device.locator('[name=policy][value=auto]').check();
     await device.locator('#start').click();
     await device.getByText(/Clear shots post by themselves/).waitFor();
@@ -139,6 +138,7 @@ async function check(){
     await device.getByText('Profile loaded',{exact:true}).waitFor();
     assert.equal(await device.locator('#name').inputValue(),'Simulation');
     await device.getByRole('button',{name:'Delete Bench test'}).click();
+    await device.getByRole('button',{name:'Delete profile'}).click();
     await device.locator('[data-profile="Bench test"]').waitFor({state:'detached'});
     assert.deepEqual(errors,[]);
     console.log('Practice workflow passed');

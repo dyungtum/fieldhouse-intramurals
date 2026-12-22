@@ -2,10 +2,32 @@
 
 One local Raspberry Pi hosts Fieldhouse, the staff interface, two OV5647 streams and one scorebook. A separate static preview or another Fieldhouse installation does not share this database. Use the local website for the tournament.
 
+## First-time setup
+
+A new unit does not need a monitor, a password from the installer or a mount. It can sit on a table.
+
+1. Plug it in and wait about a minute. Join its Wi-Fi network with a phone and open [basketball.local:8443](https://basketball.local:8443/). The browser warns about the certificate the first time, because the unit makes its own.
+2. Tap **Get started** and turn the phone’s screen toward either camera, 15 to 25 cm away. The page shows a random QR code, and the unit has to see it with its own cameras. That proves you are standing next to it.
+3. Name the unit and create the organizer login. The page then checks both cameras.
+4. Open **Devices → Add device** and scan the code with the phone or tablet at the scorer’s table. Choose **Scorekeeper** or **Organizer** first. There is no password to type.
+
+If the cameras cannot read the phone, make a setup link over SSH instead. On Windows, run `./device/claim.ps1`, which opens the link in the browser. On the unit, run `bash ~/.local/share/fieldhouse/current/device/claim.sh`. The link works once, for 30 minutes. It is also the way back in when every organizer has lost access.
+
+**Devices** lists what the unit still needs, every paired device with its role and when it was last active, and every password login. **Remove** signs a device out immediately. Scores it entered stay in the scorebook under its name.
+
+How pairing is protected:
+
+- The camera method works only while the unit has no organizer and no scorebook data, and only for the browser that displayed the code. Frames are read in memory and never stored or sent to that browser. Once the unit has an organizer it turns off.
+- Pairing codes work once, last 10 minutes and are stored as hashes. Only an organizer can make one, and the code decides the role. Each address gets 10 tries a minute.
+- A paired device has no password. It stays signed in while it is used at least once a month. Signing out unpairs it.
+- The last organizer with a password cannot be removed.
+
+The QR reading range comes from simulated pictures of a phone through the nominal lens. Lighting, focus and screen glare on a real unit can shorten it.
+
 ## Operator checklist
 
 1. Connect to the same trusted network as the unit. Use the exact configured HTTPS hostname, normally [basketball.local](https://basketball.local:8443/). The installer creates a one-year self-signed certificate. Compare its SHA-256 fingerprint with the one printed over SSH before trusting it. Prefer a venue-managed certificate on shared networks. Do not forward the port to the internet.
-2. Sign in as the organizer. Create the basketball tournament, divisions, teams and schedule in this instance. Check distinct jersey numbers for each roster. The database starts empty. Demo logins do not work. On a private device with a permanent staff login, select **Stay signed in** for a 30-day HTTPS session. Shared devices should use the default 12 hours and sign out after the game. Password changes invalidate all sessions for that staff account. Temporary setup access cannot be extended by remembering a browser.
+2. Sign in as the organizer, or use a paired organizer device. Create the basketball tournament, divisions, teams and schedule in this instance. Check distinct jersey numbers for each roster. The database starts empty. Demo logins do not work. On a private device with a permanent staff login, select **Stay signed in** for a 30-day HTTPS session. Shared devices should use the default 12 hours and sign out after the game. Password changes invalidate all sessions for that staff account. Temporary setup access cannot be extended by remembering a browser.
 3. Open [the device page](https://basketball.local:8443/device) after signing in. Organizers can also calibrate, manage profiles and restart capture. Scorekeepers can view both feeds, select games, pause and resume tracking and review shots. Anyone without a staff sign-in gets a sign-in page, and the device API refuses them. Do not use real youth data until the operator has reviewed retention, access and consent. The hosted pilot has no verified guardian linkage.
 4. Open **Diagnostics → Show camera pictures** to check both cameras, then run **Test processing for 60 s** while tracking is stopped. Values the unit has not reported read **Not measured**. The processing rate measures the fast motion path. Player inference runs separately. Temperature, CPU and memory describe the whole device. Frame latency measures the time from sensor exposure midpoint to the end of the fast path. Browser refresh and animation add time.
 5. Mount the unit and calibrate through the actual glass as described below. Recalibrate after moving the unit or changing optics, glass, focus or stream geometry.
@@ -56,7 +78,7 @@ The worker saves events to a local SQLite outbox and exposes a token-protected l
 
 Both cameras use the same requested 8,333 µs exposure with per-camera automatic gain on the tested Pi. This reduces midpoint differences when the two views have different illumination. Diagnostics reports actual exposure and gain. Check the mounted court for blur, underexposure and flicker. Where a shorter exposure is practical, set `VISION_EXPOSURE_US` in the device environment file and restart the vision service while stopped. Use 0 for automatic exposure. Pairs with exposure midpoints more than 2 ms apart cannot verify automatic scoring. Check the frame gap during the processing test.
 
-From Windows PowerShell 7, run `./device/deploy.ps1` in a checkout of a pushed revision to update the unit over SSH, run isolated tests and start a one-minute benchmark. Use `-CreateStaff` only for first setup or intentional password rotation. For a different DNS name or login specify `-PiHost` and `-PiUser`. The alternative below runs directly on the Pi.
+From Windows PowerShell 7, run `./device/deploy.ps1` in a checkout of a pushed revision to update the unit over SSH, run isolated tests and start a one-minute benchmark. `-CreateStaff` sets the passwords of the `director` and `scorer` logins. It is optional now that setup and pairing happen in the browser. For a different DNS name or login specify `-PiHost` and `-PiUser`. The alternative below runs directly on the Pi.
 
 Use 64-bit Raspberry Pi OS Trixie with Picamera2, libcamera, Python 3.13, venv, psutil, curl, openssl, git, tar and the camera user’s usual video permissions. Run as that user. Inspect before installing. Stop other camera consumers during the smoke test.
 
@@ -66,8 +88,7 @@ cd fieldhouse-intramurals
 bash device/inspect.sh
 python3 device/capture.py
 bash device/install.sh basketball.local
-bash device/staff.sh director organizer
-bash device/staff.sh scorer scorekeeper
+bash device/claim.sh
 ```
 
 The installer uses a private Python environment with system camera packages, a pinned arm64 Node binary, local OCR packages and systemd user units. It enables user lingering for boot without a login. It does not replace the OS. The database, TLS key and service token stay outside the checkout under ~/.local/share/fieldhouse/data. Never publish that directory. Re-running staff.sh rotates a password and invalidates existing sessions. Back up both SQLite databases with their WAL files while stopped and secure the backup. Plan retention with the tournament operator.
@@ -117,6 +138,7 @@ python device/test_vision.py
 node tests/camera-loop.cjs
 # Optional, with Playwright and Chromium installed
 node tests/device-ui.cjs
+node tests/pairing-ui.cjs
 ```
 
 For court validation use a separate comparison run for each side and set of conditions. Mark every real shot promptly with the correct jersey and outcome. The latest run per game matches marks to detections within 2.5 seconds. Unmatched predictions near an existing mark are potential duplicates. Other unmatched predictions are potential false positives. Rapid putbacks and late taps can bias this comparison. Audit manually, especially for no-shot possessions. Include both uniforms, under-rim movement, passes, rebounds, occlusions, free throws, corners and line-adjacent shots. Compare scores and locations with an independent scorer. Track attempts that produce no event. The displayed ratios are correct outcomes over manual marks, not precision estimates. Test outages and restarts outside competition.

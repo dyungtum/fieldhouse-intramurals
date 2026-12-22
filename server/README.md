@@ -28,6 +28,7 @@ Visit `http://127.0.0.1:3000`. Sign in as director, create a tournament, and sha
 - Fans and coaches can use a guest session. Keep the same browser profile for My teams and My tickets. The guest cookie lasts 30 days. Clearing cookies or switching to a staff login removes access to that guest wallet.
 - Other visitors see schedules, teams and scores. The server omits rosters, coach contacts, detailed play logs and other visitors’ tickets from public responses.
 - The court camera page at `/device` and every `/api/camera/` action need a staff session. Calibration, profile changes and service restarts need an organizer. Other visitors get a sign-in page or a 401. Camera pictures and diagnostics never appear in public responses.
+- Organizers can pair phones and tablets from the device page. See [First-time setup](../docs/court-device.md#first-time-setup). Pairing also works on an instance without cameras by running `node server/pairing.mjs`, which prints a one-time setup link.
 - Malformed requests return 400 and oversized ones 413. Camera requests are limited to 200 KB.
 - A browser checks for updates every five seconds while visible. Concurrent writes to an outdated snapshot prompt a refresh.
 

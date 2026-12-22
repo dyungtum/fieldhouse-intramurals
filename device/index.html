@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="/assets/gamecast.css">
 <link rel="stylesheet" href="/assets/replays.css">
 <link rel="stylesheet" href="/assets/device.css">
+<script src="/assets/vendor/qrcode-generator.js"></script>
 <script type="module" src="/src/device.js"></script>
 </head>
 <body class="unit">
@@ -18,10 +19,11 @@
 <span id="connection" role="status">Connecting…</span>
 <a id="gameLink" href="/">Game day</a><a class="wide" href="/demo">Watch demo</a></div>
 <nav class="wrap" aria-label="Court camera">
-<button data-page="live" aria-current="page">Live tracker</button>
-<button data-page="game">Game &amp; review <span id="waiting" class="count" hidden></span></button>
+<button data-page="live" aria-current="page">Live<span class="wide"> tracker</span></button>
+<button data-page="game">Game<span class="wide"> &amp; review</span> <span id="waiting" class="count" hidden></span></button>
 <button data-page="align">Calibration</button>
-<button data-page="health">Diagnostics</button></nav></header>
+<button data-page="health">Diagnostics</button>
+<button data-page="devices" hidden>Devices</button></nav></header>
 <main class="wrap">
 <h1 id="heading" class="vh">Live tracker</h1>
 <section id="bar" class="card" aria-label="Tracking" hidden>
@@ -128,6 +130,7 @@
 <div class="row" id="service"><button id="benchmark" class="btn">Test processing for 60 s</button><button id="restart" class="btn">Restart camera service</button></div><p id="serviceNote" class="note" hidden>Pause tracking to use these.</p></div>
 <div class="card"><h2>Recent errors</h2><div id="logs" class="rows"></div></div></div>
 </section>
+<section id="devices" hidden></section>
 <div id="notice" role="status"></div>
 </main>
 </body></html>

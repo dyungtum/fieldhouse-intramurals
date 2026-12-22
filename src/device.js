@@ -1,8 +1,9 @@
 import {tracker} from './live-tracker.js';
 import {icon} from './identity.js';
 import {periodLabel} from './scoring.js';
+import {ask,escape} from './dialog.js';
+import {devicesPage} from './devices.js';
 const $=id=>document.getElementById(id);
-const escape=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
 const el=(tag,text='',className='')=>{const node=document.createElement(tag);node.textContent=text;node.className=className;return node};
 const capital=s=>s[0].toUpperCase()+s.slice(1);
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -45,10 +46,10 @@ function notify(message,action,run){
 // Any new action retires the last problem.
 document.addEventListener('click',()=>{$('error').hidden=true},true);
 function error(e){$('error').hidden=false;$('error').textContent=e.message}
-async function call(action,input={}){
+async function call(action,input={},area='camera'){
   let r;
   try{
-    r=await fetch('/api/camera/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),
+    r=await fetch('/api/'+area+'/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),
       signal:AbortSignal.timeout(action==='calibrate'?35000:8000)});
   }catch{throw Error('This device could not reach Fieldhouse. Check the Wi-Fi and try again.')}
   if(!r.ok){
@@ -94,10 +95,15 @@ function show(next){
     else button.removeAttribute('aria-current');
   }
   history.replaceState(null,'','#'+page);
+  if(page==='devices')devices.load().catch(error);
   draw();
   scrollTo(0,0);
 }
 for(const button of document.querySelectorAll('[data-page]'))button.onclick=()=>show(button.dataset.page);
+
+const devices=devicesPage($('devices'),{send:(action,input)=>call(action,input,'pair'),notify,problem:error,show});
+// Last seen times and new sign-ins, while the page is open.
+setInterval(()=>{if(page==='devices'&&!document.hidden&&link==='ok')devices.load().catch(()=>{})},15000);
 
 // ---- Tracking bar: what is happening now and the one thing to do next ----
 const teamName=(g,side)=>g?.[side]||'Unknown team';
@@ -155,7 +161,8 @@ function describe(){
 }
 function drawBar(){
   const s=describe(),c=data.config,on=tracking.includes(c.mode),waiting=pendingShots().length;
-  $('bar').hidden=false;
+  // The Devices page lists what is missing itself.
+  $('bar').hidden=page==='devices'&&!!s.calibrate;
   $('mode').className='pill '+(s.tone||'');$('mode').textContent=s.pill;
   $('simulated').hidden=!simulated();
   $('state').textContent=s.title;
@@ -192,7 +199,7 @@ click('switch',async()=>{
   document.querySelector('[data-resume]')?.focus({preventScroll:true});
 });
 click('stop',async()=>{
-  if(!confirm('Stop tracking this game? Your setup is kept, and you can start again any time.'))return;
+  if(!await ask('Stop tracking this game?','Your setup is kept, and you can start again any time.','Stop tracking'))return;
   switching=false;await call('assign',{mode:'stop'});await refresh();notify('Tracking stopped');
 });
 click('ft',async()=>{
@@ -383,7 +390,7 @@ async function takeBack(id){
 }
 click('dismissAll',async()=>{
   const list=pendingShots();
-  if(!confirm(`Dismiss all ${list.length} waiting shots? Nothing is added to the scoreboard. You can undo each one under Recent shots.`))return;
+  if(!await ask(`Dismiss all ${list.length} waiting shots?`,'Nothing is added to the scoreboard. You can undo each one under Recent shots.','Dismiss all'))return;
   try{for(const p of list)await call('review',{id:p.id,dismiss:true})}finally{await refresh()}
 });
 const outcomes={posted:'Posted automatically',accepted:'Confirmed',dismissed:'Dismissed',shadow:'Compared only'};
@@ -451,6 +458,7 @@ function draw(){
   $('locked').hidden=link==='ok'&&!!status&&!tracking.includes(data.config.mode);
   $('locked').textContent=link!=='ok'?'Calibration opens when this page reconnects.':status?'Tracking is on. Pause it to change the calibration.':'Waiting for the camera service. Calibration opens when it answers.';
   if(status)drawCalibration();
+  devices.update(status,data.connected);
 }
 let requestId=0;
 async function refresh(){
@@ -458,7 +466,8 @@ async function refresh(){
   try{
     const next=await call('dashboard',{game:selected});
     staff??=(await fetch('/api/state').then(r=>r.json()).catch(()=>null))?.account;
-    document.querySelector('[data-page=align]').hidden=$('service').hidden=!organizer();
+    for(const id of ['align','devices'])document.querySelector(`[data-page=${id}]`).hidden=!organizer();
+    $('service').hidden=!organizer();
     const unit=next.connected?await call('status').catch(e=>{if(e.status===401)throw e;return null}):null;
     if(n!==requestId)return;
     // A missed status reply is not an outage. Keep the last one while the service is connected.
@@ -564,11 +573,11 @@ function drawProfiles(){
     const use=el('button','Use','btn'),remove=el('button','Delete','ghost'),actions=el('div','','row');
     use.setAttribute('aria-label','Use '+name);remove.setAttribute('aria-label','Delete '+name);
     use.onclick=()=>attempt(use,async()=>{
-      if(unsaved()&&!confirm(`Discard your unsaved changes and use ${name}?`))return;
+      if(unsaved()&&!await ask(`Use ${name}?`,'Your unsaved changes to the current profile are lost.','Use profile'))return;
       load(await calibrate('load',{name}));await refresh();notify('Profile loaded');
     });
     remove.onclick=()=>attempt(remove,async()=>{
-      if(!confirm(`Delete ${name}? This cannot be undone.`))return;
+      if(!await ask(`Delete ${name}?`,'This cannot be undone.','Delete profile',true))return;
       await calibrate('delete',{name});await refresh();notify('Profile deleted');
     });
     actions.append(use,remove);row.append(actions);
@@ -742,7 +751,7 @@ click('preview',async()=>{adopt(await solveBoth('preview'));notify('Alignment ca
 click('save',async()=>{
   const name=$('name').value.trim();
   if(!name){$('name').focus();throw Error('Name the profile first, such as Court 1.')}
-  if(name!==status.profile.name&&status.profiles.includes(name)&&!confirm(`Replace the saved profile ${name}?`))return;
+  if(name!==status.profile.name&&status.profiles.includes(name)&&!await ask(`Replace ${name}?`,'A profile with this name is already saved. The new one takes its place.','Replace profile'))return;
   load(await solveBoth('save'));await refresh();notify('Profile saved');
 });
 $('name').oninput=$('approved').onchange=()=>draw();
@@ -812,7 +821,7 @@ function drawDiagnostics(){
     ['Player detection',s.model?s.inferences+' per second':'Not available'],['Jersey numbers read',(s.jerseyReads||0)+' per second'],
     ['Network',s.network.join(', ')||'None'],['Software',s.version||'Unknown']]);
 }
-click('restart',async()=>{if(confirm('Restart both cameras? They come back in about a minute.')){await call('restart');notify('Restarting the cameras')}});
+click('restart',async()=>{if(await ask('Restart both cameras?','They come back in about a minute.','Restart cameras')){await call('restart');notify('Restarting the cameras')}});
 click('benchmark',async()=>{await call('benchmark');notify('Testing for 60 seconds. Watch the numbers here.')});
 async function feed(j){
   const canvas=$('stream'+j),ctx=canvas.getContext('2d');
@@ -836,8 +845,9 @@ async function feed(j){
 async function init(){
   for(let j=0;j<2;j++)$('feeds').insertAdjacentHTML('beforeend',`<figure><canvas width="960" height="720" id="stream${j}" aria-label="Camera ${j+1}"></canvas><figcaption>Camera ${j+1}<span class="muted" id="cam${j}"></span></figcaption></figure>`);
   await refresh();
-  const start={review:'game',game:'game',health:'health',align:organizer()&&'align'}[location.hash.slice(1)];
+  const start={review:'game',game:'game',health:'health',align:organizer()&&'align',devices:organizer()&&'devices'}[location.hash.slice(1)];
   if(start)show(start);
+  if(location.hash==='#add'&&organizer()){show('devices');devices.add().catch(error)}
   feed(0);feed(1);
   // One request at a time. On a slow network overlapping polls would each be thrown away as outdated.
   while(true){

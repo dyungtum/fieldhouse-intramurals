@@ -308,7 +308,11 @@ export function bridge(db,env){
     if(!closed)setTimeout(tick,connected?200:1500).unref();
   }
   tick();
-  return {close:()=>{closed=true},async handle(action,user,input){
+  // Reads setup codes held up to the cameras. No picture leaves the camera service.
+  // Everyone waiting shares one look, so no browser can crowd out another.
+  let looking;
+  const scan=()=>looking??=rpc('scan').finally(()=>{looking=null}).catch(e=>{if(e.status)throw e;requireValue(false,'The cameras are not answering. Check that the unit has finished starting.',503)});
+  return {close:()=>{closed=true},scan,async handle(action,user,input){
     if(action==='dashboard'){
       hold(db);
       return {...dashboard(db,input.game),connected,error};

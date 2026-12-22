@@ -34,7 +34,7 @@ export function transaction(db,callback){
 }
 export function snapshot(db,user){
   const {data,version}=read(db);
-  const account=user.role?{id:user.username,label:user.username,role:user.role,workspace:'tour'}:null;
+  const account=user.role?{id:user.username,label:user.name||user.username,role:user.role,workspace:'tour',paired:!!user.name}:null;
   if(user.role==='organizer')return {version,account,data};
   const view=blank();
   for(const t of Object.values(data.tours)){

@@ -9,13 +9,39 @@ import cv2
 from geometry import Camera, initial, layout, solve, value_and_spot
 from tracking import Shots, Tracks, locate, impact
 from detect import Motion
-from worker import DEFAULT, Storage, Worker, pair_frames
+from worker import DEFAULT, Storage, Worker, pair_frames, setup_codes, straighten
 
 CFG = dict(team='home', basket='left', freeThrow=False, revision=0, epoch='trial',
            colors=dict(home='#222222', away='#eeeeee'), rosters=dict(home=['12'], away=[]))
 
 
+def phone(text, distance, width=6.5):
+    """What a wide court camera sees of a phone screen showing a QR code. Distances in centimeters."""
+    options = cv2.QRCodeEncoder_Params()
+    options.version, options.mode = 1, cv2.QRCodeEncoder_MODE_ALPHANUMERIC
+    code = cv2.copyMakeBorder(cv2.QRCodeEncoder_create(options).encode(text), 2, 2, 2, 2, cv2.BORDER_CONSTANT, value=255)
+    code = cv2.resize(code, None, fx=16, fy=16, interpolation=cv2.INTER_NEAREST)
+    lens = np.array(initial(0, (960, 720))['K'])
+    v, u = np.mgrid[0:720, 0:960].astype(float)
+    x, y = (u-lens[0, 2])/lens[0, 0], (v-lens[1, 2])/lens[1, 1]
+    angle = np.hypot(x, y)+1e-9
+    scale = distance*np.tan(np.minimum(angle, 1.5))/angle/width*code.shape[0]
+    screen = cv2.remap(code, (x*scale+code.shape[0]/2).astype(np.float32), (y*scale+code.shape[0]/2).astype(np.float32),
+                       cv2.INTER_LINEAR, borderValue=60)
+    noise = np.random.default_rng(4).normal(0, 6, screen.shape)
+    image = np.clip(cv2.GaussianBlur(screen.astype(float), (0, 0), 1)+noise, 0, 255).astype(np.uint8)
+    return cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
+
+
 class Tests(unittest.TestCase):
+    def test_setup_code(self):
+        reader, flat, text = cv2.QRCodeDetector(), straighten(), 'FH8K2MQ9XD4T7VBN3A'
+        for distance in (15, 20):
+            self.assertEqual(setup_codes(reader, flat, phone(text, distance)), ({text}, True))
+        # Any other QR code in the gym is noticed and never passed on.
+        self.assertEqual(setup_codes(reader, flat, phone('WIFI-GYM-PASSWORD', 18)), (set(), True))
+        self.assertEqual(setup_codes(reader, flat, np.full((720, 960, 3), 90, np.uint8)), (set(), False))
+
     def test_rim_sectors(self):
         center = np.array([5.25,25,10])
         for dx,dy,expected in [(1,0,'front'),(-1,0,'back'),(0,1,'right'),(0,-1,'left'),(.707,.707,None)]:

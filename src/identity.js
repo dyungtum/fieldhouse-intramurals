@@ -28,6 +28,11 @@ const paths = {
   rim: '<path d="M7 14H3V3h18v11h-4"/><path d="M6 12h12M8 12l2 9h4l2-9m-6.8 4.5h5.6"/>',
   expand: '<path d="M9 3H3v6m0-6 7 7m5 11h6v-6m0 6-7-7"/>',
   download: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',
+  phone: '<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
+  tablet: '<rect x="4" y="2.5" width="16" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
+  computer: '<rect x="4" y="4" width="16" height="11.5" rx="2"/><path d="M2 19.5h20"/>',
+  camera: '<rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="m15.5 11 6-3.5v9l-6-3.5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
   pencil: '<path d="M4 20h4L20 8l-4-4L4 16v4Zm9-13 4 4"/>',
 };
 

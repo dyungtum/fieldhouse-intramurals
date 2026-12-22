@@ -91,3 +91,4 @@ sleep 4
 systemctl --user is-active fieldhouse fieldhouse-vision
 curl --noproxy '*' --resolve "$host:8443:127.0.0.1" --cacert "$base/data/tls.pem" -fsS "https://$host:8443/" >/dev/null
 echo "Fieldhouse at https://$host:8443/"
+echo 'New unit? Open that address on a phone next to it, or run device/claim.sh here for a setup link.'

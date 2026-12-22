@@ -86,6 +86,27 @@ class Storage:
                 raise ValueError('Profile not found.')
 
 
+def straighten():
+    """A flat 65 degree view through the middle of the wide lens. QR readers expect straight edges."""
+    lens, side, focal = initial(0, SIZE), 900, 700
+    flat = np.array([[focal, 0, side/2], [0, focal, side/2], [0, 0, 1]], float)
+    return cv2.fisheye.initUndistortRectifyMap(np.array(lens['K']), np.array(lens['D']), np.eye(3), flat,
+                                               (side, side), cv2.CV_16SC2)
+
+
+def setup_codes(reader, flat, image):
+    """Read a Fieldhouse setup QR code. Returns the codes and whether any QR code was visible."""
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    seen = False
+    for view in (cv2.remap(gray, *flat, cv2.INTER_CUBIC), gray):
+        found, texts, _, _ = reader.detectAndDecodeMulti(view)
+        seen = seen or bool(found)
+        codes = {t for t in texts or () if len(t)==18 and t.startswith('FH') and t.isalnum()}
+        if codes:
+            return codes, True
+    return set(), seen
+
+
 class Worker:
     def __init__(self, storage, sensors):
         self.store, self.sensors = storage, sensors
@@ -102,6 +123,8 @@ class Worker:
         self.last_sync = self.benchmark_until = 0
         self.started = time.monotonic()
         self.lock = threading.Lock()
+        self.scanning = threading.Lock()
+        self.qr, self.flat = cv2.QRCodeDetector(), straighten()
         self.detector = Detector(os.environ['VISION_MODEL']) if os.getenv('VISION_MODEL') else None
         self.ocr = ThreadPoolExecutor(max_workers=1,thread_name_prefix='jersey')
         self.reading = None
@@ -282,6 +305,22 @@ class Worker:
                     cv2.putText(image, label, pt, cv2.FONT_HERSHEY_SIMPLEX, .58, (255, 255, 255), 2)
         return image
 
+    def scan(self):
+        """Only used while nobody owns this unit. Frames stay in memory and are never returned."""
+        if self.active():
+            raise ValueError('Stop tracking first.')
+        online = [s for s in self.sensors if s.frames and s.status()['online']]
+        codes, seen = set(), False
+        if self.scanning.acquire(blocking=False):
+            try:
+                for sensor in online:
+                    found, visible = setup_codes(self.qr, self.flat, sensor.frames[-1][1])
+                    codes |= found
+                    seen = seen or visible
+            finally:
+                self.scanning.release()
+        return dict(codes=sorted(codes), seen=seen, online=len(online))
+
     def calibration(self, body):
         action, i = body['action'], body.get('i', 0)
         if self.active():
@@ -367,6 +406,8 @@ class Worker:
             return cv2.imencode('.jpg', self.frame(body['i'], body.get('overlay')), [cv2.IMWRITE_JPEG_QUALITY, 78])[1].tobytes()
         if route=='status':
             return self.status()
+        if route=='scan':
+            return self.scan()
         if route=='calibrate':
             with self.lock:
                 return self.calibration(body)
