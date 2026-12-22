@@ -321,3 +321,21 @@ main:has(> .tour-heading) { padding-top: 0; }
 .pool-pick-team > span:not(.club) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pool-pick-team .club { width: 24px; height: 24px; }
 .pool-pick-team select { width: 104px; padding: 4px 6px; border-radius: 8px; font-size: 13px; }
+
+/* One team's stats */
+.team-report { grid-column: 1 / -1; }
+.stat-back { margin: -6px 0 10px -10px; }
+.stat-team { display: flex; align-items: center; gap: 14px; }
+.stat-team .club { width: 56px; height: 56px; }
+.stat-team h2 { font-size: 24px; }
+.stat-team p { margin: 2px 0 0; }
+.stat-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 10px; margin: 18px 0 0; }
+.stat-tiles div { padding: 12px 14px; border-radius: 10px; background: var(--bg); }
+.stat-tiles dt { color: var(--mut); font-size: 13px; }
+.stat-tiles dd { margin: 2px 0 0; font: 700 28px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.tour-stats .stat-table tr > :not(:first-child) { width: auto; padding-inline: 10px 6px; }
+.tour-stats .stat-table tbody tr > :first-child { min-width: 150px; }
+.tour-stats .stat-table .player-log > td { width: 100%; padding: 14px; text-align: left; white-space: normal; background: var(--bg); border-radius: 10px; }
+.player-log h3 { margin: 0 0 6px; font-size: 16px; }
+.team-report .team-cell .club { flex: none; }
+.stat-table tr.on > * { border-bottom-color: transparent; }
