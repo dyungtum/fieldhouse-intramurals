@@ -85,8 +85,12 @@ export function playCard(e,{teams,score,assist,action,clock=''}){
     <span class="gc-who">${jersey(e,true)}<span><b>${safe(e.playerName||teams[e.side])}</b>
       <span class="gc-what">${describe(e)}${facts?`<span>${safe(facts)}</span>`:''}</span></span></span>
     <span class="gc-then"><strong>${score.home}–${score.away}</strong><span>${[periodLabel(e.period),safe(clock)].filter(Boolean).join(' ')}</span><span>${safe(leadText(score,teams))}</span></span>
-    <span class="gc-go">${tracked?'Watch in 3D':'Shot details'}</span></button>`;
+    <span class="gc-go">${tracked?'Watch in 3D':'Shot details'}${icon('right')}</span></button>`;
 }
+
+// A total that folds away on a phone, where the page is one long column.
+const block=(cls,title,body,fold)=>fold?`<details class="gc-block fold ${cls}" data-keep-open><summary><h3>${title}</h3></summary>${body}</details>`:
+  `<section class="gc-block ${cls}"><h3>${title}</h3>${body}</section>`;
 
 /* ---------- shooting ---------- */
 function zone(e){
@@ -95,7 +99,7 @@ function zone(e){
   if(e.value===3)return Math.abs(e.spot.y-25)*c.width/50>c.corner-1.2&&Math.min(e.spot.x,94-e.spot.x)*c.length/94<14?'Corner 3s':'Other 3s';
   return shotDistance(e)<5?'At the rim':'Other 2s';
 }
-export function splits(events,teams,ids){
+export function splits(events,teams,ids,fold){
   const shots=events.filter(e=>e.type==='shot'&&!e.voided);
   const rows=[['Field goals',e=>e.value>1,'main'],['3-pointers',e=>e.value===3],['Free throws',e=>e.value===1]];
   const spots=shots.filter(e=>e.spot);
@@ -104,36 +108,35 @@ export function splits(events,teams,ids){
     const mine=shots.filter(e=>e.side===side&&test(e)),made=mine.filter(e=>e.made).length;
     return `<td><b>${mine.length?made+'/'+mine.length:'–'}</b><span>${mine.length?pct(made,mine.length):''}</span></td>`;
   };
-  return `<section class="gc-block gc-splits"><h3>Shooting</h3><table><thead><tr><th scope="col"><span class="vh">Shot</span></th>${sides.map(s=>
+  return block('gc-splits','Shooting',`<table><thead><tr><th scope="col"><span class="vh">Shot</span></th>${sides.map(s=>
     `<th scope="col">${crest(ids?.[s],teams[s])}<span class="vh">${safe(teams[s])}</span></th>`).join('')}</tr></thead><tbody>${rows.map(([label,test,cls=''])=>
-    `<tr class="${cls}"><th scope="row">${label}</th>${sides.map(s=>cell(s,test)).join('')}</tr>`).join('')}</tbody></table></section>`;
+    `<tr class="${cls}"><th scope="row">${label}</th>${sides.map(s=>cell(s,test)).join('')}</tr>`).join('')}</tbody></table>`,fold);
 }
 
 // Where tracked misses met the ring. Counts only validated sectors.
-export function rimMap(events,action){
+export function rimMap(events,action,fold,tip=''){
   const misses=events.filter(e=>e.type==='shot'&&!e.voided&&!e.made&&e.trace?.length>1);
   if(!misses.length)return '';
   const count=Object.fromEntries(['front','right','back','left'].map(s=>[s,misses.filter(e=>contactOf(e)===s).length]));
   const total=Object.values(count).reduce((a,b)=>a+b,0),peak=Math.max(1,...Object.values(count));
   const place={back:[24,-79],right:[92,7],front:[0,103],left:[-92,7]},turn={right:0,front:90,left:180,back:270};
-  return `<section class="gc-block gc-rim"><h3>Where misses hit</h3>
-    <svg viewBox="-125 -120 250 236" role="img" aria-label="${safe(Object.entries(count).map(([k,n])=>rimLabel(k)+' '+n).join(', '))}">
+  return block('gc-rim','Where misses hit',`<svg viewBox="-125 -120 250 236" role="img" aria-label="${safe(Object.entries(count).map(([k,n])=>rimLabel(k)+' '+n).join(', '))}">
       <path class="gc-glass" d="M-76 -106H76"/><path class="gc-neck" d="M-5 -106H5V-69H-5Z"/>
       <circle class="gc-ring" r="62"/>${Object.entries(count).map(([k,n])=>n?`<path class="gc-sector" transform="rotate(${turn[k]})" style="--n:${(.45+.55*n/peak).toFixed(2)}" d="M48.9 -38.2A62 62 0 0 1 48.9 38.2"/>`:'').join('')}
       ${Object.entries(count).map(([k,n])=>`<text class="${n?'':'none'}" x="${place[k][0]}" y="${place[k][1]}">${n}</text>`).join('')}
       <text class="gc-total" y="6">${total} of ${misses.length}</text><text class="gc-unit" y="24">located</text></svg>
-    <p>Estimated from ball tracking, looking down with the backboard at the top.</p>
-    ${total?`<button type="button" class="btn" ${action}>${icon('play')}Watch rim contact</button>`:''}</section>`;
+    <p>Estimated from ball tracking${tip}</p>
+    ${total?`<button type="button" class="btn" ${action}>${icon('play')}Watch rim contact</button>`:''}`,fold);
 }
 
-export function reels(groups,action){
+export function reels(groups,action,fold){
   const rows=groups.filter(([,items])=>items.some(s=>s.track));
   if(!rows.length)return '';
-  return `<section class="gc-block gc-reels"><h3>Highlights</h3><ul>${rows.map(([key,items,who])=>{
+  return block('gc-reels','Highlights',`<ul>${rows.map(([key,items,who])=>{
     const n=items.filter(s=>s.track).length;
     return `<li><button type="button" ${action(key)}>${who?jersey(who):`<span class="gc-reel-icon">${icon('film')}</span>`}
       <span><b>${safe(who?who.playerName:key)}</b>${who?`<small>${safe(items[0].team)}</small>`:''}</span><span>${n} shot${n===1?'':'s'}</span>${icon('play')}</button></li>`;
-  }).join('')}</ul></section>`;
+  }).join('')}</ul>`,fold);
 }
 
 /* ---------- motion on the court ---------- */

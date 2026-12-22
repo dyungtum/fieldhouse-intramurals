@@ -1,13 +1,13 @@
 .showcase{margin:0;background:var(--bg);font-family:var(--sans);color:var(--ink)}
 .showcase [hidden]{display:none!important}
-.showcase header{background:var(--stadium);color:white;padding:0}
-.showcase header div,.showcase main{width:min(1152px,95vw);margin:auto}
-.showcase header div{display:flex;align-items:center;gap:12px;height:58px}
-.showcase header b{font:700 27px var(--display);text-transform:uppercase}
-.showcase header span{border-left:1px solid var(--mut);padding-left:16px;margin-left:6px;font-size:14px}
-.showcase header small{color:var(--on-stadium);margin-left:auto}
-.showcase header a{display:inline-flex;align-items:center;height:44px;font-weight:600;font-size:14px;color:white}
-@media(max-width:480px){.showcase header:has(a) small{font-size:0}.showcase header:has(a) small::after{content:'Simulation';font-size:13px}}
+.showcase > header{background:var(--stadium);color:white;padding:0}
+.showcase > header div,.showcase main{width:min(1152px,95vw);margin:auto}
+.showcase > header div{display:flex;align-items:center;gap:12px;height:58px}
+.showcase > header b{font:700 27px var(--display);text-transform:uppercase}
+.showcase > header span{border-left:1px solid var(--mut);padding-left:16px;margin-left:6px;font-size:14px}
+.showcase > header small{color:var(--on-stadium);margin-left:auto}
+.showcase > header a{display:inline-flex;align-items:center;height:44px;font-weight:600;font-size:14px;color:white}
+@media(max-width:480px){.showcase > header:has(a) small{font-size:0}.showcase > header:has(a) small::after{content:'Simulation';font-size:13px}}
 .showcase main{padding:16px 0 40px}
 .showcase .lt-score{padding:14px 3.2%}
 .showcase .lt-total strong{font-size:clamp(40px,5.8vw,64px)}
@@ -41,7 +41,7 @@
 .showcase details{margin-top:18px;font-size:14px;color:var(--mut);max-width:80ch}
 .showcase summary{font-weight:600;color:var(--ink);cursor:pointer}
 @media(min-width:821px) and (max-height:860px){
-.showcase header div{height:46px}
+.showcase > header div{height:46px}
 .showcase main{padding-top:10px;width:min(1050px,95vw)}
 .showcase .lt-grid{grid-template-columns:minmax(0,1.6fr) minmax(340px,1fr);margin:10px 0}
 .showcase .lt-score{padding:10px 3%}
@@ -55,8 +55,8 @@
 #quarters button{min-width:40px}
 #transport{padding:6px}
 .transport-row{gap:4px}
-.showcase header span{display:none}
-.showcase header div{height:50px;gap:6px}
+.showcase > header span{display:none}
+.showcase > header div{height:50px;gap:6px}
 .showcase main{padding-top:10px}
 .showcase .lt-club{font-size:19px}
 #story{padding:12px;flex-wrap:wrap;gap:6px}
@@ -70,11 +70,11 @@
 .showcase .lt-score{padding:10px 5px}
 .showcase .lt-total strong{font-size:34px}
 }
-@media(max-width:380px){.showcase header b{font-size:22px}.showcase .lt-total strong{font-size:30px}}
+@media(max-width:380px){.showcase > header b{font-size:22px}.showcase .lt-total strong{font-size:30px}}
 .showcase main{gap:0}
 .showcase .lt-grid{grid-template-columns:minmax(0,2.15fr) minmax(325px,1fr);gap:16px;margin:16px 0}
 .showcase .lt-stage{align-self:start}
-.showcase main,.showcase header div{width:min(1240px,96vw)}
+.showcase main,.showcase > header div{width:min(1240px,96vw)}
 .showcase #story strong{font:700 34px var(--display);text-transform:uppercase}
 #story{min-height:83px;padding:10px 20px}
 #story p{font-size:14px}

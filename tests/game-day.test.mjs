@@ -75,7 +75,10 @@ test('the scorekeeper remembers each team’s shooter and ignores stale jersey s
   const day = gameDay(t, 'scorekeeper');
   day.open('demo-pool-second');
   day.actions.gdJersey({id: 'demo-athlete-alex', side: 'home'});
-  const selected = () => day.view().match(/<option value="((?:home|away):[^"]+)" selected>/)[1];
+  const selected = () => {
+    const [, id, side] = day.view().match(/data-act="gdJersey" data-id="([^"]+)" data-side="(home|away)"\s+aria-pressed="true"/);
+    return `${side}:${id}`;
+  };
   assert.equal(selected(), 'home:demo-athlete-alex');
   day.actions.gdSwitchShooter({id: 'away'});
   const away = selected();

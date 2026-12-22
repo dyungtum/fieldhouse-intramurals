@@ -43,6 +43,7 @@ const {resolve}=require('node:path');
       await close();
       await page.locator('[data-jump="2"]').click();
       await page.locator('.rp-picture canvas').waitFor();
+      assert.equal(await page.locator('.rp-sim').isVisible(),true);
       await page.locator('[data-focus]').click();
       assert.match(await page.locator('.rp-caption').innerText(),/Front rim, estimated/);
       assert.equal(await page.locator('[data-focus]').getAttribute('aria-pressed'),'true');

@@ -1094,10 +1094,10 @@ const gameDay=createGameDay({
   esc, formatDate:fmtWhen, shortDate:fmtDate, draw:render, patchChildren:updateLiveChildren, openForm:form, openDialog:modal, closeDialog:closeM, resumeDialog:resumeModal, confirm:confirmM,
   fail:error=>toast(errMsg(error)),
   save:(id,command)=>saveScoreCommand(id,command),
-  extraActions:game=>game.tour&&gameDay.isBasketball(game)?
-    document.querySelector('meta[name=fieldhouse-camera]')?
-      `<a class="btn" href="/device?game=${encodeURIComponent(game.id)}" target="_blank" rel="noopener">${icon('court')}Live tracker</a>`:
-      `<button class="btn" type="button" data-act="cameraTest" data-id="${esc(game.id)}">${icon('scan')}Camera feed</button>`:'',
+  extraActions:game=>!game.tour||!gameDay.isBasketball(game)?[]:[document.querySelector('meta[name=fieldhouse-camera]')?
+    {href:`/device?game=${encodeURIComponent(game.id)}`,icon:'court',label:'Live tracker',attrs:{target:'_blank',rel:'noopener'}}:
+    {act:'cameraTest',id:game.id,icon:'scan',label:'Camera feed'}],
+  moreMenu, infoTip:(...tip)=>infoTip(...tip),
 });
 // ───────────────────────────────────────────────────────────────────────────
 // CAMERA FEED — where the court cameras plug in. Full guide: docs/camera-feed.md

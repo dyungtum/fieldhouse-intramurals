@@ -45,9 +45,6 @@
 .gd-stat-actions { display: grid; grid-template-columns: repeat(2,1fr); gap: 8px; margin-block: 8px; }
 .gd-stat-actions button { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 15px; }
 .gd-stat-actions span { color: var(--hotink); font-weight: 700; }
-.gd-control-foot { margin-top: 8px; }
-.gd-short-scorekeeper .gd-stat-actions { margin-block: 5px; }
-.gd-short-scorekeeper .gd-stat-actions button { padding: 4px; }
 .gd-details { container-type: inline-size; }
 .gd-team-stats td { white-space: nowrap; font-size: 14px; }
 .gd-team-stats table th:first-child { padding-left: 0; }
@@ -257,7 +254,7 @@ main:has(> .tour-heading) { padding-top: 0; }
 .bracket-rounds .bracket-match-no { font-size: 13px; font-weight: 560; margin-bottom: 6px; }
 .bracket-rounds li div + div:not(.bracket-match-meta) { margin-top: 4px; }
 .bracket-rounds .bracket-next { font-size: 13px; }
-.schedule-dates button, .gd-shot-types button, .jersey-picks button { transition: none; }
+.schedule-dates button, .jersey-picks button { transition: none; }
 @media(max-width: 800px) {
   .event-facts { grid-template-columns: minmax(0,1fr); gap: 0; }
   .event-facts h3 { margin-top: 18px; }

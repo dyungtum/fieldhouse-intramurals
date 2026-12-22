@@ -54,7 +54,7 @@ export function evidence({play:p,track:t}){
 }
 
 const angles=[['auto','Auto'],['wide','Side'],['rim','Rim'],['top','Top']];
-const speeds=[1,.5,.25];
+const speeds=[1,.5,.25],speedNames=['Normal speed','Half speed','Quarter speed'];
 const formats=['video/mp4;codecs=avc1.42E01F','video/mp4','video/webm;codecs=vp9','video/webm'];
 
 // reel: true for every tracked shot, or the name of a collection to open and run.
@@ -70,12 +70,7 @@ export function openReplays({items,id,simulation=false,allowed=()=>true,reel=fal
     <section class="rp-stage"><div class="rp-picture"><canvas tabindex="0"></canvas><button type="button" class="rp-reset" data-reset hidden>Reset view</button>
       <span class="rp-hint">Drag to look around</span></div><div class="rp-empty" role="status"></div></section>
     <section class="rp-desk">
-      <div class="rp-caption"><div class="rp-who"></div><div class="rp-saver"><button type="button" class="btn" data-save aria-expanded="false">${icon('download')}Save video</button>
-        <form class="rp-save" hidden><fieldset><legend>Clip</legend><div class="rp-seg">
-            <label><input type="radio" name="scope" value="shot" checked><span>This shot</span></label><label><input type="radio" name="scope" value="reel"><span>Whole reel</span></label></div></fieldset>
-          <fieldset><legend>Shape</legend><div class="rp-seg"><label><input type="radio" name="shape" value="wide" checked><span>Landscape</span></label><label><input type="radio" name="shape" value="tall"><span>Vertical</span></label></div></fieldset>
-          <p>Silent video, saved only on this device. Check before sharing players’ names.</p>
-          <button class="pri">Save video</button><div class="rp-progress" hidden><progress max="1" value="0"></progress><span role="status"></span><button type="button" class="btn" data-cancel>Cancel</button></div></form></div></div>
+      <div class="rp-caption"><div class="rp-who"></div></div>
       <div class="rp-tools">
         <div class="rp-scrub"><div class="rp-marks" aria-hidden="true"></div><input type="range" aria-label="Replay position" min="0" max="1000" step="1" value="0"></div>
         <div class="rp-play"><button type="button" class="rp-icon" data-step="-1" aria-label="Previous shot">${icon('prev')}</button>
@@ -83,21 +78,35 @@ export function openReplays({items,id,simulation=false,allowed=()=>true,reel=fal
           <button type="button" class="rp-icon" data-step="1" aria-label="Next shot">${icon('next')}</button></div>
         <button type="button" class="btn" data-focus aria-pressed="false">${icon('rim')}Freeze at rim</button>
         <div class="rp-seg rp-angles" role="group" aria-label="Camera angle">${angles.map(([key,name])=>`<button type="button" data-angle="${key}" aria-pressed="${key==='auto'}">${name}</button>`).join('')}</div>
-        <button type="button" class="btn rp-speed" data-speed aria-label="Speed, normal">1×</button></div>
+        <div class="rp-saver"><span class="rp-options"></span><form class="rp-save" hidden><fieldset><legend>Clip</legend><div class="rp-seg">
+            <label><input type="radio" name="scope" value="shot" checked><span>This shot</span></label><label><input type="radio" name="scope" value="reel"><span>Whole reel</span></label></div></fieldset>
+          <fieldset><legend>Shape</legend><div class="rp-seg"><label><input type="radio" name="shape" value="wide" checked><span>Landscape</span></label><label><input type="radio" name="shape" value="tall"><span>Vertical</span></label></div></fieldset>
+          <p>Silent video, saved only on this device. Check before sharing players’ names.</p>
+          <button class="pri">Save video</button><div class="rp-progress" hidden><progress max="1" value="0"></progress><span role="status"></span><button type="button" class="btn" data-cancel>Cancel</button></div></form></div></div>
     </section>
     <aside class="rp-rail"><div class="rp-set"><select aria-label="Highlight reel">${groups.map(([name,rows],i)=>`<option value="${i}">${safe(name)} (${rows.length})</option>`).join('')}</select>
       <button type="button" class="btn" data-run>${icon('play')}Play all</button></div><div class="rp-shots"></div></aside>`;
   document.body.append(dialog);
   const find=s=>dialog.querySelector(s),canvas=find('canvas'),picture=find('.rp-picture'),slider=find('.rp-scrub input');
-  const empty=find('.rp-empty'),toggle=find('[data-toggle]'),freeze=find('[data-focus]'),saver=find('[data-save]'),panel=find('.rp-save');
+  const empty=find('.rp-empty'),toggle=find('[data-toggle]'),freeze=find('[data-focus]'),more=find('.rp-options'),panel=find('.rp-save');
   const run=find('[data-run]'),list=find('.rp-shots'),filter=find('.rp-set select'),reset=find('[data-reset]'),hint=find('.rp-hint');
   let rows=items,group=0,current,player,elapsed=0,frame=0,last=0,running=false,frozen=false,angle='auto',speed=0,alive=true,unit=1,job=null;
-  let orbit={yaw:0,pitch:0,zoom:1},make;
+  let orbit={yaw:0,pitch:0,zoom:1},make,menu,savable=false;
   const mime=canvas.captureStream&&window.MediaRecorder&&formats.find(type=>MediaRecorder.isTypeSupported(type));
   const playable=()=>player&&current?.track;
   const tracked=()=>rows.filter(s=>s.track);
   const after=step=>{const clips=tracked();return clips[clips.indexOf(current)+step]};
 
+  // Speed and saving wait in a More menu, so the picture and the shots keep the room.
+  function options(){
+    if(!menu)return;
+    const html=menu([...speedNames.map((label,i)=>({label,on:i===speed,attrs:{'data-speed':String(i)}})),
+      '-',savable&&{label:'Save video',icon:'download',attrs:{'data-save':true}}],{label:['','½×','¼×'][speed],name:'Speed and saving'});
+    if(more.dataset.speed===String(speed)&&more.dataset.savable===String(savable))return;
+    const focused=more.contains(document.activeElement);
+    more.innerHTML=html;more.dataset.speed=speed;more.dataset.savable=savable;
+    if(focused)more.querySelector('button').focus({preventScroll:true});
+  }
   function controls(){
     const done=current.timing&&elapsed>=current.timing.duration,name=frame?'Pause':done?'Play again':'Play';
     if(toggle.ariaLabel!==name){toggle.ariaLabel=name;toggle.innerHTML=icon(frame?'pause':'play')}
@@ -164,9 +173,9 @@ export function openReplays({items,id,simulation=false,allowed=()=>true,reel=fal
     const shown=!!t&&!!player;
     picture.hidden=!shown;empty.hidden=shown;
     find('.rp-tools').dataset.off=String(!shown);
-    for(const el of [slider,toggle,...dialog.querySelectorAll('[data-angle],[data-speed]')])el.disabled=!shown;
+    for(const el of [slider,toggle,...dialog.querySelectorAll('[data-angle]')])el.disabled=!shown;
     freeze.disabled=!shown||!t.rimVisible;
-    saver.hidden=!mime||!shown;
+    savable=!!mime&&shown;options();
     find('[data-step="-1"]').disabled=rows.indexOf(item)<=0;
     find('[data-step="1"]').disabled=rows.indexOf(item)>=rows.length-1;
     if(!t){
@@ -206,9 +215,8 @@ export function openReplays({items,id,simulation=false,allowed=()=>true,reel=fal
     const b=e.target.closest('button');
     if(b?.dataset.angle)look(b.dataset.angle);
     else if(b?.dataset.step)go(+b.dataset.step);
-    else if(b?.hasAttribute('data-speed')){
-      speed=(speed+1)%speeds.length;b.textContent=['1×','½×','¼×'][speed];b.ariaLabel='Speed, '+['normal','half','quarter'][speed];
-    }
+    else if(b?.dataset.speed){speed=+b.dataset.speed;options()}
+    else if(b?.hasAttribute('data-save'))return job||open(true);
     if(!panel.hidden&&!job&&!e.target.closest('.rp-saver'))open(false);
   });
   const go=step=>{const next=rows[rows.indexOf(current)+step];if(next){running=false;select(next,!calm&&!!next.track)}};
@@ -251,8 +259,7 @@ export function openReplays({items,id,simulation=false,allowed=()=>true,reel=fal
   fit.observe(picture);
 
   /* ---------- saving ---------- */
-  function open(show){panel.hidden=!show;saver.setAttribute('aria-expanded',String(show));if(show)panel.querySelector('input:checked').focus()}
-  saver.onclick=()=>{if(!job)open(panel.hidden)};
+  function open(show){panel.hidden=!show;(show?panel.querySelector('input:checked'):more.querySelector('button'))?.focus()}
   const status=text=>{find('.rp-progress span').textContent=text};
   panel.onsubmit=async e=>{
     e.preventDefault();
@@ -324,6 +331,7 @@ export function openReplays({items,id,simulation=false,allowed=()=>true,reel=fal
   const target=reel?null:items.find(s=>s.play.id===id)||items.find(s=>s.track)||items[0];
   fill(start,target,false);
   if(!items.some(s=>s.track))return;
+  import('./menu.js').then(({moreMenu})=>{menu=moreMenu;options()});
   import('./replay-video.js').then(async({video})=>{
     await Promise.all(['700 30px "Barlow Condensed"','600 14px Inter'].map(face=>document.fonts.load(face)));
     if(!alive)return;
@@ -333,7 +341,7 @@ export function openReplays({items,id,simulation=false,allowed=()=>true,reel=fal
     select(current,!calm);
   }).catch(()=>{
     if(!alive)return;
-    player=null;picture.hidden=true;empty.hidden=false;saver.hidden=true;run.disabled=true;
+    player=null;picture.hidden=true;empty.hidden=false;savable=false;options();run.disabled=true;
     empty.innerHTML='<p>This browser cannot draw the 3D replay. The shot list still works.</p>';
   });
 }
