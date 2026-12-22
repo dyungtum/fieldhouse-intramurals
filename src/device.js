@@ -807,18 +807,20 @@ function drawDiagnostics(){
   $('serviceNote').hidden=!busy;
   $('benchmark').textContent=s?.benchmarking?'Testing…':'Test processing for 60 s';
   if(!s){for(const id of ['cameraRows','deviceRows'])rows($(id),[['Status','No reply from the camera service','attn']]);return}
+  // Zeros on a resting unit look like a fault.
+  const working=busy||s.benchmarking,idle='Idle';
   const measured=s.cameras.filter(c=>c.exposure);
   rows($('cameraRows'),[...[0,1].map(j=>{
     const c=s.cameras[j];
     $('cam'+j).textContent=c?.online?`${c.fps} fps`:'No signal';
     return [`Camera ${j+1}`,c?.online?`${c.fps} fps, ${c.synchronized?'in step':'not in step'}`:c?'No signal':'Not connected',c?.online&&c.synchronized?'good':'attn'];
   }),['Calibration',s.ready?s.profile.name||'Loaded':'Not calibrated',s.ready?'good':''],
-    ['Pictures processed per second',s.cameras.map(c=>c.processing).join(' and ')||'Not measured'],
+    ['Pictures processed per second',working?s.cameras.map(c=>c.processing).join(' and ')||'Not measured':idle],
     ['Time between the two pictures',known(s.skew,' ms')],['Delay from picture to result',known(s.latency,' ms')],
     ...measured.map(c=>[`Camera ${s.cameras.indexOf(c)+1} exposure`,`${(c.exposure/1000).toFixed(1)} ms, ${c.gain}× gain`])]);
   rows($('deviceRows'),[['Processor use',known(s.cpu,'%')],['Memory use',known(s.memory,'%')],
     ['Temperature',known(s.temperature==null?null:Math.round(s.temperature),' °C'),s.temperature>=80?'attn':''],
-    ['Player detection',s.model?s.inferences+' per second':'Not available'],['Jersey numbers read',(s.jerseyReads||0)+' per second'],
+    ['Player detection',!s.model?'Not available':working?s.inferences+' per second':idle],['Jersey numbers read',working?(s.jerseyReads||0)+' per second':idle],
     ['Network',s.network.join(', ')||'None'],['Software',s.version||'Unknown']]);
 }
 click('restart',async()=>{if(await ask('Restart both cameras?','They come back in about a minute.','Restart cameras')){await call('restart');notify('Restarting the cameras')}});
