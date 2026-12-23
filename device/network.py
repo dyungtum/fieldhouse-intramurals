@@ -109,10 +109,13 @@ class Network:
         except dbus.DBusException:
             return 'refused'
         state, until = 0, time.monotonic()+limit
-        while state not in (2, 4) and time.monotonic() < until:
+        asking = 0
+        while state not in (2, 4) and time.monotonic() < until and asking < 4:
             time.sleep(.5)
             try:
                 state = int(self.get(active, '.Connection.Active', 'State'))
+                # 60 asks a person for another password. Nobody is there to answer, so the one in the code was wrong.
+                asking = asking+1 if int(self.get(device, '.Device', 'State')) == 60 else 0
             except dbus.DBusException:
                 state = 4
         for old in earlier if state == 2 else [path]:
