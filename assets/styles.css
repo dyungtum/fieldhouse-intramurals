@@ -1165,3 +1165,10 @@ ol.seed-list li { padding: 3px 0; }
 .tour-panel .pool .wild-team .team-link{min-height:24px}
 .wild-team small{color:var(--mut);font-size:13px}
 .advance-note{margin:4px 0 0}
+
+.cap.cap-meter{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;margin:0 0 12px;padding:10px 14px}
+.cap-meter>span{font-size:14px;color:var(--mut)}
+.cap-meter>:is(.prog,.capacity-warning,.cap-open){grid-column:1/-1}
+.cap-meter .prog{margin-top:4px}
+@media(min-width:681px){.cap-meter .info-tip-body{top:auto;bottom:calc(100% + 6px)}}
+@media(max-width:680px){.cap.cap-meter{grid-template-columns:1fr;padding:8px 12px}}
