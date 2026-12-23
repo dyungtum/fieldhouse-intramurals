@@ -7,9 +7,9 @@
 A prototype for running sports competitions in two modes:
 
 - **Tournaments**, for tournament directors running weekend events. Coaches register and pay for whole teams, fans buy tickets in the browser, and staff check them in at the door.
-- **Intramural leagues**, for campus rec and season-long leagues. Players sign up individually, build their own teams, sign waivers and check in before games.
+- **Leagues**, for campus rec and season-long play. Players sign up individually, build their own teams, sign waivers and check in before games.
 
-Sign in as the organizer to switch between tournament and intramural modes from the account menu at the top right.
+Sign in as the organizer to switch between Tournaments and Leagues from the account menu at the top right.
 
 **Finding your way.** Everyone gets the same places in the same order: **Home**, **Games**, **Tournaments** (or **Leagues**) and **Quick play**. League players also have **My team**. Home shows the game that matters most right now, what comes next and the latest results. Games lists everything, and a game opens inside it. Staff, Settings and Player history are in the account menu.
 
@@ -15022,7 +15022,7 @@ Choose **Sign in** and select a demo account for scoring, staff tools or player 
 | `scorekeeper` | `scorekeeper1` | Record and correct shots, assists and rebounds, adjust scores, record forfeits, finish or reopen games, and check tickets |
 | `guest` | `guest1` | Follow scores, the box score, and play-by-play for the demo tournament |
 | `parent` | `parent1` | Follow the demo tournament and see Alex Ellis’s detailed history by game |
-| `organizer` | `organizer1` | Manage tournaments and intramural leagues, rosters, schedules, tickets, and scores |
+| `organizer` | `organizer1` | Manage tournaments and leagues, rosters, schedules, tickets, and scores |
 | `morgan` | `morgan1` | Register or join a campus team as Morgan Player |
 | `sam` | `sam1` | Register or join a campus team as Sam Rivera |
 | `official` | `official1` | Pick up campus games and record check-ins and results for your assignments as Casey Referee |
@@ -15067,7 +15067,7 @@ In the static demo, open a tournament as **Organizer** and choose **Fan / coach*
 
 **Sample data.** Fieldhouse Hoops Classic has pool games, a bracket, and a sample ticket. Open River City Invitational to try team registration and simulated entry fees before its schedule is built.
 
-## Intramural mode
+## Leagues
 
 Roles: **Admin**, **Official** and **Player**.
 
@@ -15151,7 +15151,7 @@ Scores, registrations, tickets and other demo edits are stored in IndexedDB in t
 - Real payments for entry fees and tickets
 - Court cameras feeding the scorekeeper’s play log, with manual review and corrections
 - Rainout and schedule-change notifications
-- Sign-in with school accounts (SSO) for intramurals
+- Sign-in with school accounts (SSO) for leagues
 
 ## Reviewing a change
 

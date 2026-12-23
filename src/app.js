@@ -748,7 +748,7 @@ function playerHome(){
   </div>`:'';
   return `<div class="gd-page campus-home" data-campus-home="${esc(me)}"><div class="gd-heading"><h1 tabindex="-1">Home</h1></div><div class="gd-game">
     ${invitations.length?invitationList(invitations):''}
-    ${requirements}${suspension?`<div class="alert"><b>${esc(suspText(me))}.</b> Contact the intramural office before you check in.</div>`:''}
+    ${requirements}${suspension?`<div class="alert"><b>${esc(suspText(me))}.</b> Contact the league office before you check in.</div>`:''}
     ${cadence}${teamCard||history?`<div class="campus-home-details">${teamCard}${history}</div>`:''}
   </div></div>`;
 }
@@ -797,7 +797,7 @@ function leagueEntry(l){
 V.leagues=()=>{
   const ls=arr('leagues').filter(l=>l.status!=='complete');
   const title=`<div class="gd-heading" data-campus-leagues="${esc(me)}"><h1 tabindex="-1">Leagues</h1></div>`;
-  if(!ls.length)return `${title}<div class="card empty"><h2>No leagues yet</h2><p class="muted">The intramural office hasn’t opened any leagues. Check back soon.</p></div>`;
+  if(!ls.length)return `${title}<div class="card empty"><h2>No leagues yet</h2><p class="muted">The league office hasn’t opened any leagues. Check back soon.</p></div>`;
   // Leagues that are taking teams come first.
   const rank=league=>({open:0,soon:1}[regState(league)]??2);
   const bySport=new Map();
@@ -2094,7 +2094,7 @@ const A={
     const views=tour?[['','Director'],['official','Staff'],['player','Fan or coach']]:[['','Admin'],['official','Official'],['player','Player']];
     const accounts=accountGroups(demoAccounts,demo=>`data-act="switchAccount" data-id="${esc(demo.id)}" aria-pressed="${demo.id===me}"`,account.workspace==='im');
     const sheet=modal(`${accountHead(roleIcons[account.role],account.label,roleHints[account.role])}
-      ${accountPagesHtml()}${organizer?`<section><h3>Workspace</h3>${choices('setMode',[['tour','Tournaments'],['im','Intramural leagues']],md())}</section>
+      ${accountPagesHtml()}${organizer?`<section><h3>Workspace</h3>${choices('setMode',[['tour','Tournaments'],['im','Leagues']],md())}</section>
       <div class="folds">${foldRow('','Preview as',`Now: ${views.find(([key])=>key===viewAs)[1]}`,`<p class="muted">${tour?'See what each role sees while you stay signed in. In the fan and coach preview, no team or ticket is saved.':'See what each role sees while you stay signed in.'}</p>${choices('previewLegacyRole',views,viewAs)}`)}
         ${foldRow('','Switch demo account',`${demoAccounts.length} accounts to try`,accounts)}</div>`:
         `<section><h3>Switch demo account</h3>${accounts}</section>`}
@@ -2477,14 +2477,14 @@ const A={
         if(!current||!league||current.captain!==me)throw new Error('This team can no longer be edited from your account.');
         const slotChanged=x.slot!==undefined&&x.slot!==(t.slot||'');
         if(slotChanged){
-          if(Object.values(games).some(game=>game.home===t.id||game.away===t.id))throw new Error('Your schedule is set. Ask the intramural office to change your time slot.');
+          if(Object.values(games).some(game=>game.home===t.id||game.away===t.id))throw new Error('Your schedule is set. Ask the league office to change your time slot.');
           if((current.slot||'')!==(t.slot||''))throw new Error('Your time slot changed in another tab. Reopen team settings to review it.');
           const problem=slotCheck(league,x.slot,t.id,teams);
           if(problem)throw new Error(problem);
         }
         return {[d.id]:{...current,name:x.name,visibility:x.visibility,...(slotChanged?{slot:x.slot||null}:{})}};
       },['leagues','games']);
-    },{intro:locked&&L.slots?.length?'Your schedule is set, so ask the intramural office to change your time slot.':'',confirmCancel:true})},
+    },{intro:locked&&L.slots?.length?'Your schedule is set, so ask the league office to change your time slot.':'',confirmCancel:true})},
   // Everything a captain can do with one player, opened from the roster row.
   member:d=>{
     const team=S.teams[d.id];
@@ -7168,7 +7168,7 @@ document.addEventListener('input',e=>{
 
 const MODES={
   tour:['Tournaments','Manage divisions, courts, brackets, and tickets.'],
-  im:['Intramural leagues','Run seasons with registration, weekly schedules, and playoffs.'],
+  im:['Leagues','Run seasons with registration, weekly schedules, and playoffs.'],
 };
 const modeCard=(key,current)=>{
   const [title,description]=MODES[key];
@@ -7196,7 +7196,7 @@ A.setMode=({id})=>{
     closeM();
     gameRoute('',{view:currentView()});
     renderWorkspacePage();
-    toast(id==='im'?'Now managing intramural leagues.':'Now managing tournaments.');
+    toast(id==='im'?'Now managing leagues.':'Now managing tournaments.');
   });
 };
 const sampleL=()=>isSample('leagues').filter(l=>!l.tour);
