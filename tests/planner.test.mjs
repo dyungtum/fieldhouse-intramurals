@@ -116,3 +116,17 @@ test('the number advancing sets the bracket size, and older divisions keep top t
   assert.equal(advanceText({advance:1},3,'advance'),'The winner of each pool advances');
   assert.equal(advanceText({advance:2},2),'The top 2 in each pool');
 });
+
+test('the director can choose who plays in Gold, and older divisions still split in half',()=>{
+  const sizes=(t,n,np)=>bracketDefs({bracket:'gold',...t},n,np).map(b=>b.teams);
+  assert.deepEqual(sizes({},11,3),[6,5]);
+  assert.deepEqual(sizes({advance:1,wild:1},12,3),[4,8]);
+  assert.deepEqual(sizes({advance:-1,wild:6},12,3),[6,6]);
+  assert.deepEqual(sizes({advance:3,wild:3},8,2),[6,2]);
+  assert.equal(bracketDefs({bracket:'top2',advance:-1,wild:4},12,3)[0].teams,4);
+  assert.equal(advanceText({advance:-1,wild:4},3,'advance'),'The best 4 teams from any pool advance');
+});
+test('a division with its own format never borrows the tournament’s advancing numbers',()=>{
+  assert.equal(rulesFor({bracket:'top2',advance:3,wild:1},{bracket:'gold'}).advance,undefined);
+  assert.equal(rulesFor({bracket:'top2',advance:3,wild:1},{}).advance,3);
+});

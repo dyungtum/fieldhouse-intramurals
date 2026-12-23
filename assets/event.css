@@ -711,3 +711,5 @@ main:has(.tour-index) > .directory-heading { display: flex; flex-flow: row; alig
 :is(#modal,.modal-out) .sheet .advance-choice > div > label { display: inline-block; }
 .advance-choice > div > select { width: 100%; font-weight: 600; }
 @media(max-width: 680px) { .advance-choice { row-gap: 12px !important; } }
+
+:is(#modal,.modal-out) .sheet.tour-setup-sheet .division-setup label.seed-choice { display: block; margin-top: 14px; }

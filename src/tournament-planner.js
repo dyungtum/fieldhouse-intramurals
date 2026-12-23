@@ -1,11 +1,13 @@
 // Each division can have its own format. Divisions saved before that use the tournament's.
-export const rulesFor = (t,d) => ({...t,bracket:d?.bracket||t.bracket,basis:d?.basis||t.basis,guarantee:d?.guarantee||t.guarantee,advance:d?.advance||t.advance,wild:d?.advance?d.wild:t.wild});
-// "Top teams only": how many each pool sends, plus wild cards. Older divisions send two, or four from a single pool.
-export const placesPerPool = (t,pools) => +t.advance||(pools>1?2:4);
-// `verb` is optional and matches the number of teams: "The winner advances", "The top 2 advance".
+export const rulesFor = (t,d) => ({...t,bracket:d?.bracket||t.bracket,basis:d?.basis||t.basis,guarantee:d?.guarantee||t.guarantee,advance:(d?.bracket?d:t).advance,wild:(d?.bracket?d:t).wild});
+// How many teams each pool sends to the bracket (or to Gold). Wild cards fill the rest. `advance` is BEST_RECORDS when
+// no pool place is automatic. Older "top teams" divisions have no number saved and send two, or four from a single pool.
+export const BEST_RECORDS = -1;
+export const placesPerPool = (t,pools) => +t.advance===BEST_RECORDS?0:+t.advance||(pools>1?2:4);
+const spotCount = (t,pools) => {const places=placesPerPool(t,pools);return places*Math.max(1,pools)+(pools>1||!places?+t.wild||0:0)};
 export const advanceText = (t,pools,verb='') => {
   const places=placesPerPool(t,pools),wild=pools>1?+t.wild||0:0;
-  const who=`${places===1?`The winner${pools>1?' of each pool':''}`:`The top ${places}${pools>1?' in each pool':''}`}${wild?` and ${wild} wild card${wild===1?'':'s'}`:''}`;
+  const who=!places?`The best ${+t.wild||2} teams from any pool`:`${places===1?`The winner${pools>1?' of each pool':''}`:`The top ${places}${pools>1?' in each pool':''}`}${wild?` and ${wild} wild card${wild===1?'':'s'}`:''}`;
   return verb?`${who} ${verb}${places===1&&!wild?'s':''}`:who;
 };
 export const poolCount = (teams,poolSize) => Math.max(1,Math.round(teams/Math.max(2,+poolSize||4)));
@@ -29,8 +31,12 @@ export const poolTarget = t => t.bracket === 'only' ? 0 : Math.max(1,(+t.guarant
 export function bracketDefs(T,N,np) {
   const mk=(id,name,teams)=>({id,name,teams});
   if(N<2||T.bracket==='none')return [];
-  if(T.bracket==='gold'&&N>=6)return [mk('gold','Gold bracket',Math.ceil(N/2)),mk('silver','Silver bracket',Math.floor(N/2))];
-  if(T.bracket==='top2')return [mk('champ','Championship',Math.min(N,Math.max(2,placesPerPool(T,np)*Math.max(1,np)+(np>1?+T.wild||0:0))))];
+  if(T.bracket==='gold'&&N>=6){
+    // Half and half unless the director chose who makes Gold. Both brackets need at least two teams.
+    const gold=T.advance?Math.min(N-2,Math.max(2,spotCount(T,np))):Math.ceil(N/2);
+    return [mk('gold','Gold bracket',gold),mk('silver','Silver bracket',N-gold)];
+  }
+  if(T.bracket==='top2')return [mk('champ','Championship',Math.min(N,Math.max(2,spotCount(T,np))))];
   return [mk('champ','Championship',N)];
 }
 
