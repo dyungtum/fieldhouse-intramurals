@@ -185,12 +185,14 @@ async function check(browser, { name, width, height, colorScheme }) {
   const poolResults = entered;
   assert.ok(poolResults >= 8, `entered ${poolResults} pool results`);
   await openTab('divs');
-  await page.locator('[data-act=tSeed]').first().click();
-  await fits('Seeding');
-  await page.click('#ok');
+  // The last pool result fills the brackets. The director can still change the teams.
+  assert.equal(await page.locator('[data-act=tSeed]').count(), 0, 'brackets fill in without being asked');
+  await page.locator('[data-act=arrange]').first().click();
+  await fits('Editing bracket teams');
+  await page.locator('#modal [data-act=close]').first().click();
   await closed();
   await enterResults();
-  assert.ok(entered > poolResults, 'bracket games follow from the seeds');
+  assert.ok(entered > poolResults, 'bracket games follow from the pools');
   for (const key of ['divs', 'stats', 'teams', 'info']) await openTab(key);
   await openTab('stats');
   assert.equal(await page.locator('th[aria-label=Rebounds]').count(), 0, 'typed scores have no rebounds to total');
