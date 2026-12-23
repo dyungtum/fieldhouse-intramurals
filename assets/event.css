@@ -651,13 +651,44 @@ main:has(.tour-index) > .directory-heading { display: flex; flex-flow: row; alig
   .schedule-tools .schedule-dates button { padding-inline: 2px; letter-spacing: -.01em; white-space: nowrap; }
 }
 
-/* Tournament setup: one block per division, with its own format. */
-.div-setup + .div-setup { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
-.div-format { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 8px; margin-top: 10px; }
-:is(#modal,.modal-out) .sheet .div-format label { margin: 0; }
-.div-format .hint { grid-column: 1 / -1; margin: 0; }
-.div-setup + [data-x] { margin-top: 16px; }
-@media(max-width: 420px) { .div-format { grid-template-columns: minmax(0,1fr); } }
+/* Tournament setup, Divisions step: one division open at a time, the rest folded to a line. */
+.step-lead { margin: -4px 0 14px; color: var(--mut); }
+.division-list { display: grid; gap: 10px; }
+.division-setup { border: 1px solid var(--field-line); border-radius: 14px; padding: 16px; }
+.division-setup > header { display: flex; align-items: center; gap: 10px; min-height: 36px; margin-bottom: 8px; }
+.division-setup > header h3 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+:is(.division-setup > header,.division-row) > i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.division-names { display: grid; grid-template-columns: minmax(0,1fr) 120px; gap: 10px; }
+:is(#modal,.modal-out) .sheet .division-setup label { margin: 0; }
+.play-choice { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin: 18px 0 0; padding: 0; border: 0; min-width: 0; }
+.play-choice legend { padding: 0; margin-bottom: 8px; font-weight: 650; }
+:is(#modal,.modal-out) .sheet .division-setup .play-option { position: relative; display: grid; align-content: start; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.play-option input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.play-option svg { width: 64px; height: 32px; fill: none; stroke: var(--mut); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.play-option b { display: block; font-size: 15px; font-weight: 650; }
+.play-option small { display: block; margin-top: 2px; color: var(--mut); font-size: 13px; font-weight: 450; line-height: 1.35; }
+.play-option:hover { border-color: var(--field-line); }
+.play-option:has(:checked) { border-color: var(--ink) !important; box-shadow: inset 0 0 0 1px var(--ink); }
+.play-option:has(:checked) svg { stroke: var(--ink); }
+.play-option:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.division-setup [data-details] > .two { margin-top: 18px; }
+.division-plan { margin: 16px 0 0; padding: 12px 14px; border-radius: 10px; background: var(--bg); font-size: 14px; color: var(--mut); }
+.division-plan b { color: var(--ink); font-weight: 650; }
+.division-plan span { display: block; margin-top: 4px; color: var(--ink); }
+.division-row, .division-add { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 14px; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.division-add { margin-top: 10px; border-style: dashed; border-color: var(--field-line); }
+.division-add .ui-icon { flex: none; width: 18px; }
+:is(.division-row,.division-add):hover { background: var(--track); }
+:is(.division-row,.division-add) span { flex: 1; min-width: 0; }
+:is(.division-row,.division-add) b { display: block; font-weight: 650; overflow-wrap: anywhere; }
+:is(.division-row,.division-add) small { display: block; color: var(--mut); font-size: 13px; }
+.division-row em { font-style: normal; font-size: 14px; font-weight: 600; }
+@media(max-width: 600px) {
+  .play-choice { grid-template-columns: minmax(0,1fr); }
+  :is(#modal,.modal-out) .sheet .division-setup .play-option:has(svg) { grid-template-columns: 64px minmax(0,1fr); align-items: center; }
+  .division-names { grid-template-columns: minmax(0,1fr) 96px; }
+  .division-setup { padding: 14px; }
+}
 
 /* One team's stats */
 .team-report { grid-column: 1 / -1; }
