@@ -1138,14 +1138,25 @@ ol.seed-list li { padding: 3px 0; }
 
 /* Pool standings and tiebreaker order */
 .pool abbr{text-decoration:none}
-.advanced-rules{margin:18px 0;border:1px solid var(--line);border-radius:12px;padding:0 16px}
-.advanced-rules summary{padding:14px 0;font-weight:650;cursor:pointer}
-.advanced-rules[open]{padding-bottom:16px}
-.tie-head{gap:6px}.tie-head h4{margin:0}
+.rank-rules{margin:22px 0}
+.tie-head{gap:6px}.tie-head h3{margin:0}
 .tie-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
 .tie-list li{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:grab;user-select:none}
+.tie-list .tie-first{cursor:default;background:none;padding-block:12px}
+.tie-spare{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;color:var(--mut);font-size:14px}
 .tie-list li.dragging{cursor:grabbing;border-color:var(--ink);box-shadow:0 6px 18px #0003}
 .tie-list li.dragging .tie-rank{visibility:hidden}
 .tie-grip{flex:none;padding:8px 2px;color:var(--mut);touch-action:none}
 .tie-rank{flex:none;width:16px;color:var(--mut)}
 .tie-name{flex:1;min-width:0}.tie-name small{display:block;color:var(--mut);font-size:13px;font-weight:400}
+
+/* Who advances from pool play */
+.pool tr.advancing > td:first-child{box-shadow:inset 3px 0 var(--ok)}
+.pool tr.advancing .pool-team{padding-left:8px}
+.pool tr.cut > td{border-bottom:2px solid var(--ok)}
+.pool td.n{white-space:nowrap}
+.pool h4 small{margin-left:8px;color:var(--mut);font-size:13px;font-weight:450}
+.wild-team{display:grid;justify-items:start}
+.tour-panel .pool .wild-team .team-link{min-height:24px}
+.wild-team small{color:var(--mut);font-size:13px}
+.advance-note{margin:4px 0 0}

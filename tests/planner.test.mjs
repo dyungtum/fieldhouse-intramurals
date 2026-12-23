@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {checkBookings, estGames, feasibility, groupAgenda, nextGameFor, poolChoices, poolCount, poolTarget, poolText, reservations, restorePlaces, rulesFor, targetPairs} from '../src/tournament-planner.js';
+import { advanceText, bracketDefs, checkBookings, estGames, feasibility, groupAgenda, nextGameFor, poolChoices, poolCount, poolTarget, poolText, reservations, restorePlaces, rulesFor, targetPairs } from '../src/tournament-planner.js';
 
 test('pool targets and estimates agree with the selected guarantee',()=>{
   const t={bracket:'all',basis:'total',guarantee:3};
@@ -103,4 +103,16 @@ test('pool choices only list setups the team count allows, and say how many team
   assert.deepEqual(poolChoices(2,1),[1]);
   // The saved average size gives back the chosen number of pools.
   for(let teams=2;teams<=40;teams++)for(const pools of poolChoices(teams,1))if(teams/pools>=2)assert.equal(poolCount(teams,teams/pools),pools);
+});
+
+test('the number advancing sets the bracket size, and older divisions keep top two',()=>{
+  const top={bracket:'top2'},size=(t,n,np)=>bracketDefs(t,n,np)[0].teams;
+  assert.equal(size(top,12,3),6);
+  assert.equal(size(top,8,1),4);
+  assert.equal(size({...top,advance:1,wild:1},12,3),4);
+  assert.equal(size({...top,advance:2,wild:2},12,3),8);
+  assert.equal(size({...top,advance:3},8,1),3);
+  assert.equal(advanceText({advance:1,wild:1},3),'The winner of each pool and 1 wild card');
+  assert.equal(advanceText({advance:1},3,'advance'),'The winner of each pool advances');
+  assert.equal(advanceText({advance:2},2),'The top 2 in each pool');
 });
