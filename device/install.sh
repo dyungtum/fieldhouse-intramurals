@@ -91,4 +91,7 @@ sleep 4
 systemctl --user is-active fieldhouse fieldhouse-vision
 curl --noproxy '*' --resolve "$host:8443:127.0.0.1" --cacert "$base/data/tls.pem" -fsS "https://$host:8443/" >/dev/null
 echo "Fieldhouse at https://$host:8443/"
+if [[ $(nmcli -t general permissions 2>/dev/null | grep -c '\(network-control\|modify.system\):yes') != 2 ]]; then
+  echo 'To let this unit join a home Wi-Fi from a phone, run once: sudo bash device/wifi.sh'
+fi
 echo 'New unit? Open that address on a phone next to it, or run device/claim.sh here for a setup link.'

@@ -320,7 +320,9 @@ export function bridge(db,env){
   // Everyone waiting shares one look, so no browser can crowd out another.
   let looking;
   const scan=()=>looking??=rpc('scan').finally(()=>{looking=null}).catch(e=>{if(e.status)throw e;requireValue(false,'The cameras are not answering. Check that the unit has finished starting.',503)});
-  return {close:()=>{closed=true},scan,play:(action,user,input)=>quick(db,rpc,action,user,input,connected),async handle(action,user,input){
+  // Proofs from the Wi-Fi codes this unit joined with. A unit that never needed one has none.
+  const shown=()=>rpc('shown').then(r=>r.proofs||[]).catch(()=>[]);
+  return {close:()=>{closed=true},scan,shown,play:(action,user,input)=>quick(db,rpc,action,user,input,connected),async handle(action,user,input){
     if(action==='dashboard'){
       hold(db);
       return {...dashboard(db,input.game),connected,error};

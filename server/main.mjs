@@ -114,6 +114,10 @@ export function makeServer(db,env){
           throttle(req,'claim',20);
           return send(res,nearby.begin(user.owner,req.socket.remoteAddress));
         }
+        if(action==='wifi'){
+          throttle(req,'claim',20);
+          return send(res,await nearby.wifi(input.key));
+        }
         if(action==='look'){
           throttle(req,'look',150);
           return send(res,await nearby.look(user.owner));

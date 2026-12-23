@@ -3,7 +3,7 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const {createServer}=require('node:http');
-const {randomUUID}=require('node:crypto');
+const {createHash,randomUUID}=require('node:crypto');
 async function main(){
   const {openDatabase}=await import('../server/accounts.mjs');
   const {makeServer}=await import('../server/main.mjs');
@@ -16,6 +16,7 @@ async function main(){
   const service=createServer(async(req,res)=>{
     for await(const _ of req);
     if(req.url==='/sync')return res.end('[]');
+    if(req.url==='/shown')return res.end(JSON.stringify({proofs:unit.proofs||[]}));
     if(req.url==='/scan')return res.end(JSON.stringify(unit.scan));
     res.end(JSON.stringify({ready:false,canPost:false,cameras:unit.cameras,profiles:[],marks:{},samples:[0,0],network:['wlan0'],errors:[],
       profile:{views:[lens(),lens()],court},cpu:12,memory:9,temperature:49.4,pending:0,version:'test'}));
@@ -159,7 +160,15 @@ async function main(){
     // At home the unit speaks to a family. Playing comes first and nobody is staff.
     db.exec('DELETE FROM staff; DELETE FROM devices; DELETE FROM sessions; DELETE FROM pairing; DELETE FROM unit');
     const home=await open(390,844,'light',phone);
-    await home.goto(base+'/pair#'+issue(db,{kind:'owner',role:'organizer'}).code);
+    const key=randomUUID().replaceAll('-','');
+    // A code the unit never saw falls back to showing it one.
+    await home.goto(base+'/pair#wifi='+key);
+    await home.getByRole('heading',{name:'Set up your court unit'}).waitFor();
+    unit.proofs=[createHash('sha256').update(key).digest('hex').slice(0,20)];
+    await home.goto(base+'/');
+    await home.goto(base+'/pair#wifi='+key);
+    await home.getByRole('heading',{name:'Where’s your hoop?'}).waitFor();
+    assert.equal(new URL(home.url()).hash,'','the key leaves the address bar');
     await home.getByLabel('Username').fill('sam');
     await home.getByLabel('Password').fill(randomUUID());
     await home.getByRole('button',{name:'Create login'}).click();

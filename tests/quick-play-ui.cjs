@@ -75,6 +75,26 @@ async function check(){
       await fits();
       await act('home').first().click();
       // The demo camera says what it is, asks when it is not sure, and its tracks open in 3D.
+      // A new unit gets the home Wi-Fi from this phone's screen. Nothing is sent or saved.
+      await act('connect').click();
+      await page.getByRole('button',{name:'Set up a new unit'}).click();
+      const sheet=page.locator('.wifi-setup'),sent=[];
+      page.on('request',r=>sent.push(r.url()+(r.postData()||'')));
+      await sheet.getByLabel('Network name').fill('Sam’s; House');
+      await sheet.getByLabel('Wi-Fi password').fill('short');
+      await sheet.getByRole('button',{name:'Show code'}).click();
+      assert.equal(await sheet.locator('.qr').count(),0,'a password that cannot work is caught here');
+      await sheet.getByLabel('Wi-Fi password').fill('basketball2024');
+      if(process.env.SHOTS)await sheet.screenshot({path:`${process.env.SHOTS}/wifi-form-${width}.png`});
+      await sheet.getByRole('button',{name:'Show code'}).click();
+      await sheet.locator('.qr svg').waitFor();
+      assert.match(await sheet.getByRole('link',{name:'Open my court unit'}).getAttribute('href'),/^https:\/\/basketball\.local:8443\/pair#wifi=[0-9a-f]{32}$/);
+      if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/wifi-code-${width}.png`});
+      assert.equal(await sheet.evaluate(e=>e.scrollWidth<=e.clientWidth),true);
+      await sheet.getByRole('button',{name:'Change Wi-Fi details'}).click();
+      assert.equal(await sheet.getByLabel('Network name').inputValue(),'Sam’s; House');
+      await sheet.locator('[data-close]').click();
+      assert.ok(!sent.concat(await page.evaluate(()=>JSON.stringify({...localStorage,...sessionStorage}))).some(text=>text.includes('basketball2024')));
       await act('connect').click();
       await page.locator('[data-demo]').click();
       await act('start').click();

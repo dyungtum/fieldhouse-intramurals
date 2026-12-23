@@ -4,6 +4,7 @@ import {mkdtempSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
+import {createHash} from 'node:crypto';
 import {once} from 'node:events';
 import {createServer} from 'node:http';
 import {openDatabase,provision,provisionSetup,session} from '../server/accounts.mjs';
@@ -16,7 +17,7 @@ async function setup(t,{staff=true}={}){
   const db=openDatabase(':memory:'),view={codes:[],seen:false,online:2};
   const password=pw();
   if(staff){provision(db,'director','organizer',password);provision(db,'scorer','scorekeeper',password)}
-  const unit=createServer(async(req,res)=>{for await(const _ of req);res.end(JSON.stringify(req.url==='/scan'?view:[]))});
+  const unit=createServer(async(req,res)=>{for await(const _ of req);res.end(JSON.stringify(req.url==='/scan'?view:req.url==='/shown'?{proofs:view.proofs||[]}:[]))});
   unit.listen(0,'127.0.0.1');await once(unit,'listening');
   const env={PUBLIC_ORIGIN:'http://127.0.0.1',VISION_PORT:unit.address().port,VISION_TOKEN:pw()};
   const server=makeServer(db,env);
@@ -186,6 +187,18 @@ test('device names never collide with the names of automatic shots, and pairing 
   await pair('記録係');
   assert.equal((await phone.account()).id,'paired-device');
   assert.deepEqual((await director('/api/pair/list',{})).body.devices.map(d=>d.name),['記録係']);
+});
+
+test('the phone that put a unit on the Wi-Fi claims it without showing a second code',async t=>{
+  const {view,browser}=await setup(t,{staff:false}),phone=browser(),other=browser(),key='0123456789abcdef'.repeat(2);
+  const proof=createHash('sha256').update(key).digest('hex').slice(0,20);
+  assert.equal((await phone('/api/pair/wifi',{key})).status,404,'the cameras have not seen it');
+  view.proofs=[proof];
+  // Somebody who photographed the code has the proof, not the key.
+  for(const guess of [proof,'f'.repeat(32),undefined])assert.equal((await other('/api/pair/wifi',{key:guess})).status,404);
+  const {code}=(await phone('/api/pair/wifi',{key})).body;
+  assert.equal((await phone('/api/pair/finish',{code,place:'home',unit:'Driveway',username:'sam',password:pw()})).status,200);
+  assert.equal((await phone('/api/pair/wifi',{key})).status,409,'closed once claimed');
 });
 
 test('a unit set up at home says so to the app and to every phone that joins',async t=>{

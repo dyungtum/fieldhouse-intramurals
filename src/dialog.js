@@ -18,8 +18,10 @@ export const ask=(title,detail,verb,danger=false)=>new Promise(resolve=>{
     value=>resolve(value==='yes'));
   dialog.querySelector('[value=yes]').focus();
 });
-export function qr(text,mode){
-  const code=window.qrcode(mode?1:0,mode?'L':'M');
-  code.addData(text,mode);code.make();
-  return code.createSvgTag({cellSize:8,margin:mode?16:32,scalable:true});
+export function qr(text,mode,{level=mode?'L':'M',margin=mode?16:32}={}){
+  // Names of networks and people are not always plain letters.
+  window.qrcode.stringToBytes=window.qrcode.stringToBytesFuncs['UTF-8'];
+  const code=window.qrcode(mode?1:0,level);
+  code.addData(text,mode||undefined);code.make();
+  return code.createSvgTag({cellSize:8,margin,scalable:true});
 }

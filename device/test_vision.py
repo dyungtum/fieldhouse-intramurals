@@ -9,16 +9,19 @@ import cv2
 from geometry import Camera, initial, layout, solve, value_and_spot
 from tracking import Shots, Tracks, locate, impact
 from detect import Motion
-from worker import DEFAULT, Storage, Worker, pair_frames, setup_codes, straighten
+from network import Joiner, parse
+from worker import DEFAULT, Storage, Worker, pair_frames, setup_codes, straighten, wifi_codes
 
 CFG = dict(team='home', basket='left', freeThrow=False, revision=0, epoch='trial',
            colors=dict(home='#222222', away='#eeeeee'), rosters=dict(home=['12'], away=[]))
 
 
-def phone(text, distance, width=6.5):
+def phone(text, distance, width=6.5, wifi=False):
     """What a wide court camera sees of a phone screen showing a QR code. Distances in centimeters."""
     options = cv2.QRCodeEncoder_Params()
     options.version, options.mode = 1, cv2.QRCodeEncoder_MODE_ALPHANUMERIC
+    if wifi:
+        options.version, options.mode = 0, cv2.QRCodeEncoder_MODE_BYTE
     code = cv2.copyMakeBorder(cv2.QRCodeEncoder_create(options).encode(text), 2, 2, 2, 2, cv2.BORDER_CONSTANT, value=255)
     code = cv2.resize(code, None, fx=16, fy=16, interpolation=cv2.INTER_NEAREST)
     lens = np.array(initial(0, (960, 720))['K'])
@@ -41,6 +44,68 @@ class Tests(unittest.TestCase):
         # Any other QR code in the gym is noticed and never passed on.
         self.assertEqual(setup_codes(reader, flat, phone('WIFI-GYM-PASSWORD', 18)), (set(), True))
         self.assertEqual(setup_codes(reader, flat, np.full((720, 960, 3), 90, np.uint8)), (set(), False))
+
+    def test_wifi_code(self):
+        reader, views = cv2.QRCodeDetector(), (straighten(), straighten(1200, 1400))
+        text = 'WIFI:S:Smith Family;P:basketball2024;F:3f9a0c5e7b1d2468ace0;;'
+        for distance in (12, 15, 18):
+            self.assertEqual(wifi_codes(reader, views, phone(text, distance, wifi=True)), [text])
+        self.assertEqual(wifi_codes(reader, views, phone('FH8K2MQ9XD4T7VBN3A', 15)), [])
+        self.assertEqual(parse(text), dict(name='Smith Family', password='basketball2024', hidden=False, proof='3f9a0c5e7b1d2468ace0'))
+        # The codes phones share by themselves, with the characters that need a backslash.
+        self.assertEqual(parse(r'WIFI:T:WPA;S:Sam\;s \"5G\";P:a\:b\\c\;d12;H:true;;'),
+                         dict(name='Sam;s "5G"', password='a:b\\c;d12', hidden=True, proof=None))
+        self.assertEqual(parse('WIFI:T:nopass;S:Open;;')['password'], '')
+        for bad in ('https://example.com', 'WIFI:T:WPA;P:basketball2024;;', 'WIFI:S:Home;P:short;;', 'WIFI:T:WEP;S:Old;P:abcdefgh;;',
+                    'WIFI:S:'+'x'*33+';P:basketball2024;;'):
+            self.assertIsNone(parse(bad))
+
+    def test_wifi_joining(self):
+        class Fake:
+            online, can, joined, answer = False, True, [], 'joined'
+
+            def state(self):
+                return self.online, 'Home' if self.online else None
+
+            def allowed(self):
+                return self.can
+
+            def join(self, **wanted):
+                self.joined.append(wanted['name'])
+                self.online = self.answer == 'joined'
+                return self.answer
+        net, now, seen = Fake(), [0], []
+        joiner = Joiner(net, lambda: seen, lambda: now[0])
+
+        def run(seconds):
+            end = now[0]+seconds
+            while now[0] < end:
+                now[0] += joiner.step()
+        code = 'WIFI:S:Home;P:%s;F:3f9a0c5e7b1d2468ace0;;'
+        seen.append(code % 'basketball2024')
+        run(20)
+        self.assertEqual(net.joined, [], 'a unit that is still starting gets a moment to find its own network')
+        net.answer = 'refused'
+        run(14)
+        self.assertEqual((net.joined, joiner.shown()), (['Home'], []))
+        run(10)
+        self.assertEqual(len(net.joined), 1, 'the same code is not tried over and over')
+        net.answer, seen[0] = 'joined', code % 'basketball2025'
+        run(3)
+        self.assertEqual((len(net.joined), joiner.shown()), (2, ['3f9a0c5e7b1d2468ace0']))
+        # Once online the cameras are left alone. After a router restart the unit waits for its own network first.
+        run(20)
+        net.online = False
+        run(100)
+        self.assertEqual(len(net.joined), 2)
+        net.can = False
+        run(60)
+        self.assertEqual(len(net.joined), 2, 'without permission nothing is tried')
+        net.can = True
+        run(6)
+        self.assertEqual(len(net.joined), 3)
+        now[0] += 1900
+        self.assertEqual(joiner.shown(), [])
 
     def test_rim_sectors(self):
         center = np.array([5.25,25,10])

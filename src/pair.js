@@ -83,7 +83,7 @@ function welcome(){
   find('[data-code]').onclick=()=>enterCode();
 }
 async function showCamera(){
-  const mine=paint(`${steps(1)}<h1>Show this to the unit</h1><p>Turn your screen toward either camera, about a hand’s length away (15 to 25 cm).</p>
+  const mine=paint(`${steps(1)}<h1>Show this to the unit</h1><p>Turn your screen toward either camera, about a hand’s length away (6 to 9 inches).</p>
     <div class="code-card"><div class="qr" role="img" aria-label="Setup code for the unit’s cameras"></div></div><p class="look" role="status">Starting…</p>
     <details><summary>Not reading?</summary><p class="muted">Turn your brightness to about half. On a desktop computer, open this page on a phone instead. The unit has to see the code itself, so only someone standing next to it can do this.</p></details>
     <button type="button" class="ghost" data-code>Use a setup code instead</button>`);
@@ -183,7 +183,10 @@ async function start(){
   unit=await request('unit');
   document.getElementById('unit').textContent=unit.claimed?unit.name:'';
   document.title=(unit.claimed?'Pair a device':'Set up your court unit')+' | Fieldhouse';
-  if(code)return useCode(code).catch(e=>{if(!e.status)throw e;pending='';enterCode(e.message)});
+  if(code.startsWith('wifi=')){
+    pending='';
+    if(unit.fresh)return request('pair/wifi',{key:code.slice(5)}).then(pass=>createLogin(pass.code),e=>{if(!e.status)throw e;welcome()});
+  }else if(code)return useCode(code).catch(e=>{if(!e.status)throw e;pending='';enterCode(e.message)});
   if(unit.fresh)return welcome();
   if(!unit.claimed)return enterCode();
   const account=(await request('state').catch(()=>null))?.account;

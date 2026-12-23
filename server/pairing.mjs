@@ -152,6 +152,15 @@ export function presence(db,camera){
       claims.delete(owner);
       return {seen:true,online,code:issue(db,{kind:'owner',role:'organizer',minutes:15}).code};
     },
+    // The phone that put this unit on the Wi-Fi already showed it a code. That code held a hash of this key.
+    async wifi(key){
+      open();
+      const proof=typeof key==='string'&&/^[0-9a-f]{32}$/.test(key)&&hash(key).slice(0,20);
+      const seen=proof&&(await camera.shown()).includes(proof);
+      open();
+      requireValue(seen,'Show the unit a code to go on.',404);
+      return {code:issue(db,{kind:'owner',role:'organizer',minutes:15}).code};
+    },
   };
 }
 

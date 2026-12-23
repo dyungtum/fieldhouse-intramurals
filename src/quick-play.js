@@ -8,6 +8,7 @@ import {icon} from './identity.js';
 import {moreMenu} from './menu.js';
 import {calm,enter,slide,tick} from './motion.js';
 import {champion,change,counted,create,current,fromCamera,kinds,mine,open,over,roundName,score,settings,settled,sideOf,standings,summary,tally,team,upNext,valueAt,waiting,winner,zone} from './play.js';
+import {wifiSetup} from './wifi.js';
 
 const storeKey='fieldhouse-quick',setupKey='fieldhouse-quick-setup';
 const unitAddress='https://basketball.local:8443/?play=1';
@@ -380,10 +381,12 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
       return sheet('Court cameras',`<p>${text}</p><div class="row ends"><a class="btn" href="/device${!unit?.connected||!unit.online?'#health':''}">Open court camera</a></div>`);
     }
     const here=hosted&&hasUnit;
-    const dialog=sheet('Connect a camera',`<ol class="how">${here?'<li>Pair this phone with the unit you’re on now.</li><li>Come back to Quick play. The cameras count your shots.</li>':'<li>Plug in your court unit and join the same Wi-Fi.</li><li>Open the unit on this phone. The first time, the browser warns about its certificate.</li><li>Start playing. The cameras count your shots.</li>'}</ol>
-      <a class="pri" href="${here?'/pair':unitAddress}"${here?'':' target="_blank" rel="noopener"'}>${here?'Pair this phone':'Open my court unit'}</a>
+    const dialog=sheet('Connect a camera',`${here?`<ol class="how"><li>Pair this phone with the unit you’re on now.</li><li>Come back to Quick play. The cameras count your shots.</li></ol>
+      <a class="pri" href="/pair">Pair this phone</a>`:`<p>The court unit’s cameras count your shots. A new one takes a few minutes to set up.</p>
+      <button type="button" class="pri" data-new>Set up a new unit</button><a class="btn" href="${unitAddress}" target="_blank" rel="noopener">Open my court unit</a>`}
       <div class="qp-or"><p><b>No unit yet?</b><small>The demo camera plays simulated shots, so you can see how it works.</small></p><button type="button" class="btn" data-demo>${demoOn()?'Turn demo off':'Use demo camera'}</button></div>`);
     dialog.classList.add('qp-connect');
+    dialog.querySelector('[data-new]')?.addEventListener('click',()=>{dialog.close();wifiSetup()});
     dialog.querySelector('[data-demo]').onclick=()=>{remember({demo:!demoOn()});dialog.close();draw();toast(demoOn()?'Demo camera on. Its shots are simulated.':'Demo camera off')};
   }
   function rename(){
