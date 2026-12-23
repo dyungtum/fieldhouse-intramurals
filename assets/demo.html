@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Winter Invitational · Simulation | Fieldhouse</title>
+<link rel="icon" href="../assets/mark.svg">
+<link rel="stylesheet" href="../assets/styles.css">
+<link rel="stylesheet" href="../assets/fieldhouse.css">
+<link rel="stylesheet" href="../assets/live-tracker.css">
+<link rel="stylesheet" href="../assets/gamecast.css">
+<link rel="stylesheet" href="../assets/demo.css">
+<script type="module" src="../src/demo.js"></script>
+<link rel="stylesheet" href="../assets/replays.css">
+<link rel="stylesheet" href="../assets/shell.css">
+</head>
+<body class="showcase">
+<header><div><img alt="" width="34" src="../assets/mark.svg"><b>Fieldhouse</b><span>Winter Invitational</span><small>Simulation</small></div></header>
+<main class="lt">
+<div id="board"></div>
+<div class="lt-grid">
+<section class="lt-stage">
+<div class="lt-nav">
+<button id="court" aria-pressed="true">Court view</button>
+<button id="map" aria-pressed="false">Shot chart</button>
+<button id="hits" aria-pressed="false">Rim hits</button>
+<select id="player" aria-label="Filter shooter" hidden></select>
+<button id="watch" aria-haspopup="dialog">3D replays</button>
+</div>
+<div id="floor"></div>
+<div id="transport">
+<div class="transport-row">
+<button id="back" aria-label="Previous possession"><svg viewBox="0 0 24 24"><path d="M4 5h3v14H4zm15 0L8 12l11 7z"/></svg></button>
+<button id="play" class="pri">Play game</button>
+<button id="forward" aria-label="Next possession"><svg viewBox="0 0 24 24"><path d="M17 5h3v14h-3zM5 5l11 7-11 7z"/></svg></button>
+<input type="range" aria-label="Game timeline" id="timeline" min="0" step="0.001" value="0">
+<output id="elapsed"></output>
+<select id="speed" aria-label="Playback speed"><option value=".5">½×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+</div>
+</div>
+<div id="story" aria-live="polite"></div>
+</section>
+<section class="lt-list"><div id="quarters"><h2>Play-by-play</h2>
+<button data-q="1">Q1</button><button data-q="2">Q2</button><button data-q="3">Q3</button><button data-q="4">Q4</button></div>
+<div id="plays"></div>
+</section></div>
+<div id="box"></div>
+<details><summary>How this demo works</summary><p id="method"></p><p>The court shows fictional players and scripted movement. The ball and rim estimates come from the Pi processing paired synthetic images. Gaps in the line mean the ball was out of view. The highlighted arc marks an estimated sector. The backboard is always at the top in the close-up.</p>
+<p>Only the right basket is monitored. The other basket, the clock, referee calls and review decisions are scripted. This replay cannot change official games or access cameras.</p></details>
+</main>
+</body></html>

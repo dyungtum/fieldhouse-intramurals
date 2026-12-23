@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Practice court | Fieldhouse</title>
+<link rel="icon" href="/assets/mark.svg">
+<link rel="stylesheet" href="/assets/styles.css">
+<link rel="stylesheet" href="/assets/fieldhouse.css">
+<link rel="stylesheet" href="/assets/live-tracker.css">
+<link rel="stylesheet" href="/assets/gamecast.css">
+<link rel="stylesheet" href="/assets/replays.css">
+<link rel="stylesheet" href="/assets/shell.css">
+<link rel="stylesheet" href="/practice.css">
+<script type="module" src="/practice.js"></script>
+</head>
+<body>
+<header><div><img alt="" width="30" height="30" src="/assets/mark.svg"><strong>Fieldhouse</strong><span>Simulation, nothing official</span></div></header>
+<main>
+<section class="card controls"><div class="heading"><h1>Practice court</h1><span id="mode" class="pill"></span></div>
+<div class="row"><label for="case">Play</label><select id="case">
+<optgroup label="Clear shots"><option value="three">Three-pointer</option><option value="two">Two-pointer</option><option value="miss">Missed two</option><option value="stripe">Free throw</option></optgroup>
+<optgroup label="Misses off the rim"><option value="front">Front rim</option><option value="left">Left rim</option><option value="right">Right rim</option></optgroup>
+<optgroup label="Harder to read"><option value="unassigned">Unknown shooter</option><option value="boundary">Foot near the line</option><option value="single">One camera blocked</option><option value="high">High arc with a long blind spot</option></optgroup>
+<optgroup label="Should not score"><option value="blocked">Both cameras blocked</option><option value="pass">Pass</option><option value="rebound">Rebound</option></optgroup></select>
+<button class="pri" id="run">Run play</button><button class="btn" id="retry">Send last shot again</button></div>
+<p id="result" role="status">The ball is found in generated pictures. Players and jersey numbers are simulated.</p>
+<p class="links"><a target="_blank" rel="noopener" href="/device?game=demo-pool-second#review">Game &amp; review</a><a target="_blank" rel="noopener" href="/?game=demo-pool-second&amp;section=gamecast">Gamecast</a><a href="/demo?practice">Four-quarter demo</a></p>
+</section>
+<section id="score" class="lt"></section>
+<details class="card"><summary>Detection log</summary><div id="history"></div></details>
+</main></body></html>

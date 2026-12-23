@@ -2,7 +2,7 @@
 
 This is where the court cameras plug into Fieldhouse. A play sent here goes into the same scorebook as the scorekeeper screen, so the score, box score, team stats and the **Gamecast court view** all update right away.
 
-> Prototype note: there's no server yet (see issue #11), so the feed runs **in the browser**. Open the app, sign in as `scorekeeper` / `scorekeeper1` or `organizer` / `organizer1`, open a game, and send plays from the console or the test panel. When the backend exists, the same play format becomes the body of an API call.
+> For a physical camera, follow the [Pi installation and court validation guide](court-device.md). The hosted scorebook uses durable event IDs, staff review and a private worker bridge. The browser API below is a separate manual test tool. The demo passwords only work on the static demo. Do not run simulated plays against an official game.
 
 ## Quick start
 
@@ -21,7 +21,7 @@ Fieldhouse.camera.send('demo-pool-second', {
 Fieldhouse.camera.simulate('demo-pool-second', { count: 10, every: 1500 }) // fake camera plays
 ```
 
-3. Open the **Gamecast** tab on the game page (or add `&section=gamecast` to the link). The newest shot plays out: the ball flies from the spot and goes in or bounces off. **Shot chart** shows every shot.
+3. Open the **Gamecast** tab on the game page (or add `&section=gamecast` to the link). The newest shot plays out: the ball flies from the spot and goes in or bounces off. **Go deeper → Shot chart** shows every shot.
 
 ## Play format
 
@@ -63,5 +63,5 @@ Rules the feed applies:
 
 - `src/app.js`: the `CAMERA FEED` block (`Fieldhouse.camera`) and the **Camera feed** test panel (`A.cameraTest`).
 - `src/scoring.js`: `spot` and `source` on plays, with validation (`COURT`, `spotFrom`).
-- `src/game-day.js`: `courtView()`, the Gamecast court drawing.
+- `src/game-day.js`: `gamecast()`, the Gamecast page. `src/arena.js` draws its court.
 - `data/prototype.json`: the sample games have camera spots on every shot.

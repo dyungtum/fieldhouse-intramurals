@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240mm" height="180mm" viewBox="0 0 240 180">
+<title>Camera calibration target, 9 by 6 internal corners</title>
+<defs><pattern id="board" patternUnits="userSpaceOnUse" width="40" height="40">
+<rect width="40" height="40" fill="white"/>
+<path d="M0 0h20v20H0z M20 20h20v20H20z" fill="black"/>
+</pattern></defs>
+<rect width="240" height="180" fill="white"/>
+<rect x="20" y="20" width="200" height="140" fill="url(#board)"/>
+</svg>

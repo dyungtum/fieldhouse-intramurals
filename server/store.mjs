@@ -34,7 +34,7 @@ export function transaction(db,callback){
 }
 export function snapshot(db,user){
   const {data,version}=read(db);
-  const account=user.role?{id:user.username,label:user.username,role:user.role,workspace:'tour'}:null;
+  const account=user.role?{id:user.username,label:user.name||user.username,role:user.role,workspace:'tour',paired:!!user.name}:null;
   if(user.role==='organizer')return {version,account,data};
   const view=blank();
   for(const t of Object.values(data.tours)){
@@ -48,7 +48,7 @@ export function snapshot(db,user){
     if(name==='tix'&&!user.role&&x.buyer!==user.owner)continue;
     let item=x;
     if(name==='teams'&&x.coach!==user.owner)item=pick(x,['id','tour','league','name','club','pool',...(user.role?['roster']:[])]);
-    if(name==='leagues')item=pick(x,['id','name','tour','sport','status','order','noSeason','noPlayoffs','brackets','maxTeams','poolSize']);
+    if(name==='leagues')item=pick(x,['id','name','tour','sport','status','order','noSeason','noPlayoffs','brackets','maxTeams','poolSize','bracket','basis','guarantee']);
     if(name==='games'&&!user.role)item=pick(x,['id','league','tour','home','away','status','when','location','stage','pool','hs','as','round','slot','bracket','hSeed','aSeed','hBye','aBye','cross','forfeit']);
     view[name][x.id]=item;
   }
@@ -79,6 +79,9 @@ export function pending(db){
 }
 export function update(db,user,body){
   requireValue(user.role==='organizer'||user.role==='scorekeeper');
+  const object=x=>x&&typeof x==='object'&&!Array.isArray(x);
+  requireValue(object(body.changes)&&Object.values(body.changes).every(patch=>object(patch)&&
+    Object.values(patch).every(row=>row===null||object(row))),'Check the changes and try again.',400);
   transaction(db,(data,version)=>{
     requireValue(body.version===version,'Changes arrived from another device. Refresh and try again.',409);
     const before=structuredClone(data),holds=pending(db);

@@ -1,0 +1,142 @@
+// Run with Playwright installed: node tests/quick-play-ui.cjs
+// At home the sessions stay in the browser and the demo camera is simulated. On a court unit its cameras count.
+const {chromium}=require('playwright');
+const {spawn}=require('node:child_process');
+const {once}=require('node:events');
+const {createInterface}=require('node:readline');
+const assert=require('node:assert/strict');
+const port=process.env.PRACTICE_PORT||'18767';
+async function check(){
+  const service=spawn(process.execPath,['tests/practice.mjs'],{env:{...process.env,PRACTICE_PORT:port},stdio:['ignore','pipe','inherit']});
+  let browser;
+  try{
+    await Promise.race([once(createInterface({input:service.stdout}),'line'),once(service,'exit').then(()=>{throw Error('Practice failed to start')})]);
+    const origin='http://127.0.0.1:'+port,home=process.env.FIELDHOUSE_TEST_URL||'http://127.0.0.1:3000/';
+    browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--enable-gpu','--ignore-gpu-blocklist']});
+    const errors=[];
+    for(const [width,height,colorScheme] of [[320,640,'light'],[390,844,'dark'],[1440,950,'light']]){
+      const context=await browser.newContext({viewport:{width,height},colorScheme,serviceWorkers:'block',reducedMotion:'reduce',hasTouch:width<500});
+      context.setDefaultTimeout(15000);
+      const page=await context.newPage();
+      page.on('pageerror',e=>errors.push(e.message));
+      const act=(name,more='')=>page.locator(`[data-qp=${name}]${more}`);
+      const count=()=>page.locator('.qp-big').innerText().then(t=>t.replace(/\s/g,''));
+      const fits=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'nothing runs off the side');
+      // One tap from the first page to the first shot.
+      await page.goto(home);
+      await page.locator('#nav').getByText('Quick play',{exact:true}).click();
+      await fits();
+      await act('start').click();
+      const floor=page.locator('.qp-board .arena'),box=await floor.boundingBox();
+      await floor.click({position:{x:box.width*.5,y:box.height*.97}});
+      await act('shot','[data-made=true]').filter({hasText:'Make 3'}).click();
+      await act('shot','[data-made=false]').click();
+      await page.waitForFunction(()=>document.querySelector('.qp-big strong').textContent==='1');
+      assert.equal(await count(),'1/2');
+      await act('undo').click();
+      await page.waitForFunction(()=>document.querySelector('.qp-big span').textContent==='/1');
+      // The session has its own address, survives a reload, and Back leaves it.
+      await page.reload();
+      await page.locator('.qp-big').waitFor();
+      assert.equal(await count(),'1/1');
+      await page.goBack();
+      await act('open').first().waitFor();
+      assert.match(await page.locator('.qp-side-by').innerText(),/1 of 1, 100%/);
+      // Free throws for two, five each. The ball changes hands by itself.
+      await act('setup','[data-kind=free]').click();
+      await page.locator('.qp-setup [data-value="5"]').click();
+      await page.locator('.qp-setup [data-add]').click();
+      await page.locator('.qp-setup [name=name]').nth(1).fill('Sam');
+      await page.locator('.qp-setup .pri').click();
+      for(let i=0;i<10;i++){
+        await act('shot',`[data-made=${i<8}]`).click();
+        await page.waitForFunction(n=>[...document.querySelectorAll('.qp-people small')].reduce((s,e)=>s+Number(e.textContent.split('/')[1]),0)===n,i+1);
+      }
+      await page.getByText('You had the best set').waitFor();
+      await fits();
+      await act('home').first().click();
+      // A 2 on 2 tournament from names to a champion, scored by hand.
+      await act('setup','[data-kind=cup]').click();
+      const names=page.locator('.qp-setup [name=name]');
+      for(const [i,name] of ['Hawks','Owls','Foxes','Bears'].entries())await names.nth(i).fill(name);
+      await page.locator('.qp-setup .fold summary').click();
+      await page.locator('.qp-setup [data-key=to] [data-value="7"]').click();
+      await fits();
+      await page.locator('.qp-setup .pri').click();
+      for(let game=0;game<3;game++){
+        if(game)await act('next').click();
+        for(let i=0;i<4;i++){
+          await act('score','[data-side=home][data-value="2"]').click();
+          if(i<3)await page.waitForFunction(n=>document.querySelector('.qp-team.home strong')?.textContent===String(n),2*i+2);
+        }
+        await act(game<2?'next':'again').waitFor();
+      }
+      await page.getByText(/won the tournament/).waitFor();
+      await fits();
+      await act('home').first().click();
+      // The demo camera says what it is, asks when it is not sure, and its tracks open in 3D.
+      await act('connect').click();
+      await page.locator('[data-demo]').click();
+      await act('start').click();
+      await page.getByText('Demo camera · simulated shots').waitFor();
+      let asked=0;
+      for(let i=0;i<12;i++){
+        await act('demo',':not([disabled])').click();
+        await page.waitForFunction(n=>document.querySelectorAll('.qp-ask:not([hidden])').length||document.querySelector('.qp-big span')?.textContent==='/'+n,i+1);
+        const question=page.locator('.qp-ask [data-made=false]');
+        if(await question.isVisible()){asked++;await question.click();await page.waitForFunction(n=>document.querySelector('.qp-big span')?.textContent==='/'+n,i+1)}
+      }
+      assert.equal(asked,2);
+      await page.locator('[data-fold=rim] summary').click();
+      await page.getByText('Estimated from ball tracking').waitFor();
+      await act('replay','.btn').first().click();
+      await page.locator('.fh-replays').getByText(/simulat/i).first().waitFor();
+      assert.match(await page.locator('.rp-score').innerText(),/of/);
+      await page.locator('.fh-replays [data-close]').click();
+      const small=await page.locator('[data-play-view] button:visible').evaluateAll(all=>all.filter(b=>{const r=b.getBoundingClientRect();return r.height<43.5||r.width<43.5}).map(b=>b.outerHTML.slice(0,90)));
+      assert.deepEqual(small,[],'every button is easy to hit');
+      await context.close();
+      console.log(width,colorScheme,'home flow');
+    }
+    // On the unit: the scheduled game holds the cameras until someone stops it.
+    const context=await browser.newContext({viewport:{width:390,height:844}});
+    context.setDefaultTimeout(20000);
+    const page=await context.newPage();
+    page.on('pageerror',e=>errors.push(e.message));
+    const post=async(path,data={})=>{const res=await page.request.post(origin+path,{data,headers:{origin}});assert.ok(res.ok(),path+' '+await res.text());return res.json()};
+    await page.goto(origin+'/practice');
+    const score=async()=>JSON.stringify((await (await page.request.get(origin+'/api/state')).json()).data.games['demo-pool-second'].scoring);
+    const before=await score();
+    await page.goto(origin+'/?play=1');
+    await page.getByRole('button',{name:'Cameras in use'}).waitFor();
+    const {config}=await post('/api/camera/dashboard',{game:'demo-pool-second'});
+    await post('/api/camera/assign',{mode:'stop',previous:config.epoch});
+    await page.reload();
+    await page.getByRole('button',{name:'Simulated cameras'}).waitFor();
+    await page.locator('[data-qp=start]').click();
+    await page.locator('.qp-tag').getByText('Simulated cameras').waitFor();
+    for(const [i,drill] of ['two','three','front'].entries()){
+      await post('/drill/'+drill);
+      await page.waitForFunction(n=>document.querySelector('.qp-big span')?.textContent==='/'+n,i+1);
+    }
+    assert.match(await page.locator('.qp-last').innerText(),/Missed 2-pointer[\s\S]*Front rim, estimated/i);
+    await page.locator('.qp-last [data-qp=replay]').click();
+    await page.locator('.rp-picture canvas').waitFor();
+    await page.locator('.fh-replays [data-close]').click();
+    const device=await context.newPage();
+    device.on('pageerror',e=>errors.push(e.message));
+    await device.goto(origin+'/device');
+    await device.getByText('Quick play is using the cameras').waitFor();
+    await device.close();
+    await page.locator('[data-qp=end]').click();
+    await page.getByText('2 of 3',{exact:true}).waitFor();
+    assert.equal((await post('/api/play/list')).unit.session,null,'finishing lets go of the cameras');
+    assert.equal(await score(),before,'the scorebook never changes');
+    assert.deepEqual(errors,[]);
+    console.log('Quick play works at home and on the court unit.');
+  }finally{
+    await browser?.close();
+    service.kill('SIGINT');
+  }
+}
+check().catch(e=>{console.error(e);process.exitCode=1});
