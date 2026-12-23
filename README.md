@@ -9,7 +9,9 @@ A prototype for running sports competitions in two modes:
 - **Tournaments**, for tournament directors running weekend events. Coaches register and pay for whole teams, fans buy tickets in the browser, and staff check them in at the door.
 - **Intramural leagues**, for campus rec and season-long leagues. Players sign up individually, build their own teams, sign waivers and check in before games.
 
-Sign in as the organizer to switch between tournament and intramural modes in **Settings**.
+Sign in as the organizer to switch between tournament and intramural modes from the account menu at the top right.
+
+**Finding your way.** Everyone gets the same places in the same order: **Home**, **Games**, **Tournaments** (or **Leagues**) and **Quick play**. League players also have **My team**. Home shows the game that matters most right now, what comes next and the latest results. Games lists everything, and a game opens inside it. Staff, Settings and Player history are in the account menu.
 
 Both modes share scheduling, brackets, game sheets and standings. The basketball scorekeeper records shots, assists and rebounds by jersey number. Automated shot tracking is planned.
 
@@ -15027,9 +15029,9 @@ Choose **Sign in** and select a demo account for scoring, staff tools or player 
 
 **Team stats** compares shooting, rebounds and assists from recorded plays. Anyone can view team totals. For upcoming pool games, the summary shows the current standings.
 
-**Scorekeeper** keeps the last selected shooter for each team as you switch sides. The player menu always includes an unassigned shooter. Jersey shortcuts appear when both rosters have one to six uniquely numbered players with one- or two-digit numbers and screen height allows.
+**Scorekeeper** stands beside the game on a computer and is the first tab, **Score**, on a phone or tablet. It keeps the last selected shooter for each team as you switch sides. The player menu always includes an unassigned shooter. Jersey shortcuts appear when both rosters have one to six uniquely numbered players with one- or two-digit numbers and screen height allows.
 
-**Player history** shows one game at a time. Select a game from the sidebar or tap **Games** on a phone. In Shooting, each filled circle is a make and each hollow circle is a miss.
+**Player history** opens from a parent’s Home or the account menu and shows one game at a time. Select a game from the sidebar or tap **Games** on a phone. In Shooting, each filled circle is a make and each hollow circle is a miss.
 
 **Game flow** plots each change to the team score in recording order. Choose **Lead** to see the margin above zero for the home team or below zero for the away team. Point to the chart, tap it, or focus it and use the arrow keys to review the score after a play. The chart starts at the opening score and excludes voided plays. The horizontal axis counts scoring changes, so the spacing does not represent elapsed time.
 
@@ -15055,7 +15057,7 @@ In the static demo, open a tournament as **Organizer** and choose **Fan / coach*
 
 **Game day.** The public schedule opens in List view with live matches first for the selected date and filters. Courts view shows the court timeline. Directors can move a game, open its game sheet, or push back games with **Running late**. An updated fixture shows the previous time or court in the same browser. Early starts in Scorekeeper and early results in Game sheet require confirmation. When pool play ends, directors can seed brackets from the standings and winners advance automatically.
 
-**Stats.** Tournament participants can open **Game day → Gamecast** to follow the latest play on the court with a running play list. Choose any play to see it on the court. **Go deeper** holds the shot chart with its period and player filters, where misses hit the rim, and the 3D replays. Scorekeepers can correct the chosen play from there. The tournament **Stats** tab includes live and final basketball games, shows public team totals and reserves player totals for tournament accounts. Records count finished games, including forfeits. Forfeited games contribute no points or player credits. A player's game count includes games with a recorded stat. Unassigned baskets and team adjustments can make the official score differ from player totals. Tournament game sheets record the result and incidents only; check-ins and sportsmanship ratings are intramural-only. Incidents identify players by team, jersey and name.
+**Stats.** Tournament participants can open a game and choose **Gamecast** to follow the latest play on the court with a running play list. Choose any play to see it on the court. **Go deeper** holds the shot chart with its period and player filters, where misses hit the rim, and the 3D replays. Scorekeepers can correct the chosen play from there. The tournament **Stats** tab includes live and final basketball games, shows public team totals and reserves player totals for tournament accounts. Records count finished games, including forfeits. Forfeited games contribute no points or player credits. A player's game count includes games with a recorded stat. Unassigned baskets and team adjustments can make the official score differ from player totals. Tournament game sheets record the result and incidents only; check-ins and sportsmanship ratings are intramural-only. Incidents identify players by team, jersey and name.
 
 **Quick play.** Shoot around, free throws, pickup games and mini tournaments with no account or schedule. Tap makes and misses by hand, or let a court unit's cameras count them. See [Quick play on a court unit](docs/court-device.md#quick-play). Without a unit, a demo camera plays simulated shots. Sessions stay in the browser, or on the unit for signed-in staff.
 

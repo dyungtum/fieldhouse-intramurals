@@ -946,7 +946,7 @@ button.court-agenda-game { cursor: pointer; }
 .page-tools { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
 /* A choice that opens a menu looks like the drop-down field next to it. */
 .menu-field { padding-inline: 14px 38px; border-color: var(--field-line); background: var(--card) var(--caret) right 12px center/16px no-repeat; }
-.menu-field[aria-expanded=true]:not(.bar-only) { background: var(--track) var(--caret) right 12px center/16px no-repeat; }
+.menu-field[aria-expanded=true] { background: var(--track) var(--caret) right 12px center/16px no-repeat; }
 .card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 8px; }
 .card-head :is(h2, h3) { display: flex; align-items: center; margin: 0; }
 .card-head p { margin: 4px 0 0; }

@@ -1,6 +1,6 @@
 const scope = new URL(self.registration.scope);
 const cachePrefix = `fieldhouse-shell:${scope.pathname}:`;
-const cacheName = `${cachePrefix}20`;
+const cacheName = `${cachePrefix}21`;
 const shell = [
   './',
   'assets/favicon.png',

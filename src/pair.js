@@ -71,7 +71,7 @@ function nameDevice(code,pass){
     const label=find('[name=name]').value;
     await request('pair/finish',{code,name:label,kind});
     paint(`<span class="big ok">${icon('check')}</span><h1>You’re in</h1><p><b>${escape(label.trim())}</b> is paired as ${pass.role==='organizer'?'an organizer':'a scorekeeper'}. It stays signed in while it’s used at least once a month.</p>
-      <a class="pri" href="/">Open Game day</a>${unit.cameras?'<a class="btn" href="/?play=1">Start a quick play</a><a class="ghost" href="/device">Open the court camera</a>':''}`);
+      <a class="pri" href="/">Open Fieldhouse</a>${unit.cameras?'<a class="btn" href="/?play=1">Start a quick play</a><a class="ghost" href="/device">Open the court camera</a>':''}`);
   });
 }
 
@@ -167,7 +167,7 @@ async function start(){
   const account=(await request('state').catch(()=>null))?.account;
   if(!account)return enterCode();
   paint(`<span class="big ok">${icon('check')}</span><h1>Already signed in</h1><p>This device is using <b>${escape(account.label)}</b> as ${account.role==='organizer'?'an organizer':'a scorekeeper'}.</p>
-    <a class="pri" href="/">Open Game day</a>${unit.cameras&&['organizer','scorekeeper'].includes(account.role)?'<a class="btn" href="/?play=1">Start a quick play</a>':''}${account.role==='organizer'&&unit.cameras?'<a class="ghost" href="/device#devices">Add another device</a>':''}`);
+    <a class="pri" href="/">Open Fieldhouse</a>${unit.cameras&&['organizer','scorekeeper'].includes(account.role)?'<a class="btn" href="/?play=1">Start a quick play</a>':''}${account.role==='organizer'&&unit.cameras?'<a class="ghost" href="/device#devices">Add another device</a>':''}`);
 }
 addEventListener('hashchange',()=>location.hash&&start().catch(failed));
 function failed(e){

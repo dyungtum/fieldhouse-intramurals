@@ -317,7 +317,7 @@ main:has(> .fan-view) { padding-top: 0; }
   }
   /* The bar at the bottom has All games. */
   .match-top { grid-template-columns: 44px minmax(0,1fr) 44px; gap: 4px; }
-  .match-top > button:first-child { display: none; }
+  .match-top > button:first-child { width: 44px; padding: 0; font-size: 0; gap: 0; }
   .match-top > button:last-child { width: 44px; padding: 0; }
   .match-top > button:last-child > span { display: none; }
   .match-event { gap: 6px; font-size: 14px; }
@@ -515,18 +515,19 @@ main:has(> .fan-view) { padding-top: 0; }
   .scoring-layout .gd-board .gd-board-top b { font-size: 16px; }
   .scoring-layout .gd-board .gd-board-location > span { font-size: 13px; }
 }
-@media (min-width: 961px) {
-  /* The list of games stands beside the scoreboard unless a game is being scored. */
-  .gd-page:has(.gd-fixtures) .gd-game-picker { display: none; }
-}
 @media (max-width: 960px) {
   button.team-link { min-height: 44px; }
   .gd-page .gd-layout.scoring-layout { display: grid; grid-template-columns: minmax(0,1fr); }
   .gd-page[data-game-day-view] .scoring-layout :is(.gd-game,.gd-rail) { display: contents; }
-  .scoring-layout .gd-board { order: -2; }
+  .scoring-layout .gd-board { order: -3; }
+  .scoring-layout .match-menu { order: -2; margin-block: 0; }
   .scoring-layout .gd-controls { order: -1; }
   .scoring-layout .gd-fixtures { display: none; }
   .gd-short-scorekeeper .gd-layout.scoring-layout { gap: 10px; }
+}
+/* On a short phone Make and Miss matter more than the other tabs, so those follow the scoring panel. */
+@media (max-width: 960px) and (max-height: 700px) {
+  .scoring-layout:has(.gd-controls) .match-menu { order: 0; }
 }
 @media (max-width: 540px) {
   .scoring-layout .gd-board-location > span { font-size: 13px; }

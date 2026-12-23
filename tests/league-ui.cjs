@@ -29,20 +29,23 @@ async function check(browser, width, height, colorScheme) {
     if (shots) await page.screenshot({ path: `${shots}/${String(++count).padStart(2, '0')}-${name}-${width}-${colorScheme}.png` });
   };
   const go = async id => {
-    const direct = page.locator(`#nav [data-act=tab][data-id=${id}]`);
-    if (await direct.isVisible()) await direct.click();
-    else {
-      // A phone shows four places. The rest slide up under More.
-      await page.click('#nav [data-menu]');
-      if (shots) await page.waitForTimeout(300);
-      await fits('more');
-      await page.locator(`.menu [data-act=gdMenuTab][data-id=${id}]`).click();
-      await page.locator('.menu').waitFor({ state: 'detached' });
+    // Standings is the second view of Games, and Settings is in the account menu. Everything else is in the bar.
+    const inGames = ['schedule', 'standings'].includes(id), setup = id === 'wset';
+    if (setup) {
+      await page.click('.top [data-act=switchRole]');
+      await dialog.locator(`[data-act=gdMenuTab][data-id=${id}]`).click();
+      await dialog.waitFor({ state: 'hidden' });
+      assert.equal(await page.locator('#nav [aria-current=page]').count(), 0);
+    } else {
+      await page.locator(`#nav [data-id=${inGames ? 'schedule' : id}]`).click();
+      if (inGames) await main.locator(`.games-heading [data-id=${id}]`).click();
+      const current = page.locator('#nav [aria-current=page]');
+      assert.equal(await current.getAttribute('data-id'), inGames ? 'schedule' : id);
+      // The current place has to be on screen, and there are never more than five.
+      const box = await current.boundingBox();
+      assert.ok(box.x >= 0 && box.x + box.width <= width + 1, `The ${id} tab is out of view at ${width}px`);
+      assert.ok(await page.locator('#nav button').count() <= 5);
     }
-    assert.equal(await page.locator('#nav [data-act=tab][aria-current=page]').getAttribute('data-id'), id);
-    // The current place has to be on screen, in the bar or on the More button.
-    const box = await page.locator('#nav :is([data-act=tab][aria-current=page], .here):visible').boundingBox();
-    assert.ok(box.x >= 0 && box.x + box.width <= width + 1, `The ${id} tab is out of view at ${width}px`);
     await fits(id);
   };
   const account = async key => {
@@ -119,9 +122,12 @@ async function check(browser, width, height, colorScheme) {
   // Back and forward step through the places just visited.
   await go('standings');
   await page.goBack();
+  await main.locator('.games-heading [data-id=schedule][aria-pressed=true]').waitFor();
+  await page.goBack();
   await page.locator('#campus-team-title').waitFor();
   await page.goForward();
-  await main.getByRole('heading', { name: 'Standings' }).waitFor();
+  await page.goForward();
+  await main.locator('.games-heading [data-id=standings][aria-pressed=true]').waitFor();
 
   await account('sam');
   await page.locator('#campus-invites-title').waitFor();
