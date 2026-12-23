@@ -90,6 +90,11 @@ test('each division can use its own format, and older divisions follow the tourn
   assert.deepEqual(feasibility({...event,maxPerDay:4},[straight]),[]);
   assert.match(feasibility({...event,maxPerDay:4},[straight,{name:'12U',maxTeams:3,bracket:'none',guarantee:3}]).join(),/12U needs at least 4 teams/);
 });
+test('uneven pools count every crossover game',()=>{
+  // Pools of 3 and 4: the three teams in the small pool each need a game against the other pool.
+  assert.equal(estGames({bracket:'none',basis:'pool',guarantee:3},7,3.5),9+3);
+  assert.equal(estGames({bracket:'none',basis:'pool',guarantee:3},6,3),6+3);
+});
 test('pool choices only list setups the team count allows, and say how many teams each pool gets',()=>{
   assert.equal(poolCount(6,4),2);
   assert.deepEqual(poolChoices(6,2).map(n=>poolText(6,n)),['1 pool of 6','2 pools of 3']);
