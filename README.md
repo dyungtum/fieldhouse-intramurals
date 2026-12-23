@@ -15165,9 +15165,9 @@ The static demo supports these links on previews and Pages. The optional usernam
 
 ### Director scheduling
 
-In **Tournaments → New tournament → Divisions**, enable **Create a separate tournament for each division** to reuse the dates, venues and rules. Add teams to each event. Choose **Shared courts** on the tournament list to preview and save the schedules together. Identical venue and court names refer to the same physical court. Use distinct names for different locations. Existing games keep their times. Scheduling also checks coach email addresses for known matchups. Future bracket winners are unknown, so review those assignments when teams advance.
+In **Tournaments → New tournament → Divisions**, add one division for each age group or skill level. Each has its own format, pools and games. When two separate tournaments use the same gym, choose **Shared courts** on the tournament list to preview and save their schedules together. Identical venue and court names refer to the same physical court. Use distinct names for different locations. Existing games keep their times. Scheduling also checks coach email addresses for known matchups. Future bracket winners are unknown, so review those assignments when teams advance.
 
-**Bracket only** uses single elimination, including byes. The initial seed order follows team names. **Pool + first bracket game** counts one guaranteed game only when every team advances. Pool-only guarantees retain the round-robin draw. Estimates flag problems with rest and daily limits. Check the actual draw before saving, especially for odd pools and different tournament formats sharing a venue. The scheduler searches for open slots in chronological order and cannot guarantee an optimal arrangement.
+**Bracket only** uses single elimination, including byes. The initial seed order follows team names. With pools, teams normally play everyone in their pool. When every team goes on to a bracket, you can choose fewer pool games. Estimates flag problems with rest and daily limits. Check the actual draw before saving, especially for odd pools and different tournament formats sharing a venue. The scheduler searches for open slots in chronological order and cannot guarantee an optimal arrangement.
 
 ## Optional hosted pilot
 

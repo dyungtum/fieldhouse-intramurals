@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {checkBookings, estGames, feasibility, groupAgenda, nextGameFor, poolTarget, reservations, restorePlaces, targetPairs} from '../src/tournament-planner.js';
+import {checkBookings, estGames, feasibility, groupAgenda, nextGameFor, poolChoices, poolCount, poolTarget, poolText, reservations, restorePlaces, rulesFor, targetPairs} from '../src/tournament-planner.js';
 
 test('pool targets and estimates agree with the selected guarantee',()=>{
   const t={bracket:'all',basis:'total',guarantee:3};
@@ -80,4 +80,27 @@ test('undoing a move restores the earlier place and never overwrites a later cha
     assert.throws(()=>restorePlaces({g:{...records.g,...changed}},[{id:'g',...old}],after),/can’t be undone/);
   }
   assert.throws(()=>restorePlaces({},[{id:'g',...old}],after),/can’t be undone/);
+});
+test('each division can use its own format, and older divisions follow the tournament',()=>{
+  const event={bracket:'gold',basis:'pool',guarantee:3,days:[{start:'08:00',end:'20:00'}],gameLen:60};
+  assert.equal(rulesFor(event,{}).bracket,'gold');
+  const straight={name:'10U',maxTeams:8,bracket:'only',basis:'pool',guarantee:1};
+  assert.equal(estGames(rulesFor(event,straight),8,4),7);
+  assert.equal(estGames(rulesFor(event,{}),8,4),12+6);
+  assert.deepEqual(feasibility({...event,maxPerDay:4},[straight]),[]);
+  assert.match(feasibility({...event,maxPerDay:4},[straight,{name:'12U',maxTeams:3,bracket:'none',guarantee:3}]).join(),/12U needs at least 4 teams/);
+});
+test('uneven pools count every crossover game',()=>{
+  // Pools of 3 and 4: the three teams in the small pool each need a game against the other pool.
+  assert.equal(estGames({bracket:'none',basis:'pool',guarantee:3},7,3.5),9+3);
+  assert.equal(estGames({bracket:'none',basis:'pool',guarantee:3},6,3),6+3);
+});
+test('pool choices only list setups the team count allows, and say how many teams each pool gets',()=>{
+  assert.equal(poolCount(6,4),2);
+  assert.deepEqual(poolChoices(6,2).map(n=>poolText(6,n)),['1 pool of 6','2 pools of 3']);
+  assert.deepEqual(poolChoices(7,2).map(n=>poolText(7,n)),['1 pool of 7','2 pools of 3 or 4']);
+  assert.deepEqual(poolChoices(16,4),[2,3,4,5]);
+  assert.deepEqual(poolChoices(2,1),[1]);
+  // The saved average size gives back the chosen number of pools.
+  for(let teams=2;teams<=40;teams++)for(const pools of poolChoices(teams,1))if(teams/pools>=2)assert.equal(poolCount(teams,teams/pools),pools);
 });
