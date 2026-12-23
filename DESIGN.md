@@ -17,8 +17,10 @@ A person should know what a screen is for, and what to press, within a second. F
 - **One visible button per row.** The row itself opens the thing. Other row actions go in a three-dot More menu at the end of the row.
 - **One line of filters.** Show the filter people use most. Put the others in one More menu or fold-out named "Filters," and show how many are on.
 - **One line of secondary text.** Join at most three short facts with a middle dot. Don't repeat what the heading, the badge or the section already says.
+- **Color and labels only when they tell things apart.** With one pool, leave out the pool color, its key and its name on every row.
 - **Long sections fold away.** Use `<details data-keep-open><summary>…</summary>…</details>`, named for what's inside. The chevron comes from `shell.css`. Don't add your own.
 - **Nothing gets lost.** Hide a feature one level down, never two, and never remove it. A price, a deadline that blocks someone, an error and an unpaid balance always stay in view.
+- **Go deeper.** A screen with a lot of data shows one picture and one list. The charts, breakdowns and 3D replays wait underneath in closed rows under the heading "Go deeper." Gamecast and Quick play both work this way.
 - Underlined text is for links inside sentences. An action is always a button or a menu item.
 
 ## Colors
@@ -95,7 +97,13 @@ There are four patterns. Don't add a fifth.
 | Segmented control | `.seg` | Changing what the same screen shows: a filter, a view, which of your teams. |
 | More menu | `moreMenu()` in `src/menu.js` | Actions people need less often. It drops down on a computer and slides up from the bottom on a phone. |
 
-- The bottom bar holds three to five choices. When a role has more, the first four stay and the rest go under More. Every role gets the same bar in the same place.
+- Every role gets the same places in the same order: Home, Games, Tournaments (or Leagues), Quick play. A league adds My team or People before Quick play. Never more than five, and never a More button in the bar.
+- **Home** answers "what matters now?" One scoreboard band for the live or next game with the one main button, then up to three rows each of what's next, the latest results and the tournaments. It links to the full lists and never repeats them.
+- **A page inside a place keeps that place lit.** A game sits inside Games, so Games stays underlined and the page has a "‹ Games" link at the top. Tapping a place always opens its list, not the last thing you had open there.
+- **Setup and records live in the account menu:** Staff, Settings and Player history. They are pages people need now and then, so they don't take a place in the bar.
+- Two views of the same list are a `.seg` beside the page title, such as Schedule and Results, or Schedule and Standings.
+- An event introduces itself with artwork, dates and sign-up buttons on its first tab and Event info. On the other tabs the header shrinks to the name (`.tour-heading.compact`).
+- On a phone or tablet, live scoring is its own tab. Stats never stack under the scoring panel.
 - Section tabs stay tabs on a phone. They scroll sideways, the current one is always in view, and a fade marks the side that has more.
 - `moreMenu(items, options)` takes a list such as `{act: 'gdShare', icon: 'share', label: 'Share game'}`. Write each item as a short verb phrase. Put a destructive one last, after `'-'`, with `danger: true`. Name the menu for screen readers: `{name: 'More actions for Court 1'}`.
 - Moving to another section goes through the browser history, so Back and Forward work.
@@ -173,6 +181,13 @@ The game header in the style guide is the signature piece:
 - Teams get a default logo from `src/team-logos.js`. A mascot in the name picks the symbol (Wolves, a paw). Any other name shows its own initials. Never show a letter or mascot that isn't in the team's name.
 - A large Barlow Condensed score in the middle, with the LIVE badge and the period (Q2) between the two scores.
 - A quiet details line underneath: date and time, court, division.
+
+## The court
+
+- `arena()` in `src/arena.js` draws the court from the stands: `full` for a game between two teams, `half` for one basket. Use it to show what just happened. Use the flat court in `src/gamecast.js` for a chart of many shots.
+- Show one play at a time. Choosing a row in the play list puts that play on the court, and the buttons for it sit under the court, not in every row.
+- Draw a ball's path only from tracked samples. A shot without a track gets a mark and no path.
+- Quick play uses one giant number that reads from across a driveway, and buttons at least 76px tall for Make and Miss.
 
 ## Writing
 

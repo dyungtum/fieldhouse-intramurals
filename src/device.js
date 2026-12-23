@@ -152,6 +152,8 @@ function describe(){
     detail:`Fieldhouse may still be tracking. This page last heard from it at ${clock(updated)}. Check the Wi-Fi.`};
   if(!data.connected)return {pill:'Cameras offline',tone:'bad',title:'The camera service is not answering',controls:on,
     detail:'Score by hand. This page reconnects by itself, and shots the unit already saved arrive for review.'};
+  if(on&&c.quick)return {pill:'Quick play',tone:'hot',title:'Quick play is using the cameras',alerts:cameraAlerts(),controls:true,
+    detail:'Its shots stay out of the scorebook. Stop it to track a scheduled game.',link:['/?play=1','Open Quick play']};
   if(on){
     const alerts=cameraAlerts();
     if(c.mode==='auto'&&!alerts.length&&status&&!status.canPost)alerts.push('Automatic posting is off until the calibration checks pass. Shots wait for review.');
@@ -199,8 +201,8 @@ function drawBar(){
     }
   }
   const live=link==='ok'&&s.controls;
-  $('pause').hidden=!live||!on;$('switch').hidden=!live||!on||!sides.includes(c.team);
-  $('ft').hidden=!live||!on;$('ft').setAttribute('aria-pressed',!!c.freeThrow);
+  $('pause').hidden=!live||!on||!!c.quick;$('switch').hidden=!live||!on||!sides.includes(c.team);
+  $('ft').hidden=!live||!on||!!c.quick;$('ft').setAttribute('aria-pressed',!!c.freeThrow);
   $('stop').hidden=!live||c.mode==='stop';
   $('barMore').hidden=$('switch').hidden&&$('stop').hidden;
   const next=link!=='ok'?'':waiting&&page!=='game'?'game':s.calibrate&&organizer()&&page!=='align'?'align':s.setup&&page!=='game'?'game':'';
@@ -216,7 +218,7 @@ click('switch',async()=>{
   document.querySelector('[data-resume]')?.focus({preventScroll:true});
 });
 click('stop',async()=>{
-  if(!await ask('Stop tracking this game?','Your setup is kept, and you can start again any time.','Stop tracking'))return;
+  if(!await ask(data.config.quick?'Stop Quick play’s cameras?':'Stop tracking this game?',data.config.quick?'The session stays open. Shots can still be added by hand.':'Your setup is kept, and you can start again any time.','Stop tracking'))return;
   switching=false;await call('assign',{mode:'stop'});await refresh();notify('Tracking stopped');
 });
 click('ft',async()=>{

@@ -5,7 +5,6 @@
 .gc-tools select{width:auto;max-width:230px;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:600 14px/1.2 var(--sans);cursor:pointer}
 .gamecast{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
 .gd-details:has(.gamecast){container:gamecast/inline-size}
-.gc-main{display:grid;gap:14px;align-content:start;min-width:0}
 .gc-empty{margin:0;color:var(--mut)}
 
 /* Court. The surface keeps its own light palette in both themes. */
@@ -27,18 +26,11 @@
 .court-shot.away{--c:var(--away)}
 .court-shot .gc-hit{fill:transparent;stroke:none}
 .court-shot .gc-dot{fill:var(--c);stroke:white;stroke-width:.32}
-.court-shot.miss:not(.latest) .gc-dot{fill:white;stroke:var(--c);stroke-width:.42}
+.court-shot.miss .gc-dot{fill:white;stroke:var(--c);stroke-width:.42}
 .court-shot .gc-x{fill:none;stroke:var(--c);stroke-width:.46;stroke-linecap:round}
 .court-shot .gc-lead{fill:none;stroke:var(--stadium);stroke-width:.14;opacity:.55}
-.court-shot text{font:700 2.3px var(--sans);fill:white;text-anchor:middle}
-.court-shot .gc-halo{fill:none;stroke:var(--brand);stroke-width:.5}
-.court-shot.miss.latest .gc-dot{fill:white;stroke:var(--c);stroke-width:.5}
-.court-shot.miss.latest text{fill:var(--c)}
 .court-shot:is(:hover,:focus-visible) .gc-dot{stroke:var(--brand);stroke-width:.6}
 .court-shot:focus-visible .gc-hit{stroke:white;stroke-width:.4}
-.gc-trail{fill:none;stroke:var(--brand);stroke-width:.52;stroke-linecap:round;stroke-linejoin:round}
-.gc-trail.under{stroke:var(--stadium);stroke-width:.95;opacity:.8}
-.gc-motion{pointer-events:none}
 .gc-under{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}
 .gc-sides{display:none}
 .gc-legend{display:flex;white-space:nowrap;gap:16px;margin-left:auto;font-size:13px;color:var(--mut)}
@@ -53,24 +45,19 @@
 .gc-shirt.away{background:var(--away)}
 .gc-shirt.big{width:62px;height:62px;border-radius:10px;font:700 40px/1 var(--display)}
 
-/* The current play opens its replay. */
-.gc-now{display:grid;grid-template-columns:200px minmax(0,1fr) auto;align-items:center;gap:6px 20px;width:100%;padding:0;border:0;border-radius:12px;overflow:hidden;text-align:left;cursor:pointer;color:white;background:var(--stadium);font:400 15px/1.4 var(--sans);white-space:normal}
-.gc-poster{position:relative;grid-row:1/3;align-self:stretch;min-height:124px;display:grid;place-items:end start;padding:10px;background:color-mix(in srgb,var(--on-stadium) 11%,var(--stadium)) center/cover}
-.gc-play{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:var(--brand);color:var(--stadium)}
-.gc-play .ui-icon{fill:currentColor;translate:1px 0}
-.gc-now.plain{grid-template-columns:minmax(0,1fr) auto;padding-left:20px}
-.gc-now.plain .gc-then{grid-column:2}
-.gc-now.plain .gc-go{grid-column:1;padding-left:76px}
-.gc-who{display:flex;align-items:center;gap:14px;min-width:0;padding-top:14px;align-self:end}
-.gc-who b{display:block;font:700 30px/1.02 var(--display);text-transform:uppercase;overflow-wrap:anywhere}
-.gc-what{display:block;margin-top:4px;font-weight:600}
-.gc-what span{display:block;color:var(--on-stadium);font-weight:400;font-size:14px}
-.gc-then{grid-row:1/3;grid-column:3;padding-right:22px;text-align:right;color:var(--on-stadium);font-size:14px;display:grid}
-.gc-then strong{font:700 44px/1 var(--display);color:white;white-space:nowrap}
-.gc-go{grid-column:2;align-self:start;padding-bottom:14px;display:flex;align-items:center;gap:3px;font-weight:600;font-size:14px}
-.gc-go .ui-icon{width:16px;height:16px;color:var(--brand);transition:translate .14s}
-.gc-now:hover .gc-go .ui-icon{translate:3px 0}
-.gc-now:focus-visible{outline-offset:2px}
+/* One play at a time: the court from the stands, then who and what. */
+.gc-stage{position:relative;overflow:hidden;border-radius:12px;background:var(--stadium);color:white;min-width:0}
+.gc-now{display:flex;align-items:center;gap:14px;padding:14px 18px 16px}
+.gc-now p{flex:1;min-width:0;margin:0;display:grid;gap:1px;line-height:1.35}
+.gc-now b{font:700 28px/1.04 var(--display);text-transform:uppercase;overflow-wrap:anywhere}
+.gc-now p span{font-weight:600}
+.gc-now small{color:var(--on-stadium);font-size:14px}
+.gc-do{display:flex;gap:8px;flex:none}
+.gc-do .btn{display:flex;align-items:center;justify-content:center;gap:8px;min-width:44px;min-height:44px;margin:0;border-color:#ffffff40;background:none;color:white}
+.gc-do .btn:hover{background:#ffffff1f}
+.gc-do .btn .ui-icon{width:16px;height:16px}
+.gc-do i{font-style:normal}
+.gc-latest{position:absolute;top:10px;right:10px;min-height:44px;padding:0 14px;border:0;border-radius:999px;background:white;color:var(--stadium);font:600 14px/1 var(--sans);cursor:pointer}
 
 /* Play log */
 .gc-log{min-width:0;display:flex;flex-direction:column}
@@ -90,7 +77,6 @@
 .gd-play .rp-open{flex:none;display:grid;place-items:center;width:30px;min-height:36px;padding:0;border:0;background:none;color:var(--mut);cursor:pointer}
 .gd-play .rp-open .ui-icon{width:16px}
 .gd-play .rp-open.tracked .ui-icon{width:15px;height:15px;fill:var(--brand);stroke:var(--brand)}
-/* A row with an Edit button at its end needs no arrow too. */
 .editable .rp-open:not(.tracked) .ui-icon{visibility:hidden}
 .gd-play:not(:has(.rp-open))::after{content:"";flex:none;width:30px}
 .editable .gd-play:not(:has(.rp-open))::after{order:1}
@@ -101,6 +87,12 @@
 .gd-play .gd-edit:hover{background:var(--gd-soft);color:var(--ink)}
 .gd-play .gd-edit .ui-icon{width:17px;height:17px}
 
+.gc-pick{position:absolute;inset:0;border:0;background:none;cursor:pointer}
+.gc-pick:focus-visible{outline:2px solid var(--gd-focus);outline-offset:-2px}
+.gd-play:has(.gc-pick):hover,.gd-play.shown{background:var(--gd-soft)}
+.gamecast .gd-play{padding-inline:10px}
+.gamecast .gd-play.shown{box-shadow:inset 3px 0 var(--brand)}
+.gamecast .gd-play::after{content:none!important}
 .gc-more{display:none;width:100%;margin-top:12px}
 
 /* The scorekeeper's views share one panel, so nothing inside it draws a second card. */
@@ -109,7 +101,13 @@
 
 /* Totals */
 .gc-block{min-width:0}
-.gamecast summary h3{margin:0}
+.gamecast summary h3{flex:1;margin:0;font-size:16px}
+.gamecast summary small{color:var(--mut);font-weight:400;font-size:14px}
+.gc-block{border-top:1px solid var(--line)}
+.gc-block>summary{gap:10px;min-height:56px}
+.gc-block[open]{padding-bottom:20px}
+.gc-chart{scroll-margin-top:70px}
+.gc-chart-body{display:grid;gap:20px}
 .gc-splits table{width:100%;border-collapse:collapse}
 .gc-splits :is(th,td){padding:9px 0;border-top:1px solid var(--line);text-align:right;font:400 14px/1.3 var(--sans)}
 .gc-splits thead :is(th,td){border:0;padding-top:0}
@@ -146,22 +144,21 @@
 .gc-log,.gc-block{position:relative}
 
 @container gamecast (min-width:560px){
-  .gamecast{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .gc-main,.gc-log{grid-column:1/-1}
-  .gc-reels{grid-column:1/-1}
   .gc-reels ul{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}
 }
-@container gamecast (min-width:900px){
-  .gamecast{grid-template-columns:repeat(12,minmax(0,1fr));gap:32px 28px}
-  .gc-main{grid-column:1/9}
-  .gc-log{grid-column:9/13;contain:size;min-height:0}
+@container gamecast (min-width:820px){
+  .gc-top{display:grid;grid-template-columns:minmax(0,2fr) minmax(290px,1fr);gap:26px}
+  .gc-stage{align-self:start}
+  .gc-log{contain:size;min-height:0}
   .gc-log .gd-play-list{flex:1;max-height:none;min-height:0}
-  .gc-splits{grid-column:1/5}
-  .gc-rim{grid-column:5/9}
-  .gc-reels{grid-column:9/13}
-  .gc-reels ul{display:block}
-  .gamecast:not(:has(.gc-rim)) :is(.gc-splits,.gc-reels){grid-column:span 6}
-  .gamecast:not(:has(.gc-rim)):not(:has(.gc-reels)) .gc-splits{grid-column:1/-1}
+  .gc-chart-body{grid-template-columns:minmax(0,2fr) minmax(290px,1fr);gap:28px}
+}
+@container gamecast (max-width:819px){
+  /* The court stays up while the plays scroll under it. */
+  .gc-top{display:flex;flex-direction:column;gap:16px}
+  .gc-log .gd-play-list{max-height:none}
+  .gd-play-list:not(.every)>li:nth-child(n+10){display:none}
+  .gc-more{display:block}
 }
 @container gamecast (max-width:559px){
   /* One basket at a time, turned to face it. */
@@ -169,47 +166,29 @@
   .gc-half{position:relative;width:100%;aspect-ratio:1/var(--ratio);container-type:inline-size}
   .gc-half svg{position:absolute;left:50%;top:50%;width:calc(var(--ratio)*100cqw);height:100cqw;rotate:90deg;translate:-50% -50%}
   .gc-half.away svg{rotate:-90deg}
-  .gc-half.home :is(.court-shot text){rotate:-90deg}
-  .gc-half.away :is(.court-shot text){rotate:90deg}
   .gc-court[data-show=home] .away,.gc-court[data-show=away] .home{display:none}
   .gc-sides{display:inline-flex}
   .gc-half image,.gc-half .gc-center{display:none}
-  .gd-play .gd-feet{display:none}
-  .gc-log .gd-play{gap:10px}
-  .gc-now{grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:center}
-  .gc-poster{grid-column:1/-1;grid-row:auto;aspect-ratio:16/9}
-  .gc-now.plain{padding-left:0}
-  .gc-now.plain .gc-then{grid-column:1}
-  .gc-now.plain .gc-go{grid-column:2;padding-left:0}
-  .gc-sides button{padding-inline:9px;gap:5px}
+  .gc-sides button{min-height:44px;padding-inline:9px;gap:5px}
   .gc-legend{gap:10px}
-  .gc-who{grid-column:1/-1;padding:14px 14px 0}
-  .gc-who b{font-size:29px}
-  .gc-shirt.big{width:54px;height:54px;font-size:35px}
-  .gc-then{grid-column:1;grid-row:auto;display:flex;align-items:baseline;gap:0 9px;flex-wrap:wrap;padding:12px 0 16px 14px;text-align:left}
-  .gc-then strong{font-size:32px}
-  .gc-go{grid-column:2;align-self:center;padding:0 14px 4px 0}
   .gc-tools select{flex:1;min-width:0;max-width:none}
-  .gd-play-list:not(.every)>li:nth-child(n+10){display:none}
   .gamecast{gap:20px}
-  .gc-block.fold{border-top:1px solid var(--line)}
-  .gc-block.fold+.gc-block.fold{margin-top:-20px}
-  .gc-block.fold>summary{min-height:56px}
-  .gc-block.fold[open]{padding-bottom:16px}
-  .gc-more{display:block}
-  .gc-sides button{min-height:44px}
-  .gc-log .gd-play-list{max-height:none}
+  .gc-stage{margin-inline:-14px;border-radius:0}
+  .fan-view .gc-stage{margin:-16px -16px 0}
+  .gc-now{gap:12px;padding:10px 16px 12px}
+  .gc-now b{font-size:23px}
+  .gc-now .gc-shirt.big{width:46px;height:46px;font-size:29px}
+  .gc-now small{font-size:13px}
+  .gc-do i{display:none}
+  .gc-latest{right:auto;left:50%;translate:-50% 0;top:0;min-height:44px;background:none;padding:0}
+  .gc-latest::before{content:"";position:absolute;z-index:-1;inset:7px -12px;border-radius:999px;background:white}
 }
+@media(max-width:819px) and (min-height:640px){.gc-stage{position:sticky;top:58px;z-index:3}}
 @container gamecast (max-width:345px){
   .gc-sides .club{display:none}
   .gc-legend{flex:none;gap:8px}
   .gc-sides button{padding-inline:7px}
   .gc-under{gap:6px}
-  .gc-now .gc-go{padding-right:12px}
-}
-@media (prefers-reduced-motion:no-preference){
-  .court-shot.latest .gc-halo{animation:gc-halo 1.1s ease-out 2;transform-box:fill-box;transform-origin:center}
-  @keyframes gc-halo{from{scale:.7;opacity:0}40%{opacity:1}to{scale:1}}
 }
 
 /* The score stays in view while the page scrolls. */

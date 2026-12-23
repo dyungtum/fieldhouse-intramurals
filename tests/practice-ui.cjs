@@ -39,7 +39,11 @@ async function check(){
     await score('3–0');
     await game.bringToFront();
     await game.locator('.gc-now').getByText(/Made 3-pointer/).waitFor();
-    await game.locator('.gc-poster[style*=blob]').waitFor();
+    // One play on the court, its line drawn from the tracked samples. The rest stays folded.
+    await game.locator('.gc-stage .ar-shot.latest.made').waitFor();
+    await game.locator('.gc-stage .ar-arc').first().waitFor({state:'attached'});
+    assert.equal(await game.locator('.gc-splits').isVisible(),false);
+    await game.locator('.gc-chart>summary').click();
     await game.locator('#gdChartPlayer').selectOption({index:1});
     assert.equal(await game.locator('.court-shot').count(),1);
     assert.match(await game.locator('.gc-splits').innerText(),/100%/);
@@ -48,7 +52,8 @@ async function check(){
     assert.match(await game.locator('.rp-caption').innerText(),/Alex Ellis/i);
     const observer=await context.newPage();
     await observer.goto(origin+'/?game=demo-pool-second&section=gamecast');
-    await observer.locator('.gd-play-list .rp-open').first().click();
+    await observer.locator('.gd-play-list .gc-pick').first().click();
+    await observer.getByRole('button',{name:'Watch in 3D'}).click();
     await observer.locator('.rp-picture canvas').waitFor();
     await game.bringToFront();
     await game.locator('[data-close]').click();
@@ -113,9 +118,14 @@ async function check(){
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     await game.bringToFront();
     await game.locator('#gdChartPlayer').selectOption({index:0});
-    await game.locator('.gc-now').getByText(/front rim, estimated/).waitFor();
-    await game.locator('.court-shot.latest.miss').waitFor();
-    await game.locator('.gd-play-list .rp-open.tracked').first().click();
+    await game.locator('.gc-now').getByText(/front rim, estimated/i).waitFor();
+    await game.locator('.gc-stage .ar-shot.latest.miss').waitFor();
+    // Choosing an earlier play puts it on the court, and one tap brings the latest back.
+    await game.locator('.gd-play-list .gc-pick').last().click();
+    await game.locator('.gc-now').getByText(/3-pointer/).waitFor();
+    await game.getByRole('button',{name:'Latest play'}).click();
+    await game.locator('.gc-now').getByText(/front rim, estimated/i).waitFor();
+    await game.getByRole('button',{name:'Watch in 3D'}).click();
     await game.locator('.rp-picture canvas').waitFor();
     await game.locator('[data-focus]').click();
     assert.match(await game.locator('.rp-caption').innerText(),/Front rim, estimated/);

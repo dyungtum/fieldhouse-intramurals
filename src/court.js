@@ -43,7 +43,7 @@ export function floorHalf(c,side,name,marks=''){
         <circle class="gc-center" cx="${depth}" r="6"/></g></g>
       <image href="${logo}" x="${(out?depth:0)-4.1}" y="${half-3.4}" width="8.2" height="6.8"/></g>
     <rect class="gc-edge" x="${out?0:-1}" width="${depth+1}" height="${w}"/>
-    <g class="gc-motion"></g><g class="gc-marks">${marks}</g></svg></div>`;
+    <g class="gc-marks">${marks}</g></svg></div>`;
 }
 
 export function floor(c,end='',marks=''){

@@ -96,6 +96,7 @@ dialog.fh-replays{color-scheme:dark;--panel:color-mix(in srgb,white 8%,var(--sta
 .rp-shots small{color:var(--on-stadium);font-size:13px}
 .rp-at{text-align:right}
 .rp-at strong{font:700 21px/1.15 var(--display)}
+.rp-shots button:not(:has(.gc-shirt)){grid-template-columns:minmax(0,1fr) auto}
 .rp-shots button:hover{background:var(--panel)}
 .rp-shots button[aria-pressed=true]{background:var(--edge)}
 .fh-replays .rp-shots button:focus-visible{outline-offset:-3px}

@@ -1,6 +1,6 @@
 // The Gamecast surface shared by game day, the staff tracker and the demo.
 // Everything here is drawn from the scorebook. Nothing fills in a missing play.
-import {floorHalf,halfPoint,basketball,frameAt} from './court.js';
+import {floorHalf,halfPoint} from './court.js';
 import {crest,icon} from './identity.js';
 import {periodLabel,playerStats,pointsFor,sides,statNames} from './scoring.js';
 
@@ -8,8 +8,9 @@ export const safe=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<
 export const youthCourt={length:94,width:50,rim:5.25,ft:19,lane:16,arc:23.75,corner:22,height:10};
 const pct=(m,a)=>a?Math.round(100*m/a)+'%':'–';
 const shotName={1:'free throw',2:'2-pointer',3:'3-pointer'};
-export const describe=e=>e.type==='shot'?(e.made?'Made ':'Missed ')+shotName[e.value]:
-  statNames[e.type]||'Score adjustment '+(e.delta>0?'+':'−')+Math.abs(e.delta);
+// Quick play names its own shots, because its baskets may count 1 and 2.
+export const describe=e=>e.label||(e.type==='shot'?(e.made?'Made ':'Missed ')+shotName[e.value]:
+  statNames[e.type]||'Score adjustment '+(e.delta>0?'+':'−')+Math.abs(e.delta));
 export const rimLabel=sector=>sector[0].toUpperCase()+sector.slice(1)+' rim';
 
 export function shotDistance(e){
@@ -30,12 +31,7 @@ export function feed(events,opening={home:0,away:0}){
   });
   return rows;
 }
-export function leadText(score,teams){
-  const gap=score.home-score.away;
-  return gap?`${teams[gap>0?'home':'away']} by ${Math.abs(gap)}`:`Tied at ${score.home}`;
-}
-
-export const jersey=(e,big=false)=>`<span class="gc-shirt ${e.side}${big?' big':''}" aria-hidden="true">${safe(e.jersey===0?'0':e.jersey||'–')}</span>`;
+export const jersey=(e,big=false)=>e.label&&!e.jersey?'':`<span class="gc-shirt ${e.side}${big?' big':''}" aria-hidden="true">${safe(e.jersey===0?'0':e.jersey||'–')}</span>`;
 
 /* ---------- the court ---------- */
 // Spread attempts from the same spot so each one can be read and tapped.
@@ -54,43 +50,26 @@ function spread(shots,place,gap,box){
     return {shot,at,from:[x,y]};
   });
 }
-function mark({shot:e,at:[x,y],from},{latest,action,teams}){
-  const label=`${e.playerName||teams[e.side]}, ${describe(e).toLowerCase()}, ${periodLabel(e.period)}${latest?', latest shot':''}`;
+function mark({shot:e,at:[x,y],from},{action,teams}){
+  const label=`${e.playerName||teams[e.side]}, ${describe(e).toLowerCase()}, ${periodLabel(e.period)}`;
   const moved=Math.hypot(x-from[0],y-from[1])>.6;
-  return `<g class="court-shot ${e.side} ${e.made?'made':'miss'}${latest?' latest':''}" role="button" tabindex="0" ${action(e)} aria-label="${safe(label)}">
+  return `<g class="court-shot ${e.side} ${e.made?'made':'miss'}" role="button" tabindex="0" ${action(e)} aria-label="${safe(label)}">
     <title>${safe(label)}</title>${moved?`<path class="gc-lead" d="M${from.map(n=>n.toFixed(2)).join(' ')}L${x.toFixed(2)} ${y.toFixed(2)}"/>`:''}
-    <g transform="translate(${x.toFixed(2)} ${y.toFixed(2)})"><circle class="gc-hit" r="2.7"/>${latest?'<circle class="gc-halo" r="2.9"/>':''}
-    <circle class="gc-dot" r="${latest?2.05:1.4}"/>${latest?`<text y=".78">${safe(e.jersey||'')}</text>`:
-      e.made?'':'<path class="gc-x" d="M-.58 -.58L.58 .58M-.58 .58L.58 -.58"/>'}</g></g>`;
+    <g transform="translate(${x.toFixed(2)} ${y.toFixed(2)})"><circle class="gc-hit" r="2.7"/>
+    <circle class="gc-dot" r="1.4"/>${e.made?'':'<path class="gc-x" d="M-.58 -.58L.58 .58M-.58 .58L.58 -.58"/>'}</g></g>`;
 }
 
-export function court({shots,latest,teams,side='',court:c=youthCourt,action=e=>`data-act="gdShotReplay" data-id="${safe(e.id)}"`}){
-  const shown=side||latest?.side||'home';
-  return `<div class="gc-court" data-show="${shown}">${sides.map(key=>{
-    const mine=shots.filter(e=>e.side===key&&e.spot).sort((a,b)=>(b===latest)-(a===latest));
+export function court({shots,teams,side='home',court:c=youthCourt,action=e=>`data-act="gdShotReplay" data-id="${safe(e.id)}"`}){
+  return `<div class="gc-court" data-show="${side}">${sides.map(key=>{
+    const mine=shots.filter(e=>e.side===key&&e.spot);
     const spots=spread(mine,e=>halfPoint(e.spot,key,e.court||c,c,e.basket),2.95,[1.6,1.6,c.length/2-1.6,c.width-1.6]);
-    return floorHalf(c,key,teams[key],spots.reverse().map(s=>mark(s,{latest:s.shot===latest,action,teams})).join(''));
+    return floorHalf(c,key,teams[key],spots.map(s=>mark(s,{action,teams})).join(''));
   }).join('')}</div>`;
 }
 export const legend=`<div class="gc-legend"><span><i class="made"></i>Made</span><span><i class="miss"></i>Missed</span></div>`;
 
-/* ---------- the current play ---------- */
-export function playCard(e,{teams,score,assist,action,clock=''}){
-  if(!e)return '';
-  const sector=contactOf(e),distance=shotDistance(e),tracked=e.trace?.length>1;
-  const facts=[distance!=null&&Math.round(distance)+' ft',assist&&'assist by '+assist.playerName,
-    sector&&rimLabel(sector).toLowerCase()+', estimated'].filter(Boolean).join(', ');
-  return `<button type="button" class="gc-now ${e.side}${tracked?'':' plain'}" ${action(e)} aria-label="${safe(`${tracked?'Watch':'Open'} ${e.playerName||teams[e.side]}, ${describe(e).toLowerCase()}`)}">
-    ${tracked?`<span class="gc-poster" data-poster="${safe(e.id)}:${e.version||0}"><span class="gc-play">${icon('play')}</span></span>`:''}
-    <span class="gc-who">${jersey(e,true)}<span><b>${safe(e.playerName||teams[e.side])}</b>
-      <span class="gc-what">${describe(e)}${facts?`<span>${safe(facts)}</span>`:''}</span></span></span>
-    <span class="gc-then"><strong>${score.home}–${score.away}</strong><span>${[periodLabel(e.period),safe(clock)].filter(Boolean).join(' ')}</span><span>${safe(leadText(score,teams))}</span></span>
-    <span class="gc-go">${tracked?'Watch in 3D':'Shot details'}${icon('right')}</span></button>`;
-}
-
-// A total that folds away on a phone, where the page is one long column.
-const block=(cls,title,body,fold)=>fold?`<details class="gc-block fold ${cls}" data-keep-open><summary><h3>${title}</h3></summary>${body}</details>`:
-  `<section class="gc-block ${cls}"><h3>${title}</h3>${body}</section>`;
+// Folded away until someone asks for it.
+const block=(cls,title,body,note='')=>`<details class="gc-block fold ${cls}" data-keep-open><summary><h3>${title}</h3>${note?`<small>${note}</small>`:''}</summary>${body}</details>`;
 
 /* ---------- shooting ---------- */
 function zone(e){
@@ -99,7 +78,7 @@ function zone(e){
   if(e.value===3)return Math.abs(e.spot.y-25)*c.width/50>c.corner-1.2&&Math.min(e.spot.x,94-e.spot.x)*c.length/94<14?'Corner 3s':'Other 3s';
   return shotDistance(e)<5?'At the rim':'Other 2s';
 }
-export function splits(events,teams,ids,fold){
+export function splits(events,teams,ids){
   const shots=events.filter(e=>e.type==='shot'&&!e.voided);
   const rows=[['Field goals',e=>e.value>1,'main'],['3-pointers',e=>e.value===3],['Free throws',e=>e.value===1]];
   const spots=shots.filter(e=>e.spot);
@@ -108,13 +87,13 @@ export function splits(events,teams,ids,fold){
     const mine=shots.filter(e=>e.side===side&&test(e)),made=mine.filter(e=>e.made).length;
     return `<td><b>${mine.length?made+'/'+mine.length:'–'}</b><span>${mine.length?pct(made,mine.length):''}</span></td>`;
   };
-  return block('gc-splits','Shooting',`<table><thead><tr><th scope="col"><span class="vh">Shot</span></th>${sides.map(s=>
+  return `<div class="gc-splits"><table><thead><tr><th scope="col"><span class="vh">Shot</span></th>${sides.map(s=>
     `<th scope="col">${crest(ids?.[s]||teams[s],teams[s])}<span class="vh">${safe(teams[s])}</span></th>`).join('')}</tr></thead><tbody>${rows.map(([label,test,cls=''])=>
-    `<tr class="${cls}"><th scope="row">${label}</th>${sides.map(s=>cell(s,test)).join('')}</tr>`).join('')}</tbody></table>`,fold);
+    `<tr class="${cls}"><th scope="row">${label}</th>${sides.map(s=>cell(s,test)).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
 // Where tracked misses met the ring. Counts only validated sectors.
-export function rimMap(events,action,fold,tip=''){
+export function rimMap(events,action,tip=''){
   const misses=events.filter(e=>e.type==='shot'&&!e.voided&&!e.made&&e.trace?.length>1);
   if(!misses.length)return '';
   const count=Object.fromEntries(['front','right','back','left'].map(s=>[s,misses.filter(e=>contactOf(e)===s).length]));
@@ -126,59 +105,17 @@ export function rimMap(events,action,fold,tip=''){
       ${Object.entries(count).map(([k,n])=>`<text class="${n?'':'none'}" x="${place[k][0]}" y="${place[k][1]}">${n}</text>`).join('')}
       <text class="gc-total" y="6">${total} of ${misses.length}</text><text class="gc-unit" y="24">located</text></svg>
     <p>Estimated from ball tracking${tip}</p>
-    ${total?`<button type="button" class="btn" ${action}>${icon('play')}Watch rim contact</button>`:''}`,fold);
+    ${total?`<button type="button" class="btn" ${action}>${icon('play')}Watch rim contact</button>`:''}`);
 }
 
-export function reels(groups,action,fold){
+export function reels(groups,action){
   const rows=groups.filter(([,items])=>items.some(s=>s.track));
   if(!rows.length)return '';
-  return block('gc-reels','Highlights',`<ul>${rows.map(([key,items,who])=>{
+  return block('gc-reels','3D replays',`<ul>${rows.map(([key,items,who])=>{
     const n=items.filter(s=>s.track).length;
     return `<li><button type="button" ${action(key)}>${who?jersey(who):`<span class="gc-reel-icon">${icon('film')}</span>`}
       <span><b>${safe(who?who.playerName:key)}</b>${who?`<small>${safe(items[0].team)}</small>`:''}</span><span>${n} shot${n===1?'':'s'}</span>${icon('play')}</button></li>`;
-  }).join('')}</ul>`,fold);
+  }).join('')}</ul>`);
 }
 
-/* ---------- motion on the court ---------- */
-const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
-function drawPlay(layer,e,c,ms){
-  const done=ms>=e.trace.at(-1)[0],point=p=>halfPoint({x:p[1],y:p[2]},e.side,e.court||c,c,e.basket);
-  const seen=e.trace.filter(p=>p[0]<=ms),now=frameAt(e.trace,ms);
-  const line=seen.map((p,i)=>(i&&p[0]-seen[i-1][0]<=85?'L':'M')+point(p).map(n=>n.toFixed(2)).join(' ')).join('');
-  layer.innerHTML=`<path class="gc-trail under" d="${line}"/><path class="gc-trail" d="${line}"/>`+
-    (now&&!done?basketball(...point(now),.85+now[3]/22,ms*.18):'');
-}
-export function animate(root,e,c=youthCourt){
-  const layer=root.querySelector('.gc-half.'+e.side+' .gc-motion');
-  if(!layer||!(e.trace?.length>1))return;
-  cancelAnimationFrame(root._frame);
-  const first=e.trace[0][0],last=e.trace.at(-1)[0],began=performance.now();
-  if(reduced())return drawPlay(layer,e,c,last);
-  (function step(now){
-    if(!layer.isConnected)return;
-    const ms=Math.min(last,first+Math.max(0,now-began)/1.6);
-    drawPlay(layer,e,c,ms);
-    if(ms<last)root._frame=requestAnimationFrame(step);
-  })(began);
-}
-export const settle=(root,e,c=youthCourt)=>{
-  const layer=root.querySelector('.gc-half.'+e.side+' .gc-motion');
-  if(layer&&e.trace?.length>1)drawPlay(layer,e,c,e.trace.at(-1)[0]);
-};
-
-// One still per tracked shot, rendered from the same data as the replay.
-const stills=new Map();
-export async function poster(root,item){
-  const box=root.querySelector('[data-poster]');
-  if(!box||!item?.track)return;
-  const key=box.dataset.poster;
-  if(!stills.has(key))stills.set(key,(async()=>{
-    await new Promise(done=>(window.requestIdleCallback||(fn=>setTimeout(fn,250)))(done,{timeout:1500}));
-    const {still}=await import('./replay-video.js');
-    return still(item);
-  })().catch(()=>null));
-  const url=await stills.get(key);
-  if(url&&box.isConnected&&box.dataset.poster===key)box.style.backgroundImage=`url(${url})`;
-  if(stills.size>24)stills.delete(stills.keys().next().value);
-}
 export {playerStats};

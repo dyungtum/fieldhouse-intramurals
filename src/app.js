@@ -10,6 +10,7 @@ import { authenticateDemo, canScore, canSeeTournamentStats, demoAccounts, readDe
 import * as gameDayModule from './game-day.js';
 import { changeScore, checkScoreMatchup, periodLabel, rosterFor, scoringState, statNames } from './scoring.js';
 
+import { quickPlay } from './quick-play.js';
 const { createGameDay, searchText, matchupTeamLabels }=gameDayModule;
 const $=s=>document.querySelector(s);
 const announce=(message,urgent=false)=>{$(urgent?'#gd-alert':'#gd-feedback').textContent=message};
@@ -29,11 +30,11 @@ const S=Object.fromEntries(collections.map(name=>[name,{}]));
 setTeamNames(id=>S.teams[id]?.name||'');
 const preferenceKey='fieldhouse-prototype-ui';
 const draftKey='fieldhouse-prototype-draft';
-const viewKey='fieldhouse-demo-view';
+const viewKey='fieldhouse-view';
 const hosted=!!document.querySelector('meta[name=fieldhouse-api]');
 let account=hosted?null:readDemoSession();
 let me=account?.id || '';
-let store,viewAs='',tab='gameDay',publishedSchedule='';
+let store,viewAs='',tab='home',publishedSchedule='';
 const sheetUpdates=new WeakMap();
 let awaitingConnection=navigator.onLine===false;
 const showingSavedSchedule=()=>store?.usingSavedSchedule||awaitingConnection;
@@ -59,6 +60,8 @@ function gameRoute(id,{push=false,view}={}){
     if(event!==url.searchParams.get('event'))url.searchParams.delete('demo');
     if(event&&(store?.hasPublishedTournament(event)||url.searchParams.get('event')===event))url.searchParams.set('event',event);
     else url.searchParams.delete('event');
+    if(view.tab==='play')url.searchParams.set('play',view.play||'1');
+    else url.searchParams.delete('play');
   }
   const state=view?{...history.state,fieldhouseView:view}:history.state;
   if(push)history.pushState(state,'',url);
@@ -66,24 +69,24 @@ function gameRoute(id,{push=false,view}={}){
 }
 const ctx={league:'',team:'',q:'',mine:true,showSample:true};
 const tournamentContext=()=>{
-  const {tp,tt,tday,tdiv,tLayout,tCourt,tTeamQuery,tScheduleQuery,eventFilter}=ctx;
-  return {tp,tt,tday,tdiv,tLayout,tCourt,tTeamQuery,tScheduleQuery,eventFilter};
+  const {tp,tt,tday,tdiv,tLayout,tCourt,tTeamQuery,tScheduleQuery,eventFilter,gv=''}=ctx;
+  return {tp,tt,tday,tdiv,tLayout,tCourt,tTeamQuery,tScheduleQuery,eventFilter,gv};
 };
 // The open league, its tab and the filters travel with the page, so Back, Forward and reload return to the same place.
 const campusContext=()=>{
   const {league,team,mine,lp='',lv='',lt='',pv='',sf=''}=ctx;
   return {league,team,mine,lp,lv,lt,pv,sf};
 };
-const currentView=()=>({account:me,tab,game:tab==='gameDay'?gameDay.selectedId():'',tournament:tournamentContext(),campus:campusContext()});
+const currentView=()=>({account:me,tab,game:tab==='gameDay'?gameDay.selectedId():'',tournament:tournamentContext(),campus:campusContext(),play:tab==='play'?quick.view():null});
 const saveCurrentView=focus=>gameRoute(new URL(location.href).searchParams.get('game'),{
   view:{...currentView(),...focus},
 });
 try {
   if(account?.role==='organizer') Object.assign(ctx, JSON.parse(localStorage.getItem(preferenceKey)||'{}').ctx || {});
-  // The last screen (tab, tournament) is remembered across visits too, per account.
+  // A reload returns to the same screen. A new visit starts on Home.
   const view=JSON.parse(localStorage.getItem(viewKey)||sessionStorage.getItem(viewKey)||'{}');
   if(view.account===me){
-    tab=view.tab||'gameDay';viewAs=view.viewAs||'';
+    tab=performance.getEntriesByType('navigation')[0]?.type==='navigate'?'home':view.tab||'home';viewAs=view.viewAs||'';
     if(view.tournament)Object.assign(ctx,view.tournament);
     if(view.campus)Object.assign(ctx,view.campus);
   }
@@ -300,7 +303,7 @@ function closeM(){
     .find(button=>button.dataset.act===act&&button.dataset.id===id&&visibleButton(button)):null;
   const scoringFallback=act==='gdEdit'?$('#main [data-act="gdRecord"][data-id="made"]'):null;
   const target=modalFocus?.isConnected&&visibleButton(modalFocus)?modalFocus:replacement||
-    [scoringFallback,$('#nav [aria-current="page"]'),$('.top [data-act="gdFixtures"]')].find(visibleButton);
+    [scoringFallback,$('#nav [aria-current="page"]')].find(visibleButton);
   target?.focus({preventScroll:true});
   if(message)toast(message);
 }
@@ -644,14 +647,28 @@ function goCampus(move){
   gameRoute('',{push:JSON.stringify(currentView())!==from,view:currentView()});
   renderWorkspacePage();
 }
-const TT={admin:[['tours','Tournaments'],['staff','Staff'],['wset','Settings']],official:[['tours','Tournaments'],['work','My games']],player:[['tours','Tournaments']]};
-const tabIcons={gameDay:'court',playerHistory:'stats',tours:'trophy',staff:'people',wset:'gear',home:'home',overview:'home',
-  leagues:'trophy',manage:'trophy',team:'people',people:'people',schedule:'games',standings:'stats',work:'whistle'};
-const TABS={
-  player:[['home','Home'],['leagues','Leagues'],['team','My team'],['schedule','Schedule'],['standings','Standings']],
-  official:[['work','My games'],['schedule','Schedule'],['standings','Standings'],['people','Players']],
-  admin:[['overview','Home'],['manage','Leagues'],['schedule','Schedule'],['standings','Standings'],['people','People'],['wset','Settings']]
+/* The same few places for everyone, in the same order. Setup pages wait in the account menu, so the bar never needs a More. */
+const PLACES={
+  tour:[['home','Home'],['games','Games'],['tours','Tournaments'],['play','Quick play']],
+  player:[['home','Home'],['schedule','Games'],['leagues','Leagues'],['team','My team'],['play','Quick play']],
+  official:[['work','Home'],['schedule','Games'],['people','Players'],['play','Quick play']],
+  admin:[['overview','Home'],['schedule','Games'],['manage','Leagues'],['people','People'],['play','Quick play']],
 };
+const placeIcons={Home:'home',Games:'court',Tournaments:'trophy',Leagues:'trophy','My team':'people',Players:'people',People:'people','Quick play':'rim'};
+const leagueSpace=()=>!hosted&&md()==='im';
+const places=()=>PLACES[leagueSpace()?role():'tour'];
+const gamesPlace=()=>places()[1][0];
+function accountPages(){
+  const R=role(),league=leagueSpace();
+  return [
+    ...(account?.children?.length?[['playerHistory','Player history','stats','Every game your player has been in']]:[]),
+    ...(hosted||!account?[]:R==='admin'?[...(league?[]:[['staff','Staff','people','Who can keep score and check people in']]),['wset','Settings','gear','Your organization, backups and samples']]:
+      R==='official'&&!league&&viewAs?[['work','My games','whistle','Games you’re assigned to']]:[]),
+  ];
+}
+/* A page inside another one keeps its parent lit, so it's always clear where you are. */
+const placeOf=page=>['games','schedule','standings','gameDay'].includes(page)?gamesPlace():page;
+const pageOpens=page=>places().some(([key])=>key===placeOf(page))&&(page!=='standings'||leagueSpace())||page==='tours'||accountPages().some(([key])=>key===page);
 
 function pendingCampusInvites(){
   const joined=new Set(myTeams().map(team=>team.league));
@@ -688,7 +705,7 @@ function campusNextGame(game,first,{note='',action=''}={}){
   </section>`;
 }
 
-V.home=()=>{
+function playerHome(){
   const teams=myTeams().filter(team=>!team.tour),ids=new Set(teams.map(team=>team.id));
   const games=arr('games').filter(game=>!game.tour&&(ids.has(game.home)||ids.has(game.away))).sort(byWhen);
   const upcoming=games.filter(game=>!done(game)&&game.status!=='live'&&game.when>=nowS());
@@ -722,7 +739,8 @@ V.home=()=>{
     ${requirements}${suspension?`<div class="alert"><b>${esc(suspText(me))}.</b> Contact the intramural office before you check in.</div>`:''}
     ${cadence}${teamCard||history?`<div class="campus-home-details">${teamCard}${history}</div>`:''}
   </div></div>`;
-};
+}
+V.home=()=>leagueSpace()?playerHome():eventHome();
 
 /* What someone still has to do before they can play in a league. Finished steps don't need a label. */
 function playerSteps(league){
@@ -813,8 +831,11 @@ V.team=()=>{
   <section class="card team-games-card"><h2>Schedule</h2>${gameList(games,'No games scheduled yet.',{showLeague:false})}</section></div>`;
 };
 
+/* Schedule and Standings are two views of the same games. */
+const leagueGamesHead=(view,add='')=>`<header class="gd-heading workspace-heading games-heading"><h1 id="campus-schedule-title" tabindex="-1">Games</h1>
+  <div class="seg" role="group" aria-label="Show">${[['schedule','Schedule'],['standings','Standings']].map(([id,label])=>`<button type="button" data-act="tab" data-id="${id}" aria-pressed="${id===view}">${label}</button>`).join('')}</div>${add}</header>`;
 V.schedule=()=>{
-  const heading=(add='')=>`<header class="gd-heading workspace-heading"><h1 id="campus-schedule-title" tabindex="-1">Schedule</h1>${add}</header>`;
+  const heading=(add='')=>leagueGamesHead('schedule',add);
   const ls=arr('leagues');
   if(!ls.length)return heading()+`<div class="card empty"><h2>No leagues yet</h2><p class="muted">Games appear here once a league has a schedule.</p></div>`;
   const R=role(),staff=R!=='player';
@@ -840,7 +861,7 @@ V.schedule=()=>{
 };
 
 V.standings=()=>{
-  const title=workspaceHeading('Standings'),ls=arr('leagues');
+  const title=leagueGamesHead('standings'),ls=arr('leagues');
   if(!ls.length)return title+`<div class="card empty"><h2>No leagues yet</h2><p class="muted">Standings appear here once a league has teams.</p></div>`;
   if((!ctx.league||ctx.league==='*')&&myTeams()[0])ctx.league=myTeams()[0].league;
   const picker=leaguePicker(ls),league=S.leagues[ctx.league];
@@ -866,7 +887,7 @@ V.work=()=>{
   const band=next?campusNextGame(next,next.home,{action:`<button type="button" class="btn" data-act="sheet" data-id="${next.id}">Open game sheet</button>`}):'';
   const later=[['In progress',live.filter(rest)],['Upcoming',upcoming.filter(rest)],['Open games',unstaffed.slice(0,25)],['Recent results',recent]].map(panel).join('');
   return `<div class="gd-page official-work" data-official-work="${esc(me)}">
-    <div class="gd-heading"><h1 id="official-work-title" tabindex="-1">My games</h1></div><div class="gd-game">
+    <div class="gd-heading"><h1 id="official-work-title" tabindex="-1">${tab===places()[0][0]?'Home':'My games'}</h1></div><div class="gd-game">
     ${panel(['Needs a result',needs])}${band}${later||band||needs.length?later:
       `<section class="gd-panel empty"><h2>No games to officiate</h2><p class="muted">Games you’re assigned to, and games that still need an official, show up here.</p></section>`}
     </div></div>`;
@@ -1127,7 +1148,6 @@ const gameDay=createGameDay({
   requestAccess:gameSection=>signIn({gameSection}),
   poolStandings:game=>rankRows(rankTeams(lgTeams(game.league),lgGames(game.league))
     .filter(row=>row.t.pool===game.pool),tieOrder(S.tours[game.tour])),
-  viewTitle:()=>md()==='im'?'Tournament game day':'Game day',
   refreshGames:()=>store.refresh('games'),
   gameRoute,
   publishedGame:game=>store.hasPublishedMatchup(game),
@@ -1198,29 +1218,11 @@ const cameraFeed=(()=>{
   return {version:1,games,roster,send,simulate,help:()=>'See docs/camera-feed.md. Example: Fieldhouse.camera.send(id,{team:"home",jersey:"12",event:"shot",points:3,made:true,x:70.5,y:12})'};
 })();
 window.Fieldhouse={camera:cameraFeed};
-const leagueGameDayActive=()=>md()==='im'&&!new URL(location.href).searchParams.has('game');
-function leagueGameDay(){
-  const games=arr('games').sort(byWhen);
-  const teams=new Set(myTeams().map(team=>team.id));
-  const invites=role()==='player'?pendingCampusInvites():[];
-  const matches=role()==='player'?games.filter(game=>teams.has(game.home)||teams.has(game.away)):games;
-  const live=matches.filter(game=>game.status==='live');
-  const upcoming=matches.filter(game=>game.status==='scheduled'&&game.when>=today()).slice(0,5);
-  const recent=matches.filter(done).reverse().slice(0,5);
-  return `<div class="gd-page" data-game-day-view="league" data-view-account="${esc(account?.id)}">
-    <div class="gd-heading"><h1 tabindex="-1">League game day</h1><button type="button" class="btn" data-act="tab" data-id="schedule">Full schedule</button></div>
-    <div class="gd-game">
-      ${invites.length?`<section class="gd-panel league-invite-notice"><div><h2>${invites.length===1?'Team invitation':`${invites.length} team invitations`}</h2><p>${esc(invites[0].name)}</p></div>
-        <button type="button" class="pri" data-act="tab" data-id="home">Review ${invites.length===1?'invitation':'invitations'}</button></section>`:''}
-      ${showingSavedSchedule()?'<div class="gd-schedule-notice"><span role="status">Using saved schedule</span><button class="btn sm" type="button" data-act="retryLoad"><span data-retry-label>Check for updates</span></button></div>':''}
-      ${live.length?`<section class="gd-panel"><h2>${showingSavedSchedule()?'In progress when last saved':'In progress'}</h2>${gameList(live,'')}</section>`:''}
-      ${upcoming.length?`<section class="gd-panel"><h2>Upcoming</h2>${gameList(upcoming,'')}</section>`:''}
-      ${recent.length?`<section class="gd-panel"><h2>Recent results</h2>${gameList(recent,'')}</section>`:''}
-      ${live.length||upcoming.length||recent.length?'':'<section class="gd-panel"><h2>No games yet</h2><p class="muted">Games appear here once they’re scheduled.</p></section>'}
-    </div></div>`;
-}
-V.gameDay=()=>leagueGameDayActive()?leagueGameDay():gameDay.view();
+V.gameDay=()=>gameDay.view();
 V.playerHistory=gameDay.history;
+let playTarget;
+const quick=quickPlay({hosted,unit:!!document.querySelector('meta[name=fieldhouse-camera]'),staff:()=>Boolean(account),toast,
+  navigate:()=>{if(tab==='play')gameRoute('',{push:true,view:currentView()})}});
 
 function changeAccount(next){
   const viewingTournament=next&&!next.workspace&&tab==='tours';
@@ -1228,8 +1230,8 @@ function changeAccount(next){
   account=next;
   me=next?.id||'';
   writeDemoSession(next);
-  tab='gameDay';
   viewAs='';
+  tab=places()[0][0];
   ctx.tp='';
   ctx.tt='';
   ctx.tCourt='';
@@ -1245,7 +1247,6 @@ function changeAccount(next){
   }
   if(next?.workspace==='im'){
     ctx.team='';ctx.league='';ctx.mine=true;
-    tab=role()==='official'?'work':'home';
     gameRoute('',{view:currentView()});
   }
   closeM();
@@ -1286,12 +1287,15 @@ function bindAccountGroups(sheet){
   });
 }
 const accountHead=(glyph,name,hint)=>`<div class="gd-sign-head"><h2 class="account-now"><span class="account-icon">${icon(glyph)}</span><span>${esc(name)}<small>${hint}</small></span></h2><button type="button" class="ghost close-x" aria-label="Close" data-act="close">${icon('close')}</button></div>`;
+/* Setup and records: the pages people need now and then. */
+const accountPagesHtml=()=>{const pages=accountPages();return pages.length?`<section class="account-rows">${pages.map(([id,label,glyph,hint])=>
+  `<button type="button" data-act="gdMenuTab" data-id="${id}"${id===tab?' aria-current="page"':''}>${icon(glyph)}<span>${label}<small>${hint}</small></span>${icon('right')}</button>`).join('')}</section>`:''};
 // On a court unit the same menu leads to the cameras and to pairing another phone.
 function hostedMenu(){
   const camera=document.querySelector('meta[name=fieldhouse-camera]'),organizer=account.role==='organizer';
   const link=(href,glyph,label,hint)=>`<a href="${href}">${icon(glyph)}<span>${label}<small>${hint}</small></span>${icon('right')}</a>`;
   const sheet=modal(`${accountHead(account.paired?'phone':roleIcons[account.role],account.label,`${account.role==='organizer'?'Organizer':'Scorekeeper'}${account.paired?' · Paired device':''}`)}
-    ${camera?`<section class="account-rows">${link('/device','camera','Court camera','Live tracking, review and calibration')}${organizer?link('/device#add','phone','Add a phone or tablet','Scan a code to pair it'):''}</section>`:''}
+    ${accountPagesHtml()}${camera?`<section class="account-rows">${link('/device','camera','Court camera','Live tracking, review and calibration')}${organizer?link('/device#add','phone','Add a phone or tablet','Scan a code to pair it'):''}</section>`:''}
     <div class="account-out">${account.paired?'<p class="muted">Signing out unpairs this device. An organizer can pair it again.</p>':''}<button type="button" class="btn" data-act="signOut">Sign out</button></div>`);
   sheet.classList.add('gd-sign-in','account-menu');
 }
@@ -1472,23 +1476,17 @@ function updateLiveChildren(current,next){
 
 function render(){
   if(!store)return;
-  const R=role(),M=md(),organizer=account?.role==='organizer';
-  const tabs=[['gameDay','Game day']];
-  if(account?.children?.length)tabs.push(['playerHistory','Player history']);
-  if(hosted)tabs.push(['tours','Tournaments']);
-  else if(organizer||M==='im')tabs.push(...(M==='tour'?TT:TABS)[R]);
-  else tabs.push(['tours','Tournaments']);
-  if(tab==='tours'&&!tabs.some(([key])=>key==='tours'))tabs.push(['tours','Tournaments']);
-  if(!tabs.some(([key])=>key===tab))tab='gameDay';
-
-  document.title = (tabs.find(([key])=>key===tab)?.[1] || 'Game day') + ' | Fieldhouse';
+  const R=role(),M=md();
+  // A league has no single game to show without a link, so it opens the list.
+  if(!pageOpens(tab)||tab==='gameDay'&&leagueSpace()&&!new URL(location.href).searchParams.has('game'))tab=tab==='gameDay'?gamesPlace():places()[0][0];
+  const place=placeOf(tab),setupPage=accountPages().find(([key])=>key===tab);
+  document.title=(places().find(([key])=>key===place)?.[1]||setupPage?.[1]||'Tournaments')+' | Fieldhouse';
   const ae=document.activeElement;
   const main=$('#main');
   const nav=$('#nav');
   const who=$('#who');
   const schedule=tab==='tours'&&ctx.tt==='board'&&R!=='admin'?main.querySelector('[data-tour-schedule]'):null;
   const scheduleVersions=schedule?new Map([...schedule.querySelectorAll('[data-schedule-version]')].map(fixture=>[fixture.dataset.id,fixture.dataset.scheduleVersion])):null;
-  const fixtureScroll=main.querySelector('.gd-fixture-picker-dense .gd-fixture-list')?.scrollTop;
   const leagueTabs=main.querySelector('.league-tabs');
   const leaguePosition=leagueTabs?.scrollLeft||0;
   const fid=ae?.id&&main.contains(ae)?ae.id:null;
@@ -1500,30 +1498,31 @@ function render(){
   const focusedTicket=ae?.matches('.tix')&&main.contains(ae)?ae.dataset.id:'';
   const readyTicket=focusedTicket&&!ae.classList.contains('used');
 
-  // One set of tabs for everyone. On a phone it is the bar at the bottom: up to five choices, the rest under More.
-  const room=tabs.length>5?4:5;
-  const here=k=>k===tab?' aria-current="page"':'';
-  const extra=tabs.slice(room);
-  const allGames={act:'gdFixtures',icon:'list',label:'All games'};
-  const barEnd=extra.length?moreMenu([...extra.map(([k,l])=>({act:'gdMenuTab',id:k,icon:tabIcons[k],label:l,on:k===tab})),'-',allGames],
-      {label:'More',name:'More',look:`bar-only${extra.some(([k])=>k===tab)?' here':''}`})
-    :tabs.length<5?`<button type="button" class="bar-only" data-act="gdFixtures" aria-haspopup="dialog">${icon('list')}<span>All games</span></button>`:'';
-  const navHtml=tabs.map(([k,l],i)=>`<button type="button" data-act="tab" data-id="${k}"${i>=room?' class="bar-extra"':''}${here(k)}>${icon(tabIcons[k])}<span>${l}</span></button>`).join('')+barEnd;
+  // One set of places for everyone. On a phone it is the bar at the bottom.
+  const navHtml=places().map(([k,l])=>`<button type="button" data-act="tab" data-id="${k}"${k===place?' aria-current="page"':''}>${icon(placeIcons[l])}<span>${l}</span></button>`).join('');
   if(nav.innerHTML!==navHtml){
     const position=nav.scrollLeft;
     nav.innerHTML=navHtml;
     nav.scrollLeft=position;
     revealCurrentTab(nav);
   }
-  const legacy=organizer&&(!['gameDay','playerHistory'].includes(tab)||tab==='gameDay'&&leagueGameDayActive());
   const previewName=R==='admin'?'Organizer':R==='official'?(M==='tour'?'Staff preview':'Official preview'):(M==='tour'?'Guest preview':'Player preview');
 
   // Demo mode: the name in the top right is a button that switches accounts (and, for organizers, preview roles).
-  const whoName=!hosted&&(legacy||viewAs)?previewName:esc(account?.label||'');
-  const whoHtml=account?`${viewAs?'<button type="button" class="gd-header-button" data-act="previewLegacyRole" data-id="">Exit preview</button>':''}<button class="gd-account-button" type="button" data-act="switchRole" aria-haspopup="dialog" aria-label="Account menu. ${viewAs?`Viewing as ${whoName}`:`Signed in as ${whoName}`}">${icon('user')}<span>${whoName}</span><span class="role-caret" aria-hidden="true"></span></button>`
+  const whoName=viewAs?previewName:esc(account?.label||'');
+  const whoHtml=account?`${viewAs?'<button type="button" class="gd-header-button" data-act="previewLegacyRole" data-id="">Exit preview</button>':''}<button class="gd-account-button${setupPage?' here':''}" type="button" data-act="switchRole" aria-haspopup="dialog" aria-label="Account menu. ${viewAs?`Viewing as ${whoName}`:`Signed in as ${whoName}`}">${icon('user')}<span>${whoName}</span><span class="role-caret" aria-hidden="true"></span></button>`
     :`<button type="button" class="gd-header-button" data-act="signIn">${icon('user')}Sign in</button>`;
   if(who.innerHTML!==whoHtml)who.innerHTML=whoHtml;
 
+  if(tab==='play'){
+    // It draws itself, so a live update elsewhere never interrupts a shot.
+    let node=main.querySelector('[data-play-view]');
+    if(!node){main.innerHTML='<div data-play-view></div>';node=main.firstElementChild}
+    quick.mount(node,playTarget===undefined?quick.view():playTarget);
+    playTarget=undefined;
+    slide();remember();
+    return;
+  }
   try{
     const freshness=showingSavedSchedule()&&tab!=='gameDay'?savedScheduleFreshness():'';
     const savedSchedule=showingSavedSchedule()&&tab!=='gameDay'?`<div class="gd-schedule-notice"><div role="status"><span>Using saved schedule</span>${freshness?`<small>${esc(freshness)}</small>`:''}</div><button class="btn sm" type="button" data-act="retryLoad"><span data-retry-label>Check for updates</span></button></div>`:'';
@@ -1532,7 +1531,7 @@ function render(){
     const gameView=tab==='gameDay'&&shown?.dataset.gameDayView;
     const matchSurfaces={
       tours:['data-tournament-view','data-tour-index'],
-      manage:['data-league'],overview:['data-campus-overview'],home:['data-campus-home'],work:['data-official-work'],
+      manage:['data-league'],overview:['data-campus-overview'],home:['data-campus-home','data-home'],games:['data-games'],work:['data-official-work'],
       leagues:['data-campus-leagues'],team:['data-campus-team'],
     }[tab]||[];
     const liveSurface=matchSurfaces.map(attribute=>[attribute,main.querySelector(`[${attribute}]`)]).find(([,element])=>element);
@@ -1555,8 +1554,6 @@ function render(){
       else if(updated&&updated.getAttribute(attribute)===surface.getAttribute(attribute))updateLiveChildren(main,template.content);
       else main.replaceChildren(template.content);
     }else main.innerHTML=content;
-    const fixtureList=main.querySelector('.gd-fixture-picker-dense .gd-fixture-list');
-    if(fixtureScroll&&fixtureList)fixtureList.scrollTop=fixtureScroll;
     const courtBoard=main.querySelector('#court-board');
     if(courtBoard)main.querySelector('#court-board-hint').hidden=courtBoard.scrollWidth<=courtBoard.clientWidth;
     const leagueStrip=main.querySelector('.league-tabs');
@@ -1574,7 +1571,7 @@ function render(){
         if(cell.colSpan===1&&label&&!cell.hasAttribute('data-l'))cell.dataset.l=label;
       }
     }
-  }catch(e){console.error(e);main.innerHTML='<section class="card"><h2>Can’t open this view</h2><button class="btn" data-act="tab" data-id="gameDay">Back to game day</button></section>'}
+  }catch(e){console.error(e);main.innerHTML='<section class="card"><h2>Can’t open this view</h2><button class="btn" data-act="goHome">Back to Home</button></section>'}
   if(fid){const el=document.getElementById(fid);if(el&&el!==ae){el.focus({preventScroll:true});if(sel[0]!=null)try{el.setSelectionRange(...sel)}catch(e){}}}
   else if(actionRoot&&!ae.isConnected){
     [...actionRoot.querySelectorAll('[data-act]')].find(element=>element.dataset.act===action&&element.dataset.id===actionId&&element.dataset.b===actionBracket)?.focus({preventScroll:true});
@@ -2085,7 +2082,7 @@ const A={
     const views=tour?[['','Director'],['official','Staff'],['player','Fan or coach']]:[['','Admin'],['official','Official'],['player','Player']];
     const accounts=accountGroups(demoAccounts,demo=>`data-act="switchAccount" data-id="${esc(demo.id)}" aria-pressed="${demo.id===me}"`,account.workspace==='im');
     const sheet=modal(`${accountHead(roleIcons[account.role],account.label,roleHints[account.role])}
-      ${organizer?`<section><h3>Workspace</h3>${choices('setMode',[['tour','Tournaments'],['im','Intramural leagues']],md())}</section>
+      ${accountPagesHtml()}${organizer?`<section><h3>Workspace</h3>${choices('setMode',[['tour','Tournaments'],['im','Intramural leagues']],md())}</section>
       <div class="folds">${foldRow('','Preview as',`Now: ${views.find(([key])=>key===viewAs)[1]}`,`<p class="muted">${tour?'See what each role sees while you stay signed in. In the fan and coach preview, no team or ticket is saved.':'See what each role sees while you stay signed in.'}</p>${choices('previewLegacyRole',views,viewAs)}`)}
         ${foldRow('','Switch demo account',`${demoAccounts.length} accounts to try`,accounts)}</div>`:
         `<section><h3>Switch demo account</h3>${accounts}</section>`}
@@ -2111,13 +2108,11 @@ const A={
   gdMenuTab:({id})=>{
     closeM();
     A.tab({id});
-    const selected=$('#nav [aria-current="page"]');
-    if(selected?.getClientRects().length)selected.focus({preventScroll:true});
+    $('#main h1')?.focus({preventScroll:true});
   },
   gdOpen:({id})=>{
     const game=S.games[id];
     if(!game||!gameDay.canOpen(game))return;
-    const pickingGame=modalFocus?.dataset?.act==='gdFixtures'&&!$('#modal').hidden;
     const previous=currentView();
     const navigating=previous.tab!=='gameDay'||previous.game!==id;
     const trigger=document.activeElement;
@@ -2129,9 +2124,7 @@ const A={
     closeM();
     render();
     scrollTo(0,0);
-    if(pickingGame)[...document.querySelectorAll('button[data-act="gdFixtures"]')]
-      .find(button=>button.getClientRects().length)?.focus({preventScroll:true});
-    else if(navigating)$('#main #game-scoreboard')?.focus({preventScroll:true});
+    if(navigating)$('#main #game-scoreboard')?.focus({preventScroll:true});
     announce(gameDay.gameAnnouncement(game));
   },
   retryLoad:retrySchedule,
@@ -2145,22 +2138,18 @@ const A={
     link.click();
     setTimeout(()=>URL.revokeObjectURL(url),60000);
   }),
+  gamesView:({id})=>{ctx.gv=id;render();remember()},
+  goHome:()=>A.tab({id:places()[0][0]}),
   tab:d=>{
+    if(d.id==='games')d={...d,id:gamesPlace()};
     const publicNavigation=!account&&tab!==d.id;
     const navigating=tab!==d.id;
     const fromContent=navigating&&$('#main').contains(document.activeElement);
-    // Choosing Leagues from inside a league goes back to the list.
-    if(d.id==='manage'&&tab==='manage'&&(ctx.lp||ctx.lv))return goCampus(()=>{ctx.lp='';ctx.lv=''});
-    // Choosing Tournaments from inside a tournament does the same.
-    if(d.id==='tours'&&tab==='tours'&&ctx.tp)return A.tOpen({id:''});
-    const localEvent=tab==='tours'&&d.id==='gameDay'&&ctx.tp&&!store.hasPublishedTournament(ctx.tp)?ctx.tp:'';
+    // Leagues and Tournaments always open their list, whatever was open last.
+    if(d.id==='manage'&&(ctx.lp||ctx.lv))return goCampus(()=>{ctx.lp='';ctx.lv='';tab='manage'});
+    if(d.id==='tours'&&ctx.tp)return A.tOpen({id:''});
     if(navigating)saveCurrentView();
     if(navigating&&d.id==='tours'&&!ctx.tp)ctx.eventFilter='all';
-    if(localEvent&&S.games[gameDay.selectedId()]?.tour!==localEvent){
-      const fixtures=tGames(localEvent).filter(gameDay.canOpen);
-      const featured=fixtures.find(game=>game.status==='live')||fixtures.find(game=>!done(game))||fixtures.at(-1);
-      if(featured)gameDay.open(featured.id);
-    }
     tab=d.id;
     const routed=tab==='gameDay'?new URL(location.href).searchParams.get('game'):'';
     render();
@@ -4031,8 +4020,11 @@ const poolColor=pool=>pool&&pool!=='X'?TCOL[Math.max(0,pool.charCodeAt(0)-65)%TC
 const bracketColor=(g,b=bdef(g))=>/silver/i.test(b.name)?'#aeb9c9':'#e0ab2b';
 const gameColor=g=>!oneDivision(g.tour)?dColor(g.league):g.stage==='playoff'?bracketColor(g):poolColor(g.pool);
 const gameTag=(g,text)=>`<b class="game-tag${g.stage==='playoff'?' playoff-game':''}">${g.stage==='playoff'?icon('trophy'):''}${esc(text)}</b>`;
+// With one division and one pool, color says nothing.
+const sortedByColor=tid=>tDivs(tid).length>1||new Set(tGames(tid).filter(g=>g.stage!=='playoff').map(g=>g.cross?'cross':g.pool||'')).size>1;
 // Key above the schedule. Only lists what's on it.
 function scheduleKey(T,games){
+  if(!sortedByColor(T.id))return '';
   const item=(color,label)=>`<li><i style="background:${color}"></i>${esc(label)}</li>`,single=oneDivision(T.id),pool=games.filter(g=>g.stage!=='playoff'),playoff=games.filter(g=>g.stage==='playoff');
   const items=single?[...[...new Set(pool.filter(g=>!g.cross&&g.pool).map(g=>g.pool))].sort().map(p=>item(poolColor(p),`Pool ${p}`)),
       ...(pool.some(g=>g.cross)?[item('var(--mut)','Crossover')]:[]),...[...new Map(playoff.map(g=>[bdef(g).name,bracketColor(g)]))].map(([name,color])=>item(color,name))]
@@ -4420,6 +4412,68 @@ function directory(events){
   </div>`:'';
   return `${filters}<div class="tour-index" data-tour-index="events">${visible.map(tourCard).join('')}</div>`;
 }
+/* ---------- Home and Games for tournaments ---------- */
+// Every game with two teams that this person may see. Bracket places nobody has earned yet stay on the tournament's own schedule.
+const eventGames=()=>arr('games').filter(g=>g.tour&&g.home&&g.away&&!S.tours[g.tour]?.archive&&(gameDay.canOpen(g)||tournamentVisible(S.tours[g.tour]))).sort(byWhen);
+const seeAll=(id,label)=>`<button type="button" class="ghost see-all" data-act="tab" data-id="${id}">${label}${icon('right')}</button>`;
+const keepsScore=game=>offish()&&gameDay.canOpen(game)&&S.tours[game.tour]?.status!=='complete';
+/* The one game that matters most right now, as a scoreboard band with one button. */
+function leadGame(game,ours){
+  const live=game.status==='live',over=done(game),saved=showingSavedSchedule(),winner=over?result(game)?.winner:'';
+  const title=live?(saved?'In progress when last saved':liveScheduleLabel()):over?'Latest result':ours?'Your next game':'Next game';
+  const chip=live?game.scoring?periodLabel(scoringState(game).period):'':over?'':soonLabel(game.when);
+  const team=side=>{const id=game[side],score=live||game.status==='final'?game[side==='home'?'hs':'as']??0:game.status==='forfeit'&&game.forfeit===id?'FF':'';
+    return `<span${winner&&winner!==id?' class="lost"':''}>${teamCrest(id)}<b>${esc(tName(id))}</b>${score===''?'':`<strong>${esc(score)}</strong>`}</span>`};
+  const label=live&&keepsScore(game)?'Keep score':live?'Follow the game':'Open game';
+  return `<section class="campus-next-game campus-hoops lead-game" aria-labelledby="lead-game">
+    <div class="next-head"><h2 id="lead-game">${title}</h2>${chip?`<span class="next-soon">${chip}</span>`:''}</div>
+    <div class="lead-teams${live||over?' scored':''}">${team('home')}${team('away')}</div>
+    <div class="next-foot">${live||over?'':`<p class="next-when">${esc(fmtWhen(game.when))}</p>`}<p class="next-detail">${[S.tours[game.tour]?.name,courtText(game)].filter(Boolean).map(esc).join(' · ')}</p>
+      ${gameDay.canOpen(game)?`<button type="button" class="${live?'pri lead-main':'btn'}" data-act="gdOpen" data-id="${esc(game.id)}">${label}</button>`:''}</div>
+  </section>`;
+}
+function eventHome(){
+  agendaWarnings=new Map();
+  const all=eventGames(),R=role(),groups=Object.fromEntries(groupAgenda(all,nowS()).map(({key,games})=>[key,games]));
+  const {live=[],result:late=[],next=[],done:over=[]}=groups;
+  const tours=arr('tours').filter(tournamentVisible),teams=new Set(R==='player'?tours.flatMap(T=>followedTeams(T.id)).map(team=>team.id):[]);
+  const ours=game=>teams.has(game.home)||teams.has(game.away),results=[...over].reverse();
+  const lead=live.find(ours)||live[0]||next.find(ours)||next[0]||results[0];
+  const list=(title,games,more='',enter=false)=>games.length?`<section class="card"><div class="card-head"><h2>${title}</h2>${more}</div>${courtAgenda(games.slice(0,3),'',{day:true,list:true,enter})}</section>`:'';
+  const rest=games=>games.filter(game=>game!==lead);
+  const upcoming=rest(next),phase=T=>{const status=tournamentRegistration(T);return R==='admin'?tNext(T).t:[tRange(T),T.venues?.[0]?.name||T.city,status==='open'&&!eventEnded(T)?'Registration open':''].filter(Boolean).join(' · ')};
+  const open=tours.filter(T=>T.status!=='complete'&&!eventEnded(T)).sort((a,b)=>(a.start||'9').localeCompare(b.start||'9'));
+  const events=(open.length?open:tours).slice(0,3),children=(account?.children||[]).filter(id=>S.people[id]);
+  const side=[
+    children.length?`<section class="card"><h2>My player</h2><ul class="rows">${children.slice(0,1).map(id=>`<li><button type="button" class="row-open" data-act="tab" data-id="playerHistory" aria-label="Open ${esc(nm(id))}’s history"></button>
+      <span><span class="who-name">${esc(nm(id))}</span><span class="sub-line">Games, stats and shots</span></span><span class="row-end">${goIcon()}</span></li>`).join('')}</ul></section>`:'',
+    events.length?`<section class="card"><div class="card-head"><h2>Tournaments</h2>${tours.length>events.length?seeAll('tours','All tournaments'):''}</div><ul class="rows">${events.map(T=>`<li><button type="button" class="row-open" data-act="tOpen" data-id="${esc(T.id)}" aria-label="Open ${esc(T.name)}"></button>
+      <span><span class="who-name">${esc(T.name)}</span><span class="sub-line">${esc(phase(T))}</span></span><span class="row-end">${goIcon()}</span></li>`).join('')}</ul></section>`:'',
+  ].join('');
+  const games=[list('Also live',rest(live)),offish()?list('Needs a result',late,'',true):'',
+    list('Up next',upcoming,all.length>1?seeAll('games','All games'):''),list('Latest results',rest(results),upcoming.length?'':seeAll('games','All games'))].join('');
+  return `<div class="gd-heading"><h1 tabindex="-1">Home</h1></div><div class="event-home" data-home="${esc(me)}">
+    ${lead?leadGame(lead,ours(lead)):''}${lead||side?games||side?`<div class="home-columns">${games?`<div>${games}</div>`:''}${side?`<div>${side}</div>`:''}</div>`:'':
+    `<section class="card empty"><h2>No games yet</h2><p class="muted">Games and tournaments show up here once they’re scheduled.</p>${R==='admin'?`<button class="pri" data-act="tNew">${newTourLabel()}</button>`:''}</section>`}
+  </div>`;
+}
+/* Every tournament game on one page: what's on and coming up, or what's finished. */
+V.games=()=>{
+  agendaWarnings=new Map();
+  const all=eventGames(),searchable=all.length>SEARCHABLE_GAMES,query=searchable?ctx.gq||'':'',terms=gameDayModule.searchTerms(query);
+  const text=g=>searchText([tName(g.home),tName(g.away),g.location,S.tours[g.tour]?.name].filter(Boolean).join(' '));
+  const found=all.filter(g=>gameDayModule.matchesSearch(text(g),terms));
+  const groups=groupAgenda(found,nowS()),upcoming=groups.filter(({key})=>key!=='done'),results=(groups.find(({key})=>key==='done')?.games||[]).slice().reverse();
+  const view=ctx.gv||(all.some(g=>!done(g))?'next':'done'),several=new Set(all.map(g=>g.tour)).size>1;
+  const options={day:true,list:true,several};
+  const none=terms.length?`No games match “${esc(query.trim())}”.`:view==='done'?'No results yet.':'No games coming up.';
+  const body=view==='done'?results.length?courtAgenda(results,'',options):'':upcoming.length===1&&upcoming[0].key==='next'?courtAgenda(upcoming[0].games,'',options):upcoming.length?agendaGroups(upcoming,options):'';
+  return `<div class="gd-heading games-heading"><h1 tabindex="-1">Games</h1>
+    <div class="seg" role="group" aria-label="Show">${[['next','Schedule'],['done','Results']].map(([id,label])=>`<button type="button" data-act="gamesView" data-id="${id}" aria-pressed="${id===view}">${label}</button>`).join('')}</div>
+    ${searchable?`<input id="games-query" class="games-search" type="search" data-ctl="gamesQuery" value="${esc(query)}" placeholder="Find a team or court" aria-label="Find a team or court" autocomplete="off">`:''}</div>
+  <section class="card schedule-list tour-panel" data-games="${view}">${body||`<p class="muted" role="status">${none}</p>`}</section>`;
+};
+
 V.tours=()=>{const A=role()==='admin',T=S.tours[ctx.tp];if(tournamentVisible(T))return tourPage(T);
   const params=new URL(location.href).searchParams;
   const invitation=guestInvitation(ctx.tp,params);
@@ -4492,7 +4546,8 @@ function tourPage(T){
     if(admin&&ctx.tt==='board'&&live)actions.push(`<button class="pri" data-act="gdOpen" data-id="${esc(live.id)}">${showingSavedSchedule()?'Open saved game':'Open live scorekeeper'}</button>`);
     else if(!live&&admin&&next.a&&next.a!=='tLate'&&!nextInView)actions.push(stepBtn(next,T.id));
   }
-  const canStart=canStartPurchase(T.id);
+  // The event introduces itself on its first tab. After that the header steps back, and so do the sign-up buttons.
+  const compact=current!==tabs[0]&&ctx.tt!=='info',canStart=canStartPurchase(T.id)&&!['divs','stats'].includes(ctx.tt);
   if(canStart&&registration==='open')actions.push(`<div class="tour-signup">
     ${purchaseButton(T,'entry',mine.length?'Register another team':'Register a team','',mine.some(team=>entryDue(T,team)>0))}<small>${registrationQuote(T)}</small>
   </div>`);
@@ -4517,14 +4572,14 @@ function tourPage(T){
   const cover=T.id==='demo-hoops-classic'?'rim':T.id==='demo-river-city'?'ball':'';
   const quote=visitor&&canStart&&tixOn(T)&&tixLeft(T)>0&&ctx.tt!=='mytix'?ticketQuote(T):'';
   document.title=T.name+' · '+current[1]+' | Fieldhouse';
-  return `<header class="tour-heading${ctx.tt==='door'?' tour-door-heading':''}${visitor?' event-hub '+cover:''}">
+  return `<header class="tour-heading${compact?' compact':''}${ctx.tt==='door'?' tour-door-heading':''}${visitor?' event-hub '+cover:''}">
     <div class="event-title">
       <div class="event-links">
         <button class="back" data-act="tOpen" data-id="">${icon('right')}Tournaments</button>
         ${share?`<button type="button" data-act="tShare" data-id="${esc(T.id)}" aria-haspopup="dialog" aria-label="Share event">${icon('share')}Share</button>`:more}
       </div>
       <div class="tour-heading-row">
-      <div><h1 tabindex="-1">${esc(T.name)}</h1><p>${[tRange(T),venueSummary].filter(Boolean).map(esc).join(' · ')}</p>${status}${saved}</div>
+      <div><h1 tabindex="-1">${esc(T.name)}</h1>${compact?'':`<p>${[tRange(T),venueSummary].filter(Boolean).map(esc).join(' · ')}</p>`}${status}${saved}</div>
       ${actions.length?`<div class="row tour-head-actions">${actions.join('')}${quote?`<small>${esc(quote)}</small>`:''}</div>`:''}
       </div>
     </div>
@@ -4575,8 +4630,8 @@ function courtText(game){
   const venues=S.tours[game.tour]?.venues||[],prefix=venues.length===1?`${venues[0].name} · `:'';
   return !game.location?'Court TBD':prefix&&game.location.startsWith(prefix)?game.location.slice(prefix.length):game.location;
 }
-function agendaRow(game,{previewBrackets,previewTime,shared=false,enter=false,day=false}={}){
-  const action=previewBrackets?null:tournamentGameAction(game),tag=action?'button':'div';
+function agendaRow(game,{previewBrackets,previewTime,shared=false,enter=false,day=false,list=false,several=false}={}){
+  const action=previewBrackets?null:list&&gameDay.canOpen(game)?'gdOpen':tournamentGameAction(game),tag=action?'button':'div';
   const brackets=previewBrackets?.[game.league],bracket=brackets?.find(item=>item.id===bkey(game));
   const score=game.status==='live'||game.status==='final';
   const live=game.status==='live'&&!showingSavedSchedule();
@@ -4584,21 +4639,23 @@ function agendaRow(game,{previewBrackets,previewTime,shared=false,enter=false,da
   const period=live&&game.scoring&&/^basketball$/i.test(S.sports[S.leagues[game.league]?.sport||S.tours[game.tour]?.sport]?.name?.trim())?periodLabel(scoringState(game).period):'';
   const winner=done(game)?result(game)?.winner:'';
   const division=game.tour&&tDivs(game.tour).length>1?S.leagues[game.league]?.name:'';
-  const place=[shared?game.location||'Court TBD':courtText(game),game.tour?'':gTag(game,brackets),shared?'':division].filter(Boolean).map(esc).join(' · ');
+  const place=[shared?game.location||'Court TBD':courtText(game),list&&several?S.tours[game.tour]?.name:game.tour?'':gTag(game,brackets),shared||list?'':division].filter(Boolean).map(esc).join(' · ');
   const change=previewBrackets?'':previousScheduleText(game,true);
+  // Color and pool names only help when there is more than one to tell apart.
+  const coded=game.tour&&!list&&(shared||previewBrackets||sortedByColor(game.tour)),tagged=game.tour&&(game.stage==='playoff'||coded);
   const team=side=>{
     const id=game[side],value=score?game[side==='home'?'hs':'as']??0:game.status==='forfeit'&&game.forfeit===id?'FF':'';
     return `<span${winner&&winner!==id?' class="lost"':''}><b>${crest(id,id&&tName(id))}${esc(teamLabel(game,side,bracket))}</b>${value!==''?`<strong>${esc(value)}</strong>`:''}</span>`;
   };
   const scoreIt=enter&&action&&canEditGameSheet(game);
-  return `<li${scoreIt?' class="has-entry"':''}><${tag} class="court-agenda-game${game.tour?` coded${game.stage==='playoff'?' playoff-game':''}`:''}"${game.tour?` style="--dc:${gameColor(game)}"`:''}${action?` type="button" data-act="${action}" data-id="${esc(game.id)}" data-schedule-version="${esc(scheduleVersion(game))}"`:''}>
+  return `<li${scoreIt?' class="has-entry"':''}><${tag} class="court-agenda-game${coded?` coded${game.stage==='playoff'?' playoff-game':''}`:''}"${coded?` style="--dc:${gameColor(game)}"`:''}${action?` type="button" data-act="${action}" data-id="${esc(game.id)}" data-schedule-version="${esc(scheduleVersion(game))}"`:''}>
     <span class="court-agenda-time">${day&&game.when?`<small>${game.when.startsWith(today())?'Today':esc(dayName(game.when.slice(0,10)))}</small>`:''}${game.when?esc(hm(game.when.slice(11))):'Time TBD'}
       ${status?`<span class="${live?'agenda-live':'agenda-result'}">${esc(status)}${period?' '+esc(period):''}</span>`:''}
     </span>
     <span class="court-agenda-teams">
       ${shared?`<small class="agenda-event">${esc(S.tours[game.tour]?.name)}</small>`:''}
       ${team('home')}${team('away')}${score||game.status==='forfeit'?'':'<i class="agenda-vs" aria-hidden="true">vs</i>'}
-      <small class="agenda-venue"><span>${place}</span>${game.tour?gameTag(game,gTag(game,brackets)):''}</small>
+      <small class="agenda-venue"><span>${place}</span>${tagged?gameTag(game,gTag(game,brackets)):''}</small>
       ${previewBrackets&&game.when?`<small class="fixture-change" data-preview-start="${esc(game.when)}"${game.when<previewTime?'':' hidden'}>Start time passed</small>`:''}
       ${change?`<small class="fixture-change">${esc(change)}</small>`:''}
       ${warnBadge(agendaWarnings.get(game.id||game._pid))}
@@ -4613,11 +4670,11 @@ function groupedAgenda(games,emptyMessage,minutes){
   if(groups.length<2&&!['live','result'].includes(groups[0]?.key))return courtAgenda(games,emptyMessage);
   return agendaGroups(groups);
 }
-function agendaGroups(groups,{limit=Infinity,day=false}={}){
+function agendaGroups(groups,{limit=Infinity,...options}={}){
   const staff=role()!=='player';
   return groups.map(({key,games:list})=>`<section class="agenda-group group-${key}" aria-labelledby="agenda-${key}">
     <h3 id="agenda-${key}">${key==='live'&&showingSavedSchedule()?'In progress when saved':key==='result'&&!staff?'Waiting for a result':AGENDA_GROUPS[key]} <span>${list.length}</span></h3>
-    ${courtAgenda(list.slice(0,limit),'',{enter:key==='result',day})}</section>`).join('');
+    ${courtAgenda(list.slice(0,limit),'',{enter:key==='result',...options})}</section>`).join('');
 }
 // Coaches and parents came for their own team's next game, so it sits above the full schedule.
 const followedTeams=tid=>tTeams(tid).filter(team=>mineT(team)||(account?.children||[]).some(id=>rosterFor(team).some(player=>player.id===id)));
@@ -7016,9 +7073,10 @@ addEventListener('popstate',event=>{
     tab=view.tab;
     if(view.tournament)Object.assign(ctx,view.tournament);
     if(view.campus)Object.assign(ctx,view.campus);
+    if(tab==='play')playTarget=view.play||null;
     const game=S.games[view.game];
     if(tab==='gameDay'&&game&&gameDay.canOpen(game))gameDay.open(view.game);
-  }else tab='gameDay';
+  }else tab=places()[0][0];
   render();
   scrollTo(0,0);
   const fixture=view.account===me&&tab==='tours'&&view.fixture?
@@ -7034,7 +7092,7 @@ addEventListener('popstate',event=>{
   if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
 });
 document.addEventListener('input',e=>{if(e.target.dataset?.ctl==='q'){ctx.q=e.target.value;queue()}});
-document.addEventListener('input',e=>{if(e.target.matches?.('[data-fixture-search]'))gameDay.searchFixtures(e.target)});
+document.addEventListener('input',e=>{if(e.target.dataset?.ctl==='gamesQuery'){ctx.gq=e.target.value;queue()}});
 document.addEventListener('input',e=>{if(e.target.dataset?.ctl==='tourTeamQuery')filterTournamentTeams(e.target)});
 let scheduleSearchAnnouncement;
 document.addEventListener('input',event=>{
@@ -7111,7 +7169,7 @@ async function start(){
       account=store.account;
       me=account?.id||'';
       viewAs='';
-      tab=account?.role==='scorekeeper'?'gameDay':'tours';
+      tab='home';
     }
     awaitingConnection=navigator.onLine===false;
     const params=new URL(location.href).searchParams;
@@ -7121,7 +7179,7 @@ async function start(){
     if(demo){
       account=demo;me=demo.id;viewAs='';ctx.showSample=true;
       writeDemoSession(demo);
-      tab=demo.workspace==='im'?(demo.role==='official'?'work':'home'):'gameDay';
+      tab=places()[0][0];
     }
     if(linkedGame!==null){
       tab='gameDay';
@@ -7133,6 +7191,8 @@ async function start(){
       // tourPage validates the requested tab against this account's available views.
       if(params.has('tab'))ctx.tt=params.get('tab');
       tab='tours';
+    }else if(params.has('play')){
+      tab='play';playTarget=params.get('play').length>8?params.get('play'):null;
     }else if(screen==='tournaments'||screen==='setup'){
       tab='tours';ctx.tp='';ctx.tt='';
     }else if(screen==='history'&&account?.children?.length)tab='playerHistory';
@@ -7161,7 +7221,7 @@ async function start(){
   }catch(error){
     console.warn('Fieldhouse data could not load',error);
     const message=navigator.onLine===false?'Reconnect to load the games.':'Game data is temporarily unavailable.';
-    $('#main').innerHTML=`<div class="gd-page"><div class="gd-heading"><h1>Game day</h1></div><div class="gd-layout"><section class="gd-panel gd-load-error"><h2>Games didn’t load</h2><p class="muted">${esc(message)}</p><button class="pri" data-act="retryLoad"><span data-retry-label>Try again</span></button></section></div></div>`;
+    $('#main').innerHTML=`<div class="gd-page"><div class="gd-heading"><h1>Home</h1></div><div class="gd-layout"><section class="gd-panel gd-load-error"><h2>Games didn’t load</h2><p class="muted">${esc(message)}</p><button class="pri" data-act="retryLoad"><span data-retry-label>Try again</span></button></section></div></div>`;
   }
 }
 

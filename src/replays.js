@@ -163,7 +163,7 @@ export function openReplays({items,id,simulation=false,allowed=()=>true,reel=fal
     const {play:p,track:t,teams,ids,tally}=item,changed=item!==current;
     current=item;
     const mark=side=>`<span class="${side}">${crest(ids?.[side],teams[side])}<b>${safe(teams[side])}</b></span>`;
-    find('.rp-score').innerHTML=`${mark('home')}<strong>${tally.home}<i>–</i>${tally.away}</strong>${mark('away')}<small>${safe([item.period,item.clock].filter(Boolean).join(' '))}</small>`;
+    find('.rp-score').innerHTML=item.plain?`<span class="home"><b>${safe(item.team)}</b></span><strong>${safe(item.plain)}</strong>`:`${mark('home')}<strong>${tally.home}<i>–</i>${tally.away}</strong>${mark('away')}<small>${safe([item.period,item.clock].filter(Boolean).join(' '))}</small>`;
     const distance=shotDistance(p),facts=evidence(item);
     find('.rp-who').innerHTML=`${jersey(p,true)}<div><strong>${safe(p.playerName||item.team)}</strong><span>${describe(p)}${distance!=null&&p.value!==1?', '+distance.toFixed(1)+' ft':''}</span>${facts?`<small>${safe(facts)}</small>`:''}</div>`;
     canvas.setAttribute('aria-label',`3D replay. ${p.playerName||item.team}, ${describe(p).toLowerCase()}. ${facts}`);

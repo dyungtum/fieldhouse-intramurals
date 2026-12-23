@@ -119,6 +119,11 @@ export function video(output,{simulation=false}={}){
   };
   // Score, then period. The scoring side counts up once the ball is through.
   function scorebug(x,y,w,h,t){
+    if(item.plain){
+      plate(x,y,w,h*.62,tone.navy,{right:false});
+      text(item.team.toUpperCase(),x+h*.3,y+h*.45,h*.36,{max:w*.6});
+      return text(item.plain,x+w-h*.3,y+h*.45,h*.36,{align:'right'});
+    }
     const settled=t>=item.timing.impact+(item.play.made?500:0),score=settled?item.tally:before();
     const pop=item.play.made?1-clamp((t-item.timing.impact-500)/420):0;
     const clockWidth=h*1.12,row=h/2;
@@ -238,26 +243,4 @@ export function video(output,{simulation=false}={}){
     ready:()=>Promise.all([marks?.home?.ready,marks?.away?.ready]),
     draw,dispose:()=>model.dispose()
   };
-}
-
-// A poster frame for the Gamecast card. One renderer is kept briefly, then released.
-let studio,idle;
-export async function still(item){
-  if(!item?.track)return null;
-  await document.fonts.ready;
-  if(!studio){
-    const canvas=document.createElement('canvas');
-    canvas.width=960;canvas.height=540;
-    studio={canvas,shot:video(canvas)};
-  }
-  clearTimeout(idle);
-  idle=setTimeout(()=>{studio?.shot.dispose();studio=null},8000);
-  const {canvas,shot}=studio,{track,timing}=item;
-  shot.load(item);
-  // The ball at the rim, or the last place it was seen.
-  let t=track.rimVisible?timing.impact:timing.duration;
-  while(t>0&&!track.at(timing.sample(t)))t-=40;
-  shot.draw(t,{graphics:false,notes:false,view:track.rimVisible?'rim':'wide'});
-  const blob=await new Promise(done=>canvas.toBlob(done,'image/jpeg',.86));
-  return blob&&URL.createObjectURL(blob);
 }
