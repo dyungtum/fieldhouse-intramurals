@@ -2,7 +2,7 @@
 
 This is where the court cameras plug into Fieldhouse. A play sent here goes into the same scorebook as the scorekeeper screen, so the score, box score, team stats and the **Gamecast court view** all update right away.
 
-> Prototype note: there's no server yet (see issue #11), so the feed runs **in the browser**. Open the app, sign in as `scorekeeper` / `scorekeeper1` or `organizer` / `organizer1`, open a game, and send plays from the console or the test panel. When the backend exists, the same play format becomes the body of an API call.
+> For a physical camera, follow the [Pi installation and court validation guide](court-device.md). The hosted scorebook uses durable event IDs, staff review and a private worker bridge. The browser API below is a separate manual test tool. The demo passwords only work on the static demo. Do not run simulated plays against an official game.
 
 ## Quick start
 

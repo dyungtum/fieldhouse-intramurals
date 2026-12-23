@@ -60,6 +60,14 @@ test('manual results preserve official scores, and public stats omit all player 
   assert.match(statsPanel(games,teams,true,String,true),/Test Player/);
 });
 
+test('rebounds and assists appear only when a scorekeeper recorded some', () => {
+  const typed = [{ ...game, status:'final', hs:33, as:30 }];
+  assert.match(statsPanel(typed,teams,false,String,false),/Points/);
+  assert.doesNotMatch(statsPanel(typed,teams,false,String,false),/Rebounds|Assists/);
+  const scored = [changeScore(changeScore(game,shot),rebound)];
+  assert.match(statsPanel(scored,teams,false,String,false),/Rebounds[\s\S]*Assists/);
+});
+
 test('ticket quotes round the percentage per admission and leave free tickets free', () => {
   assert.equal(serviceFee(0),0);
   assert.equal(serviceFee(10),1);

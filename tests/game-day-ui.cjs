@@ -35,6 +35,24 @@ async function check(browser, width, height) {
   assert.equal(await index(), end);
   assert.equal(await readout.getByLabel('Next scoring play').getAttribute('aria-disabled'), 'true');
 
+  // Far down the page the score takes over the top bar. On a phone the navigation stays at the bottom.
+  if (width <= 680) {
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+    await page.locator('.score-away .score-strip').waitFor();
+    assert.equal(await page.locator('#nav [data-id=tours]').isVisible(), true);
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.locator('html:not(.score-away)').waitFor();
+  }
+
+  // Every role finds the same views in the same order.
+  const views = () => page.locator('.match-tabs button').evaluateAll(tabs => tabs.map(tab => tab.dataset.id));
+  const order = ['summary', 'plays', 'box', 'teams'];
+  await page.goto(base);
+  await plot.waitFor();
+  assert.deepEqual(await views(), order);
+  assert.equal(await page.locator('.gd-page [data-act=gdFixtures]:visible').count(), width > 680 ? 1 : 0);
+  assert.ok(await page.locator('[data-act=gdShare]').isVisible());
+
   await page.goto(base + '?signin=parent&screen=history');
   const history = page.locator('.player-recent button');
   await history.first().waitFor();
@@ -45,11 +63,19 @@ async function check(browser, width, height) {
     assert.equal(await game.getAttribute('aria-current'), 'true');
     assert.equal(await page.locator('[data-child-points]').textContent(), points);
   }
+  // The linked player's own shots open in 3D, from their own game.
+  const chart = page.locator('.player-shots .court-shot:visible');
+  assert.ok(await chart.count() > 1);
+  await page.locator('.player-shots [data-act=gdReels]').click();
+  await page.locator('dialog.fh-replays').waitFor();
+  assert.match(await page.locator('.rp-who').innerText(), /Alex Ellis/i);
+  await page.locator('dialog.fh-replays [data-close]').click();
 
   await page.goto(base + '?signin=scorekeeper');
   const make = page.locator('[data-act=gdRecord][data-id=made]');
   const edit = page.locator('.gd-controls [data-act=gdEdit]:visible');
   await make.waitFor();
+  assert.deepEqual(await views(), order);
   await page.evaluate(() => document.fonts.ready);
   for (const control of [make, edit]) {
     const rect = await control.boundingBox();
@@ -65,6 +91,7 @@ async function check(browser, width, height) {
   }
   if (height >= 700) await page.locator('[data-act=gdJersey]').first().click();
   else await page.selectOption('#gdPlayer', {label:'#12 Alex Ellis'});
+  await page.locator('.gd-details [data-act=gdSection][data-id=box]').click();
   const pointsFor = name => page.locator('.gd-team-stats tr').filter({hasText:name}).locator('td').first();
   const home = page.locator('#game-scoreboard .home strong');
   const total = Number(await home.textContent());
@@ -80,6 +107,28 @@ async function check(browser, width, height) {
   await home.filter({hasText:String(total+3)}).waitFor();
   assert.equal(Number(await pointsFor('Alex Ellis').textContent()), original);
   assert.equal(Number(await pointsFor('Jordan Vale').textContent()), other + 3);
+  // The rarer actions share one menu, and focus returns to it.
+  const more = page.locator('.gd-controls [data-menu]');
+  const choose = async name => {
+    await more.click();
+    await page.locator('.menu').getByRole('menuitem', {name}).click();
+  };
+  assert.equal(await page.locator('.gd-page [data-menu]').count(), 1);
+  assert.equal(await page.locator('.gd-controls [data-act=gdStatus]:visible').count(), 0);
+  for (const [name, title] of [['Adjust team score', 'Adjust team score'], ['Share game', 'Share game'], ['Camera feed', 'Camera feed (test)'],
+    ['Record forfeit', 'Record a forfeit'], ['Finish game', 'Finish this game?']]) {
+    await choose(name);
+    await page.locator('#modal').getByRole('heading', {name: title}).waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('#modal .sheet').waitFor({state: 'hidden'});
+    assert.equal(await more.evaluate(button => button === document.activeElement), true, name);
+  }
+  // With a leader in the last period, Finish game moves from the menu to the panel. It still asks first.
+  await page.selectOption('#gdPeriod', '4');
+  assert.equal(await page.locator('.gd-controls [data-act=gdStatus]').count(), 1);
+  await page.locator('.gd-controls [data-act=gdStatus]:visible').click();
+  await page.locator('#modal').getByRole('button', {name: 'Finish game'}).click();
+  await page.locator('.gd-controls').getByRole('button', {name: 'Reopen game'}).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.deepEqual(errors, []);
   await page.close();
