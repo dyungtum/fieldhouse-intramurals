@@ -159,14 +159,14 @@ async function check(browser, { name, width, height, colorScheme }) {
   await closed();
   // Typing a score marks the game final. Then play out pool play and the bracket.
   let entered = 0;
-  const enterResults = async () => {
+  const enterResults = async (poolOnly = false) => {
     await openTab('board');
     for (const day of [0, 1]) {
       const days = page.locator('[data-act=tday]');
       if (await days.count()) await days.nth(day).click();
       for (;;) {
-        const id = await page.evaluate(() => [...document.querySelectorAll('.court-agenda-game[data-act=tGame]')]
-          .find(row => !row.querySelector('strong') && !/Seed|Winner of/.test(row.innerText))?.dataset.id);
+        const id = await page.evaluate(poolOnly => [...document.querySelectorAll('.court-agenda-game[data-act=tGame]')]
+          .find(row => !row.querySelector('strong') && !/Seed|Winner of/.test(row.innerText) && !(poolOnly && row.matches('.playoff-game')))?.dataset.id, poolOnly);
         if (!id) break;
         assert.ok(++entered < 60, 'results stop being asked for once they are entered');
         await page.click(`.court-agenda-game[data-id="${id}"]`);
@@ -181,7 +181,7 @@ async function check(browser, { name, width, height, colorScheme }) {
       }
     }
   };
-  await enterResults();
+  await enterResults(true);
   const poolResults = entered;
   assert.ok(poolResults >= 8, `entered ${poolResults} pool results`);
   await openTab('divs');
