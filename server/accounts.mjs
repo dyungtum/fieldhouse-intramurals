@@ -15,6 +15,8 @@ export function openDatabase(path) {
     CREATE TABLE IF NOT EXISTS devices (username TEXT PRIMARY KEY, name TEXT, kind TEXT, added INTEGER, seen INTEGER, maker TEXT, invite TEXT);
     CREATE TABLE IF NOT EXISTS retired (username TEXT PRIMARY KEY);
   `);
+  // Units set up before homes had their own setup have no place, which means a gym.
+  if(!db.prepare('PRAGMA table_info(unit)').all().some(c=>c.name==='place'))db.exec('ALTER TABLE unit ADD COLUMN place TEXT');
   return db;
 }
 // The scorebook already signs automatic shots with these names.

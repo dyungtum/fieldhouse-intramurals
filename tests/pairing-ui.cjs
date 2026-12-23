@@ -3,10 +3,11 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const {createServer}=require('node:http');
-const {randomUUID}=require('node:crypto');
+const {createHash,randomUUID}=require('node:crypto');
 async function main(){
   const {openDatabase}=await import('../server/accounts.mjs');
   const {makeServer}=await import('../server/main.mjs');
+  const {issue}=await import('../server/pairing.mjs');
   const db=openDatabase(':memory:'),listen=s=>new Promise(resolve=>s.listen(0,'127.0.0.1',()=>resolve(s.address().port)));
   const camera=()=>({online:true,synchronized:true,fps:30,processing:0,exposure:8333,gain:2});
   const court={length:84,width:50,lane:12,ft:19,rim:5.25,height:10,arc:19.75,corner:19.75,diameter:.77};
@@ -15,6 +16,7 @@ async function main(){
   const service=createServer(async(req,res)=>{
     for await(const _ of req);
     if(req.url==='/sync')return res.end('[]');
+    if(req.url==='/shown')return res.end(JSON.stringify({proofs:unit.proofs||[]}));
     if(req.url==='/scan')return res.end(JSON.stringify(unit.scan));
     res.end(JSON.stringify({ready:false,canPost:false,cameras:unit.cameras,profiles:[],marks:{},samples:[0,0],network:['wlan0'],errors:[],
       profile:{views:[lens(),lens()],court},cpu:12,memory:9,temperature:49.4,pending:0,version:'test'}));
@@ -57,8 +59,12 @@ async function main(){
     unit.scan={codes:[],seen:true,online:2};
     await owner.getByText('Almost there').waitFor();
     unit.scan={codes:[token],seen:true,online:2};
-    await owner.getByRole('heading',{name:'Create your login'}).waitFor();
+    await owner.getByRole('heading',{name:'Where’s your hoop?'}).waitFor();
+    assert.equal(await owner.getByLabel('Hoop name').inputValue(),'Driveway');
     await owner.look('3-login');
+    await owner.getByRole('button',{name:'Gym or league'}).click();
+    assert.equal(await owner.getByLabel('Unit name').inputValue(),'');
+    await owner.look('3-gym');
     await owner.getByLabel('Unit name').fill('Main gym');
     await owner.getByLabel('Username').fill('coach');
     await owner.getByLabel('Password').fill(randomUUID());
@@ -150,6 +156,48 @@ async function main(){
     await owner.look('17-menu');
     await owner.getByRole('link',{name:/Add a phone or tablet/}).click();
     await add(owner);
+
+    // At home the unit speaks to a family. Playing comes first and nobody is staff.
+    db.exec('DELETE FROM staff; DELETE FROM devices; DELETE FROM sessions; DELETE FROM pairing; DELETE FROM unit');
+    const home=await open(390,844,'light',phone);
+    const key=randomUUID().replaceAll('-','');
+    // A code the unit never saw falls back to showing it one.
+    await home.goto(base+'/pair#wifi='+key);
+    await home.getByRole('heading',{name:'Set up your court unit'}).waitFor();
+    unit.proofs=[createHash('sha256').update(key).digest('hex').slice(0,20)];
+    await home.goto(base+'/');
+    await home.goto(base+'/pair#wifi='+key);
+    await home.getByRole('heading',{name:'Where’s your hoop?'}).waitFor();
+    assert.equal(new URL(home.url()).hash,'','the key leaves the address bar');
+    await home.getByLabel('Username').fill('sam');
+    await home.getByLabel('Password').fill(randomUUID());
+    await home.getByRole('button',{name:'Create login'}).click();
+    await home.getByRole('link',{name:'Line up cameras'}).waitFor();
+    await home.look('18-home-cameras');
+    await home.getByRole('link',{name:'Play now, tap in shots'}).click();
+    await home.getByRole('heading',{name:'Quick play'}).waitFor();
+    assert.deepEqual((await home.locator('#nav button').allInnerTexts()).map(t=>t.trim()),['Quick play','Games','Tournaments']);
+    await home.goto(base+'/');
+    await home.getByRole('heading',{name:'Quick play'}).waitFor();
+    await home.getByRole('button',{name:/Account menu/}).click();
+    await home.getByText('Can play and manage the hoop').waitFor();
+    await home.look('19-home-menu');
+    await home.getByRole('link',{name:/Add a phone or tablet/}).click();
+    const family=await add(home);
+    await home.look('20-home-add');
+    const kid=await open(390,844,'dark',phone);
+    await kid.goto(base+'/pair#'+family);
+    await kid.getByRole('heading',{name:'Join Driveway'}).waitFor();
+    await kid.look('21-home-join');
+    await kid.getByRole('button',{name:'Pair this device'}).click();
+    await kid.getByRole('link',{name:'Start playing'}).waitFor();
+    await kid.look('22-home-in');
+    assert.doesNotMatch(await kid.locator('main').innerText(),/scorekeeper|organizer/i);
+    await home.getByRole('heading',{name:'Device added'}).waitFor();
+    await home.getByRole('button',{name:'Done'}).click();
+    await home.getByRole('link',{name:'Quick play'}).waitFor();
+    await home.look('23-home-devices');
+    assert.doesNotMatch(await home.locator('#devices').innerText(),/scorekeeper|organizer|scorer/i);
     assert.deepEqual(errors,[]);
     console.log('Pairing pages passed');
   }catch(e){

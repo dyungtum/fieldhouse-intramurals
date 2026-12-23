@@ -4,16 +4,33 @@ One local Raspberry Pi hosts Fieldhouse, the staff interface, two OV5647 streams
 
 ## First-time setup
 
+A unit set up **At home** opens on Quick play and says “Can play” and “Can manage” instead of Scorekeeper and Organizer. The roles, the protection and the calibration are the same.
+
 A new unit does not need a monitor, a password from the installer or a mount. It can sit on a table.
 
-1. Plug it in and wait about a minute. Join its Wi-Fi network with a phone and open [basketball.local:8443](https://basketball.local:8443/). The browser warns about the certificate the first time, because the unit makes its own.
-2. Tap **Get started** and turn the phone’s screen toward either camera, 15 to 25 cm away. The page shows a random QR code, and the unit has to see it with its own cameras. That proves you are standing next to it.
-3. Name the unit and create the organizer login. The page then checks both cameras.
+1. Plug it in and wait about a minute. If it is not on a network yet, put it on the [home Wi-Fi](#home-wi-fi) first. On a phone on the same network, open [basketball.local:8443](https://basketball.local:8443/). The browser warns about the certificate the first time, because the unit makes its own.
+2. Tap **Get started** and turn the phone’s screen toward either camera, 6 to 9 inches away. The page shows a random QR code, and the unit has to see it with its own cameras. That proves you are standing next to it.
+3. Choose **At home** or **Gym or league**, name the unit and create its login. The page then checks both cameras.
 4. Open **Devices → Add device** and scan the code with the phone or tablet at the scorer’s table. Choose **Scorekeeper** or **Organizer** first. There is no password to type.
 
 If the cameras cannot read the phone, make a setup link over SSH instead. On Windows, run `./device/claim.ps1`, which opens the link in the browser. On the unit, run `bash ~/.local/share/fieldhouse/current/device/claim.sh`. The link works once, for 30 minutes. It is also the way back in when every organizer has lost access.
 
 **Devices** lists what the unit still needs, every paired device with its role and when it was last active, and every password login. **Remove** signs a device out immediately. Scores it entered stay in the scorebook under its name.
+
+### Home Wi-Fi
+
+A unit without a network looks for a Wi-Fi code with its cameras. It needs no hotspot, app or cable.
+
+1. On the public site, open **Quick play → Connect camera → Set up a new unit**. Enter the network name and password. The phone draws them as a QR code. They are not sent or saved.
+2. Turn the screen toward either camera, 5 to 7 inches away, for about ten seconds. The unit joins within about half a minute.
+3. Tap **Open my court unit**. The code also proved that this phone is next to the unit, so it goes straight to naming the hoop. Any other phone has to show the unit its own code.
+
+- A Wi-Fi code shared from a phone’s settings works too. That unit then asks for a setup code as usual.
+- The unit cannot show an error. If the page does not open, check the password and show the code again. The same code is tried once every 15 seconds.
+- A network cable always works and needs no code. WPA2, WPA3 and open networks work. Networks with a sign-in page or a personal username, such as many campus and hotel networks, do not.
+- The cameras look for a code only while the unit has no network at all: from 30 seconds after it starts, or after two minutes when it loses a network it had. After a new router or a move, show it the new Wi-Fi the same way. Someone standing next to an offline unit could put it on another network. That gives them no login.
+- Frames are read in memory. The password goes to NetworkManager over D-Bus and is never logged or put on a command line. A network that refuses the password is forgotten, and earlier networks stay saved.
+- The camera service needs permission to change the network. Give it once per unit, from the installed release: `sudo bash ~/.local/share/fieldhouse/current/device/wifi.sh`. Without it, everything else works and the unit ignores Wi-Fi codes.
 
 How pairing is protected:
 

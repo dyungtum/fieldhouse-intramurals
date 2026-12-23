@@ -18,6 +18,7 @@ import psutil
 from capture import open_pair, SIZE
 from detect import Motion, Detector, rim_hint, digits
 from geometry import Camera, initial, layout, board, intrinsics, solve
+from network import Joiner, Network
 from tracking import Tracks, Shots, locate, live_sample
 
 cv2.setNumThreads(1)
@@ -86,9 +87,9 @@ class Storage:
                 raise ValueError('Profile not found.')
 
 
-def straighten():
+def straighten(side=900, focal=700):
     """A flat 65 degree view through the middle of the wide lens. QR readers expect straight edges."""
-    lens, side, focal = initial(0, SIZE), 900, 700
+    lens = initial(0, SIZE)
     flat = np.array([[focal, 0, side/2], [0, focal, side/2], [0, 0, 1]], float)
     return cv2.fisheye.initUndistortRectifyMap(np.array(lens['K']), np.array(lens['D']), np.eye(3), flat,
                                                (side, side), cv2.CV_16SC2)
@@ -105,6 +106,19 @@ def setup_codes(reader, flat, image):
         if codes:
             return codes, True
     return set(), seen
+
+
+def wifi_codes(reader, views, image):
+    """Read Wi-Fi QR codes. They hold more than a setup code, so the second view is closer and sharper."""
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    for sharp, view in enumerate(views):
+        flat = cv2.remap(gray, *view, cv2.INTER_CUBIC)
+        if sharp:
+            flat = cv2.addWeighted(flat, 3, cv2.GaussianBlur(flat, (0, 0), 3), -2, 0)
+        codes = [t for t in reader.detectAndDecodeMulti(flat)[1] or () if t.startswith('WIFI:')]
+        if codes:
+            return codes
+    return []
 
 
 class Worker:
@@ -129,7 +143,8 @@ class Worker:
         self.ocr = ThreadPoolExecutor(max_workers=1,thread_name_prefix='jersey')
         self.reading = None
         self.read_times = deque(maxlen=90)
-        for target in (self.process, self.players):
+        self.joiner = None
+        for target in (self.process, self.players, self.wifi):
             threading.Thread(target=self.guard, args=(target,), daemon=True).start()
 
     def guard(self, target):
@@ -305,6 +320,22 @@ class Worker:
                     cv2.putText(image, label, pt, cv2.FONT_HERSHEY_SIMPLEX, .58, (255, 255, 255), 2)
         return image
 
+    def wifi(self):
+        """While the unit has no network, look for a Wi-Fi code. Frames stay in memory."""
+        reader, views = cv2.QRCodeDetector(), (straighten(), straighten(1200, 1400))
+
+        def look():
+            return {text for s in self.sensors if s.frames and s.status()['online']
+                    for text in wifi_codes(reader, views, s.frames[-1][1])}
+        while True:
+            try:
+                self.joiner = self.joiner or Joiner(Network(), look)
+                wait = self.joiner.step()
+            except Exception:
+                # No NetworkManager here, or it is restarting. The cameras do not depend on it.
+                wait = 20
+            time.sleep(wait)
+
     def scan(self):
         """Only used while nobody owns this unit. Frames stay in memory and are never returned."""
         if self.active():
@@ -379,6 +410,7 @@ class Worker:
                     cpu=getattr(self, 'cpu', None), memory=psutil.virtual_memory().percent,
                     temperature=float(temp.read_text())/1000 if temp.exists() else None,
                     network=[k for k, v in psutil.net_if_stats().items() if v.isup and k!='lo'],
+                    wifi=self.joiner.name if self.joiner else None,
                     latency=round(float(np.median(list(self.latency))), 1) if self.latency else None,
                     skew=round(float(np.median(list(self.skew))), 2) if self.skew else None,
                     model=bool(self.detector), inferences=rate(self.inferences), errors=list(self.errors),
@@ -408,6 +440,8 @@ class Worker:
             return self.status()
         if route=='scan':
             return self.scan()
+        if route=='shown':
+            return {'proofs': self.joiner.shown() if self.joiner else []}
         if route=='calibrate':
             with self.lock:
                 return self.calibration(body)

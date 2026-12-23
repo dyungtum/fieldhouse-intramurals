@@ -311,6 +311,7 @@
 .pairing form{display:grid;gap:14px}
 .pairing .pair :is(.pri,.btn,.ghost):not(.with-show *){width:100%;justify-content:center;min-height:48px;text-align:center}
 .pairing .pair .big{margin:0}
+.pairing .nexts{display:grid;gap:10px}
 .pairing .code{font:600 24px/1 var(--sans)!important;letter-spacing:.12em;text-align:center;text-transform:uppercase;min-height:56px!important;font-variant-numeric:tabular-nums}
 .pairing .code::placeholder{color:color-mix(in srgb,var(--mut) 55%,transparent)}
 .with-show{display:grid;grid-template-columns:1fr auto;gap:4px}

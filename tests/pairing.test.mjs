@@ -1,9 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {mkdtempSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+import {createHash} from 'node:crypto';
 import {once} from 'node:events';
 import {createServer} from 'node:http';
 import {openDatabase,provision,provisionSetup,session} from '../server/accounts.mjs';
-import {claimed,fresh,issue} from '../server/pairing.mjs';
+import {claimed,fresh,issue,unitName,unitPlace} from '../server/pairing.mjs';
 import {transaction} from '../server/store.mjs';
 import {makeServer} from '../server/main.mjs';
 
@@ -12,7 +17,7 @@ async function setup(t,{staff=true}={}){
   const db=openDatabase(':memory:'),view={codes:[],seen:false,online:2};
   const password=pw();
   if(staff){provision(db,'director','organizer',password);provision(db,'scorer','scorekeeper',password)}
-  const unit=createServer(async(req,res)=>{for await(const _ of req);res.end(JSON.stringify(req.url==='/scan'?view:[]))});
+  const unit=createServer(async(req,res)=>{for await(const _ of req);res.end(JSON.stringify(req.url==='/scan'?view:req.url==='/shown'?{proofs:view.proofs||[]}:[]))});
   unit.listen(0,'127.0.0.1');await once(unit,'listening');
   const env={PUBLIC_ORIGIN:'http://127.0.0.1',VISION_PORT:unit.address().port,VISION_TOKEN:pw()};
   const server=makeServer(db,env);
@@ -43,7 +48,7 @@ test('an organizer adds a phone with a code that works once and carries only its
   assert.ok(!JSON.stringify(db.prepare('SELECT * FROM pairing').all()).includes(code.replace('-','')),'only a hash is stored');
   // Lower case, spaces and look-alike letters are fine.
   const typed=' '+code.toLowerCase().replace('-',' ').replaceAll('0','o').replaceAll('1','l');
-  assert.deepEqual((await phone('/api/pair/check',{code:typed})).body,{kind:'device',role:'scorekeeper',unit:'Court unit'});
+  assert.deepEqual((await phone('/api/pair/check',{code:typed})).body,{kind:'device',role:'scorekeeper',unit:'Court unit',place:'gym'});
   assert.equal((await phone('/api/pair/finish',{code:typed,name:'  '})).status,400);
   assert.equal((await phone('/api/pair/finish',{code:typed,name:'Front table iPad',kind:'tablet',role:'organizer',username:'director'})).status,200);
   const account=await phone.account();
@@ -100,7 +105,7 @@ test('codes expire, a new one replaces the last, and guessing is slowed down',as
 test('a new unit is claimed only by the browser whose code its cameras see',async t=>{
   const {db,view,browser}=await setup(t,{staff:false}),owner=browser(),other=browser();
   assert.equal((await owner('/')).location,'/pair');
-  assert.deepEqual((await owner('/api/unit')).body,{name:'Court unit',claimed:false,fresh:true,cameras:true});
+  assert.deepEqual((await owner('/api/unit')).body,{name:'Court unit',place:'gym',claimed:false,fresh:true,cameras:true});
   assert.equal((await owner('/api/pair/look',{})).status,410);
   const {token}=(await owner('/api/pair/begin',{})).body;
   await other('/api/pair/begin',{});
@@ -112,7 +117,7 @@ test('a new unit is claimed only by the browser whose code its cameras see',asyn
   assert.equal((await owner('/api/pair/finish',{code,username:'coach',password:'short'})).status,400);
   assert.equal((await owner('/api/pair/finish',{code,username:'coach',password:pw(),unit:'Main gym'})).status,200);
   assert.equal((await owner.account()).role,'organizer');
-  assert.deepEqual((await owner('/api/unit')).body,{name:'Main gym',claimed:true,fresh:false,cameras:true});
+  assert.deepEqual((await owner('/api/unit')).body,{name:'Main gym',place:'gym',claimed:true,fresh:false,cameras:true});
   assert.equal((await owner('/')).status,200);
   for(const path of ['begin','look'])assert.equal((await other('/api/pair/'+path,{})).status,409,'closed once claimed');
   assert.ok(claimed(db));
@@ -182,4 +187,37 @@ test('device names never collide with the names of automatic shots, and pairing 
   await pair('記録係');
   assert.equal((await phone.account()).id,'paired-device');
   assert.deepEqual((await director('/api/pair/list',{})).body.devices.map(d=>d.name),['記録係']);
+});
+
+test('the phone that put a unit on the Wi-Fi claims it without showing a second code',async t=>{
+  const {view,browser}=await setup(t,{staff:false}),phone=browser(),other=browser(),key='0123456789abcdef'.repeat(2);
+  const proof=createHash('sha256').update(key).digest('hex').slice(0,20);
+  assert.equal((await phone('/api/pair/wifi',{key})).status,404,'the cameras have not seen it');
+  view.proofs=[proof];
+  // Somebody who photographed the code has the proof, not the key.
+  for(const guess of [proof,'f'.repeat(32),undefined])assert.equal((await other('/api/pair/wifi',{key:guess})).status,404);
+  const {code}=(await phone('/api/pair/wifi',{key})).body;
+  assert.equal((await phone('/api/pair/finish',{code,place:'home',unit:'Driveway',username:'sam',password:pw()})).status,200);
+  assert.equal((await phone('/api/pair/wifi',{key})).status,409,'closed once claimed');
+});
+
+test('a unit set up at home says so to the app and to every phone that joins',async t=>{
+  const {db,browser}=await setup(t,{staff:false}),owner=browser(),phone=browser();
+  const {code}=issue(db,{kind:'owner',role:'organizer'});
+  assert.equal((await owner('/api/pair/finish',{code,place:'home',unit:'Driveway',username:'sam',password:pw()})).status,200);
+  assert.equal((await owner('/api/unit')).body.place,'home');
+  assert.equal((await owner('/api/pair/rename',{name:'Backyard'})).body.place,'home','a new name keeps the place');
+  const invite=(await owner('/api/pair/invite',{role:'scorekeeper'})).body;
+  assert.deepEqual((await phone('/api/pair/check',{code:invite.code})).body,{kind:'device',role:'scorekeeper',unit:'Backyard',place:'home'});
+});
+
+test('a database from before homes had their own setup still opens, as a gym',()=>{
+  const path=join(mkdtempSync(join(tmpdir(),'fieldhouse-')),'old.sqlite'),old=new DatabaseSync(path);
+  old.exec("CREATE TABLE unit (id INTEGER PRIMARY KEY, name TEXT); INSERT INTO unit VALUES (1,'Court 1')");
+  old.close();
+  for(let i=0;i<2;i++){
+    const db=openDatabase(path);
+    assert.equal(unitName(db),'Court 1');assert.equal(unitPlace(db),'gym');
+    db.close();
+  }
 });

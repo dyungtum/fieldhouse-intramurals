@@ -920,7 +920,7 @@ function drawDiagnostics(){
   rows($('deviceRows'),[['Processor use',known(s.cpu,'%')],['Memory use',known(s.memory,'%')],
     ['Temperature',known(s.temperature==null?null:Math.round(s.temperature),' °C'),s.temperature>=80?'attn':''],
     ['Player detection',!s.model?'Not available':working?s.inferences+' per second':idle],['Jersey numbers read',working?(s.jerseyReads||0)+' per second':idle],
-    ['Network',s.network.join(', ')||'None'],['Software',s.version||'Unknown']]);
+    ['Network',s.wifi?'Wi-Fi: '+s.wifi:s.network.join(', ')||'None'],['Software',s.version||'Unknown']]);
 }
 click('restart',async()=>{if(await ask('Restart both cameras?','They come back in about a minute.','Restart cameras')){await call('restart');notify('Restarting the cameras')}});
 click('benchmark',async()=>{await call('benchmark');notify('Testing for 60 seconds. Watch the numbers here.')});

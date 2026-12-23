@@ -75,6 +75,26 @@ async function check(){
       await fits();
       await act('home').first().click();
       // The demo camera says what it is, asks when it is not sure, and its tracks open in 3D.
+      // A new unit gets the home Wi-Fi from this phone's screen. Nothing is sent or saved.
+      await act('connect').click();
+      await page.getByRole('button',{name:'Set up a new unit'}).click();
+      const sheet=page.locator('.wifi-setup'),sent=[];
+      page.on('request',r=>sent.push(r.url()+(r.postData()||'')));
+      await sheet.getByLabel('Network name').fill('Sam’s; House');
+      await sheet.getByLabel('Wi-Fi password').fill('short');
+      await sheet.getByRole('button',{name:'Show code'}).click();
+      assert.equal(await sheet.locator('.qr').count(),0,'a password that cannot work is caught here');
+      await sheet.getByLabel('Wi-Fi password').fill('basketball2024');
+      if(process.env.SHOTS)await sheet.screenshot({path:`${process.env.SHOTS}/wifi-form-${width}.png`});
+      await sheet.getByRole('button',{name:'Show code'}).click();
+      await sheet.locator('.qr svg').waitFor();
+      assert.match(await sheet.getByRole('link',{name:'Open my court unit'}).getAttribute('href'),/^https:\/\/basketball\.local:8443\/pair#wifi=[0-9a-f]{32}$/);
+      if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/wifi-code-${width}.png`});
+      assert.equal(await sheet.evaluate(e=>e.scrollWidth<=e.clientWidth),true);
+      await sheet.getByRole('button',{name:'Change Wi-Fi details'}).click();
+      assert.equal(await sheet.getByLabel('Network name').inputValue(),'Sam’s; House');
+      await sheet.locator('[data-close]').click();
+      assert.ok(!sent.concat(await page.evaluate(()=>JSON.stringify({...localStorage,...sessionStorage}))).some(text=>text.includes('basketball2024')));
       await act('connect').click();
       await page.locator('[data-demo]').click();
       await act('start').click();
@@ -131,6 +151,19 @@ async function check(){
     await page.locator('[data-qp=end]').click();
     await page.getByText('2 of 3',{exact:true}).waitFor();
     assert.equal((await post('/api/play/list')).unit.session,null,'finishing lets go of the cameras');
+    // A set that ends with its last shot lets go too, without a warning.
+    await page.locator('[data-qp=home]').first().click();
+    await page.locator('[data-qp=setup][data-kind=free]').click();
+    await page.locator('.qp-setup [data-value="5"]').click();
+    await page.locator('.qp-setup .pri').click();
+    await page.locator('.qp-tag').getByText('Simulated cameras').waitFor();
+    for(let i=1;i<=5;i++){
+      await post('/drill/stripe');
+      await page.waitForFunction(n=>document.querySelectorAll('.qp-dots .made').length===n,i);
+    }
+    await page.getByText('5 of 5',{exact:true}).waitFor();
+    await page.waitForFunction(()=>!document.querySelector('.qp-tag'));
+    assert.equal(await page.getByText('The cameras stopped counting').count(),0);
     assert.equal(await score(),before,'the scorebook never changes');
     assert.deepEqual(errors,[]);
     console.log('Quick play works at home and on the court unit.');

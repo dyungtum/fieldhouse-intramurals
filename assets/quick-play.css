@@ -121,7 +121,18 @@
 .qp-shirts label{display:flex;align-items:center;gap:8px}
 .qp-shirts input{width:44px;height:44px;padding:2px;border:1px solid var(--line);border-radius:8px;background:none}
 .qp-setup:not(:has([name=shirts]:checked)) .qp-shirts{display:none}
-.qp-connect>.pri{width:100%;min-height:50px;margin-top:18px}
+.qp-connect>:is(.pri,.btn){width:100%;justify-content:center;min-height:50px;margin-top:10px}
+.qp-connect>.pri{margin-top:18px}
+.wifi-setup [data-step]{display:grid;gap:14px}
+.wifi-setup p{margin:0}
+.wifi-setup .with-show{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px}
+.wifi-setup :is(.pri,[data-back]){width:100%;justify-content:center;min-height:50px}
+.wifi-setup .chk{display:flex;align-items:center;gap:10px;min-height:44px}
+.wifi-setup .err:empty{display:none}
+/* As wide as the phone allows. Every extra millimeter lets the cameras read it from farther away. */
+.wifi-setup .code-card{justify-self:center;width:100%;max-width:380px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:white;line-height:0}
+.wifi-setup .qr svg{display:block;width:100%;height:auto}
+.wifi-setup h2:focus{outline:none}
 .qp-connect .how{gap:10px}
 .qp-or{display:flex;align-items:center;gap:14px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
 .qp-or p{flex:1;margin:0}.qp-or :is(b,small){display:block}.qp-or small{color:var(--mut)}
