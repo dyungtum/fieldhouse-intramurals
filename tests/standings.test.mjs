@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { NEW_TIEBREAKERS, rankRows, tieOrder } from '../src/standings.js';
+import { NEW_TIEBREAKERS, rankRows, advanceOrder, tieOrder } from '../src/standings.js';
 
 // games: [winner, loser, winner points, loser points]
 function table(names, games) {
@@ -45,6 +45,23 @@ test('teams level on everything are flagged as tied', () => {
 });
 test('older tournaments keep their order, and saved orders are cleaned up', () => {
   assert.deepEqual(tieOrder({}), ['diff', 'pf', 'pa', 'h2h']);
-  assert.deepEqual(tieOrder({tiebreakers: ['pf', 'nope', 'pf', 'h2h']}), ['pf', 'h2h', 'diff', 'pa']);
+  assert.deepEqual(tieOrder({tiebreakers: ['pf', 'nope', 'pf', 'h2h']}), ['pf', 'h2h']);
   assert.deepEqual(NEW_TIEBREAKERS, ['h2h', 'diff', 'pf', 'pa']);
+});
+
+const row = (id, w, l, diff, tied = false) => ({t: {id, name: id}, w, l, gp: w + l, pct: w / (w + l), diff, pf: 100 + diff, pa: 100, vs: {}, tied});
+test('wild cards go to the best team left in any pool, after the automatic places', () => {
+  const pools = [[row('A1', 3, 0, 30), row('A2', 2, 1, 5), row('A3', 1, 2, -9)], [row('B1', 3, 0, 20), row('B2', 2, 1, 12), row('B3', 0, 3, -30)], [row('C1', 2, 1, 9), row('C2', 1, 2, 1), row('C3', 1, 2, -4)]];
+  const seeds = advanceOrder(pools, NEW_TIEBREAKERS, 1);
+  assert.deepEqual(seeds.map(r => r.t.id), ['A1', 'B1', 'C1', 'B2', 'A2', 'C2', 'C3', 'A3', 'B3']);
+  assert.deepEqual(seeds.filter(r => !r.wild).length, 3);
+});
+test('a wild card never passes a team that finished ahead of it in its own pool', () => {
+  // A3 has the better differential, but A2 beat it head-to-head for second place.
+  const seeds = advanceOrder([[row('A1', 3, 0, 9), row('A2', 1, 2, -8), row('A3', 1, 2, 4)], [row('B1', 3, 0, 9), row('B2', 1, 2, -2)]], NEW_TIEBREAKERS, 1);
+  assert.deepEqual(seeds.map(r => r.t.id).slice(2), ['B2', 'A2', 'A3']);
+});
+test('teams from pools of different sizes are compared per game', () => {
+  const seeds = advanceOrder([[row('A1', 2, 0, 24)], [row('B1', 3, 0, 27)]], ['diff'], 1);
+  assert.deepEqual(seeds.map(r => r.t.id), ['A1', 'B1']);
 });

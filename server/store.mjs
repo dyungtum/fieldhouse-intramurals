@@ -48,7 +48,7 @@ export function snapshot(db,user){
     if(name==='tix'&&!user.role&&x.buyer!==user.owner)continue;
     let item=x;
     if(name==='teams'&&x.coach!==user.owner)item=pick(x,['id','tour','league','name','club','pool',...(user.role?['roster']:[])]);
-    if(name==='leagues')item=pick(x,['id','name','tour','sport','status','order','noSeason','noPlayoffs','brackets','maxTeams','poolSize','bracket','basis','guarantee']);
+    if(name==='leagues')item=pick(x,['id','name','tour','sport','status','order','noSeason','noPlayoffs','brackets','maxTeams','poolSize','bracket','basis','guarantee','advance','wild']);
     if(name==='games'&&!user.role)item=pick(x,['id','league','tour','home','away','status','when','location','stage','pool','hs','as','round','slot','bracket','hSeed','aSeed','hBye','aBye','cross','forfeit']);
     view[name][x.id]=item;
   }

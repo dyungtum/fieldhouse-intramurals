@@ -1,5 +1,13 @@
 // Each division can have its own format. Divisions saved before that use the tournament's.
-export const rulesFor = (t,d) => ({...t,bracket:d?.bracket||t.bracket,basis:d?.basis||t.basis,guarantee:d?.guarantee||t.guarantee});
+export const rulesFor = (t,d) => ({...t,bracket:d?.bracket||t.bracket,basis:d?.basis||t.basis,guarantee:d?.guarantee||t.guarantee,advance:d?.advance||t.advance,wild:d?.advance?d.wild:t.wild});
+// "Top teams only": how many each pool sends, plus wild cards. Older divisions send two, or four from a single pool.
+export const placesPerPool = (t,pools) => +t.advance||(pools>1?2:4);
+// `verb` is optional and matches the number of teams: "The winner advances", "The top 2 advance".
+export const advanceText = (t,pools,verb='') => {
+  const places=placesPerPool(t,pools),wild=pools>1?+t.wild||0:0;
+  const who=`${places===1?`The winner${pools>1?' of each pool':''}`:`The top ${places}${pools>1?' in each pool':''}`}${wild?` and ${wild} wild card${wild===1?'':'s'}`:''}`;
+  return verb?`${who} ${verb}${places===1&&!wild?'s':''}`:who;
+};
 export const poolCount = (teams,poolSize) => Math.max(1,Math.round(teams/Math.max(2,+poolSize||4)));
 const smallestToLargest = (teams,pools) => [Math.floor(teams/pools),Math.ceil(teams/pools)];
 export const poolText = (teams,pools) => {
@@ -22,7 +30,7 @@ export function bracketDefs(T,N,np) {
   const mk=(id,name,teams)=>({id,name,teams});
   if(N<2||T.bracket==='none')return [];
   if(T.bracket==='gold'&&N>=6)return [mk('gold','Gold bracket',Math.ceil(N/2)),mk('silver','Silver bracket',Math.floor(N/2))];
-  if(T.bracket==='top2')return [mk('champ','Championship',Math.min(N,np>1?2*np:4))];
+  if(T.bracket==='top2')return [mk('champ','Championship',Math.min(N,Math.max(2,placesPerPool(T,np)*Math.max(1,np)+(np>1?+T.wild||0:0))))];
   return [mk('champ','Championship',N)];
 }
 
