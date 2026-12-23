@@ -5192,7 +5192,7 @@ function eventFacts(T){
     </div>`}
 
 /* ----- setup wizard ----- */
-const TWZ=[['event','Event'],['divs','Divisions'],['rules','Game rules'],['courts','Courts & hours'],['reg','Registration'],['review','Review']];
+const TWZ=[['event','Event'],['courts','Courts & hours'],['divs','Divisions'],['rules','Game rules'],['reg','Registration'],['review','Review']];
 function tournamentDivisionUpdates({leagues,teams,games},event,previous,drafts){
   const current=Object.values(leagues).filter(division=>division.tour===event.id);
   const byId=new Map(previous.map((division,order)=>[division.id,{division,order}]));
@@ -5469,21 +5469,50 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
       <div class="division-names"><label>Division name<input data-dv="${i}:name" value="${esc(d.name)}" placeholder="${['14U Boys','16U Boys','15U Girls','17U Boys'][i%4]}"></label><label>Max teams<input data-dv="${i}:maxTeams" type="number" min="2" value="${esc(d.maxTeams)}" placeholder="No limit"></label></div>
       ${d.n?`<p class="hint">${pl1(d.n,'team')} registered so far.</p>`:''}${divisionDetails(d,i)}</section>`;
   }).join('');
-  const capBox=()=>{
+  const capState=()=>{
     const alerts=feasibility(w,finalDivisions()),f=scheduleFit({...fake(),id:edit?T.id:'wizard-draft'},finalDivisions(),edit?tTeams(T.id):[]),{needed,slots,over}=f,spare=slots-needed;
     const status=!over&&alerts.length?'Check team limits':over?`Short: ${pl1(f.short,'game')} won’t fit`:spare>0?`Everything fits · ${pl1(spare,'slot')} to spare`:'Everything fits, with no slots to spare';
     const copy=over
       ?`${fitLine(f)} ${fitWhy(f)} ${fitFix}${edit?'':' Registration starts closed until it fits, and you’ll be warned if you open it anyway.'}`
       :alerts.length?'':'Checked by building a test schedule with every division full. Coach availability and other bookings can still use up slots.';
-    return `<div class="cap${over?' over':''}"><b>${esc(status)}${copy?' '+infoTip(esc(copy)):''}</b><span style="font-size:14px">${over?`${f.needed} games needed · ${f.placed} game times available · ${f.short} short`:`${f.needed} games needed · ${f.slots} court slots`} · full field of ${f.teams} teams</span><div class="prog"><i style="width:${slots?Math.min(100,Math.round(needed/slots*100)):100}%"></i></div>${alerts.map(a=>`<strong class="capacity-warning">${esc(a)}</strong>`).join('')}</div>`;
+    const bar=`<div class="prog"><i style="width:${slots?Math.min(100,Math.round(needed/slots*100)):100}%"></i></div>`;
+    return {f,over,alerts,bar,head:`${esc(status)}${copy?' '+infoTip(esc(copy)):''}`,warnings:alerts.map(a=>`<strong class="capacity-warning">${esc(a)}</strong>`).join('')};
+  };
+  const fitCounts=(f,over)=>over?`${f.needed} games needed · ${f.placed} game times available · ${f.short} short`:`${f.needed} games needed · ${pl1(f.slots,'court slot')}`;
+  const capBox=()=>{
+    const {f,over,bar,head,warnings}=capState();
+    return `<div class="cap${over?' over':''}"><b>${head}</b><span style="font-size:14px">${fitCounts(f,over)} · full field of ${f.teams} teams</span>${bar}${warnings}</div>`;
+  };
+  // Before there are divisions to check, the Courts step shows how many games the courts can hold.
+  const divisionStep=TWZ.findIndex(([key])=>key==='divs');
+  // The most teams that fit in divisions of about 8 (three pool games, then a bracket), checked with test schedules.
+  const roomForTeams=(event,slots)=>{
+    const typical={...newDivision(),poolSize:4},rules=finalRules({...typical,maxTeams:8});
+    const split=n=>{const count=Math.max(1,Math.round(n/8));return Array.from({length:count},(_,i)=>({...typical,...rules,id:`room-${i}`,name:`Room ${i+1}`,maxTeams:Math.floor((n+i)/count)}))};
+    let n=Math.min(64,Math.floor(slots/2));
+    while(n>=6&&(tournamentCapacity(event,split(n)).over||scheduleFit(event,split(n)).over))n--;
+    return n>=6?n:0;
+  };
+  const roomBox=()=>{
+    if(seen>=divisionStep)return capBox();
+    const event={...fake(),id:'wizard-draft'},slots=slotCount(event),courts=courtsOf(event).length,teams=roomForTeams(event,slots);
+    return `<div class="cap"><b>Room for ${pl1(slots,'game')} ${infoTip('Every court, for every hour it’s open, divided by the time per game. Rest and bracket rounds can leave some of these slots unused. The number of teams comes from test schedules with divisions of about 8, where everyone plays 3 pool games and then a bracket. The next step checks your own divisions.','How this is counted')}</b><span style="font-size:14px">${pl1(courts,'court')} · ${pl1(w.days.length,'day')}${teams?` · ${teams===64?'more than 60':`about ${teams}`} teams`:''}</span></div>`;
+  };
+  // The Divisions step keeps the court space in view while team limits change.
+  const capMeter=()=>{
+    const open=w.divs.filter(d=>!+d.maxTeams),slots=slotCount(fake());
+    if(open.length===w.divs.length)return `<div class="cap cap-meter"><b>Room for ${pl1(slots,'game')}</b><span>Enter max teams to see if they fit.</span></div>`;
+    const {f,over,bar,head,warnings}=capState();
+    return `<div class="cap cap-meter${over?' over':''}"><b>${head}</b><span>${fitCounts(f,over)}</span>${bar}${warnings}${open.length?`<span class="cap-open">Not counted: ${esc(open.map(d=>d.name||`Division ${w.divs.indexOf(d)+1}`).join(', '))}, because there’s no team limit.</span>`:''}</div>`;
   };
   const body=k=>{
-    if(k==='event')return `<div class="two event-fields">${inp('name','Tournament name','text',' placeholder="Winter Hoops Classic" required')}${inp('city','City or host site','text',' placeholder="Springfield, IL"')}${inp('start','First day','date')}${inp('end','Last day','date')}</div><p class="hint">Up to seven days. You set game hours for each day on the Courts step.</p>`;
+    if(k==='event')return `<div class="two event-fields">${inp('name','Tournament name','text',' placeholder="Winter Hoops Classic" required')}${inp('city','City or host site','text',' placeholder="Springfield, IL"')}${inp('start','First day','date')}${inp('end','Last day','date')}</div><p class="hint">Up to seven days. Next, you’ll set courts and game hours.</p>`;
     if(k==='divs')return `<p class="step-lead">Add one for each age group or skill level. Teams only play others in their division.</p><div class="division-list">${divisionList()}</div>
       <button type="button" class="division-add" data-x="addDiv">${icon('plus')}<span><b>Add another division</b><small>Starts with the same settings, so you only change what’s different.</small></span></button>`;
     if(k==='courts')return `<div class="fl">Venues</div>${w.venues.map((v,i)=>`<div class="wrow v"><label>Venue name<input data-vn="${i}:name" value="${esc(v.name)}" placeholder="${i?'Westside Rec Center':'North Fieldhouse'}"></label><label>Courts<input data-vn="${i}:courts" type="number" min="1" max="20" value="${esc(v.courts)}"></label><button type="button" class="x" data-x="rmVen" data-i="${i}" aria-label="Remove venue"${w.venues.length<2?' disabled':''}>×</button></div>`).join('')}<button type="button" class="btn sm" data-x="addVen">+ Add a venue</button>
-      <div class="fl" style="margin-top:18px">Game hours ${infoTip('The first game can start at the opening time. The last game has to finish by closing.','About game hours')}</div>${w.days.length?w.days.map((d,i)=>`<div class="wrow d"><span class="dl">${esc(dayName(d.date))}</span><label>First game<input data-dy="${i}:start" type="time" value="${esc(d.start)}"></label><label>Done by<input data-dy="${i}:end" type="time" value="${esc(d.end)}"></label></div>`).join(''):'<p class="muted">Pick dates on the Event step first.</p>'}${capBox()}`;
-    if(k==='rules')return `<div class="two">${inp('gameLen','Time per game (minutes)','number',' min="10" max="240"')}${inp('minRest','Rest between a team’s games (minutes)','number',' min="0" max="300"')}${inp('maxPerDay',!uses(format=>format!=='only')?'Daily limit per team':'Most pool games per team per day','number',' min="1" max="6"')}</div><p class="hint">Game time includes warm-up. Rest is extra.</p>
+      <div class="fl" style="margin-top:18px">Game hours ${infoTip('The first game can start at the opening time. The last game has to finish by closing.','About game hours')}</div>${w.days.length?w.days.map((d,i)=>`<div class="wrow d"><span class="dl">${esc(dayName(d.date))}</span><label>First game<input data-dy="${i}:start" type="time" value="${esc(d.start)}"></label><label>Done by<input data-dy="${i}:end" type="time" value="${esc(d.end)}"></label></div>`).join(''):'<p class="muted">Pick dates on the Event step first.</p>'}
+      <div class="two court-time">${inp('gameLen','Time per game (minutes)','number',' min="10" max="240"')}</div><p class="hint">Include warm-up and time to clear the court.</p>${roomBox()}`;
+    if(k==='rules')return `<div class="two">${inp('minRest','Rest between a team’s games (minutes)','number',' min="0" max="300"')}${inp('maxPerDay',!uses(format=>format!=='only')?'Daily limit per team':'Most pool games per team per day','number',' min="1" max="6"')}</div>
       ${w.days.length>1&&uses(format=>!['only','none'].includes(format))?`<div class="fl">When brackets start</div>${[['last','On the last day','Pool play fills the first day(s); every bracket game is on the final day.'],['asap','Right after pool play','A division’s bracket starts as soon as its pool games and rest time are done.']].map(([v,t,s])=>`<label class="opt"><input type="radio" name="bs" data-k="bracketStart" value="${v}"${(w.bracketStart||'last')===v?' checked':''}><span><b>${t}</b><small>${s}</small></span></label>`).join('')}`:''}${capBox()}`;
     if(k==='reg')return `<div class="two">${inp('fee','Entry fee per team ($, blank = free)','number',' min="0" step="0.01" placeholder="395"')}${inp('regClose','Registration closes','date',` min="${today()}"`)}</div><p class="hint">Fee changes apply to new registrations. You can record cash and check payments from Teams.</p>${hosted?'':'<p class="hint">Payments are simulated in this demo.</p>'}`;
     const F=fake(),dl=(a,b)=>`<dt>${a}</dt><dd>${b}</dd>`;
@@ -5532,6 +5561,7 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
         if(!num(venue.courts,1,20))return error(`Enter a whole number of courts from 1 to 20 for ${venue.name}.`,`[data-vn="${index}:courts"]`);
       }
       if(!w.days.length)return error('Pick dates on the Event step first.');
+      if(!num(w.gameLen,10,240))return error('Set time per game from 10 to 240 whole minutes.','[data-k="gameLen"]');
       for(const [index,day] of w.days.entries()){
         if(!day.start||!day.end||toMin(day.end)-toMin(day.start)<(+w.gameLen||50)){
           return error(`${dayName(day.date)} needs enough time for at least one game.`,`[data-dy="${index}:${day.start?'end':'start'}"]`);
@@ -5539,7 +5569,6 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
       }
     }
     if(key==='rules'){
-      if(!num(w.gameLen,10,240))return error('Set time per game from 10 to 240 whole minutes.','[data-k="gameLen"]');
       if(!num(w.minRest,0,300))return error('Set rest time from 0 to 300 whole minutes.','[data-k="minRest"]');
       if(!num(w.maxPerDay,1,6))return error('Set a daily limit from 1 to 6 whole games.','[data-k="maxPerDay"]');
     }
@@ -5553,7 +5582,7 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
   };
   const draw=(problem)=>{if(!edit&&(step>0||resumed))keepDraft();const sh=modal(`<header class="row sp schedule-builder-heading"><h3 style="margin:0">${edit?'Edit tournament':'New tournament'}</h3><button type="button" data-wizard-close class="ghost close-x" aria-label="Close">${icon('close')}</button></header>
     <div class="tour-setup-body"><div class="wz t6" role="group" aria-label="Tournament setup steps">${TWZ.map(([key,label],index)=>`<button type="button" data-x="go" data-i="${index}" class="${index===step?'on':index<=seen?'ok':''}"${index>seen?' disabled':''}${index===step?' aria-current="step"':''}><span class="step-number">${index+1}</span> <span class="wz-label">${label}</span></button>`).join('')}</div>${showResumed?'<div class="filebox row sp"><span>Draft restored.</span><button type="button" class="ghost sm" data-x="fresh">Start over</button></div>':''}<h2>${TWZ[step][1]}</h2>${body(TWZ[step][0])}</div>
-    <footer class="schedule-builder-actions"><p class="err" id="ferr" role="alert" tabindex="-1"></p><div class="row sp"><div class="row">${step?'<button type="button" class="btn" data-x="back">Back</button>':''}${edit?'':'<button type="button" class="ghost" data-x="later">Finish later</button>'}</div><div class="row">${edit&&step<TWZ.length-1?'<button type="button" class="btn" data-x="next">Next</button><button type="button" class="pri" data-x="save">Save changes</button>':`<button type="button" class="pri" data-x="next">${step===TWZ.length-1?(edit?'Save changes':capacity().over?'Create with registration closed':'Create tournament'):'Next'}</button>`}</div></div></footer>`);
+    <footer class="schedule-builder-actions">${TWZ[step][0]==='divs'?capMeter():''}<p class="err" id="ferr" role="alert" tabindex="-1"></p><div class="row sp"><div class="row">${step?'<button type="button" class="btn" data-x="back">Back</button>':''}${edit?'':'<button type="button" class="ghost" data-x="later">Finish later</button>'}</div><div class="row">${edit&&step<TWZ.length-1?'<button type="button" class="btn" data-x="next">Next</button><button type="button" class="pri" data-x="save">Save changes</button>':`<button type="button" class="pri" data-x="next">${step===TWZ.length-1?(edit?'Save changes':capacity().over?'Create with registration closed':'Create tournament'):'Next'}</button>`}</div></div></footer>`);
     sh.classList.add('wide','tour-setup-sheet');dragTies(sh);
     const close=sh.querySelector('[data-wizard-close]');
     const cancel=()=>onCancel?onCancel():closeM();
@@ -5583,17 +5612,21 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
         if(choice==='pools')d.poolSize=value.startsWith('size')?+value.slice(4):+d.maxTeams/+value;
         if(choice==='games')Object.assign(d,+value<poolSetup(d).poolmates?{basis:'total',guarantee:+value+1}:{basis:'pool',guarantee:+value});
         if(choice!=='pools')d.touched=true;
+        updateMeter();
         sh.querySelector(`[data-details="${row}"]`).outerHTML=divisionDetails(d,+row);
         sh.querySelector(`[data-choice="${choice}"][data-i="${row}"]${e.target.type==='radio'?':checked':''}`).focus({preventScroll:true});
         return;
       }
-      const live=['rules','courts'].includes(TWZ[step][0]);if(e.target.matches('[data-k=start],[data-k=end]')||live&&e.target.matches('input')){read(sh);if(e.target.dataset.k==='start'&&(!w.end||w.end<w.start)){w.end=w.start;const e2=sh.querySelector('[data-k=end]');if(e2)e2.value=w.end}syncDays();if(live){const c=sh.querySelector('.cap');if(c)c.outerHTML=capBox()}}};
+      const live=['rules','courts'].includes(TWZ[step][0]);if(e.target.matches('[data-k=start],[data-k=end]')||live&&e.target.matches('input')){read(sh);if(e.target.dataset.k==='start'&&(!w.end||w.end<w.start)){w.end=w.start;const e2=sh.querySelector('[data-k=end]');if(e2)e2.value=w.end}syncDays();if(live){const c=sh.querySelector('.cap');if(c)c.outerHTML=TWZ[step][0]==='courts'?roomBox():capBox()}}};
+    let meterTimer=0;
+    const updateMeter=()=>{clearTimeout(meterTimer);meterTimer=setTimeout(()=>{const meter=sh.querySelector('.cap-meter');if(meter?.isConnected)meter.outerHTML=capMeter()},200)};
     // Pools and the summary follow the team limit as it's typed.
     sh.oninput=e=>{
       const [i,field]=(e.target.dataset.dv||'').split(':');
       if(!field)return;
       read(sh);
       if(field==='maxTeams')sh.querySelector(`[data-details="${i}"]`).outerHTML=divisionDetails(w.divs[i],+i);
+      if(field==='maxTeams')updateMeter();
       if(field==='name')sh.querySelector('.division-setup h3').textContent=w.divs[i].name||`Division ${+i+1}`;
     };
     sh.onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;read(sh);const x=b.dataset.x,i=+b.dataset.i;if(x!=='fresh')showResumed=false;

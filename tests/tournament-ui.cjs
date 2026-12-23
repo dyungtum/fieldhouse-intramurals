@@ -71,14 +71,17 @@ async function check(browser, { name, width, height, colorScheme }) {
   await page.fill('[data-k=start]', dayFromNow(0));
   await page.fill('[data-k=end]', dayFromNow(1));
   await page.click('[data-x=next]');
-  await page.fill('[data-dv="0:name"]', '14U Boys');
-  await page.fill('[data-dv="0:maxTeams"]', '8');
-  await fits('Setup: divisions');
-  await page.click('[data-x=next]');
-  await page.fill('[data-k=gameLen]', '50');
-  await page.click('[data-x=next]');
+  // Courts come first, so the Divisions step can show how much of them each team limit uses.
   await page.fill('[data-vn="0:name"]', 'Lakeside Gym');
   await page.fill('[data-vn="0:courts"]', '3');
+  await page.fill('[data-k=gameLen]', '50');
+  await fits('Setup: courts');
+  await page.click('[data-x=next]');
+  await page.fill('[data-dv="0:name"]', '14U Boys');
+  await page.fill('[data-dv="0:maxTeams"]', '8');
+  await page.locator('.cap-meter', { hasText: 'games needed' }).waitFor();
+  await fits('Setup: divisions');
+  await page.click('[data-x=next]');
   // Leaving part way keeps the draft.
   await page.click('[data-x=later]');
   await closed();
