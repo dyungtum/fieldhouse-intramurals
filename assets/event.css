@@ -686,3 +686,11 @@ main:has(.tour-index) > .directory-heading { display: flex; flex-flow: row; alig
   .schedule-tools .tour-schedule-disclosure > summary { min-width: 88px; padding-inline: 8px; gap: 4px; }
   .schedule-tools .schedule-dates button { padding-inline: 2px; letter-spacing: -.01em; white-space: nowrap; }
 }
+
+/* Tournament setup: one block per division, with its own format. */
+.div-setup + .div-setup { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.div-format { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 8px; margin-top: 10px; }
+:is(#modal,.modal-out) .sheet .div-format label { margin: 0; }
+.div-format .hint { grid-column: 1 / -1; margin: 0; }
+.div-setup + [data-x] { margin-top: 16px; }
+@media(max-width: 420px) { .div-format { grid-template-columns: minmax(0,1fr); } }
