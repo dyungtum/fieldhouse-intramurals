@@ -1,3 +1,20 @@
+// Each division can have its own format. Divisions saved before that use the tournament's.
+export const rulesFor = (t,d) => ({...t,bracket:d?.bracket||t.bracket,basis:d?.basis||t.basis,guarantee:d?.guarantee||t.guarantee});
+export const poolCount = (teams,poolSize) => Math.max(1,Math.round(teams/Math.max(2,+poolSize||4)));
+const smallestToLargest = (teams,pools) => [Math.floor(teams/pools),Math.ceil(teams/pools)];
+export const poolText = (teams,pools) => {
+  const [small,large]=smallestToLargest(teams,pools);
+  return pools===1?`1 pool of ${teams}`:small===large?`${pools} pools of ${small}`:`${pools} pools of ${small} or ${large}`;
+};
+// Pool setups that work for this many teams: three to eight teams in each. `current` always stays on the list.
+export function poolChoices(teams,current){
+  const counts=[];
+  for(let pools=1;pools<=teams;pools++){
+    const [small,large]=smallestToLargest(teams,pools);
+    if(pools===current||large<=8&&(small>=3||pools===1))counts.push(pools);
+  }
+  return counts;
+}
 export const includesBracket = t => ['all','gold'].includes(t.bracket) && t.basis === 'total';
 export const poolTarget = t => t.bracket === 'only' ? 0 : Math.max(1,(+t.guarantee || 3) - Number(includesBracket(t)));
 
@@ -24,7 +41,7 @@ export function targetPairs(ids,k) {
 export function estGames(event,n,poolSize){
   if(n<2)return 0;
   if(event.bracket==='only')return n-1;
-  const pools=Math.max(1,Math.round(n/Math.max(2,+poolSize||4)));
+  const pools=poolCount(n,poolSize);
   const large=n%pools,small=Math.floor(n/pools);
   const k=Math.min(poolTarget(event),n-1);
   const sum=f=>(pools-large)*f(small)+large*f(small+1);
@@ -39,21 +56,20 @@ export function feasibility(event,divisions){
   const gap=Math.ceil((len+(+event.minRest||0))/step)*step;
   const days=(event.days||[]).map(d=>Math.max(0,1+Math.floor((minutes(d.end)-minutes(d.start)-len)/gap)));
   const limit=days.reduce((s,n)=>s+Math.min(max,n),0);
-  const only=event.bracket==='only',target=poolTarget(event);
   const sum=days.reduce((s,n)=>s+n,0);
-  const playoffs=only?limit:event.bracketStart==='last'?days.at(-1):sum;
-  const warnings=[];
-  if(!only&&target>limit)warnings.push(`At most ${limit} pool games per team fit with these hours, rest and daily limit. You need ${target}.`);
-  for(const d of divisions){
+  const warnings=new Set();
+  for(const d of divisions.length?divisions:[{}]){
+    const rules=rulesFor(event,d),only=rules.bracket==='only',target=poolTarget(rules);
+    const playoffs=only?limit:event.bracketStart==='last'?days.at(-1):sum;
+    if(!only&&target>limit)warnings.add(`At most ${limit} pool games per team fit with these hours, rest and daily limit. You need ${target}.`);
     const n=+d.maxTeams;
     if(!n)continue;
-    if(target>=n)warnings.push(`${d.name} needs at least ${target+1} teams for ${target} different opponents.`);
-    const np=Math.max(1,Math.round(n/(+d.poolSize||4)));
-    const rounds=Math.max(0,...bracketDefs(event,n,np).map(b=>Math.ceil(Math.log2(b.teams))));
-    if(rounds>playoffs)warnings.push(`${d.name} needs ${rounds} bracket rounds. Only ${playoffs} fit with these hours and rest rules.`);
-    else if(rounds && rounds+target>sum && target<=limit)warnings.push(`A finalist in ${d.name} may need ${rounds+target} games. Only ${sum} fit with the current rest time.`);
+    if(target>=n)warnings.add(`${d.name} needs at least ${target+1} teams for ${target} different opponents.`);
+    const rounds=Math.max(0,...bracketDefs(rules,n,poolCount(n,d.poolSize)).map(b=>Math.ceil(Math.log2(b.teams))));
+    if(rounds>playoffs)warnings.add(`${d.name} needs ${rounds} bracket rounds. Only ${playoffs} fit with these hours and rest rules.`);
+    else if(rounds && rounds+target>sum && target<=limit)warnings.add(`A finalist in ${d.name} may need ${rounds+target} games. Only ${sum} fit with the current rest time.`);
   }
-  return warnings;
+  return [...warnings];
 }
 
 const normalize=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
