@@ -4,11 +4,13 @@ One local Raspberry Pi hosts Fieldhouse, the staff interface, two OV5647 streams
 
 ## First-time setup
 
+A unit set up **At home** opens on Quick play and says “Can play” and “Can manage” instead of Scorekeeper and Organizer. The roles, the protection and the calibration are the same.
+
 A new unit does not need a monitor, a password from the installer or a mount. It can sit on a table.
 
 1. Plug it in and wait about a minute. Join its Wi-Fi network with a phone and open [basketball.local:8443](https://basketball.local:8443/). The browser warns about the certificate the first time, because the unit makes its own.
 2. Tap **Get started** and turn the phone’s screen toward either camera, 15 to 25 cm away. The page shows a random QR code, and the unit has to see it with its own cameras. That proves you are standing next to it.
-3. Name the unit and create the organizer login. The page then checks both cameras.
+3. Choose **At home** or **Gym or league**, name the unit and create its login. The page then checks both cameras.
 4. Open **Devices → Add device** and scan the code with the phone or tablet at the scorer’s table. Choose **Scorekeeper** or **Organizer** first. There is no password to type.
 
 If the cameras cannot read the phone, make a setup link over SSH instead. On Windows, run `./device/claim.ps1`, which opens the link in the browser. On the unit, run `bash ~/.local/share/fieldhouse/current/device/claim.sh`. The link works once, for 30 minutes. It is also the way back in when every organizer has lost access.

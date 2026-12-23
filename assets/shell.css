@@ -5,7 +5,8 @@
   --ease: cubic-bezier(.2,.75,.25,1);
   --caret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237e8b9f' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
-html { scroll-padding: 90px 0 calc(var(--bar) + 16px); }
+/* Buttons already move when pressed, so the browser's own blue flash stays off. */
+html { scroll-padding: 90px 0 calc(var(--bar) + 16px); -webkit-tap-highlight-color: transparent; }
 
 /* ---------- Tabs: one orange underline everywhere. It slides to the new tab (src/motion.js). ---------- */
 :is(#nav, [data-tabs], .tour-tabs, .league-tabs, .match-tabs) > button { position: relative; }

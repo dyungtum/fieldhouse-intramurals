@@ -648,7 +648,10 @@ function goCampus(move){
   renderWorkspacePage();
 }
 /* The same few places for everyone, in the same order. Setup pages wait in the account menu, so the bar never needs a More. */
+const atHome=document.querySelector('meta[name=fieldhouse-place]')?.content==='home';
 const PLACES={
+  // A court unit at someone's house is for playing first.
+  house:[['play','Quick play'],['games','Games'],['tours','Tournaments']],
   tour:[['home','Home'],['games','Games'],['tours','Tournaments'],['play','Quick play']],
   player:[['home','Home'],['schedule','Games'],['leagues','Leagues'],['team','My team'],['play','Quick play']],
   official:[['work','Home'],['schedule','Games'],['people','Players'],['play','Quick play']],
@@ -656,7 +659,7 @@ const PLACES={
 };
 const placeIcons={Home:'home',Games:'court',Tournaments:'trophy',Leagues:'trophy','My team':'people',Players:'people',People:'people','Quick play':'rim'};
 const leagueSpace=()=>!hosted&&md()==='im';
-const places=()=>PLACES[leagueSpace()?role():'tour'];
+const places=()=>PLACES[atHome?'house':leagueSpace()?role():'tour'];
 const gamesPlace=()=>places()[1][0];
 function accountPages(){
   const R=role(),league=leagueSpace();
@@ -1294,9 +1297,9 @@ const accountPagesHtml=()=>{const pages=accountPages();return pages.length?`<sec
 function hostedMenu(){
   const camera=document.querySelector('meta[name=fieldhouse-camera]'),organizer=account.role==='organizer';
   const link=(href,glyph,label,hint)=>`<a href="${href}">${icon(glyph)}<span>${label}<small>${hint}</small></span>${icon('right')}</a>`;
-  const sheet=modal(`${accountHead(account.paired?'phone':roleIcons[account.role],account.label,`${account.role==='organizer'?'Organizer':'Scorekeeper'}${account.paired?' · Paired device':''}`)}
-    ${accountPagesHtml()}${camera?`<section class="account-rows">${link('/device','camera','Court camera','Live tracking, review and calibration')}${organizer?link('/device#add','phone','Add a phone or tablet','Scan a code to pair it'):''}</section>`:''}
-    <div class="account-out">${account.paired?'<p class="muted">Signing out unpairs this device. An organizer can pair it again.</p>':''}<button type="button" class="btn" data-act="signOut">Sign out</button></div>`);
+  const sheet=modal(`${accountHead(account.paired?'phone':roleIcons[account.role],account.label,`${atHome?organizer?'Can play and manage the hoop':'Can play':`${organizer?'Organizer':'Scorekeeper'}${account.paired?' · Paired device':''}`}`)}
+    ${accountPagesHtml()}${camera?`<section class="account-rows">${link('/device','camera','Court camera',atHome?'See the cameras and line them up':'Live tracking, review and calibration')}${organizer?link('/device#add','phone','Add a phone or tablet',atHome?'Let family and friends play too':'Scan a code to pair it'):''}</section>`:''}
+    <div class="account-out">${account.paired?`<p class="muted">Signing out unpairs this device. ${atHome?'The owner':'An organizer'} can pair it again.</p>`:''}<button type="button" class="btn" data-act="signOut">Sign out</button></div>`);
   sheet.classList.add('gd-sign-in','account-menu');
 }
 function staffSignIn({note=''}={}){

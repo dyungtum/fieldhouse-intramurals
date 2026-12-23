@@ -125,6 +125,21 @@ test('a session left open overnight, or finished by its last shot, stops the cam
   hold(db);
   assert.equal(settings(db).quick?JSON.parse(db.prepare('SELECT data FROM quick ORDER BY updated DESC').get().data).shots.length:5,5);
 });
+test('a finished game frees the cameras, and undoing its last shot takes them back',async t=>{
+  const {db,call,begin,shot}=await setup(t),s=await begin({kind:'free',goal:5}),at=Date.now();
+  for(let i=0;i<5;i++)ingest(db,shot({points:1,captured:at+i*3000}));
+  hold(db);
+  assert.equal((await call('list')).unit.session,null);
+  const undo=async()=>{const {session}=await call('get',{id:s.id});return call('change',{id:s.id,command:{type:'remove',shot:session.shots.findLast(e=>!e.removed).id}})};
+  await undo();
+  assert.equal((await call('get',{id:s.id})).camera,true);
+  assert.equal(ingest(db,shot({points:1,captured:Date.now()+90000})),'posted');
+  // Somebody else started playing, so the cameras stay with them.
+  hold(db);
+  const other=await begin({kind:'shoot'});
+  await undo();
+  assert.equal((await call('list')).unit.session,other.id);
+});
 test('cameras that are off or not lined up are refused in plain words',async t=>{
   const {state,call}=await setup(t),{session:s}=await call('create',{session:{kind:'shoot'}});
   state.ready=false;

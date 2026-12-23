@@ -1,7 +1,7 @@
 // Quick play on a court unit. Sessions live beside the scorebook and never touch it.
 // Anyone paired as staff can start one. The rules are in src/play.js, shared with the browser.
 import {requireValue} from './store.mjs';
-import {change,counted,create,fromCamera,open} from '../src/play.js';
+import {change,counted,create,fromCamera,open,over} from '../src/play.js';
 import {current,save} from './camera.mjs';
 
 const tracking=['shadow','review','auto'];
@@ -16,7 +16,8 @@ function store(db,s){
 }
 // Rules throw plain errors. People should read the message, not see a server failure.
 const obey=run=>{try{return run()}catch(e){requireValue(false,e.message,409)}};
-export const playing=(db,c)=>{const s=load(db,c.quick);return !!s&&!s.ended};
+// A finished game lets go of the cameras. Undoing its last shot picks them up again.
+export const playing=(db,c)=>{const s=load(db,c.quick);return !!s&&!s.ended&&!over(s)};
 
 // A detection becomes a shot only in the session that asked for the cameras.
 export function feed(db,c,p){
@@ -42,6 +43,12 @@ const light=s=>{
 };
 const watching=(db,id)=>{const c=current(db);return !!c.quick&&c.quick===id&&tracking.includes(c.mode)};
 
+// Only when nobody has used or stopped the cameras since the game finished by itself.
+function again(db,id){
+  const [now,before]=db.prepare('SELECT config FROM assignments ORDER BY rowid DESC LIMIT 2').all().map(r=>JSON.parse(r.config));
+  if(now?.mode==='stop'&&!now.actor&&before?.quick===id&&tracking.includes(before.mode))
+    save(db,{...before,epoch:crypto.randomUUID(),at:Date.now()});
+}
 export async function quick(db,rpc,action,user,input,connected){
   const find=()=>{const s=load(db,input.id);requireValue(s,'This session was deleted.',404);return s};
   const release=id=>{if(watching(db,id))save(db,{epoch:crypto.randomUUID(),mode:'stop',at:Date.now(),actor:user.username})};
@@ -65,9 +72,10 @@ export async function quick(db,rpc,action,user,input,connected){
   if(action==='change'){
     const {type,shot,made,side,value,by,name,on,spot,id}=input.command||{};
     // A person can add a shot by hand. Only the cameras can add a tracked one.
-    const next=obey(()=>change(find(),{type,shot,made,side,value,by,name,on,spot,id,at:new Date().toISOString()}));
+    const was=find(),next=obey(()=>change(was,{type,shot,made,side,value,by,name,on,spot,id,at:new Date().toISOString()}));
     store(db,next);
     if(next.ended)release(next.id);
+    else if(over(was)&&!over(next))again(db,next.id);
     return {session:light(next)};
   }
   if(action==='delete'){release(input.id);db.prepare('DELETE FROM quick WHERE id=?').run(String(input.id));return {ok:true}}

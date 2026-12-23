@@ -7,7 +7,7 @@ import {readFile} from 'node:fs/promises';
 import {extname} from 'node:path';
 import {openDatabase,session,authenticate} from './accounts.mjs';
 import {requireValue,register,snapshot,transaction,update} from './store.mjs';
-import {access,check,claimed,finish,fresh,issue,leave,presence,rename,unitName,unpair} from './pairing.mjs';
+import {access,check,claimed,finish,fresh,issue,leave,presence,rename,unitName,unitPlace,unpair} from './pairing.mjs';
 import {checkout,webhook} from './checkout.mjs';
 
 const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp','.png':'image/png'};
@@ -28,14 +28,14 @@ async function body(req,limit=2_000_000){
   }
   return Buffer.concat(parts).toString();
 }
-async function serve(res,path,camera){
+async function serve(res,path,camera,place){
   if(path==='/')path='/index.html';
   if(path==='/demo')path='/assets/demo.html';
   const type=types[extname(path)];
   requireValue(type&&(path==='/index.html'||/^\/(assets|src)\/[\w./-]+$/.test(path))&&!path.includes('..'),'Not found.',404);
   let file=await readFile(new URL('..'+path,import.meta.url)).catch(()=>null);
   requireValue(file,'Not found.',404);
-  if(path==='/index.html')file=file.toString().replace('<head>','<head><meta name="fieldhouse-api" content="/api">'+(camera?'<meta name="fieldhouse-camera" content="/device">':''));
+  if(path==='/index.html')file=file.toString().replace('<head>','<head><meta name="fieldhouse-api" content="/api">'+(camera?`<meta name="fieldhouse-camera" content="/device"><meta name="fieldhouse-place" content="${place}">`:''));
   res.writeHead(200,{'Content-Type':type});
   res.end(file);
 }
@@ -65,7 +65,8 @@ export function makeServer(db,env){
       if(path==='/device'&&camera){
         const staff=session(db,req,res,secure).role;
         res.writeHead(staff?200:403,{'Content-Type':types['.html']});
-        return res.end(await readFile(new URL(staff?'../device/index.html':'../device/signin.html',import.meta.url)));
+        const page=(await readFile(new URL(staff?'../device/index.html':'../device/signin.html',import.meta.url))).toString();
+        return res.end(unitPlace(db)==='home'?page.replace('href="/">Game day<','href="/?play=1">Quick play<'):page);
       }
       if(path==='/pair'){
         res.writeHead(200,{'Content-Type':types['.html']});
@@ -76,7 +77,7 @@ export function makeServer(db,env){
         res.writeHead(302,{Location:'/pair'});
         return res.end();
       }
-      if(!path.startsWith('/api/'))return await serve(res,path,camera);
+      if(!path.startsWith('/api/'))return await serve(res,path,camera,unitPlace(db));
       if(path==='/api/webhook'&&req.method==='POST'){
         await webhook(db,await body(req),req.headers['stripe-signature'],env);
         return send(res,{ok:true});
@@ -87,7 +88,7 @@ export function makeServer(db,env){
         return send(res,state);
       }
       if(req.method==='GET'&&path==='/api/unit')
-        return send(res,{name:unitName(db),claimed:claimed(db),fresh:!!camera&&fresh(db),cameras:!!camera});
+        return send(res,{name:unitName(db),place:unitPlace(db),claimed:claimed(db),fresh:!!camera&&fresh(db),cameras:!!camera});
       requireValue(req.method==='POST'&&req.headers.origin===origin.origin&&req.headers['content-type']==='application/json');
       const quick=path.startsWith('/api/play/'),onUnit=quick||path.startsWith('/api/camera/');
       let input;

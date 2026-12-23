@@ -12,6 +12,8 @@ const hash=s=>createHash('sha256').update(s).digest('hex');
 const normal=code=>typeof code==='string'&&code.length<40?code.toUpperCase().replace(/[^0-9A-Z]/g,'').replaceAll('O','0').replace(/[IL]/g,'1'):'';
 const line=(value,limit)=>typeof value==='string'?value.replace(/[\p{C}\s]+/gu,' ').trim().slice(0,limit):'';
 export const unitName=db=>db.prepare('SELECT name FROM unit WHERE id=1').get()?.name||'Court unit';
+// A unit at someone's house opens on Quick play and leaves out the words for staff.
+export const unitPlace=db=>db.prepare('SELECT place FROM unit WHERE id=1').get()?.place==='home'?'home':'gym';
 
 function atomic(db,run){
   db.exec('BEGIN IMMEDIATE');
@@ -43,7 +45,7 @@ function find(db,code){
 }
 export function check(db,code){
   const {kind,role}=find(db,code);
-  return {kind,role,unit:unitName(db)};
+  return {kind,role,unit:unitName(db),place:unitPlace(db)};
 }
 // The device name doubles as the account name, so the scorebook's history says who changed a score.
 function accountName(db,name){
@@ -70,6 +72,7 @@ export function finish(db,input){
       provision(db,username,'organizer',input.password);
       const name=line(input.unit,40);
       if(name)rename(db,name);
+      db.prepare('INSERT INTO unit(id,place) VALUES (1,?) ON CONFLICT(id) DO UPDATE SET place=excluded.place').run(input.place==='home'?'home':'gym');
       // Anyone else who started setting up this unit is too late.
       db.prepare("DELETE FROM pairing WHERE kind='owner'").run();
     }else{
@@ -105,11 +108,11 @@ export function leave(db,username){
 export function rename(db,value){
   const name=line(value,40);
   requireValue(name,'Enter a name for this unit.',400);
-  db.prepare('INSERT OR REPLACE INTO unit VALUES (1,?)').run(name);
+  db.prepare('INSERT INTO unit(id,name) VALUES (1,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name').run(name);
 }
 export function access(db,user){
   const now=Date.now();
-  return {unit:unitName(db),you:user.username,
+  return {unit:unitName(db),place:unitPlace(db),you:user.username,
     devices:db.prepare('SELECT username,name,kind,role,added,seen,maker,invite FROM devices JOIN staff USING(username) ORDER BY added DESC').all(),
     accounts:db.prepare(`SELECT username,role,until FROM staff LEFT JOIN setup_access USING(username)
       WHERE username NOT IN (SELECT username FROM devices) ORDER BY username`).all()

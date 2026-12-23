@@ -131,6 +131,19 @@ async function check(){
     await page.locator('[data-qp=end]').click();
     await page.getByText('2 of 3',{exact:true}).waitFor();
     assert.equal((await post('/api/play/list')).unit.session,null,'finishing lets go of the cameras');
+    // A set that ends with its last shot lets go too, without a warning.
+    await page.locator('[data-qp=home]').first().click();
+    await page.locator('[data-qp=setup][data-kind=free]').click();
+    await page.locator('.qp-setup [data-value="5"]').click();
+    await page.locator('.qp-setup .pri').click();
+    await page.locator('.qp-tag').getByText('Simulated cameras').waitFor();
+    for(let i=1;i<=5;i++){
+      await post('/drill/stripe');
+      await page.waitForFunction(n=>document.querySelectorAll('.qp-dots .made').length===n,i);
+    }
+    await page.getByText('5 of 5',{exact:true}).waitFor();
+    await page.waitForFunction(()=>!document.querySelector('.qp-tag'));
+    assert.equal(await page.getByText('The cameras stopped counting').count(),0);
     assert.equal(await score(),before,'the scorebook never changes');
     assert.deepEqual(errors,[]);
     console.log('Quick play works at home and on the court unit.');

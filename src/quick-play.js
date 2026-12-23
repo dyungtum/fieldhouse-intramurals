@@ -440,9 +440,11 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
         const id=session.id,got=await store.get(id,session.version);
         if(session?.id!==id)continue;
         unit=got.unit;
-        if(camera&&!got.camera&&open(session))toast('The cameras stopped counting this session.');
+        const was=camera;
         camera=got.camera;
         if(got.session&&got.session.version>=session.version)session=got.session;
+        // A finished game lets go of the cameras by itself. Only a surprise needs a message.
+        if(was&&!camera&&open(session))toast('The cameras stopped counting this session.');
         if(problem){problem='';toast('Connected again')}
         draw();
       }catch(e){
