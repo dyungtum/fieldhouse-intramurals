@@ -5,6 +5,7 @@ wrangler.jsonc
 
 .github
 server
+device
 
 .env*
 *.db*

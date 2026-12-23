@@ -1,0 +1,267 @@
+/* Gamecast: one court, the current play, the log and what they add up to. */
+.gamecast,.gc-tools{font-variant-numeric:tabular-nums}
+.gc-tools{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.gc-sides button{display:inline-flex;align-items:center;gap:7px}
+.gc-tools select{width:auto;max-width:230px;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:600 14px/1.2 var(--sans);cursor:pointer}
+.gamecast{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
+.gd-details:has(.gamecast){container:gamecast/inline-size}
+.gc-empty{margin:0;color:var(--mut)}
+
+/* Court. The surface keeps its own light palette in both themes. */
+.gc-court{--maple:color-mix(in srgb,burlywood 62%,papayawhip);color-scheme:light;display:grid;grid-template-columns:1fr 1fr;border-radius:12px;overflow:hidden;background:var(--stadium)}
+.gc-half{--team:var(--home);min-width:0}
+.gc-half.away{--team:var(--away)}
+.gc-half svg{display:block;width:100%;height:auto;border-radius:0;background:none}
+.gc-baseline{font-family:var(--display);font-weight:700;text-anchor:middle;text-transform:uppercase;letter-spacing:.06em;fill:white}
+.gc-half{background:color-mix(in srgb,var(--team) 72%,var(--stadium))}
+.gc-lines{fill:none;stroke:var(--stadium);stroke-width:.2}
+.gc-lines .gc-inside{fill:white;fill-opacity:.2}
+.gc-lines .gc-lane{fill:color-mix(in srgb,var(--team) 72%,var(--stadium));stroke:white}
+.gc-lines .light{stroke:white}
+.gc-lines .board{stroke-width:.42}
+.gc-lines .gc-hoop{stroke:var(--brand);stroke-width:.34}
+.gc-lines .gc-center{fill:var(--stadium);stroke:white}
+.gc-edge{fill:none;stroke:white;stroke-width:.3}
+.court-shot{--c:var(--home);cursor:pointer;outline:none}
+.court-shot.away{--c:var(--away)}
+.court-shot .gc-hit{fill:transparent;stroke:none}
+.court-shot .gc-dot{fill:var(--c);stroke:white;stroke-width:.32}
+.court-shot.miss .gc-dot{fill:white;stroke:var(--c);stroke-width:.42}
+.court-shot .gc-x{fill:none;stroke:var(--c);stroke-width:.46;stroke-linecap:round}
+.court-shot .gc-lead{fill:none;stroke:var(--stadium);stroke-width:.14;opacity:.55}
+.court-shot:is(:hover,:focus-visible) .gc-dot{stroke:var(--brand);stroke-width:.6}
+.court-shot:focus-visible .gc-hit{stroke:white;stroke-width:.4}
+.gc-under{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}
+.gc-sides{display:none}
+.gc-legend{display:flex;white-space:nowrap;gap:16px;margin-left:auto;font-size:13px;color:var(--mut)}
+.gc-legend span{display:inline-flex;align-items:center;gap:6px}
+.gc-legend i{flex:none;width:12px;height:12px;border-radius:50%;background:var(--mut);display:grid;place-items:center}
+.gc-legend .miss{background:none;border:2px solid var(--mut);position:relative}
+.gc-legend .miss::before,.gc-legend .miss::after{content:"";position:absolute;width:6px;height:1.5px;background:var(--mut);rotate:45deg}
+.gc-legend .miss::after{rotate:-45deg}
+
+/* Jersey numbers carry the team color everywhere a play is listed. */
+.gc-shirt{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;color-scheme:light;background:var(--home);color:white;font:600 15px/1 var(--sans);font-variant-numeric:tabular-nums}
+.gc-shirt.away{background:var(--away)}
+.gc-shirt.big{width:62px;height:62px;border-radius:10px;font:700 40px/1 var(--display)}
+
+/* One play at a time: the court from the stands, then who and what. */
+.gc-stage{position:relative;overflow:hidden;border-radius:12px;background:var(--stadium);color:white;min-width:0}
+.gc-now{display:flex;align-items:center;gap:14px;padding:14px 18px 16px}
+.gc-now p{flex:1;min-width:0;margin:0;display:grid;gap:1px;line-height:1.35}
+.gc-now b{font:700 28px/1.04 var(--display);text-transform:uppercase;overflow-wrap:anywhere}
+.gc-now p span{font-weight:600}
+.gc-now small{color:var(--on-stadium);font-size:14px}
+.gc-do{display:flex;gap:8px;flex:none}
+.gc-do .btn{display:flex;align-items:center;justify-content:center;gap:8px;min-width:44px;min-height:44px;margin:0;border-color:#ffffff40;background:none;color:white}
+.gc-do .btn:hover{background:#ffffff1f}
+.gc-do .btn .ui-icon{width:16px;height:16px}
+.gc-do i{font-style:normal}
+.gc-latest{position:absolute;top:10px;right:10px;min-height:44px;padding:0 14px;border:0;border-radius:999px;background:white;color:var(--stadium);font:600 14px/1 var(--sans);cursor:pointer}
+
+/* Play log */
+.gc-log{min-width:0;display:flex;flex-direction:column}
+.gamecast h3{font:600 17px/1.3 var(--sans);letter-spacing:-.02em;margin:0 0 10px}
+.gd-play-list{position:relative;scrollbar-width:thin}
+.gd-play-period{position:sticky;top:0;z-index:2;display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:8px 2px;background:var(--card);color:var(--mut);font-size:13px}
+.gd-play-period b{font:700 21px/1 var(--display);color:var(--ink)}
+.gc-log .gd-play,.gd-play-log .gd-play{position:relative;gap:12px;padding:10px 4px 10px 0;min-height:60px;border-top:1px solid var(--line)}
+.gd-play-text{min-width:0;flex:1}
+.gd-play-text b{display:block;font-weight:600;line-height:1.3}
+.gd-play .gd-play-detail{color:var(--mut);font-size:14px;line-height:1.35}
+.gd-play.is-stat .gc-shirt{width:28px;height:28px;margin:0 4px;font-size:13px}
+.gd-play.is-stat{min-height:50px}
+.gd-play-score{flex:none;font:600 21px/1 var(--display);color:var(--mut)}
+.gd-play-score b{font-weight:600}
+.gd-play-score.home b:first-child,.gd-play-score.away b:last-child{color:var(--ink);font-weight:700}
+.gd-play .rp-open{flex:none;display:grid;place-items:center;width:30px;min-height:36px;padding:0;border:0;background:none;color:var(--mut);cursor:pointer}
+.gd-play .rp-open .ui-icon{width:16px}
+.gd-play .rp-open.tracked .ui-icon{width:15px;height:15px;fill:var(--brand);stroke:var(--brand)}
+.editable .rp-open:not(.tracked) .ui-icon{visibility:hidden}
+.gd-play:not(:has(.rp-open))::after{content:"";flex:none;width:30px}
+.editable .gd-play:not(:has(.rp-open))::after{order:1}
+.editable .gd-edit{order:2}
+.gd-play .rp-open::after{content:"";position:absolute;inset:0}
+.gd-play:has(.rp-open):hover{background:var(--gd-soft)}
+.gd-play .gd-edit{position:relative;z-index:1;flex:none;display:grid;place-items:center;width:40px;min-height:44px;margin-left:-4px;padding:0;border:0;border-radius:8px;background:none;color:var(--mut);cursor:pointer}
+.gd-play .gd-edit:hover{background:var(--gd-soft);color:var(--ink)}
+.gd-play .gd-edit .ui-icon{width:17px;height:17px}
+
+.gc-pick{position:absolute;inset:0;border:0;background:none;cursor:pointer}
+.gc-pick:focus-visible{outline:2px solid var(--gd-focus);outline-offset:-2px}
+.gd-play:has(.gc-pick):hover,.gd-play.shown{background:var(--gd-soft)}
+.gamecast .gd-play{padding-inline:10px}
+.gamecast .gd-play.shown{box-shadow:inset 3px 0 var(--brand)}
+.gamecast .gd-play::after{content:none!important}
+.gc-more{display:none;width:100%;margin-top:12px}
+
+/* The scorekeeper's views share one panel, so nothing inside it draws a second card. */
+.gd-details>.match-tabs{margin:-8px 0 18px;border-bottom:1px solid var(--line)}
+.gd-details>.gd-panel{padding:0;background:none;box-shadow:none}
+
+/* Totals */
+.gc-block{min-width:0}
+.gamecast summary h3{flex:1;margin:0;font-size:16px}
+.gamecast summary small{color:var(--mut);font-weight:400;font-size:14px}
+.gc-block{border-top:1px solid var(--line)}
+.gc-block>summary{gap:10px;min-height:56px}
+.gc-block[open]{padding-bottom:20px}
+.gc-chart{scroll-margin-top:70px}
+.gc-chart-body{display:grid;gap:20px}
+.gc-splits table{width:100%;border-collapse:collapse}
+.gc-splits :is(th,td){padding:9px 0;border-top:1px solid var(--line);text-align:right;font:400 14px/1.3 var(--sans)}
+.gc-splits thead :is(th,td){border:0;padding-top:0}
+.gc-splits thead .club{width:26px;height:26px;display:inline-grid;vertical-align:middle}
+.gc-splits tbody th{text-align:left;color:var(--ink)}
+.gc-splits .area th{padding-left:14px;color:var(--mut)}
+.gc-splits .main :is(th,b){font-weight:600}
+.gc-splits td{width:30%;white-space:nowrap}
+.gc-splits td b{font-weight:600;font-size:15px}
+.gc-splits td span{display:inline-block;min-width:44px;color:var(--mut)}
+.gc-rim svg{display:block;width:min(100%,250px);margin:0 auto;background:none;border-radius:0}
+.gc-glass{fill:none;stroke:var(--mut);stroke-width:6;stroke-linecap:round}
+.gc-neck{fill:var(--mut)}
+.gc-ring{fill:none;stroke:var(--line);stroke-width:13}
+.gc-sector{fill:none;stroke:color-mix(in srgb,var(--brand) calc(var(--n)*100%),var(--card));stroke-width:13}
+.gc-rim text{text-anchor:middle;font:700 26px var(--display);fill:var(--ink)}
+.gc-rim text.none{fill:var(--mut);font-weight:600}
+.gc-rim .gc-total{font-size:25px}
+.gc-rim .gc-unit{font:400 14px var(--sans);fill:var(--mut)}
+.gc-rim p{display:flex;align-items:center;justify-content:center;gap:4px;margin:10px 0 8px;color:var(--mut);font-size:14px;line-height:1.45}
+.gc-rim .btn{display:flex;align-items:center;gap:8px;width:max-content;min-height:44px;margin-inline:auto}
+.gc-rim .btn .ui-icon{width:15px;height:15px}
+.gc-reels ul{list-style:none;margin:0;padding:0}
+.gc-reels button{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 4px 8px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:inherit;font:400 14px/1.3 var(--sans);text-align:left;cursor:pointer}
+.gc-reels button>span:nth-child(2){flex:1;min-width:0}
+.gc-reels button>span:nth-child(3){color:var(--mut);white-space:nowrap}
+.gc-reels b{font-weight:600;font-size:15px}
+.gc-reels small{display:block;color:var(--mut);font-size:13px}
+.gc-reels button>.ui-icon{width:15px;height:15px;fill:var(--brand);stroke:var(--brand)}
+.gc-reels button:hover{background:var(--gd-soft)}
+.gc-reel-icon{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--gd-soft)}
+.gc-reel-icon .ui-icon{width:18px}
+.gamecast .vh{position:absolute}
+.gc-log,.gc-block{position:relative}
+
+@container gamecast (min-width:560px){
+  .gc-reels ul{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}
+}
+@container gamecast (min-width:820px){
+  .gc-top{display:grid;grid-template-columns:minmax(0,2fr) minmax(290px,1fr);gap:26px}
+  .gc-stage{align-self:start}
+  .gc-log{contain:size;min-height:0}
+  .gc-log .gd-play-list{flex:1;max-height:none;min-height:0}
+  .gc-chart-body{grid-template-columns:minmax(0,2fr) minmax(290px,1fr);gap:28px}
+}
+@container gamecast (max-width:819px){
+  /* The court stays up while the plays scroll under it. */
+  .gc-top{display:flex;flex-direction:column;gap:16px}
+  .gc-log .gd-play-list{max-height:none}
+  .gd-play-list:not(.every)>li:nth-child(n+10){display:none}
+  .gc-more{display:block}
+}
+@container gamecast (max-width:559px){
+  /* One basket at a time, turned to face it. */
+  .gc-court{grid-template-columns:1fr}
+  .gc-half{position:relative;width:100%;aspect-ratio:1/var(--ratio);container-type:inline-size}
+  .gc-half svg{position:absolute;left:50%;top:50%;width:calc(var(--ratio)*100cqw);height:100cqw;rotate:90deg;translate:-50% -50%}
+  .gc-half.away svg{rotate:-90deg}
+  .gc-court[data-show=home] .away,.gc-court[data-show=away] .home{display:none}
+  .gc-sides{display:inline-flex}
+  .gc-half image,.gc-half .gc-center{display:none}
+  .gc-sides button{min-height:44px;padding-inline:9px;gap:5px}
+  .gc-legend{gap:10px}
+  .gc-tools select{flex:1;min-width:0;max-width:none}
+  .gamecast{gap:20px}
+  .gc-stage{margin-inline:-14px;border-radius:0}
+  .fan-view .gc-stage{margin:-16px -16px 0}
+  .gc-now{gap:12px;padding:10px 16px 12px}
+  .gc-now b{font-size:23px}
+  .gc-now .gc-shirt.big{width:46px;height:46px;font-size:29px}
+  .gc-now small{font-size:13px}
+  .gc-do i{display:none}
+  .gc-latest{right:auto;left:50%;translate:-50% 0;top:0;min-height:44px;background:none;padding:0}
+  .gc-latest::before{content:"";position:absolute;z-index:-1;inset:7px -12px;border-radius:999px;background:white}
+}
+@media(max-width:819px) and (min-height:640px){.gc-stage{position:sticky;top:58px;z-index:3}}
+@container gamecast (max-width:345px){
+  .gc-sides .club{display:none}
+  .gc-legend{flex:none;gap:8px}
+  .gc-sides button{padding-inline:7px}
+  .gc-under{gap:6px}
+}
+
+/* The score stays in view while the page scrolls. */
+.score-strip{position:fixed;z-index:6;inset:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:24px;height:58px;padding:0 max(16px,50vw - 566px);background:var(--stadium);color:white;font-variant-numeric:tabular-nums;visibility:hidden;translate:0 -100%;transition:translate .16s ease-out,visibility 0s .16s}
+.score-away .score-strip{visibility:visible;translate:0 0;transition-delay:0s}
+.score-away .top{visibility:hidden}
+/* The bar at the bottom of a phone stays. */
+@media(max-width:680px){.score-away .tabbar{visibility:visible}}
+.score-strip button{border:0;background:none;color:inherit;cursor:pointer;padding:0;font:600 14px/1.2 var(--sans);min-height:58px;white-space:nowrap}
+.score-strip button:focus-visible{outline:3px solid white;outline-offset:-4px}
+.score-strip-score{display:flex;align-items:center;gap:14px;min-width:0}
+.score-strip-score>span{display:flex;align-items:center;gap:8px;min-width:0}
+.score-strip-score>.away{flex-direction:row-reverse}
+.score-strip .club{flex:none;width:28px;height:28px}
+.score-strip b{font:700 20px/1 var(--display);text-transform:uppercase;overflow:hidden;text-overflow:ellipsis}
+.score-strip strong{font:700 30px/1 var(--display)}
+.score-strip strong i{font-style:normal;margin:0 5px;color:var(--on-stadium)}
+.score-strip small{font-size:14px;color:var(--on-stadium)}
+.score-strip small.live{padding:4px 7px;border-radius:5px;background:color-mix(in srgb,var(--away) 75%,var(--stadium));color:white;color-scheme:light}
+.score-strip .short-tab{display:none}
+.score-strip-tabs{display:flex;gap:24px}
+.score-strip-tabs button{color:var(--on-stadium)}
+.score-strip-tabs button[aria-pressed=true]{color:white;box-shadow:inset 0 -3px var(--brand)}
+@media(max-width:900px){
+  .score-strip .long-tab{display:none}
+  .score-strip .short-tab{display:inline}
+}
+@media(max-width:620px){
+  .score-strip-tabs{display:none}
+  .score-strip{justify-content:center}
+}
+@media(max-width:360px){.score-strip b{display:none}}
+@media(prefers-reduced-motion:reduce){.score-strip{transition:none}}
+
+/* Tabs other than Summary keep the arena short so the game itself is on screen. */
+.fan-view .gd-wide{grid-template-columns:minmax(0,1fr)}
+.fan-view .gd-wide .gd-rail{display:none}
+@media(min-width:701px){
+  .fan-view.compact .match-banner .gd-scoreline{padding-block:2px 8px}
+  .fan-view.compact .match-banner .gd-score-team:not(.gd-forfeit-team) strong{font-size:84px}
+  .fan-view.compact .match-banner .club{width:66px;height:66px}
+  .fan-view.compact #game-scoreboard .gd-arena{padding-block:4px 14px}
+}
+
+/* Box score: a player's name opens their shots on the court. */
+.gd-details .gd-box{grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:28px 32px}
+.gd-player-link{border:0;padding:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.gd-player-link .ui-icon{width:13px;height:13px;margin:-2px 0 0 3px;color:var(--mut)}
+@container (max-width:420px){.gd-player-link .ui-icon{display:none}}
+.gd-player-link::after{content:"";position:absolute;inset:0}
+.gd-team-stats table{border-collapse:collapse;width:100%}
+.gd-team-stats tbody tr{position:relative}
+.gd-team-stats tbody tr:has(.gd-player-link):hover{background:var(--gd-soft)}
+.gd-team-stats .n{white-space:nowrap}
+.gd-details .gd-team-stats tfoot :is(th,td){border-top:2px solid var(--line);font-weight:650;color:var(--ink);text-align:left}
+.gd-details .gd-team-stats tfoot td.n{text-align:right}
+.gd-details .gd-team-stats tfoot .gd-rates :is(th,td){border-top:0;padding-top:0;font-weight:400;color:var(--mut)}
+
+@media(min-width:1000px){
+  /* The controls follow the page, so a scorekeeper never scrolls back to record a play. */
+  .scoring-layout>.gd-rail{align-self:start;position:sticky;top:74px;max-height:calc(100dvh - 84px);overflow-y:auto;scrollbar-width:none}
+}
+.gd-page .gd-board .gd-arena .gd-score-team .gd-team-name{font-family:var(--display);font-weight:700;text-transform:uppercase}
+.gd-page:not(.gd-short-scorekeeper) .scoring-layout .gd-board .gd-arena .gd-score-team .gd-team-name{max-width:none;font-size:clamp(20px,3cqw,26px);line-height:1.05;overflow-wrap:normal}
+
+/* Player history: one basket, the player's own shots. */
+.player-shots{margin-bottom:24px}
+.player-shots-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin-bottom:8px}
+.player-shots .gc-court{grid-template-columns:1fr}
+.player-shots .gc-court[data-show=home] .away,.player-shots .gc-court[data-show=away] .home{display:none}
+.player-game-title{gap:12px}
+@container (min-width:680px){
+  .player-shooting:has(.player-shots){display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px}
+  .player-shooting>div>h3:first-child{min-height:44px;display:flex;align-items:center}
+}
+.player-shots .gc-under{margin-top:10px}

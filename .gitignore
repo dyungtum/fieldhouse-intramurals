@@ -4,3 +4,7 @@
 *.db
 *.db-*
 node_modules/
+__pycache__/
+*.onnx
+*.pem
+*.key

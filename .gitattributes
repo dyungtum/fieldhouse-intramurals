@@ -1,0 +1,2 @@
+device/*.sh text eol=lf
+device/*.py text eol=lf

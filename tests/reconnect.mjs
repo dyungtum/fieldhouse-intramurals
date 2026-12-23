@@ -1,0 +1,55 @@
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {spawn,spawnSync} from 'node:child_process';
+import {createServer} from 'node:net';
+import {once} from 'node:events';
+import assert from 'node:assert/strict';
+import {setTimeout as sleep} from 'node:timers/promises';
+import {openDatabase} from '../server/accounts.mjs';
+import {transaction,read} from '../server/store.mjs';
+import {bridge,setupCamera,assign,settings,review,dashboard} from '../server/camera.mjs';
+const dir=mkdtempSync(join(tmpdir(),'fieldhouse-trial-'));
+const actor={username:'test',role:'organizer'}, filename=join(dir,'test.sqlite'), outbox=join(dir,'out.sqlite');
+const python=process.env.PYTHON||'python';
+const db=openDatabase(filename),token=crypto.randomUUID();
+const endpoint=createServer();
+endpoint.listen(0,'127.0.0.1');await once(endpoint,'listening');
+const port=endpoint.address().port;
+await new Promise(resolve=>endpoint.close(resolve));
+let link,proc,again;
+try{
+  setupCamera(db);
+  transaction(db,d=>{
+    d.sports.b={name:'Basketball'};
+    d.tours.t={id:'t',sport:'b'};
+    for(const id of ['h','a'])d.teams[id]={name:id,id,tour:'t',roster:[{name:'Fictional',num:'12'}]};
+    d.games.g={id:'g',tour:'t',home:'h',away:'a',status:'live'};
+  });
+  assign(db,actor,{mode:'auto',game:'g',team:'home',basket:'right',colors:{home:'#141414',away:'#eeeeee'}});
+  const write=spawnSync(python,['tests/outage.py',outbox,'queue'],{input:JSON.stringify(settings(db)),encoding:'utf8'});
+  assert.equal(write.status,0,write.stderr);
+  const id=write.stdout.trim();
+  link=bridge(db,{VISION_PORT:port,VISION_TOKEN:token});
+  await sleep(2900);
+  assert.equal((await link.handle('dashboard',actor,{game:'g'})).connected,false);
+  assert.equal(read(db).data.games.g.scoring,undefined);
+  proc=spawn(python,['tests/outage.py',outbox,String(port)],{env:{...process.env,TRIAL_TOKEN:token},stdio:['ignore','pipe','inherit']});
+  let output='';
+  proc.stdout.on('data',chunk=>output+=chunk);
+  const [code]=await once(proc,'exit',{signal:AbortSignal.timeout(15000)});
+  assert.equal(code,0);assert.match(output,/acknowledged/);
+  const view=dashboard(db,'g');
+  assert.equal(view.history.length,1);assert.equal(view.history[0].decision,'review');
+  assert.equal(read(db).data.games.g.scoring,undefined);
+  review(db,actor,{id,version:view.version,team:'home',points:3,jersey:'12',made:true});
+  link.close();db.close();
+  again=openDatabase(filename);
+  assert.equal(read(again).data.games.g.hs,3);
+  assert.equal(dashboard(again,'g').history[0].decision,'accepted');
+  assert.throws(()=>review(again,actor,{id,version:view.version,dismiss:true}));
+  console.log('Outage passed. Recovered from disk, held stale shot, accepted once and reopened.');
+}finally{
+  link?.close();proc?.kill();if(db.isOpen)db.close();again?.close();
+  rmSync(dir,{recursive:true,force:true});
+}

@@ -1,0 +1,160 @@
+// Optional browser test of first-time setup and adding devices. Credentials are ephemeral.
+// The camera service is a stand-in, so no camera is opened.
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const {createServer}=require('node:http');
+const {randomUUID}=require('node:crypto');
+async function main(){
+  const {openDatabase}=await import('../server/accounts.mjs');
+  const {makeServer}=await import('../server/main.mjs');
+  const db=openDatabase(':memory:'),listen=s=>new Promise(resolve=>s.listen(0,'127.0.0.1',()=>resolve(s.address().port)));
+  const camera=()=>({online:true,synchronized:true,fps:30,processing:0,exposure:8333,gain:2});
+  const court={length:84,width:50,lane:12,ft:19,rim:5.25,height:10,arc:19.75,corner:19.75,diameter:.77};
+  const lens=()=>({size:[960,720],K:[[330,0,480],[0,330,360],[0,0,1]],D:[0,0,0,0],rotation:[0,50,0],marks:{}});
+  const unit={scan:{codes:[],seen:false,online:2},cameras:[camera(),camera()]};
+  const service=createServer(async(req,res)=>{
+    for await(const _ of req);
+    if(req.url==='/sync')return res.end('[]');
+    if(req.url==='/scan')return res.end(JSON.stringify(unit.scan));
+    res.end(JSON.stringify({ready:false,canPost:false,cameras:unit.cameras,profiles:[],marks:{},samples:[0,0],network:['wlan0'],errors:[],
+      profile:{views:[lens(),lens()],court},cpu:12,memory:9,temperature:49.4,pending:0,version:'test'}));
+  });
+  const temp=createServer(),port=await listen(temp);await new Promise(r=>temp.close(r));
+  const base='http://127.0.0.1:'+port;
+  const server=makeServer(db,{PUBLIC_ORIGIN:base,VISION_PORT:await listen(service),VISION_TOKEN:randomUUID()});
+  await new Promise(r=>server.listen(port,'127.0.0.1',r));
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN}),errors=[];
+  const open=async(width,height,colorScheme,extra={})=>{
+    const context=await browser.newContext({viewport:{width,height},colorScheme,...extra});
+    context.setDefaultTimeout(9000);
+    const page=await context.newPage();
+    page.on('pageerror',e=>errors.push(e.message));
+    page.look=async name=>{
+      await page.waitForTimeout(150);
+      const bad=await page.evaluate(()=>({over:document.documentElement.scrollWidth-innerWidth,
+        small:[...document.querySelectorAll('main *,dialog *')].filter(x=>x.getClientRects().length&&!x.closest('svg,.lt')&&
+          [...x.childNodes].some(t=>t.nodeType===3&&t.data.trim())&&parseFloat(getComputedStyle(x).fontSize)<13).map(x=>x.outerHTML)[0],
+        short:innerWidth<700&&[...document.querySelectorAll('main :is(button,a),dialog :is(button,a)')].filter(x=>x.getClientRects().length&&!x.closest('.lt')&&x.getBoundingClientRect().height<43).map(x=>x.outerHTML)[0]}));
+      assert.ok(bad.over<=1,name+' overflow '+bad.over);
+      assert.equal(bad.small,undefined,name+' small text');
+      assert.ok(!bad.short,name+' short target '+bad.short);
+      if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/${name}-${width}-${colorScheme}.png`,fullPage:true});
+    };
+    return page;
+  };
+  const phone={isMobile:true,hasTouch:true,deviceScaleFactor:2,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1'};
+  try{
+    // The first person at a new unit proves they are next to it, then makes a login.
+    const owner=await open(390,844,'light',phone);
+    await owner.goto(base+'/');
+    await owner.getByRole('heading',{name:'Set up your court unit'}).waitFor();
+    await owner.look('1-welcome');
+    const begun=owner.waitForResponse(r=>r.url().endsWith('/pair/begin'));
+    await owner.getByRole('button',{name:'Get started'}).click();
+    const {token}=await (await begun).json();
+    await owner.getByText('Both cameras are looking for your code').waitFor();
+    await owner.look('2-show');
+    unit.scan={codes:[],seen:true,online:2};
+    await owner.getByText('Almost there').waitFor();
+    unit.scan={codes:[token],seen:true,online:2};
+    await owner.getByRole('heading',{name:'Create your login'}).waitFor();
+    await owner.look('3-login');
+    await owner.getByLabel('Unit name').fill('Main gym');
+    await owner.getByLabel('Username').fill('coach');
+    await owner.getByLabel('Password').fill(randomUUID());
+    unit.cameras[1].online=false;
+    await owner.getByRole('button',{name:'Create login'}).click();
+    await owner.getByText('No picture.').waitFor();
+    unit.cameras[1].online=true;
+    await owner.getByText('The unit works.').waitFor();
+    await owner.look('4-cameras');
+    await owner.getByRole('link',{name:'Finish setup'}).click();
+    await owner.getByText('2 of 5 ready').waitFor();
+    await owner.look('5-devices');
+
+    // A desk computer cannot repeat the setup, and an unknown code is refused politely.
+    const desk=await open(1280,900,'dark');
+    await desk.goto(base+'/pair');
+    await desk.getByRole('heading',{name:'Pair this device'}).waitFor();
+    await desk.getByLabel('Code').fill('zzzz1111');
+    assert.equal(await desk.getByLabel('Code').inputValue(),'ZZZZ-1111');
+    await desk.getByRole('button',{name:'Continue'}).click();
+    await desk.getByText('That code has expired or was already used').waitFor();
+    await desk.look('6-code');
+
+    // Add device: the QR code's address signs a tablet in as a scorekeeper.
+    const add=async(from,role)=>{
+      if(role){
+        const next=from.waitForResponse(async r=>r.url().endsWith('/pair/invite')&&(await r.json()).role===role.toLowerCase());
+        await from.getByRole('button',{name:role,exact:true}).click();await next;
+      }
+      const shown=()=>from.locator('.digits').textContent();
+      await from.waitForFunction(()=>document.querySelector('.digits')?.textContent);
+      await from.waitForTimeout(200);
+      return shown();
+    };
+    await owner.getByRole('button',{name:'Add device'}).click();
+    const code=await add(owner);
+    await owner.look('7-add');
+    const tablet=await open(820,1180,'light',{hasTouch:true});
+    await tablet.goto(base+'/pair#'+code);
+    await tablet.getByRole('heading',{name:'Join Main gym'}).waitFor();
+    assert.equal(new URL(tablet.url()).hash,'','the code leaves the address bar');
+    await tablet.getByLabel('Device name').fill('Front table iPad');
+    await tablet.look('8-join');
+    await tablet.getByRole('button',{name:'Pair this device'}).click();
+    await tablet.getByRole('heading',{name:'You’re in'}).waitFor();
+    await tablet.look('9-in');
+    await owner.getByRole('heading',{name:'Device added'}).waitFor();
+    await owner.look('10-added');
+    await owner.getByRole('button',{name:'Add another'}).click();
+    const second=await add(owner,'Organizer');
+    await desk.goto(base+'/pair#'+second);
+    await desk.getByText('an organizer').waitFor();
+    await desk.getByRole('button',{name:'Pair this device'}).click();
+    await owner.getByRole('button',{name:'Done'}).click();
+    await desk.getByRole('link',{name:'Open the court camera'}).click();
+    await desk.getByRole('button',{name:'Devices',exact:true}).click();
+    await desk.getByText('Front table iPad').waitFor();
+    await desk.getByText('You',{exact:true}).waitFor();
+    await desk.look('11-devices');
+    await desk.getByRole('button',{name:'Add device'}).click();await add(desk);
+    await desk.look('12-add');
+    // Closing the dialog cancels the code it showed.
+    const codes=()=>db.prepare('SELECT COUNT(*) n FROM pairing').get().n;
+    assert.equal(codes(),1);
+    await desk.keyboard.press('Escape');
+    for(let i=0;i<40&&codes();i++)await desk.waitForTimeout(50);
+    assert.equal(codes(),0);
+
+    // The scorekeeper sees no device controls. Removing the tablet signs it out.
+    await tablet.getByRole('link',{name:'Open the court camera'}).click();
+    await tablet.getByText('The cameras are not ready to track').waitFor();
+    assert.equal(await tablet.getByRole('button',{name:'Devices',exact:true}).count(),0);
+    await tablet.goto(base+'/');
+    await tablet.getByRole('button',{name:/Account menu/}).click();
+    await tablet.getByText('Scorekeeper · Paired device').waitFor();
+    await tablet.look('13-menu');
+    await desk.getByRole('button',{name:'Remove Front table iPad'}).click();
+    await desk.look('14-remove');
+    await desk.getByRole('button',{name:'Remove',exact:true}).click();
+    await desk.getByText('Front table iPad removed').waitFor();
+    await tablet.goto(base+'/device');
+    await tablet.getByText('Staff sign-in needed').waitFor();
+    await tablet.look('15-signin');
+    await tablet.getByRole('link',{name:'Sign in'}).click();
+    await tablet.getByRole('link',{name:'Pair this device with a code'}).waitFor();
+    await tablet.look('16-password');
+    await owner.goto(base+'/');
+    await owner.getByRole('button',{name:/Account menu/}).click();
+    await owner.look('17-menu');
+    await owner.getByRole('link',{name:/Add a phone or tablet/}).click();
+    await add(owner);
+    assert.deepEqual(errors,[]);
+    console.log('Pairing pages passed');
+  }catch(e){
+    if(process.env.SHOTS)for(const [i,c] of browser.contexts().entries())await c.pages()[0].screenshot({path:`${process.env.SHOTS}/fail-${i}.png`});
+    throw e;
+  }finally{await browser.close();server.close();service.close();server.closeAllConnections();service.closeAllConnections()}
+}
+main().then(()=>process.exit(0),e=>{console.error(e);process.exit(1)});

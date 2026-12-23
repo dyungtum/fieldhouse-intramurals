@@ -1,0 +1,46 @@
+/* The court from the stands (src/arena.js). It keeps its own light palette in both themes. */
+.arena{--maple:color-mix(in srgb,burlywood 62%,papayawhip);color-scheme:light;display:block;width:100%;height:auto;background:var(--stadium);border-radius:0;overflow:hidden}
+.ar-room{fill:var(--stadium)}
+.ar-seats{fill:var(--on-stadium);opacity:.13}
+.ar-apron{fill:color-mix(in srgb,var(--on-stadium) 17%,var(--stadium))}
+.ar-wood{fill:var(--maple)}
+.ar-planks{fill:none;stroke:var(--stadium);stroke-opacity:.09;stroke-width:1}
+.ar-lines{fill:none;stroke:white;stroke-width:3;stroke-linejoin:round}
+.ar-lines .thin{stroke-width:2}
+.ar-end{--team:var(--home)}
+.ar-end.away{--team:var(--away)}
+.ar-lines .ar-inside{fill:white;fill-opacity:.13;stroke:none}
+.ar-lines .ar-lane{fill:color-mix(in srgb,var(--team) 74%,var(--stadium))}
+.half .ar-lines .ar-lane{fill:color-mix(in srgb,var(--stadium) 88%,white)}
+.ar-lines .ar-center{fill:var(--stadium)}
+.ar-edge{fill:none;stroke:white;stroke-width:3.5;stroke-linejoin:round}
+.ar-board{--team:var(--home);fill:color-mix(in srgb,var(--team) 80%,var(--stadium))}
+.ar-board.away{--team:var(--away)}
+.ar-name{fill:white;text-anchor:middle;font-family:var(--display);font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.ar-post{fill:color-mix(in srgb,var(--on-stadium) 30%,var(--stadium))}
+.ar-glass{fill:white;fill-opacity:.2;stroke:white;stroke-width:calc(var(--k)*.2px)}
+.ar-square{fill:none;stroke:white;stroke-width:calc(var(--k)*.15px)}
+.ar-net{fill:none;stroke:white;stroke-opacity:.75;stroke-width:calc(var(--k)*.07px)}
+.ar-rim{fill:none;stroke:var(--brand);stroke-width:calc(var(--k)*.22px)}
+.ar-shot{--c:var(--home)}
+.ar-shot.away{--c:var(--away)}
+.ar-shot circle{fill:var(--c);stroke:white;stroke-width:2.4}
+.ar-shot.miss circle{fill:white;stroke:var(--c);stroke-width:3.4}
+.ar-shot .ar-x{fill:none;stroke:var(--c);stroke-linecap:round}
+.ar-shot .ar-halo{fill:var(--stadium);fill-opacity:.24}
+.ar-shot.latest circle{stroke-width:4}
+.ar-shot.latest .ar-halo{fill:none;stroke:var(--brand);stroke-width:4.5}
+.ar-shot text{fill:white;text-anchor:middle;font-family:var(--display);font-weight:700}
+.ar-shot.miss text{fill:var(--c)}
+.ar-spot{fill:var(--brand);fill-opacity:.28;stroke:var(--brand);stroke-width:4}
+.ar-spot path+path{fill-opacity:1;stroke:none}
+.ar-arc{fill:none;stroke:var(--brand);stroke-width:7;stroke-linecap:round;stroke-linejoin:round}
+.ar-arc.under{stroke:var(--stadium);stroke-width:12;opacity:.55}
+.ar-shadow{fill:none;stroke:var(--stadium);stroke-width:6;opacity:.22;stroke-linecap:round}
+.ar-person{fill:white;fill-opacity:.28;stroke:white;stroke-width:4}
+:is(.ar-flight,.ar-live){pointer-events:none}
+@media(max-width:680px){
+  .full .ar-lines{stroke-width:4}
+  .full .ar-arc{stroke-width:10}
+  .full .ar-arc.under{stroke-width:16}
+}
