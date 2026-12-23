@@ -65,3 +65,8 @@ test('teams from pools of different sizes are compared per game', () => {
   const seeds = advanceOrder([[row('A1', 2, 0, 24)], [row('B1', 3, 0, 27)]], ['diff'], 1);
   assert.deepEqual(seeds.map(r => r.t.id), ['A1', 'B1']);
 });
+
+test('with no automatic places, a third-place team can rank above another pool’s second-place team', () => {
+  const pools = [[row('A1', 3, 0, 30), row('A2', 2, 1, 5), row('A3', 2, 1, 4)], [row('B1', 2, 1, 20), row('B2', 1, 2, 12)]];
+  assert.deepEqual(advanceOrder(pools, NEW_TIEBREAKERS, 0).map(r => r.t.id), ['A1', 'B1', 'A2', 'A3', 'B2']);
+});
