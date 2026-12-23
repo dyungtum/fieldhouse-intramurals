@@ -128,8 +128,10 @@ export function teamStatsPanel(games, teams, id, includePlayers, esc, { playerId
 export function statsPanel(games, teams, includePlayers, esc, signedIn) {
   const {finals,live,partial,clubs,players} = tournamentTotals(games,teams,includePlayers);
   const ties = clubs.some(club => club.ties);
-  const stats = '<th scope="col" aria-label="Points">PTS</th><th scope="col" aria-label="Rebounds">REB</th><th scope="col" aria-label="Assists">AST</th>';
-  const totals = line => `<td><b>${line.points}</b></td><td>${line.rebounds}</td><td>${line.assists}</td>`;
+  // Results typed in by hand have no rebounds or assists. A column of zeros would read as a real total, so leave it out.
+  const recorded = clubs.some(club => club.rebounds || club.assists);
+  const stats = '<th scope="col" aria-label="Points">PTS</th>' + (recorded ? '<th scope="col" aria-label="Rebounds">REB</th><th scope="col" aria-label="Assists">AST</th>' : '');
+  const totals = line => `<td><b>${line.points}</b></td>` + (recorded ? `<td>${line.rebounds}</td><td>${line.assists}</td>` : '');
   return `<section class="card tour-stats"><header><h2>Team totals</h2>
     <span class="muted">${finals} final${finals===1?'':'s'}${live?' · '+live+' live':''}</span></header>
     ${clubs.length ? `<table aria-label="Team totals"><thead><tr><th scope="col">Team</th><th scope="col">${ties?'W–L–T':'W–L'}</th>${stats}</tr></thead>

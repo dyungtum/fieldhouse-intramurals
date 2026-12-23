@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live tracker | Fieldhouse</title>
+<link rel="icon" href="/assets/mark.svg">
+<link rel="stylesheet" href="/assets/styles.css">
+<link rel="stylesheet" href="/assets/fieldhouse.css">
+<link rel="stylesheet" href="/assets/live-tracker.css">
+<link rel="stylesheet" href="/assets/gamecast.css">
+<link rel="stylesheet" href="/assets/replays.css">
+<link rel="stylesheet" href="/assets/shell.css">
+<link rel="stylesheet" href="/assets/device.css">
+<script src="/assets/vendor/qrcode-generator.js"></script>
+<script type="module" src="/src/device.js"></script>
+</head>
+<body class="unit">
+<header class="top"><div class="mast"><div class="bar"><a class="brand" href="/"><img src="/assets/mark.svg" width="39" height="32" alt=""><span>Fieldhouse</span></a>
+<div class="who"><span id="connection" role="status">Connecting…</span><a id="gameLink" href="/">Game day</a><a class="wide" href="/demo">Watch demo</a></div></div>
+<nav id="nav" class="tabbar" aria-label="Court camera">
+<button data-page="live" data-icon="court" aria-current="page"><span>Live<span class="wide"> tracker</span></span></button>
+<button data-page="game" data-icon="whistle"><span>Game<span class="wide"> &amp; review</span></span><span id="waiting" class="count" hidden></span></button>
+<button data-page="align" data-icon="scan"><span>Calibration</span></button>
+<button data-page="health" data-icon="timeline"><span>Diagnostics</span></button>
+<button data-page="devices" data-icon="phone" hidden><span>Devices</span></button></nav></div></header>
+<main>
+<h1 id="heading" class="vh">Live tracker</h1>
+<section id="bar" class="card" aria-label="Tracking" hidden>
+<div class="bar-state"><div class="row"><span id="mode" class="pill"></span><span id="simulated" class="pill" hidden>Simulated cameras</span></div>
+<h2 id="state"></h2><p id="detail"></p><ul id="alerts"></ul></div>
+<div id="choices" class="row" hidden></div>
+<div class="bar-actions"><button class="pri" id="manage" hidden></button>
+<button class="btn" id="ft" aria-pressed="false" hidden>Free throws</button>
+<button class="btn" id="pause" hidden><span>Pause<span class="wide"> tracking</span></span></button>
+<span id="barMore" hidden></span></div>
+</section>
+<div id="error" class="alert" role="alert" hidden></div>
+
+<section id="live">
+<div id="tracker" class="lt" data-stagger></div>
+<div class="card empty" id="welcome" hidden><h2>No basketball game yet</h2>
+<p>Add a basketball game in Fieldhouse, then come back here to follow it.</p>
+<div class="row"><a href="/" class="btn">Open Fieldhouse</a><a href="/demo" class="btn">Watch a simulated game</a></div></div>
+<a href="/demo" class="ghost narrow">Watch demo</a>
+</section>
+
+<section id="game" hidden>
+<section id="score" hidden></section>
+<div class="columns" data-stagger><div class="review-side">
+<div class="card" id="review"><div class="row"><h2 id="queueTitle" tabindex="-1">Waiting for review</h2><button class="ghost" id="dismissAll" hidden>Dismiss all</button></div><div id="queue"></div></div>
+<div id="truth" class="card" hidden><h2>Mark each real shot</h2>
+<p class="muted">Tap right after the shot. Marks never change the scoreboard.</p>
+<div class="row"><label class="row">Jersey<input id="number" inputmode="numeric" maxlength="2" size="3" autocomplete="off"></label>
+<button class="btn" id="make">Mark make</button><button class="btn" id="miss">Mark miss</button></div></div>
+<div id="results" class="card" hidden></div>
+<div class="card" id="recent"><h2>Recent shots</h2><div id="history"></div></div>
+</div>
+<details class="card" id="setup" open><summary><span><h2>Tracking setup</h2><small id="setupNow"></small></span></summary>
+<div class="setup"><label id="tourField">Tournament<select id="tour"></select></label>
+<label>Game<select id="match"></select></label>
+<div id="gameNote" class="note" hidden><p></p><a id="scorebook" class="btn" href="/">Open scorebook</a></div>
+<fieldset><legend>Which basket do the cameras watch?</legend>
+<div id="basket" class="ends"></div><p class="table-side">Scorer’s table on this side</p></fieldset>
+<fieldset><legend>Who attacks that basket? <span data-tip="Teams trade baskets at halftime. Tracking pauses when the period changes and asks you to confirm the attacking team." data-label="About halftime"></span></legend>
+<div id="team" class="seg"></div></fieldset>
+<fieldset><legend>Main jersey color <span data-tip="Pick the largest color on the front of each jersey. The cameras use it to tell the teams apart. Faces are never used." data-label="About jersey colors"></span></legend>
+<div class="colors"><label><input id="home" type="color"><span id="homeName">Home</span></label><label><input id="away" type="color"><span id="awayName">Away</span></label></div>
+<p id="colorNote" class="note" hidden>These colors look alike to a camera. Pick a second color from one jersey, or expect more shots to review.</p></fieldset>
+<fieldset id="policy"><legend>What happens to each shot?</legend>
+<label class="policy-row"><input type="radio" name="policy" value="shadow"><span><b>Compare only</b><small>Nothing reaches the scoreboard. You mark real shots to see how often the cameras agree.</small></span></label>
+<label class="policy-row"><input type="radio" name="policy" value="review"><span><b>Review every shot</b><small>Each shot waits here until you confirm it.</small></span></label>
+<label class="policy-row"><input type="radio" name="policy" value="auto"><span><b>Post verified shots</b><small>Clear shots go straight to the scorebook. The rest wait for you.</small><small id="autoWhy" class="note"></small></span></label></fieldset>
+<button class="pri" id="start">Start tracking</button>
+<p id="startWhy" class="note" hidden></p>
+<details><summary>Jersey numbers on the rosters</summary><div id="roster"></div></details>
+</div></details></div>
+</section>
+
+<section id="align" hidden>
+<p id="locked" class="card" hidden></p>
+<fieldset id="lock" data-stagger>
+<div class="row intro"><p id="profileNote"></p><span id="profileState" class="pill"></span></div>
+
+<div class="card"><div class="row step"><i class="mark"></i><h2>Line up each camera <span data-tip="Mark the center of the rim and at least five other points in each camera. Spread them out. Left and right are as you face midcourt from behind the hoop, the same way the cameras look." data-label="How to line up a camera"></span></h2>
+<div id="lens" class="seg cameras"></div></div>
+<details class="court-size"><summary id="courtSummary">Court size</summary>
+<label>Start from<select id="preset"><option value="">Current measurements</option><option>Youth</option><option>High school</option><option>College</option><option>Pro</option></select></label>
+<p class="muted">Presets are a starting point. Measure this floor and enter what you find, in feet.</p>
+<div id="dimensions" class="fields"></div></details>
+<div class="workbench"><div>
+<p class="prompt edit" id="prompt" role="status"></p>
+<canvas id="editor" width="960" height="720" tabindex="0" aria-label="Camera view. Move the cursor with the arrow keys and press Enter to mark the point."></canvas>
+<div class="row edit"><button id="skip" class="btn">Can’t see it</button><button id="suggest" class="btn">Find the rim</button><button id="freeze" class="ghost">Freeze picture</button></div>
+</div><div class="picks">
+<div id="diagram"></div>
+<div id="tune" class="edit" hidden><canvas id="loupe" width="264" height="264" aria-hidden="true"></canvas>
+<div><b id="placedName"></b><div class="pad"><button class="btn" data-nudge="0,-1" aria-label="Move up">↑</button><button class="btn" data-nudge="-1,0" aria-label="Move left">←</button><button class="btn" data-nudge="1,0" aria-label="Move right">→</button><button class="btn" data-nudge="0,1" aria-label="Move down">↓</button></div>
+<button class="ghost" id="undo">Remove point</button></div></div>
+<p id="fitInfo"></p>
+<button class="pri edit" id="pose">Check this camera</button>
+<div class="folds"><details><summary id="markCount">All landmarks</summary><div id="marks" class="rows"></div></details>
+<details><summary id="lensInfo">Lens</summary>
+<p class="muted">Print the <a href="/assets/checkerboard.svg" target="_blank">checkerboard</a> without stretching it. Hold it flat at 12 or more different angles, including near the edges of the picture, behind the installed glass.</p>
+<p id="samples"></p><div class="row edit"><button class="btn" id="sample">Capture</button><button class="btn" id="fit">Measure lens</button><button class="ghost" id="clear">Start over</button></div></details>
+<details><summary>Adjust by hand</summary><div id="params" class="fields"></div>
+<label class="row"><input id="manual" type="checkbox">Keep my numbers instead of the calculated position</label></details></div>
+</div></div></div>
+
+<div class="card"><div class="row step"><i class="mark"></i><h2>Check the court coverage <span data-tip="Calculated from where the two cameras point. It cannot see people, a wall or a curtain in the way, so walk the floor with a helper to confirm." data-label="About coverage"></span></h2><button id="preview" class="btn edit">Check both cameras</button></div>
+<div class="coverage"><canvas id="map" width="1000" height="840" aria-label="Estimated court coverage, hoop at the bottom"></canvas>
+<div><div id="coverage" class="rows"></div><p id="fitReport" class="muted"></p></div></div></div>
+
+<div class="card"><div class="row step"><i class="mark"></i><h2>Test it, then save</h2></div>
+<h3>Ready for automatic posting? <span data-tip="These are safety limits, not a measured accuracy. Until every line is met, shots wait for review." data-label="About these checks"></span></h3>
+<div id="gates" class="rows"></div>
+<label class="row check"><input type="checkbox" id="approved">I tested this mount with real shots on this court</label>
+<div class="row save edit"><label>Profile name<input id="name" placeholder="Court 1" maxlength="60" autocomplete="off"></label><button class="pri" id="save">Save profile</button></div></div>
+
+<details class="card" id="saved"><summary>Saved profiles</summary><div id="profiles" class="rows"></div></details>
+</fieldset></section>
+
+<section id="health" hidden>
+<div class="card verdict"><span class="big" id="verdictMark"></span><div role="status"><h2 id="verdict"></h2><p id="verdictNote"></p></div>
+<div class="row"><button id="verdictGo" class="btn" hidden></button><span id="service"></span></div></div>
+<details class="card" id="cameraPreview"><summary>Show camera pictures</summary>
+<label class="row"><input type="checkbox" id="overlay" checked>Show what the cameras detect</label>
+<div class="feeds" id="feeds"></div></details>
+<details class="card" id="errors" hidden><summary>Recent errors</summary><div id="logs"></div></details>
+<details class="card"><summary>All readings</summary><div class="columns readings">
+<div><h3>Cameras</h3><div id="cameraRows" class="rows"></div></div>
+<div><h3>Device</h3><div id="deviceRows" class="rows"></div></div>
+<div><h3>Delivery</h3><div id="deliveryRows" class="rows"></div></div></div></details>
+</section>
+<section id="devices" hidden></section>
+<div id="notice" role="status"></div>
+</main>
+</body></html>

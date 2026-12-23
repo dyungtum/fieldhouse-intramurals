@@ -62,7 +62,7 @@ test('player history labels each stat and keeps previous tournaments separate', 
   assert.match(report, /data-child-points>8</);
   const recent = [...report.matchAll(/data-b="recent" data-id="([^"]+)"/g)].map(match => match[1]);
   assert.deepEqual(recent, ['demo-invitational-final', 'demo-pool-result', 'demo-pool-second']);
-  assert.equal((report.match(/<i class="(hit|miss)">/g) || []).length, 6);
+  assert.equal((report.match(/class="shot-marks".*?<\/span>/gs).join('').match(/<i class="(hit|miss)">/g) || []).length, 6);
   day.actions.gdHistory({id: 'demo-invitational-final'});
   assert.match(day.history(), /data-child-points>9</);
 });
@@ -75,7 +75,10 @@ test('the scorekeeper remembers each team’s shooter and ignores stale jersey s
   const day = gameDay(t, 'scorekeeper');
   day.open('demo-pool-second');
   day.actions.gdJersey({id: 'demo-athlete-alex', side: 'home'});
-  const selected = () => day.view().match(/<option value="((?:home|away):[^"]+)" selected>/)[1];
+  const selected = () => {
+    const [, id, side] = day.view().match(/data-act="gdJersey" data-id="([^"]+)" data-side="(home|away)"\s+aria-pressed="true"/);
+    return `${side}:${id}`;
+  };
   assert.equal(selected(), 'home:demo-athlete-alex');
   day.actions.gdSwitchShooter({id: 'away'});
   const away = selected();

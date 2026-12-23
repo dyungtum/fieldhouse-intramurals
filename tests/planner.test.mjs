@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {checkBookings, estGames, feasibility, poolTarget, reservations, targetPairs} from '../src/tournament-planner.js';
+import {checkBookings, estGames, feasibility, groupAgenda, nextGameFor, poolChoices, poolCount, poolTarget, poolText, reservations, restorePlaces, rulesFor, targetPairs} from '../src/tournament-planner.js';
 
 test('pool targets and estimates agree with the selected guarantee',()=>{
   const t={bracket:'all',basis:'total',guarantee:3};
@@ -38,4 +38,64 @@ test('different tournament durations, buffers, names and coaches are checked ato
   const after={...before,games:{1:g,2:{...g,id:'2',tour:'b'}}};
   assert.throws(()=>checkBookings(before,after),/booked/);
   assert.doesNotThrow(()=>checkBookings(after,after));
+});
+test('a day of games is grouped by what people need first, and only overdue games ask for a result',()=>{
+  const now='2027-01-09T12:00';
+  const at=(id,when,extra={})=>({id,when,home:'a',away:'b',status:'scheduled',...extra});
+  const games=[
+    at('final','2027-01-09T08:00',{status:'final'}),
+    at('overdue','2027-01-09T11:10'),
+    at('playing','2027-01-09T11:11'),
+    at('undecided','2027-01-09T09:00',{away:''}),
+    at('live','2027-01-09T11:30',{status:'live'}),
+    at('forfeit','2027-01-09T09:00',{status:'forfeit'}),
+    at('untimed',''),
+  ];
+  assert.deepEqual(groupAgenda(games,now,50).map(({key,games})=>[key,games.map(g=>g.id)]),[
+    ['live',['live']],['result',['overdue']],['next',['playing','undecided','untimed']],['done',['final','forfeit']],
+  ]);
+  assert.deepEqual(groupAgenda([],now),[]);
+});
+test('a team’s next game is the live one, then the soonest not yet over, then one without a time',()=>{
+  const now='2027-01-09T12:00',mine=new Set(['a']);
+  const untimed={id:'untimed',home:'a',away:'c'},missed={id:'missed',home:'a',away:'b',when:'2027-01-09T09:00'};
+  const later={id:'later',home:'c',away:'a',when:'2027-01-09T15:00'},soon={id:'soon',home:'a',away:'d',when:'2027-01-09T11:30'};
+  const live={id:'live',home:'a',away:'b',when:'2027-01-09T16:00',status:'live'},other={id:'other',home:'x',away:'y',when:'2027-01-09T12:05'};
+  const next=games=>nextGameFor(mine,games,now,50)?.id;
+  assert.equal(next([untimed,missed,later,soon,live,other]),'live');
+  assert.equal(next([untimed,missed,later,soon,other]),'soon');
+  assert.equal(next([untimed,missed,later]),'later');
+  assert.equal(next([untimed,missed]),'untimed');
+  assert.equal(next([missed,other,{...later,status:'final'}]),undefined);
+});
+test('undoing a move restores the earlier place and never overwrites a later change',()=>{
+  const place=(when,location)=>({when,location}),old=place('2027-01-09T09:00','Gym · Court 1'),moved=place('2027-01-09T10:00','Gym · Court 2');
+  const records={g:{id:'g',status:'scheduled',notes:'keep',...moved,previousSchedule:old}};
+  const after=new Map([['g',records.g]]);
+  assert.deepEqual(restorePlaces(records,[{id:'g',...old}],after),{g:{id:'g',status:'scheduled',notes:'keep',...old}});
+  // A game that had already moved once goes back to showing that earlier move.
+  const first=place('2027-01-09T08:00','Gym · Court 3');
+  assert.deepEqual(restorePlaces(records,[{id:'g',...old,previousSchedule:first}],after).g.previousSchedule,first);
+  for(const changed of [{status:'live'},{status:'final'},{when:'2027-01-09T11:00'},{location:'Gym · Court 4'}]){
+    assert.throws(()=>restorePlaces({g:{...records.g,...changed}},[{id:'g',...old}],after),/can’t be undone/);
+  }
+  assert.throws(()=>restorePlaces({},[{id:'g',...old}],after),/can’t be undone/);
+});
+test('each division can use its own format, and older divisions follow the tournament',()=>{
+  const event={bracket:'gold',basis:'pool',guarantee:3,days:[{start:'08:00',end:'20:00'}],gameLen:60};
+  assert.equal(rulesFor(event,{}).bracket,'gold');
+  const straight={name:'10U',maxTeams:8,bracket:'only',basis:'pool',guarantee:1};
+  assert.equal(estGames(rulesFor(event,straight),8,4),7);
+  assert.equal(estGames(rulesFor(event,{}),8,4),12+6);
+  assert.deepEqual(feasibility({...event,maxPerDay:4},[straight]),[]);
+  assert.match(feasibility({...event,maxPerDay:4},[straight,{name:'12U',maxTeams:3,bracket:'none',guarantee:3}]).join(),/12U needs at least 4 teams/);
+});
+test('pool choices only list setups the team count allows, and say how many teams each pool gets',()=>{
+  assert.equal(poolCount(6,4),2);
+  assert.deepEqual(poolChoices(6,2).map(n=>poolText(6,n)),['1 pool of 6','2 pools of 3']);
+  assert.deepEqual(poolChoices(7,2).map(n=>poolText(7,n)),['1 pool of 7','2 pools of 3 or 4']);
+  assert.deepEqual(poolChoices(16,4),[2,3,4,5]);
+  assert.deepEqual(poolChoices(2,1),[1]);
+  // The saved average size gives back the chosen number of pools.
+  for(let teams=2;teams<=40;teams++)for(const pools of poolChoices(teams,1))if(teams/pools>=2)assert.equal(poolCount(teams,teams/pools),pools);
 });
