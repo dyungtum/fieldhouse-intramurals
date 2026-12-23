@@ -47,7 +47,9 @@ export function estGames(event,n,poolSize){
   const sum=f=>(pools-large)*f(small)+large*f(small+1);
   const playoffs=bracketDefs(event,n,pools).reduce((total,b)=>total+b.teams-1,0);
   if(includesBracket(event))return playoffs+(small>k?sum(size=>Math.ceil(size*k/2)):Math.ceil(n*k/2));
-  return playoffs+sum(size=>size*(size-1)/2)+Math.ceil(sum(size=>size*Math.max(0,k-size+1))/2);
+  // Teams still short of games play someone from another pool: each other where they can, otherwise a team that has enough.
+  const short=size=>size*Math.max(0,k-size+1),missing=sum(short),biggest=Math.max(short(small),large?short(small+1):0);
+  return playoffs+sum(size=>size*(size-1)/2)+Math.max(Math.ceil(missing/2),biggest);
 }
 
 const minutes=time=>Number(time.slice(0,2))*60+Number(time.slice(3));
