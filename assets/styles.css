@@ -1138,8 +1138,13 @@ ol.seed-list li { padding: 3px 0; }
 
 /* Pool standings and tiebreaker order */
 .pool abbr{text-decoration:none}
-.rank-rules{margin:22px 0}
-.tie-head{gap:6px}.tie-head h3{margin:0}
+.rank-rules{margin:16px 0}
+.rank-rules .hint{margin:8px 0 0}
+.tie-head{gap:6px}.tie-head h4{margin:0;font:600 15px/1.4 var(--sans)}.tie-head [data-x=rankOpen]{margin-left:auto}
+.rank-line{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 8px;font-size:15px;font-weight:600;counter-reset:rank}
+.rank-line li{counter-increment:rank}
+.rank-line li::before{content:counter(rank) ". ";color:var(--mut);font-weight:500}
+.rank-line li:not(:last-child)::after{content:"›";margin-left:8px;color:var(--mut);font-weight:500}
 .tie-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
 .tie-list li{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:grab;user-select:none}
 .tie-list .tie-first{cursor:default;background:none;padding-block:12px}

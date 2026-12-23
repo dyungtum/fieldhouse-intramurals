@@ -5373,16 +5373,29 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
   const wizardDraft=()=>JSON.stringify([eventDetails(),w.venues.map(v=>String(v.courts)),
     w.divs.map(d=>[d.id,d.name,String(d.maxTeams),+d.poolSize,d.bracket,d.basis,String(d.guarantee)])]);
   const originalDraft=wizardDraft();
-  const tieList=()=>{
-    if(!uses(format=>format!=='only'))return '';
+  // How pool results turn into seeds, in the terms of this division: which finishers make Gold, or who seeds first.
+  const seedNote=d=>{
+    const {n,pools}=poolSetup(d);
+    if(d.bracket==='none')return 'This sets the order of each pool.';
+    if(d.bracket==='gold'&&n>=6){
+      const half=Math.ceil(n/2),each=Math.floor(half/pools),extra=half%pools,place=['','first','second','third','fourth','fifth','sixth','seventh','eighth'][each+1];
+      const top=each?`${each===1?'the winner of each pool':`the top ${each}${pools>1?' in each pool':''}`}`:'';
+      return `With ${n} teams, Gold gets ${[top,extra?`the best ${extra>1?extra+' ':''}${place}-place team${extra>1?'s':''}`:''].filter(Boolean).join(' and ')}. The other ${n-half} play in Silver.`;
+    }
+    if(pools===1)return `Teams are seeded in this order.${d.bracket==='gold'&&!n?' The top half play in Gold.':''}`;
+    return `Pool winners get the top seeds, then second-place teams, and so on.${d.bracket==='gold'&&!n?' The top half play in Gold.':''}`;
+  };
+  let rankOpen=false;
+  const tieList=d=>{
     const used=tieOrder(w),spare=NEW_TIEBREAKERS.filter(rule=>!used.includes(rule));
-    return `<section class="rank-rules"><div class="row tie-head"><h3>How teams are ranked</h3>${infoTip('This decides pool places, wild cards and bracket seeds. The app starts at the top of the list. If teams are still tied, it moves to the next one. Head-to-head only counts if all the tied teams played each other. Changing this later updates the standings and the bracket, unless you have edited the bracket teams or a bracket game has started.','How ranking works')}</div>
-    <ol class="tie-list"><li class="tie-first"><b class="tie-rank">1</b><span class="tie-name"><b>Winning percentage</b><small>Always first. Everything below breaks ties.</small></span></li>${used.map((rule,i)=>`<li data-tie="${rule}"><span class="tie-grip" aria-hidden="true">⠿</span><b class="tie-rank">${i+2}</b><span class="tie-name"><b>${TIEBREAKERS[rule].label}</b><small>${TIEBREAKERS[rule].note}</small></span>
+    return `<section class="rank-rules"><div class="row tie-head"><h4>How teams are ranked</h4>${infoTip('This decides pool places, wild cards and bracket seeds. The app starts at the top of the list. If teams are still tied, it moves to the next one. Head-to-head only counts if all the tied teams played each other. Changing this later updates the standings and the bracket, unless you have edited the bracket teams or a bracket game has started.','How ranking works')}<button type="button" class="btn sm" data-x="rankOpen" aria-expanded="${rankOpen}">${rankOpen?'Done':'Change'}</button></div>
+    ${rankOpen?'':`<ol class="rank-line">${['Winning percentage',...used.map(rule=>TIEBREAKERS[rule].label)].map(label=>`<li>${label}</li>`).join('')}</ol>`}<p class="hint">${seedNote(d)} If teams are tied, the next rule decides.${w.divs.length>1?' Every division uses the same order.':''}</p>
+    ${rankOpen?`<ol class="tie-list"><li class="tie-first"><b class="tie-rank">1</b><span class="tie-name"><b>Winning percentage</b><small>Always first. Everything below breaks ties.</small></span></li>${used.map((rule,i)=>`<li data-tie="${rule}"><span class="tie-grip" aria-hidden="true">⠿</span><b class="tie-rank">${i+2}</b><span class="tie-name"><b>${TIEBREAKERS[rule].label}</b><small>${TIEBREAKERS[rule].note}</small></span>
       <button type="button" class="btn sm" data-x="tieUp" data-i="${i}" aria-label="Move ${TIEBREAKERS[rule].label} up"${i?'':' disabled'}>↑</button><button type="button" class="btn sm" data-x="tieDown" data-i="${i}" aria-label="Move ${TIEBREAKERS[rule].label} down"${i<used.length-1?'':' disabled'}>↓</button><button type="button" class="ghost sm" data-x="tieOff" data-i="${i}" aria-label="Don’t use ${TIEBREAKERS[rule].label}"${used.length>1?'':' disabled'}>×</button></li>`).join('')}</ol>
     ${spare.length?`<div class="tie-spare"><span>Not used:</span>${spare.map(rule=>`<button type="button" class="btn sm" data-x="tieOn" data-rule="${rule}">+ ${TIEBREAKERS[rule].label}</button>`).join('')}</div>`:''}
-    <p class="hint">If teams are still tied after all of these, you choose.</p></section>`;
+    <p class="hint">If teams are still tied after all of these, you choose.</p>`:''}</section>`;
   };
-  const redrawTies=(sh,focus)=>{sh.querySelector('.rank-rules').outerHTML=tieList();if(focus)(sh.querySelector(`[data-tie="${focus[0]}"] [data-x="${focus[1]}"]:not(:disabled)`)||sh.querySelector(`[data-tie="${focus[0]}"] button:not(:disabled)`)||sh.querySelector('.tie-list button:not(:disabled)')).focus({preventScroll:true})};
+  const redrawTies=(sh,focus)=>{sh.querySelector('.rank-rules').outerHTML=tieList(w.divs.find(d=>d.id===openDivision));if(focus)(sh.querySelector(`[data-tie="${focus[0]}"] [data-x="${focus[1]}"]:not(:disabled)`)||sh.querySelector(`[data-tie="${focus[0]}"] button:not(:disabled)`)||sh.querySelector('.tie-list button:not(:disabled)')).focus({preventScroll:true})};
   const dragTies=sh=>{
     sh.onpointerdown=e=>{
       const item=e.target.closest('.tie-list [data-tie]');if(!item||e.target.closest('button')||e.button)return;
@@ -5446,6 +5459,7 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
       ${kind==='bracket'?'':`<div class="two"><label>Pools<select data-choice="pools" data-i="${i}">${poolList}</select></label><label>Pool games per team<select data-choice="games" data-i="${i}">${gameList}</select></label></div>`}
       ${kind==='both'?`<fieldset class="play-choice"><legend>Who makes the bracket?</legend>${choice('who',whoPlays,d.bracket)}</fieldset>`:''}
       ${d.bracket==='top2'?`<div class="two advance-choice"><label>${pools===1?'Who advances':'From each pool'}<select data-choice="advance" data-i="${i}">${placeList}</select></label>${pools===1?'':`<div><label for="wild-${i}">Wild cards</label>${infoTip('Extra spots for the best teams left in any pool. They are ranked by winning percentage, then your tiebreakers. If pools are different sizes, points are compared per game.','What wild cards are')}<select id="wild-${i}" data-choice="wild" data-i="${i}">${wildList}</select></div>`}</div>`:''}
+      ${kind==='bracket'?'':tieList(d)}
       <p class="division-plan"><b>${esc(plan.strong)}</b> ${esc(plan.rest)}${plan.note?` <span>${esc(plan.note)}</span>`:''}</p></div>`;
   };
   const divisionList=()=>w.divs.map((d,i)=>{
@@ -5470,7 +5484,7 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
     if(k==='courts')return `<div class="fl">Venues</div>${w.venues.map((v,i)=>`<div class="wrow v"><label>Venue name<input data-vn="${i}:name" value="${esc(v.name)}" placeholder="${i?'Westside Rec Center':'North Fieldhouse'}"></label><label>Courts<input data-vn="${i}:courts" type="number" min="1" max="20" value="${esc(v.courts)}"></label><button type="button" class="x" data-x="rmVen" data-i="${i}" aria-label="Remove venue"${w.venues.length<2?' disabled':''}>×</button></div>`).join('')}<button type="button" class="btn sm" data-x="addVen">+ Add a venue</button>
       <div class="fl" style="margin-top:18px">Game hours ${infoTip('The first game can start at the opening time. The last game has to finish by closing.','About game hours')}</div>${w.days.length?w.days.map((d,i)=>`<div class="wrow d"><span class="dl">${esc(dayName(d.date))}</span><label>First game<input data-dy="${i}:start" type="time" value="${esc(d.start)}"></label><label>Done by<input data-dy="${i}:end" type="time" value="${esc(d.end)}"></label></div>`).join(''):'<p class="muted">Pick dates on the Event step first.</p>'}${capBox()}`;
     if(k==='rules')return `<div class="two">${inp('gameLen','Time per game (minutes)','number',' min="10" max="240"')}${inp('minRest','Rest between a team’s games (minutes)','number',' min="0" max="300"')}${inp('maxPerDay',!uses(format=>format!=='only')?'Daily limit per team':'Most pool games per team per day','number',' min="1" max="6"')}</div><p class="hint">Game time includes warm-up. Rest is extra.</p>
-      ${w.days.length>1&&uses(format=>!['only','none'].includes(format))?`<div class="fl">When brackets start</div>${[['last','On the last day','Pool play fills the first day(s); every bracket game is on the final day.'],['asap','Right after pool play','A division’s bracket starts as soon as its pool games and rest time are done.']].map(([v,t,s])=>`<label class="opt"><input type="radio" name="bs" data-k="bracketStart" value="${v}"${(w.bracketStart||'last')===v?' checked':''}><span><b>${t}</b><small>${s}</small></span></label>`).join('')}`:''}${tieList()}${capBox()}`;
+      ${w.days.length>1&&uses(format=>!['only','none'].includes(format))?`<div class="fl">When brackets start</div>${[['last','On the last day','Pool play fills the first day(s); every bracket game is on the final day.'],['asap','Right after pool play','A division’s bracket starts as soon as its pool games and rest time are done.']].map(([v,t,s])=>`<label class="opt"><input type="radio" name="bs" data-k="bracketStart" value="${v}"${(w.bracketStart||'last')===v?' checked':''}><span><b>${t}</b><small>${s}</small></span></label>`).join('')}`:''}${capBox()}`;
     if(k==='reg')return `<div class="two">${inp('fee','Entry fee per team ($, blank = free)','number',' min="0" step="0.01" placeholder="395"')}${inp('regClose','Registration closes','date',` min="${today()}"`)}</div><p class="hint">Fee changes apply to new registrations. You can record cash and check payments from Teams.</p>${hosted?'':'<p class="hint">Payments are simulated in this demo.</p>'}`;
     const F=fake(),dl=(a,b)=>`<dt>${a}</dt><dd>${b}</dd>`;
     const divisions=w.divs.map(d=>{
@@ -5583,6 +5597,7 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
       if(field==='name')sh.querySelector('.division-setup h3').textContent=w.divs[i].name||`Division ${+i+1}`;
     };
     sh.onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;read(sh);const x=b.dataset.x,i=+b.dataset.i;if(x!=='fresh')showResumed=false;
+      if(x==='rankOpen'){rankOpen=!rankOpen;redrawTies(sh);sh.querySelector('[data-x=rankOpen]').focus({preventScroll:true});return}
       if(x==='tieUp'||x==='tieDown'){
         const order=tieOrder(w),to=i+(x==='tieUp'?-1:1);[order[i],order[to]]=[order[to],order[i]];w.tiebreakers=order;
         redrawTies(sh,[order[to],x]);announce(`${TIEBREAKERS[order[to]].label} is now number ${to+2}.`);return;
