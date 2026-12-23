@@ -73,7 +73,7 @@ main > .gd-heading { margin: 0; }
     position: relative; flex: 1 1 auto; flex-direction: column; gap: 5px; min-height: 59px; padding: 0 3px; font: 600 13px/1 var(--sans); letter-spacing: -.02em; white-space: nowrap;
   }
   .tabbar .ui-icon { width: 23px; height: 23px; transition: transform 200ms var(--ease); }
-  .tabbar .bar-extra { display: none; }
+  .tabbar :is(.bar-extra, .bar-wide) { display: none; }
   :is(#nav, .tabbar) > [aria-current=page]::after, .tabbar .here::after {
     content: ''; position: absolute; inset: -1px 0 auto; width: 34px; height: 3px; margin-inline: auto; border-radius: 0 0 3px 3px; background: var(--brand);
   }
@@ -125,6 +125,18 @@ details:not(.gd-credentials) > summary:hover { color: var(--ink); }
 /* A card that folds away: the chevron sits at the right edge. */
 details:is(.card, .fold) > summary { justify-content: space-between; }
 select:not([multiple], [size]) { appearance: none; padding-right: 34px !important; background-image: var(--caret) !important; background-repeat: no-repeat !important; background-position: right 10px center !important; background-size: 16px !important; text-overflow: ellipsis; }
+
+/* ---------- Plain dialogs (src/dialog.js) ---------- */
+.unit-dialog{width:min(460px,100% - 24px);max-height:calc(100dvh - 24px);overflow:auto;padding:20px 24px 24px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);box-shadow:0 24px 70px #0006}
+@media(prefers-reduced-motion:no-preference){.unit-dialog[open]{animation:reveal-sheet 240ms var(--ease)}.unit-dialog[open]::backdrop{animation:scrim-in 180ms ease}}
+.unit-dialog::backdrop{background:color-mix(in srgb,var(--stadium) 65%,transparent)}
+.unit-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 -10px 8px 0;background:none;color:inherit}
+.unit-dialog header h2{font-size:20px}
+.unit-dialog header .ghost{min-width:44px;padding:0;display:grid;place-items:center;color:var(--mut)}
+.unit-dialog form.row{justify-content:flex-end;margin-top:20px}
+.unit-dialog form:not(.row){display:grid;gap:14px}
+.unit-dialog form>.row{justify-content:flex-end}
+@media(max-width:760px){.unit-dialog{padding:16px 18px 20px}}
 
 /* ---------- Motion. Everything here is off with "reduce motion". ---------- */
 @media (prefers-reduced-motion: no-preference) {

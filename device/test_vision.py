@@ -196,7 +196,7 @@ class Tests(unittest.TestCase):
         self.assertEqual(d['track'], 2)
 
     def test_paths(self):
-        def run(offset, stereo=True, truncate=False):
+        def run(offset, stereo=True, truncate=False, cfg=CFG):
             shots, tracks = Shots(DEFAULT), Tracks()
             path = [(4, 6), (3, 7), (2, 9), (1.5, 11.2), (1, 11.4), (.5, 10.7), (.2, 10.25),
                     (0, 9.85), (0, 9.3), (0, 8.6)]
@@ -204,8 +204,8 @@ class Tests(unittest.TestCase):
             for j, (x, z) in enumerate(path[:7] if truncate else path):
                 if j<3:
                     tracks.update(j*.05, [dict(pos=np.array([9., 25.]), color=np.array([34]*3),
-                                             jersey='12', confidence=.9)], CFG)
-                event = shots.observe(j*.05, np.array([x+5.25, 25+offset, z]), .96, stereo, tracks, CFG, 500, True)
+                                             jersey='12', confidence=.9)], cfg)
+                event = shots.observe(j*.05, np.array([x+5.25, 25+offset, z]), .96, stereo, tracks, cfg, 500, True)
                 if event:
                     result.append(event)
             return result
@@ -216,6 +216,12 @@ class Tests(unittest.TestCase):
         self.assertFalse(run(0, stereo=False)[0]['verified'])
         self.assertFalse(run(1.3)[0]['made'])
         self.assertIsNone(run(.6)[0]['made'])
+        # Quick play counts the shot, reads no number and names a side only from shirts someone chose.
+        quick, = run(0, cfg={**CFG, 'quick': 'q', 'team': 'unknown'})
+        self.assertTrue(quick['verified'] and quick['made'])
+        self.assertEqual((quick['team'], quick['jersey']), ('unknown', None))
+        shirts, = run(0, cfg={**CFG, 'quick': 'q', 'team': 'unknown', 'shirts': True})
+        self.assertIn(shirts['team'], ('home', 'away'))
 
     def test_recovery(self):
         with tempfile.TemporaryDirectory() as root:

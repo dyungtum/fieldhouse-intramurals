@@ -10,6 +10,7 @@ import { authenticateDemo, canScore, canSeeTournamentStats, demoAccounts, readDe
 import * as gameDayModule from './game-day.js';
 import { changeScore, checkScoreMatchup, periodLabel, rosterFor, scoringState, statNames } from './scoring.js';
 
+import { quickPlay } from './quick-play.js';
 const { createGameDay, searchText, matchupTeamLabels }=gameDayModule;
 const $=s=>document.querySelector(s);
 const announce=(message,urgent=false)=>{$(urgent?'#gd-alert':'#gd-feedback').textContent=message};
@@ -59,6 +60,8 @@ function gameRoute(id,{push=false,view}={}){
     if(event!==url.searchParams.get('event'))url.searchParams.delete('demo');
     if(event&&(store?.hasPublishedTournament(event)||url.searchParams.get('event')===event))url.searchParams.set('event',event);
     else url.searchParams.delete('event');
+    if(view.tab==='play')url.searchParams.set('play',view.play||'1');
+    else url.searchParams.delete('play');
   }
   const state=view?{...history.state,fieldhouseView:view}:history.state;
   if(push)history.pushState(state,'',url);
@@ -74,7 +77,7 @@ const campusContext=()=>{
   const {league,team,mine,lp='',lv='',lt='',pv='',sf=''}=ctx;
   return {league,team,mine,lp,lv,lt,pv,sf};
 };
-const currentView=()=>({account:me,tab,game:tab==='gameDay'?gameDay.selectedId():'',tournament:tournamentContext(),campus:campusContext()});
+const currentView=()=>({account:me,tab,game:tab==='gameDay'?gameDay.selectedId():'',tournament:tournamentContext(),campus:campusContext(),play:tab==='play'?quick.view():null});
 const saveCurrentView=focus=>gameRoute(new URL(location.href).searchParams.get('game'),{
   view:{...currentView(),...focus},
 });
@@ -645,7 +648,7 @@ function goCampus(move){
   renderWorkspacePage();
 }
 const TT={admin:[['tours','Tournaments'],['staff','Staff'],['wset','Settings']],official:[['tours','Tournaments'],['work','My games']],player:[['tours','Tournaments']]};
-const tabIcons={gameDay:'court',playerHistory:'stats',tours:'trophy',staff:'people',wset:'gear',home:'home',overview:'home',
+const tabIcons={gameDay:'court',play:'rim',playerHistory:'stats',tours:'trophy',staff:'people',wset:'gear',home:'home',overview:'home',
   leagues:'trophy',manage:'trophy',team:'people',people:'people',schedule:'games',standings:'stats',work:'whistle'};
 const TABS={
   player:[['home','Home'],['leagues','Leagues'],['team','My team'],['schedule','Schedule'],['standings','Standings']],
@@ -1221,6 +1224,9 @@ function leagueGameDay(){
 }
 V.gameDay=()=>leagueGameDayActive()?leagueGameDay():gameDay.view();
 V.playerHistory=gameDay.history;
+let playTarget;
+const quick=quickPlay({hosted,unit:!!document.querySelector('meta[name=fieldhouse-camera]'),staff:()=>Boolean(account),toast,
+  navigate:()=>{if(tab==='play')gameRoute('',{push:true,view:currentView()})}});
 
 function changeAccount(next){
   const viewingTournament=next&&!next.workspace&&tab==='tours';
@@ -1479,6 +1485,8 @@ function render(){
   else if(organizer||M==='im')tabs.push(...(M==='tour'?TT:TABS)[R]);
   else tabs.push(['tours','Tournaments']);
   if(tab==='tours'&&!tabs.some(([key])=>key==='tours'))tabs.push(['tours','Tournaments']);
+  // Anyone can use Quick play. Leagues keep their own sections in front of it.
+  tabs.splice(M==='im'&&!hosted?tabs.length:1,0,['play','Quick play']);
   if(!tabs.some(([key])=>key===tab))tab='gameDay';
 
   document.title = (tabs.find(([key])=>key===tab)?.[1] || 'Game day') + ' | Fieldhouse';
@@ -1501,21 +1509,21 @@ function render(){
   const readyTicket=focusedTicket&&!ae.classList.contains('used');
 
   // One set of tabs for everyone. On a phone it is the bar at the bottom: up to five choices, the rest under More.
-  const room=tabs.length>5?4:5;
+  const room=tabs.length>4?4:5;
   const here=k=>k===tab?' aria-current="page"':'';
   const extra=tabs.slice(room);
   const allGames={act:'gdFixtures',icon:'list',label:'All games'};
   const barEnd=extra.length?moreMenu([...extra.map(([k,l])=>({act:'gdMenuTab',id:k,icon:tabIcons[k],label:l,on:k===tab})),'-',allGames],
       {label:'More',name:'More',look:`bar-only${extra.some(([k])=>k===tab)?' here':''}`})
     :tabs.length<5?`<button type="button" class="bar-only" data-act="gdFixtures" aria-haspopup="dialog">${icon('list')}<span>All games</span></button>`:'';
-  const navHtml=tabs.map(([k,l],i)=>`<button type="button" data-act="tab" data-id="${k}"${i>=room?' class="bar-extra"':''}${here(k)}>${icon(tabIcons[k])}<span>${l}</span></button>`).join('')+barEnd;
+  const navHtml=tabs.map(([k,l],i)=>`<button type="button" data-act="tab" data-id="${k}"${i>=room?' class="bar-extra"':''}${here(k)}>${icon(tabIcons[k])}<span>${k==='playerHistory'?'<span class="bar-wide">Player history</span><span class="bar-only">History</span>':l}</span></button>`).join('')+barEnd;
   if(nav.innerHTML!==navHtml){
     const position=nav.scrollLeft;
     nav.innerHTML=navHtml;
     nav.scrollLeft=position;
     revealCurrentTab(nav);
   }
-  const legacy=organizer&&(!['gameDay','playerHistory'].includes(tab)||tab==='gameDay'&&leagueGameDayActive());
+  const legacy=organizer&&(!['gameDay','playerHistory','play'].includes(tab)||tab==='gameDay'&&leagueGameDayActive());
   const previewName=R==='admin'?'Organizer':R==='official'?(M==='tour'?'Staff preview':'Official preview'):(M==='tour'?'Guest preview':'Player preview');
 
   // Demo mode: the name in the top right is a button that switches accounts (and, for organizers, preview roles).
@@ -1524,6 +1532,15 @@ function render(){
     :`<button type="button" class="gd-header-button" data-act="signIn">${icon('user')}Sign in</button>`;
   if(who.innerHTML!==whoHtml)who.innerHTML=whoHtml;
 
+  if(tab==='play'){
+    // It draws itself, so a live update elsewhere never interrupts a shot.
+    let node=main.querySelector('[data-play-view]');
+    if(!node){main.innerHTML='<div data-play-view></div>';node=main.firstElementChild}
+    quick.mount(node,playTarget===undefined?quick.view():playTarget);
+    playTarget=undefined;
+    slide();remember();
+    return;
+  }
   try{
     const freshness=showingSavedSchedule()&&tab!=='gameDay'?savedScheduleFreshness():'';
     const savedSchedule=showingSavedSchedule()&&tab!=='gameDay'?`<div class="gd-schedule-notice"><div role="status"><span>Using saved schedule</span>${freshness?`<small>${esc(freshness)}</small>`:''}</div><button class="btn sm" type="button" data-act="retryLoad"><span data-retry-label>Check for updates</span></button></div>`:'';
@@ -7016,6 +7033,7 @@ addEventListener('popstate',event=>{
     tab=view.tab;
     if(view.tournament)Object.assign(ctx,view.tournament);
     if(view.campus)Object.assign(ctx,view.campus);
+    if(tab==='play')playTarget=view.play||null;
     const game=S.games[view.game];
     if(tab==='gameDay'&&game&&gameDay.canOpen(game))gameDay.open(view.game);
   }else tab='gameDay';
@@ -7133,6 +7151,8 @@ async function start(){
       // tourPage validates the requested tab against this account's available views.
       if(params.has('tab'))ctx.tt=params.get('tab');
       tab='tours';
+    }else if(params.has('play')){
+      tab='play';playTarget=params.get('play').length>8?params.get('play'):null;
     }else if(screen==='tournaments'||screen==='setup'){
       tab='tours';ctx.tp='';ctx.tt='';
     }else if(screen==='history'&&account?.children?.length)tab='playerHistory';

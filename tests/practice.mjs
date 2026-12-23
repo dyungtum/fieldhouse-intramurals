@@ -91,7 +91,7 @@ site.on('request',async (req,res)=>{
       const name=path.slice(7);
       let config=settings(db);
       if(['stop','pause'].includes(config.mode))return fail(409,'Tracking paused. Resume in Game & review.');
-      if(name!=='retry'&&config.freeThrow!==(name==='stripe')){
+      if(name!=='retry'&&!config.quick&&config.freeThrow!==(name==='stripe')){
         assign(db,actor,{...config,previous:config.epoch,freeThrow:name==='stripe'});
         config=settings(db);
       }

@@ -21,7 +21,7 @@ Fieldhouse.camera.send('demo-pool-second', {
 Fieldhouse.camera.simulate('demo-pool-second', { count: 10, every: 1500 }) // fake camera plays
 ```
 
-3. Open the **Gamecast** tab on the game page (or add `&section=gamecast` to the link). The newest shot plays out: the ball flies from the spot and goes in or bounces off. **Shot chart** shows every shot.
+3. Open the **Gamecast** tab on the game page (or add `&section=gamecast` to the link). The newest shot plays out: the ball flies from the spot and goes in or bounces off. **Go deeper → Shot chart** shows every shot.
 
 ## Play format
 
@@ -63,5 +63,5 @@ Rules the feed applies:
 
 - `src/app.js`: the `CAMERA FEED` block (`Fieldhouse.camera`) and the **Camera feed** test panel (`A.cameraTest`).
 - `src/scoring.js`: `spot` and `source` on plays, with validation (`COURT`, `spotFrom`).
-- `src/game-day.js`: `courtView()`, the Gamecast court drawing.
+- `src/game-day.js`: `gamecast()`, the Gamecast page. `src/arena.js` draws its court.
 - `data/prototype.json`: the sample games have camera spots on every shot.

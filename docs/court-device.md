@@ -36,6 +36,16 @@ The QR reading range comes from simulated pictures of a phone through the nomina
 8. The bar at the top of every page shows who the cameras think is attacking. **Free throws** and **Pause tracking** are always in view. **Switch ends** and **Stop tracking** are under **More**. **Pause tracking** and **Stop tracking** always work, even if someone else just changed the settings. At halftime, tracking pauses itself when the scorekeeper starts the third quarter and asks who attacks the basket now. Pick the suggested team to resume with the same jersey colors and scoring choice. **Switch ends** asks the same question at any time. Every period, matchup or game status change pauses tracking, and it stays paused until staff resume it, even if the change is reverted.
 9. Use **Post verified shots** only after approving the physical mount and testing on court. The choice is unavailable, with the reason beside it, until the calibration checks pass and both cameras have a signal. Turn **Free throws** on in the bar for that sequence only. A player near the stripe during ordinary play can take a two. The software does not infer a referee’s call. Keep a scorer watching throughout. Stop tracking at the end.
 
+### Quick play
+
+Quick play counts shots without a schedule, teams or a tournament: shoot around, free throws, a pickup game or a mini tournament. Open **Quick play** in Fieldhouse on the unit, signed in as staff or on a paired phone, and press **Start shooting**. The cameras begin counting by themselves when they are lined up and no scheduled game is using them.
+
+- A shot counts by itself only when both cameras followed the ball at the rim. Otherwise Quick play asks "Did it go in?" Two shots within 1.4 seconds also ask, because they may be one ball seen twice.
+- In a game, the cameras need to know who scored. Choose shirt colors under **Names and rules**, or tap the team after each basket.
+- Sessions are stored on the unit apart from the scorebook and never change a scheduled game. They hold shots, spots and ball tracks. No pictures or video are saved.
+- **Finish** lets go of the cameras. A session left open lets go after six hours. A scheduled game keeps the cameras until staff stop it.
+- Before the cameras are lined up, or away from the unit, tap **Make** and **Miss** by hand. On the public site sessions stay in that browser, and its demo camera plays simulated shots.
+
 ### When something goes wrong
 
 | What you see | What happens | What to do |
@@ -139,6 +149,8 @@ node tests/camera-loop.cjs
 # Optional, with Playwright and Chromium installed
 node tests/device-ui.cjs
 node tests/pairing-ui.cjs
+# Also needs the static site: FIELDHOUSE_TEST_URL=http://127.0.0.1:3000/
+node tests/quick-play-ui.cjs
 ```
 
 For court validation use a separate comparison run for each side and set of conditions. Mark every real shot promptly with the correct jersey and outcome. The latest run per game matches marks to detections within 2.5 seconds. Unmatched predictions near an existing mark are potential duplicates. Other unmatched predictions are potential false positives. Rapid putbacks and late taps can bias this comparison. Audit manually, especially for no-shot possessions. Include both uniforms, under-rim movement, passes, rebounds, occlusions, free throws, corners and line-adjacent shots. Compare scores and locations with an independent scorer. Track attempts that produce no event. The displayed ratios are correct outcomes over manual marks, not precision estimates. Test outages and restarts outside competition.

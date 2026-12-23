@@ -19,6 +19,7 @@ A person should know what a screen is for, and what to press, within a second. F
 - **One line of secondary text.** Join at most three short facts with a middle dot. Don't repeat what the heading, the badge or the section already says.
 - **Long sections fold away.** Use `<details data-keep-open><summary>…</summary>…</details>`, named for what's inside. The chevron comes from `shell.css`. Don't add your own.
 - **Nothing gets lost.** Hide a feature one level down, never two, and never remove it. A price, a deadline that blocks someone, an error and an unpaid balance always stay in view.
+- **Go deeper.** A screen with a lot of data shows one picture and one list. The charts, breakdowns and 3D replays wait underneath in closed rows under the heading "Go deeper." Gamecast and Quick play both work this way.
 - Underlined text is for links inside sentences. An action is always a button or a menu item.
 
 ## Colors
@@ -96,6 +97,7 @@ There are four patterns. Don't add a fifth.
 | More menu | `moreMenu()` in `src/menu.js` | Actions people need less often. It drops down on a computer and slides up from the bottom on a phone. |
 
 - The bottom bar holds three to five choices. When a role has more, the first four stay and the rest go under More. Every role gets the same bar in the same place.
+- "All games" always keeps a place in the bottom bar, so a role with five or more sections gets four and More.
 - Section tabs stay tabs on a phone. They scroll sideways, the current one is always in view, and a fade marks the side that has more.
 - `moreMenu(items, options)` takes a list such as `{act: 'gdShare', icon: 'share', label: 'Share game'}`. Write each item as a short verb phrase. Put a destructive one last, after `'-'`, with `danger: true`. Name the menu for screen readers: `{name: 'More actions for Court 1'}`.
 - Moving to another section goes through the browser history, so Back and Forward work.
@@ -173,6 +175,13 @@ The game header in the style guide is the signature piece:
 - Teams get a default logo from `src/team-logos.js`. A mascot in the name picks the symbol (Wolves, a paw). Any other name shows its own initials. Never show a letter or mascot that isn't in the team's name.
 - A large Barlow Condensed score in the middle, with the LIVE badge and the period (Q2) between the two scores.
 - A quiet details line underneath: date and time, court, division.
+
+## The court
+
+- `arena()` in `src/arena.js` draws the court from the stands: `full` for a game between two teams, `half` for one basket. Use it to show what just happened. Use the flat court in `src/gamecast.js` for a chart of many shots.
+- Show one play at a time. Choosing a row in the play list puts that play on the court, and the buttons for it sit under the court, not in every row.
+- Draw a ball's path only from tracked samples. A shot without a track gets a mark and no path.
+- Quick play uses one giant number that reads from across a driveway, and buttons at least 76px tall for Make and Miss.
 
 ## Writing
 

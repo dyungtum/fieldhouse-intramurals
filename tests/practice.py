@@ -79,10 +79,15 @@ class Court:
         self.last = {}
         self.live = (0,{})
 
-    def play(self, case, cfg, realtime=False, debug=False, phase=0, record=None, capture=None):
+    def play(self, case, cfg, realtime=False, debug=False, phase=0, record=None, capture=None, turn=0):
         start, offset = CASES[case]
+        # Shoot the same play from another angle around the rim, in radians.
+        def around(x, y):
+            dx, dy = x-COURT['rim'], y-COURT['width']/2
+            return (COURT['rim']+dx*math.cos(turn)-dy*math.sin(turn),
+                    COURT['width']/2+dx*math.sin(turn)+dy*math.cos(turn))
         team = cfg['team'] if cfg['team'] in ('home','away') else 'home'
-        jersey = None if case=='unassigned' else cfg['rosters'][team][0]
+        jersey = None if case=='unassigned' else (cfg['rosters'][team] or [None])[0]
         color = np.array(list(bytes.fromhex(cfg['colors'][team][1:])))
         tracks, shots, motion = Tracks(), Shots(COURT), [Motion(),Motion()]
         events = []
@@ -118,12 +123,14 @@ class Court:
                 xyz[2] = 5.5+u*(1-u)*3
             if case=='rebound':
                 xyz = np.array([5.25,25,8.4+1.4*math.sin(math.pi*u)])
+            xyz = np.array([*around(*xyz[:2]), xyz[2]])
+            stand = around(start, 25+lateral)
             balls, images = {}, []
             for i, cam in enumerate(self.true):
                 image = self.scenes[i].copy()
                 # Mock only the neural person / OCR observations, in raw image pixels.
-                foot = cam.project([[start,25+lateral,0]])[0]
-                chest = cam.project([[start,25+lateral,4]])[0]
+                foot = cam.project([[*stand,0]])[0]
+                chest = cam.project([[*stand,4]])[0]
                 if np.all(foot>=0) and np.all(foot<SIZE):
                     cv2.line(image, tuple(foot.astype(int)), tuple(chest.astype(int)), tuple(color[::-1].tolist()), 22)
                     cv2.putText(image,jersey or '?',tuple(chest.astype(int)),cv2.FONT_HERSHEY_SIMPLEX,.8,(255,255,255),2)

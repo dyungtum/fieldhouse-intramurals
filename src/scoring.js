@@ -98,7 +98,7 @@ function spotFrom(spot) {
   return { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 };
 }
 const sources = ['camera', 'scorekeeper'];
-function extras(command) {
+export function shotExtras(command) {
   const out = {};
   const spot = spotFrom(command.spot);
   if (spot) out.spot = spot;
@@ -142,7 +142,7 @@ function shotFrom(command) {
     throw new Error('Choose a team, shooter or unassigned shot, shot type, and period.');
   }
   const { side, playerId, playerName, jersey, value, made, period } = command;
-  return { side, playerId, playerName: attributed ? playerName : '', jersey: attributed ? jersey : '', value, made, period, ...extras(command) };
+  return { side, playerId, playerName: attributed ? playerName : '', jersey: attributed ? jersey : '', value, made, period, ...shotExtras(command) };
 }
 
 function statFrom(command) {
@@ -151,7 +151,7 @@ function statFrom(command) {
       !Number.isInteger(period) || period < 1 || period > 20) {
     throw new Error('Choose a rostered player, stat and period.');
   }
-  return { type: stat, side, playerId, playerName, jersey, period, ...extras(command) };
+  return { type: stat, side, playerId, playerName, jersey, period, ...shotExtras(command) };
 }
 
 function finish(game, scoring, status, allowTies) {

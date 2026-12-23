@@ -89,7 +89,7 @@ export function makeServer(db,env){
       if(req.method==='GET'&&path==='/api/unit')
         return send(res,{name:unitName(db),claimed:claimed(db),fresh:!!camera&&fresh(db),cameras:!!camera});
       requireValue(req.method==='POST'&&req.headers.origin===origin.origin&&req.headers['content-type']==='application/json');
-      const onUnit=path.startsWith('/api/camera/');
+      const quick=path.startsWith('/api/play/'),onUnit=quick||path.startsWith('/api/camera/');
       let input;
       const text=await body(req,onUnit?200_000:undefined);
       try{input=JSON.parse(text)}catch{}
@@ -137,6 +137,7 @@ export function makeServer(db,env){
       }
       if(onUnit&&camera){
         requireValue(user.role==='organizer'||user.role==='scorekeeper','Sign in as staff to use the camera unit.',401);
+        if(quick)return send(res,await camera.play(path.slice('/api/play/'.length),user,input));
         const result=await camera.handle(path.slice('/api/camera/'.length),user,input);
         if(Buffer.isBuffer(result)){
           res.writeHead(200,{'Content-Type':'image/jpeg'});

@@ -281,16 +281,6 @@
 .unit .none{padding:18px 0 4px;display:grid;gap:4px}
 .unit .none b{font-weight:600}
 
-/* Dialogs */
-.unit-dialog{width:min(460px,100% - 24px);max-height:calc(100dvh - 24px);overflow:auto;padding:20px 24px 24px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);box-shadow:0 24px 70px #0006}
-@media(prefers-reduced-motion:no-preference){.unit-dialog[open]{animation:reveal-sheet 240ms var(--ease)}.unit-dialog[open]::backdrop{animation:scrim-in 180ms ease}}
-.unit-dialog::backdrop{background:color-mix(in srgb,var(--stadium) 65%,transparent)}
-.unit-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 -10px 8px 0;background:none;color:inherit}
-.unit-dialog header h2{font-size:20px}
-.unit-dialog header .ghost{min-width:44px;padding:0;display:grid;place-items:center;color:var(--mut)}
-.unit-dialog form.row{justify-content:flex-end;margin-top:20px}
-.unit-dialog form:not(.row){display:grid;gap:14px}
-.unit-dialog form>.row{justify-content:flex-end}
 .unit .err{color:var(--bad);font-weight:600;font-size:14px}
 .unit .err:empty{display:none}
 .unit .code-card{justify-self:center;width:100%;max-width:300px;margin:4px auto;padding:10px;border:1px solid var(--line);border-radius:14px;background:white;line-height:0;transition:opacity .2s}
@@ -338,5 +328,4 @@
 @media(max-width:760px){
  .pairing .pair{padding:20px;margin:0 auto}
  .pairing .pair h1{font-size:30px}
- .unit-dialog{padding:16px 18px 20px}
 }

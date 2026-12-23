@@ -1,5 +1,6 @@
 import {read,transaction,requireValue} from './store.mjs';
 import {changeScore,rosterFor,scoringState,sides} from '../src/scoring.js';
+import {feed,playing,quick,setupPlay} from './play.mjs';
 
 const tracking=['shadow','review','auto'];
 
@@ -20,6 +21,7 @@ export function setupCamera(db){
       id TEXT PRIMARY KEY, reason TEXT, received INTEGER
     );
   `);
+  setupPlay(db);
 }
 
 const parse=row=>row&&JSON.parse(row.config);
@@ -42,7 +44,7 @@ function score(g,command){
 function numbers(data,g){
   return Object.fromEntries(sides.map(s=>[s,rosterFor(data.teams[g[s]]).map(p=>String(p.number)).filter(Boolean)]));
 }
-function save(db,config){
+export function save(db,config){
   db.prepare('INSERT INTO assignments VALUES (?,?)').run(config.epoch,JSON.stringify(config));
   return config;
 }
@@ -55,6 +57,8 @@ export function assign(db,user,input){
     // Pausing is always safe, so it wins over a change another person made a moment ago.
     // A repeated tap keeps the current assignment, and nothing can pause a stopped unit.
     if(previous.mode===mode||previous.mode==='stop')return previous;
+    // Quick play has nothing to resume. It lets go of the cameras.
+    if(previous.quick)return save(db,{...stamp,mode:'stop'});
     const {reason,hold,...kept}=previous;
     return save(db,{...kept,...stamp});
   }
@@ -71,6 +75,7 @@ export function assign(db,user,input){
 export function settings(db){
   const c=current(db);
   if(!tracking.includes(c.mode))return c;
+  if(c.quick)return playing(db,c)?c:{...c,mode:'stop',reason:'Quick play ended.'};
   const {data}=read(db),g=data.games[c.game];
   const held=(hold,reason)=>({...c,mode:'pause',hold,reason});
   if(!eligible(data,g)||sides.some(s=>g[s]!==c[s]))return held('matchup','The matchup changed. Choose the game again.');
@@ -83,6 +88,7 @@ export function settings(db){
 // would restart scoring with nobody confirming who attacks the monitored basket.
 export function hold(db){
   const state=settings(db);
+  if(state.quick&&state.mode==='stop')return save(db,{epoch:crypto.randomUUID(),mode:'stop',at:Date.now(),actor:''});
   if(state.mode==='pause'&&tracking.includes(current(db).mode))
     return save(db,{...state,epoch:crypto.randomUUID(),at:Date.now(),actor:''});
   return state;
@@ -91,6 +97,7 @@ export function hold(db){
 // A unit left running overnight must not resume an old game when it powers up.
 export function expire(db,now=Date.now()){
   const c=current(db);
+  if(c.quick&&!(now-c.at<6*3600000))return save(db,{epoch:crypto.randomUUID(),mode:'stop',at:now,actor:''});
   if(tracking.includes(c.mode)&&!(now-c.at<6*3600000))
     save(db,{...c,epoch:crypto.randomUUID(),mode:'pause',at:now,actor:'',hold:'restart',
       reason:'The unit restarted long after this game was set up. Confirm the game.'});
@@ -123,6 +130,7 @@ export function ingest(db,p){
     Number.isFinite(p.confidence)&&p.confidence>=0&&p.confidence<=1,'Invalid detection.');
   valid(!p.spot||Number.isFinite(p.spot.x)&&Number.isFinite(p.spot.y)&&p.spot.x>=0&&p.spot.x<=94&&p.spot.y>=0&&p.spot.y<=50,'Invalid location.');
   valid(JSON.stringify(p).length<60000,'Detection too large.');
+  if(c.quick)return feed(db,c,p);
   const now=Date.now(),state=settings(db);
   const recent=db.prepare('SELECT 1 FROM detections WHERE game=? AND captured BETWEEN ? AND ?').get(c.game,p.captured-1400,p.captured+1400);
   // The first failed check tells the reviewer what to look for.
@@ -312,7 +320,7 @@ export function bridge(db,env){
   // Everyone waiting shares one look, so no browser can crowd out another.
   let looking;
   const scan=()=>looking??=rpc('scan').finally(()=>{looking=null}).catch(e=>{if(e.status)throw e;requireValue(false,'The cameras are not answering. Check that the unit has finished starting.',503)});
-  return {close:()=>{closed=true},scan,async handle(action,user,input){
+  return {close:()=>{closed=true},scan,play:(action,user,input)=>quick(db,rpc,action,user,input,connected),async handle(action,user,input){
     if(action==='dashboard'){
       hold(db);
       return {...dashboard(db,input.game),connected,error};

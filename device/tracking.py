@@ -298,9 +298,15 @@ class Shots:
                 reasons.append('Check attacking team')
             elif player['team']==team:
                 jersey = player['jersey']
+        if cfg.get('quick'):
+            # Quick play has one basket for everyone. Only shirt colors a person chose can name a side.
+            shooter = self.release[1] if self.release else None
+            team = (cfg.get('shirts') and shooter and shooter['team']) or 'unknown'
+            jersey = None
+            reasons = [r for r in reasons if r != 'Check attacking team']
         if not points:
             reasons.append('Check release location')
-        if team == 'unknown':
+        if team == 'unknown' and not cfg.get('quick'):
             reasons.append('Choose team')
         start = self.release[0]-.18 if self.release else t-1.8
         trace = [[round((at-t)*1000), *position(p,self.court,cfg['basket']), round(float(p[2]),2)]

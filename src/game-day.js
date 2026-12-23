@@ -1,4 +1,5 @@
-import {animate,court,describe,feed,jersey,legend,playCard,poster,reels,rimMap,settle,shotDistance,splits,youthCourt} from './gamecast.js';
+import {arena,fly,wake} from './arena.js';
+import {contactOf,court,describe,feed,jersey,legend,reels,rimLabel,rimMap,shotDistance,splits,youthCourt} from './gamecast.js';
 import {collections,openReplays,shotBook} from './replays.js';
 import { arenaMark, crest, icon } from './identity.js';
 import { calm, tick } from './motion.js';
@@ -118,6 +119,8 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
       playPeriod = 0;
       chartPlayer = '';
       courtSide = '';
+      pickedPlay = '';
+      everyPlay = false;
       lastShooter.home = '';
       lastShooter.away = '';
       try { sessionStorage.setItem('fieldhouse-selected-game', id); } catch {}
@@ -516,19 +519,35 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
     </li>`;
   }
 
-  function plays(game, period = 0, player = '') {
+  // Newest first, with a heading and score for each period.
+  function byPeriod(game, rows, draw) {
+    const lines = periodScores(game).periods;
+    let current = null;
+    return [...rows].reverse().map(row => {
+      const { period } = row.event, line = lines[period - 1];
+      const head = period === current ? '' : `<li class="gd-play-period" data-row="period-${period}"><b>${periodLabel(period)}</b>${line ? `<span>${line.home}–${line.away} this period</span>` : ''}</li>`;
+      current = period;
+      return head + draw(row);
+    }).join('');
+  }
+  function plays(game, period = 0) {
     const { opening, events } = scoringState(game);
-    const rows = feed(events, opening).filter(({ event }) => (!period || event.period === period) && (!player || event.playerId === player));
+    const rows = feed(events, opening).filter(({ event }) => !period || event.period === period);
     const editable = canEdit(game) && game.status !== 'forfeit';
     if (!rows.length) return '<p class="gd-note">No plays recorded.</p>';
-    const byPeriod = periodScores(game).periods;
-    let current = null;
-    return `<ol class="gd-play-list${everyPlay ? ' every' : ''}${editable ? ' editable' : ''}" tabindex="0" aria-label="Recorded plays">${rows.reverse().map(({ event, number, score }) => {
-      const line = byPeriod[event.period - 1];
-      const head = event.period === current ? '' : `<li class="gd-play-period" data-row="period-${event.period}"><b>${periodLabel(event.period)}</b>${line && !player ? `<span>${line.home}–${line.away} this period</span>` : ''}</li>`;
-      current = event.period;
-      return head + shotRow(event, game, editable, false, number, score);
-    }).join('')}</ol>`;
+    return `<ol class="gd-play-list${editable ? ' editable' : ''}" tabindex="0" aria-label="Recorded plays">${byPeriod(game, rows,
+      ({ event, number, score }) => shotRow(event, game, editable, false, number, score))}</ol>`;
+  }
+  // Gamecast rows only say what happened. Choosing one shows it on the court, where its details and buttons are.
+  function castRow(game, { event, number, score }, shown, editable) {
+    const name = event.playerId ? event.playerName : teamName(game[event.side]), scored = pointsFor(event);
+    const feet = event.type === 'shot' && event.value !== 1 ? shotDistance(event) : null;
+    const pick = event.type === 'shot' || editable;
+    return `<li class="gd-play ${event.side}${scored ? ' scored' : ''}${statNames[event.type] ? ' is-stat' : ''}${shown ? ' shown' : ''}" data-play-id="${esc(event.id)}" data-row="${esc(event.id)}">${jersey(event)}
+      <span class="gd-play-text"><b>${esc(name)}</b>${event.playerId ? `<span class="vh"> · ${esc(teamName(game[event.side]))}</span>` : ''}
+        <span class="gd-play-detail">${describe(event)}${feet == null ? '' : `, ${Math.round(feet)} ft`}</span></span>
+      ${scored ? `<span class="gd-play-score ${event.side}"><b>${score.home}</b>–<b>${score.away}</b></span>` : ''}
+      ${pick ? `<button type="button" class="gc-pick" data-act="gdPlay" data-id="${esc(event.id)}" aria-pressed="${shown}" aria-label="Show ${esc(name)}, ${describe(event).toLowerCase()}, play ${number}"></button>` : ''}</li>`;
   }
 
   function updatePlayLog(sheet, game) {
@@ -607,9 +626,9 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
     });
   }
 
-  // The court redraws with the scorebook. Motion and the rendered still are added once the markup is in place.
-  let animatedPlay = '', everyPlay = false;
-  let currentShot = null;
+  // The court redraws with the scorebook. Its motion is added once the markup is in place.
+  let flown = '', everyPlay = false, pickedPlay = '';
+  let onCourt = null;
   let newest = {}, seen = newest;
   let watchedBoard = null;
   const boardWatch = typeof IntersectionObserver === 'function' ? new IntersectionObserver(([entry]) =>
@@ -637,15 +656,14 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
   function finishCourt() {
     watchBoard();
     showNewPlay();
-    const root = document.querySelector('.gamecast[data-shot]');
-    if (!root || !currentShot || root.dataset.shot !== currentShot.key) return;
-    const { event, court: size, item, key } = currentShot;
-    if (animatedPlay !== key) {
-      animatedPlay = key;
-      animate(root, event, size);
-    } else if (event.trace?.length > 1 && !root.querySelector('.gc-motion path')) settle(root, event, size);
-    const still = root.querySelector('[data-poster]');
-    if (still && !still.style.backgroundImage) poster(root, item);
+    const svg = document.querySelector('.gc-stage .arena');
+    if (!svg || !onCourt || svg.closest('[data-shot]').dataset.shot !== onCourt.key) return;
+    const { event, court: size, key } = onCourt;
+    if (svg._key === key) return;
+    svg._key = key;
+    wake(svg, size);
+    // Each play flies once. Coming back to the page shows it already finished.
+    if (flown !== key) { flown = key; fly(svg, event); }
   }
   if (typeof MutationObserver === 'function' && typeof document !== 'undefined') {
     let queued = 0;
@@ -677,48 +695,65 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
     openReplays({items,id,reel,allowed,simulation:game.location==='Simulation only'||!hosted});
   }
 
+  // One court with one play on it, the list of plays that drives it, and everything else folded underneath.
   function gamecast(game) {
     const { opening, events } = scoringState(game);
     const teams = { home: teamName(game.home), away: teamName(game.away) }, ids = { home: game.home, away: game.away };
-    const book = feed(events, opening);
-    const narrow = matchMedia(phone).matches;
+    const book = feed(events, opening), editable = canEdit(game) && game.status !== 'forfeit';
     const latest = book.at(-1)?.event.id || '';
     if (newest.game !== game.id || newest.id !== latest || newest.plays !== book.length) newest = { game: game.id, id: latest, plays: book.length };
-    const periods = [...new Set(book.map(row => row.event.period))].sort((a, b) => a - b);
-    if (!periods.includes(playPeriod)) playPeriod = 0;
-    const people = new Map(book.filter(row => row.event.playerId).map(row => [row.event.playerId, row.event]));
-    if (!people.has(chartPlayer)) chartPlayer = '';
-    const shown = book.filter(({ event }) => (!playPeriod || event.period === playPeriod) && (!chartPlayer || event.playerId === chartPlayer));
-    const shots = shown.filter(row => row.event.type === 'shot');
-    const last = shots.at(-1), shot = last?.event;
-    const after = shot && book[book.indexOf(last) + 1]?.event;
-    const assist = shot?.made && after?.type === 'assist' && after.side === shot.side && after.period === shot.period ? after : null;
+    const newestShot = book.findLast(row => row.event.type === 'shot') || book.at(-1);
+    const row = book.find(row => row.event.id === pickedPlay) || newestShot;
+    if (row === newestShot) pickedPlay = '';
     const size = book.findLast(row => row.event.court)?.event.court || youthCourt;
     const located = book.some(row => row.event.spot);
-    const items = shotBook(events, teams, opening, ids);
-    const action = event => `data-act="gdShotReplay" data-id="${esc(event.id)}"`;
-    const key = shot ? `${shot.id}:${shot.version || 0}` : '';
-    currentShot = shot ? { key, event: shot, court: size, item: items.find(item => item.play.id === shot.id) } : null;
-    const side = courtSide || shot?.side || 'home';
-    const list = `<section class="gc-log" aria-labelledby="gc-log-title"><h3 id="gc-log-title">Play-by-play</h3>${plays(game, playPeriod, chartPlayer)}${shown.length > 8 && !everyPlay ? `<button type="button" class="btn gc-more" data-act="gdEveryPlay">Show all ${shown.length} plays</button>` : ''}</section>`;
-    return `<h2 class="vh">Gamecast</h2><div class="gc-tools">
+    if (!row) { onCourt = null; return '<h2 class="vh">Gamecast</h2><p class="gc-empty">The first play will show up here.</p>'; }
+
+    const { event } = row, shot = event.type === 'shot', name = event.playerName || teams[event.side];
+    const key = `${event.id}:${event.version || 0}`;
+    onCourt = { key, event, court: size };
+    const after = shot && book[book.indexOf(row) + 1]?.event;
+    const assist = event.made && after?.type === 'assist' && after.side === event.side && after.period === event.period ? after : null;
+    const feet = shot ? shotDistance(event) : null, sector = shot && contactOf(event);
+    const facts = [feet != null && event.value !== 1 && `${Math.round(feet)} ft`, assist && `Assist by ${assist.playerName}`,
+      sector && `${rimLabel(sector)}, estimated`, [periodLabel(event.period), event.clock].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+    const tracked = event.trace?.length > 1;
+    const stage = `<section class="gc-stage" data-shot="${esc(key)}" aria-label="${pickedPlay ? 'Chosen play' : 'Latest play'}">
+      ${located ? arena({ kind: 'full', court: size, shots: shot && event.spot ? [event] : [], latest: shot ? event : null, teams, name: `Court, ${name}, ${describe(event).toLowerCase()}`, describe }) : ''}
+      ${pickedPlay ? '<button type="button" class="gc-latest" data-act="gdPlay" data-id="">Latest play</button>' : ''}
+      <div class="gc-now">${jersey(event, true)}<p><b>${esc(name)}</b><span>${describe(event)}</span><small>${esc(facts)}</small></p>
+        <div class="gc-do">${tracked ? `<button type="button" class="btn" data-act="gdShotReplay" data-id="${esc(event.id)}" aria-label="Watch in 3D">${icon('play')}<span><i>Watch in </i>3D</span></button>` : ''}
+        ${editable ? `<button type="button" class="btn gd-edit" data-act="gdEdit" data-id="${esc(event.id)}" aria-label="${shot || statNames[event.type] ? 'Edit' : 'Remove'} this play">${icon(shot || statNames[event.type] ? 'pencil' : 'close')}</button>` : ''}</div></div></section>`;
+    const list = `<section class="gc-log" aria-labelledby="gc-log-title"><h3 id="gc-log-title">Plays</h3>
+      <ol class="gd-play-list${everyPlay ? ' every' : ''}" tabindex="0" aria-label="Recorded plays">${byPeriod(game, book, item => castRow(game, item, item === row, editable))}</ol>
+      ${book.length > 8 && !everyPlay ? `<button type="button" class="btn gc-more" data-act="gdEveryPlay">Show all ${book.length} plays</button>` : ''}</section>`;
+    return `<h2 class="vh">Gamecast</h2><div class="gamecast"><div class="gc-top">${stage}${list}</div>${deeper(book, { game, teams, ids, size, located, items: shotBook(events, teams, opening, ids) })}</div>`;
+  }
+  // For people who want more: every shot, where misses hit, and the 3D replays.
+  function deeper(book, { game, teams, ids, size, located, items }) {
+    const all = book.filter(row => row.event.type === 'shot').map(row => row.event);
+    if (!all.length) return '';
+    const periods = [...new Set(all.map(event => event.period))].sort((a, b) => a - b);
+    if (!periods.includes(playPeriod)) playPeriod = 0;
+    const people = new Map(all.filter(event => event.playerId).map(event => [event.playerId, event]));
+    if (!people.has(chartPlayer)) chartPlayer = '';
+    const shots = all.filter(event => (!playPeriod || event.period === playPeriod) && (!chartPlayer || event.playerId === chartPlayer));
+    const side = courtSide || shots.at(-1)?.side || 'home';
+    const filters = `<div class="gc-tools">
         ${periods.length > 1 ? `<select aria-label="Period" data-ctl="gdChartPeriod" id="gdChartPeriod">${[[0, 'All periods'], ...periods.map(period => [period, periodLabel(period)])].map(([period, label]) =>
           `<option value="${period}"${period === playPeriod ? ' selected' : ''}>${label}</option>`).join('')}</select>` : ''}
         ${people.size ? `<select aria-label="Player" data-ctl="gdChartPlayer" id="gdChartPlayer"><option value="">All players</option>${sides.map(key => {
           const mine = [...people.values()].filter(event => event.side === key);
           return mine.length ? `<optgroup label="${esc(teams[key])}">${mine.map(event => `<option value="${esc(event.playerId)}"${event.playerId === chartPlayer ? ' selected' : ''}>#${esc(event.jersey)} ${esc(event.playerName)}</option>`).join('')}</optgroup>` : '';
         }).join('')}</select>` : ''}
-      </div>
-      <div class="gamecast"${key ? ` data-shot="${esc(key)}"` : ''}>
-        <div class="gc-main">${located ? `<div class="gc-floor">${court({ shots: shots.map(row => row.event), latest: shot, teams, side, court: size, action })}
-            <div class="gc-under"><div class="seg gc-sides" role="group" aria-label="Team on the court">${sides.map(key =>
-              `<button type="button" data-act="gdCourt" data-id="${key}" aria-pressed="${side === key}">${crest(game[key], teams[key])}${esc(matchupTeamLabels(teams.home, teams.away)[key].shortName)}</button>`).join('')}</div>${legend}</div></div>` : ''}
-          ${shot ? playCard(shot, { teams, score: last.score, assist, action, clock: shot.clock }) : `<p class="gc-empty">${book.length ? 'No shots match this filter.' : 'The first play will show up here.'}</p>`}
-        </div>${list}
-        ${shots.length ? splits(shots.map(row => row.event), teams, ids, narrow) + rimMap(shots.map(row => row.event), 'data-act="gdReels" data-id="Rim contact"', narrow,
-            infoTip('You are looking down on the rim, with the backboard at the top.', 'How to read this'))
-          + reels(collections(items).filter(([name]) => name !== 'All shots'), name => `data-act="gdReels" data-id="${esc(name)}"`, narrow) : ''}
       </div>`;
+    const chart = `<details class="gc-block fold gc-chart" data-keep-open><summary><h3>Shot chart</h3><small>${all.length} shot${all.length === 1 ? '' : 's'}</small></summary>${filters}
+      ${shots.length ? `<div class="gc-chart-body">${located ? `<div class="gc-floor">${court({ shots, teams, side, court: size, action: event => `data-act="gdShotReplay" data-id="${esc(event.id)}"` })}
+        <div class="gc-under"><div class="seg gc-sides" role="group" aria-label="Team on the court">${sides.map(key =>
+          `<button type="button" data-act="gdCourt" data-id="${key}" aria-pressed="${side === key}">${crest(game[key], teams[key])}${esc(matchupTeamLabels(teams.home, teams.away)[key].shortName)}</button>`).join('')}</div>${legend}</div></div>` : ''}
+        ${splits(shots, teams, ids)}</div>` : '<p class="gc-empty">No shots match this filter.</p>'}</details>`;
+    return `<section class="gc-deeper" aria-labelledby="gc-deeper-title"><h3 id="gc-deeper-title">Go deeper</h3>${chart}${rimMap(all, 'data-act="gdReels" data-id="Rim contact"',
+      infoTip('You are looking down on the rim, with the backboard at the top.', 'How to read this'))}${reels(collections(items).filter(([name]) => name !== 'All shots'), name => `data-act="gdReels" data-id="${esc(name)}"`)}</section>`;
   }
 
   const needsAccount = key => key === 'box' || key === 'plays';
@@ -1568,8 +1603,13 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
       chartPlayer = id;
       playPeriod = 0;
       actions.gdSection({ id: 'plays' });
+      const chart = document.querySelector('.gc-chart');
+      if (!chart) return;
+      chart.open = true;
+      chart.scrollIntoView({ block: 'start' });
       document.getElementById('gdChartPlayer')?.focus({ preventScroll: true });
     },
+    gdPlay: ({ id }) => { pickedPlay = id; flown = ''; draw(); },
     gdEveryPlay: () => { everyPlay = true; draw(); },
     gdShotReplay: ({ id, b }) => showReplay(id, '', b),
     gdReels: ({ id, b }) => showReplay(null, id || 'Tracked shots', b),
@@ -1660,8 +1700,6 @@ export function createGameDay({ records, account, requestAccess, viewTitle, pool
     if (control === 'gdChartPeriod') {
       playPeriod = Number(selection);
       draw();
-      const list = document.querySelector('.gc-log .gd-play-list');
-      if (list) list.scrollTop = 0;
     }
     if (control === 'gdChartPlayer') {
       chartPlayer = selection;
