@@ -159,14 +159,14 @@ async function check(browser, { name, width, height, colorScheme }) {
   await closed();
   // Typing a score marks the game final. Then play out pool play and the bracket.
   let entered = 0;
-  const enterResults = async () => {
+  const enterResults = async (poolOnly = false) => {
     await openTab('board');
     for (const day of [0, 1]) {
       const days = page.locator('[data-act=tday]');
       if (await days.count()) await days.nth(day).click();
       for (;;) {
-        const id = await page.evaluate(() => [...document.querySelectorAll('.court-agenda-game[data-act=tGame]')]
-          .find(row => !row.querySelector('strong') && !/Seed|Winner of/.test(row.innerText))?.dataset.id);
+        const id = await page.evaluate(poolOnly => [...document.querySelectorAll('.court-agenda-game[data-act=tGame]')]
+          .find(row => !row.querySelector('strong') && !/Seed|Winner of/.test(row.innerText) && !(poolOnly && row.matches('.playoff-game')))?.dataset.id, poolOnly);
         if (!id) break;
         assert.ok(++entered < 60, 'results stop being asked for once they are entered');
         await page.click(`.court-agenda-game[data-id="${id}"]`);
@@ -181,16 +181,18 @@ async function check(browser, { name, width, height, colorScheme }) {
       }
     }
   };
-  await enterResults();
+  await enterResults(true);
   const poolResults = entered;
   assert.ok(poolResults >= 8, `entered ${poolResults} pool results`);
   await openTab('divs');
-  await page.locator('[data-act=tSeed]').first().click();
-  await fits('Seeding');
-  await page.click('#ok');
+  // The last pool result fills the brackets. The director can still change the teams.
+  assert.equal(await page.locator('[data-act=tSeed]').count(), 0, 'brackets fill in without being asked');
+  await page.locator('[data-act=arrange]').first().click();
+  await fits('Editing bracket teams');
+  await page.locator('#modal [data-act=close]').first().click();
   await closed();
   await enterResults();
-  assert.ok(entered > poolResults, 'bracket games follow from the seeds');
+  assert.ok(entered > poolResults, 'bracket games follow from the pools');
   for (const key of ['divs', 'stats', 'teams', 'info']) await openTab(key);
   await openTab('stats');
   assert.equal(await page.locator('th[aria-label=Rebounds]').count(), 0, 'typed scores have no rebounds to total');
