@@ -240,3 +240,26 @@ select:not([multiple], [size]) { appearance: none; padding-right: 34px !importan
 .logo-art .tone { fill: var(--light); }
 .logo-art .lines { fill: none; stroke: var(--edge); stroke-width: 6; }
 .open-spot { fill: none; stroke: currentColor; stroke-width: 6; stroke-dasharray: 12 9; opacity: .45; }
+
+/* Following a team */
+.follow-prompt { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; }
+.follow-prompt h2 { margin: 0; }
+.follow-prompt p { margin: 4px 0 0; }
+:is(.follow-card, .follow-list) .rows > li { display: flex; align-items: center; gap: 12px; }
+:is(.follow-card, .follow-list) .rows > li > span:not(.row-end, .follow-number) { flex: 1; min-width: 0; }
+:is(.follow-card, .follow-list) .rows .club { flex: none; width: 32px; height: 32px; }
+:is(.follow-card, .follow-list) .rows > li[hidden] { display: none; }
+.follow-number { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--bg); font: 700 18px/1 var(--display); }
+.follow-dialog #follow-query { margin: 12px 0 4px; }
+.follow-list { max-height: min(60vh, 520px); overflow-y: auto; padding-inline: 10px; margin-inline: -10px; }
+.follow-list h4 { margin: 16px 0 4px; }
+.follow-list [hidden] { display: none; }
+.follow-hint { margin: 0 0 8px; font-size: 14px; }
+.team-roster li:has(> .follow-pick) { display: block; padding: 0; }
+.follow-pick { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 4px 8px 4px 0; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.follow-pick > b { width: 34px; flex: none; }
+.follow-pick > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.follow-pick > small { color: var(--mut); font-size: 13px; }
+.follow-pick .ui-icon { width: 18px; color: var(--ok); }
+.follow-pick[aria-pressed=true] { background: var(--bg); font-weight: 600; }
+@media (hover: hover) { .follow-pick:hover { background: var(--bg); } }
