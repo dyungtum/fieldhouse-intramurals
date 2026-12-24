@@ -9,7 +9,7 @@ import cv2
 from geometry import Camera, initial, layout, solve, value_and_spot
 from tracking import Shots, Tracks, locate, impact
 from detect import Motion
-from network import Joiner, parse
+from network import Joiner, likely, parse
 from worker import DEFAULT, Storage, Worker, pair_frames, setup_codes, straighten, wifi_codes
 
 CFG = dict(team='home', basket='left', freeThrow=False, revision=0, epoch='trial',
@@ -59,6 +59,15 @@ class Tests(unittest.TestCase):
         for bad in ('https://example.com', 'WIFI:T:WPA;P:basketball2024;;', 'WIFI:S:Home;P:short;;', 'WIFI:T:WEP;S:Old;P:abcdefgh;;',
                     'WIFI:S:'+'x'*33+';P:basketball2024;;'):
             self.assertIsNone(parse(bad))
+
+    def test_wifi_name_as_typed(self):
+        near = {'Smith Family', "Sam's Wi-Fi", 'Gym', 'Gym-5G', 'gym 5g', ''}
+        self.assertEqual(likely('Smith Family', near), 'Smith Family')
+        self.assertEqual(likely('smith family', near), 'Smith Family')
+        self.assertEqual(likely('Sam\u2019s wifi', near), "Sam's Wi-Fi")
+        self.assertEqual(likely('Gym', near), 'Gym')
+        self.assertIsNone(likely('GYM5G', near), 'two networks fit, so neither is guessed')
+        self.assertIsNone(likely('Jones', near))
 
     def test_wifi_joining(self):
         class Fake:

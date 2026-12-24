@@ -9,8 +9,8 @@ A unit set up **At home** opens on Quick play and says “Can play” and “Can
 A new unit does not need a monitor, a password from the installer or a mount. It can sit on a table.
 
 1. Plug it in and wait about a minute. If it is not on a network yet, put it on the [home Wi-Fi](#home-wi-fi) first. On a phone on the same network, open [basketball.local:8443](https://basketball.local:8443/). The browser warns about the certificate the first time, because the unit makes its own.
-2. Tap **Get started** and turn the phone’s screen toward either camera, 6 to 9 inches away. The page shows a random QR code, and the unit has to see it with its own cameras. That proves you are standing next to it.
-3. Choose **At home** or **Gym or league**, name the unit and create its login. The page then checks both cameras.
+2. Tap **Get started** and turn the phone’s screen toward either camera, about 5 inches away. The page shows a random QR code, and the unit has to see it with its own cameras. The phone chimes when it has. That proves you are standing next to it.
+3. Choose **At home** or **Gym or league** and name the hoop, then create its login. **Suggest one** makes a password of four words. The page then checks both cameras.
 4. Open **Devices → Add device** and scan the code with the phone or tablet at the scorer’s table. Choose **Scorekeeper** or **Organizer** first. There is no password to type.
 
 If the cameras cannot read the phone, make a setup link over SSH instead. On Windows, run `./device/claim.ps1`, which opens the link in the browser. On the unit, run `bash ~/.local/share/fieldhouse/current/device/claim.sh`. The link works once, for 30 minutes. It is also the way back in when every organizer has lost access.
@@ -21,12 +21,14 @@ If the cameras cannot read the phone, make a setup link over SSH instead. On Win
 
 A unit without a network looks for a Wi-Fi code with its cameras. It needs no hotspot, app or cable.
 
-1. On the public site, open **Quick play → Connect camera → Set up a new unit**. Enter the network name and password. The phone draws them as a QR code. They are not sent or saved.
-2. Turn the screen toward either camera, 5 to 7 inches away, for about ten seconds. The unit joins within about half a minute.
-3. Tap **Open my court unit**. The code also proved that this phone is next to the unit, so it goes straight to naming the hoop. Any other phone has to show the unit its own code.
+1. On the public site, open **Quick play → Connect camera → Set up a new unit**. On a computer it offers a code that opens the same guide on a phone.
+2. Plug the unit in and tap **I just plugged it in**. A cold unit needs about 75 seconds before it looks for a code, so the guide counts that down while you type.
+3. Enter the network name and password. The phone draws them as a QR code. They are not sent or saved. Capitals, spaces, hyphens and curly quotes in the name don’t have to match when only one network in range fits.
+4. Turn the screen toward either camera, about 5 inches away, until the phone chimes. The chime is a 15 second timer. It does not mean the unit read the code.
+5. Give it half a minute to join, then tap **Open my unit**. The guide shows the words your browser uses on its certificate warning. The code also proved that this phone is next to the unit, so it goes straight to naming the hoop. Any other phone has to show the unit its own code.
 
 - A Wi-Fi code shared from a phone’s settings works too. That unit then asks for a setup code as usual.
-- The unit cannot show an error. If the page does not open, check the password and show the code again. The same code is tried once every 15 seconds.
+- The unit cannot show an error. If the page does not open, go back to the guide’s tab. It asks whether the unit opened and leads to the likely fixes, the password first. The same code is tried once every 15 seconds.
 - A network cable always works and needs no code. WPA2, WPA3 and open networks work. Networks with a sign-in page or a personal username, such as many campus and hotel networks, do not.
 - The cameras look for a code only while the unit has no network at all: from 30 seconds after it starts, or after two minutes when it loses a network it had. After a new router or a move, show it the new Wi-Fi the same way. Someone standing next to an offline unit could put it on another network. That gives them no login.
 - Frames are read in memory. The password goes to NetworkManager over D-Bus and is never logged or put on a command line. A network that refuses the password is forgotten, and earlier networks stay saved.

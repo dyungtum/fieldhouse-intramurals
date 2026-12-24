@@ -37,7 +37,8 @@ main > .gd-heading { margin: 0; }
   flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 48px; padding: 2px 1px 0;
   border: 0; background: none; color: var(--on-stadium); font: 600 14px/1 var(--sans); cursor: pointer;
 }
-.tabbar button:is([aria-current=page], :hover) { color: white; }
+.tabbar button[aria-current=page] { color: white; }
+@media (hover: hover) { .tabbar button:hover { color: white; } }
 .tabbar button:focus-visible { outline: 2px solid white; outline-offset: -3px; }
 .tabbar[data-more~=start] { mask-image: linear-gradient(90deg, transparent, #000 40px); }
 .tabbar[data-more~=end] { mask-image: linear-gradient(270deg, transparent, #000 40px); }
@@ -177,16 +178,34 @@ details:is(.card, .fold) > summary { justify-content: space-between; }
 select:not([multiple], [size]) { appearance: none; padding-right: 34px !important; background-image: var(--caret) !important; background-repeat: no-repeat !important; background-position: right 10px center !important; background-size: 16px !important; text-overflow: ellipsis; }
 
 /* ---------- Plain dialogs (src/dialog.js) ---------- */
-.unit-dialog{width:min(460px,100% - 24px);max-height:calc(100dvh - 24px);overflow:auto;padding:20px 24px 24px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);box-shadow:0 24px 70px #0006}
-@media(prefers-reduced-motion:no-preference){.unit-dialog[open]{animation:reveal-sheet 240ms var(--ease)}.unit-dialog[open]::backdrop{animation:scrim-in 180ms ease}}
+.unit-dialog{width:min(460px,100% - 24px);max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;padding:22px 24px 24px;border:0;border-radius:20px;background:var(--card);color:var(--ink);box-shadow:0 24px 70px #0006}
 .unit-dialog::backdrop{background:color-mix(in srgb,var(--stadium) 65%,transparent)}
-.unit-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 -10px 8px 0;background:none;color:inherit}
-.unit-dialog header h2{font-size:20px}
-.unit-dialog header .ghost{min-width:44px;padding:0;display:grid;place-items:center;color:var(--mut)}
+.unit-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 -10px 10px 0;background:none;color:inherit}
+.unit-dialog header h2{margin:0;font:680 22px/1.2 var(--sans);letter-spacing:-.025em}
+.unit-dialog header .ghost{display:grid;place-items:center;min-width:44px;padding:0;border-radius:50%;color:var(--mut)}
+.unit-dialog header .ghost .ui-icon{width:22px;height:22px}
+.unit-dialog>p{margin:0;line-height:1.5}
+.unit-dialog.ask>p{color:var(--mut)}
 .unit-dialog form.row{justify-content:flex-end;margin-top:20px}
 .unit-dialog form:not(.row){display:grid;gap:14px}
 .unit-dialog form>.row{justify-content:flex-end}
-@media(max-width:760px){.unit-dialog{padding:16px 18px 20px}}
+.unit-dialog.leaving{position:fixed;z-index:60;inset:0;height:fit-content;margin:auto;pointer-events:none}
+
+/* On a phone every dialog is a sheet that comes up from the bottom, with its buttons across the full width. */
+@media(max-width:680px){
+  .unit-dialog{width:100%;max-width:none;max-height:92dvh;margin:auto 0 0;padding:10px 20px calc(20px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0}
+  .unit-dialog.leaving{inset:auto 0 0;margin:0}
+  .unit-dialog header{position:relative;padding-top:14px;touch-action:none}
+  .unit-dialog header:before{content:'';position:absolute;top:0;left:50%;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:var(--line)}
+  .unit-dialog header:before{margin-left:-25px}
+  .unit-dialog form.row{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
+  .unit-dialog form.row>button{min-height:52px;border-radius:14px;font-size:16px}
+  .unit-dialog form.row>.ghost{background:var(--track)}
+  :is(#modal,.modal-out){place-items:end stretch;padding:32px 0 0}
+  :is(#modal,.modal-out)>.sheet{position:relative;width:100%;max-width:none;border:0;border-radius:22px 22px 0 0}
+  :is(#modal,.modal-out)>.sheet :is(.pri,.btn,.ghost):not(.sm,.more-btn,.x){min-height:48px}
+  :is(#modal,.modal-out)>.sheet .pri{min-width:112px}
+}
 
 /* ---------- Motion. Everything here is off with "reduce motion". ---------- */
 @media (prefers-reduced-motion: no-preference) {
@@ -200,7 +219,9 @@ select:not([multiple], [size]) { appearance: none; padding-right: 34px !importan
   .menu { animation: menu-in 160ms var(--ease); }
   .menu-layer.from-below { animation: scrim-in 180ms ease; }
   .from-below .menu { animation: menu-up 260ms var(--ease); }
-  .sheet.opening { animation: reveal-sheet 240ms var(--ease); }
+  .sheet.opening, .unit-dialog[open] { animation: reveal-sheet 240ms var(--ease); }
+  .unit-dialog[open]::backdrop { animation: scrim-in 180ms ease; }
+  @media (max-width: 680px) { .sheet.opening, .unit-dialog[open] { animation: menu-up 300ms var(--ease); } }
   :is(#modal):has(> .opening) { animation: scrim-in 180ms ease; }
   #toast:not([hidden]) { animation: toast-in 240ms var(--ease); }
   .info-tip-body { animation: scrim-in 140ms ease; }

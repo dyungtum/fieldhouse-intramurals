@@ -1,0 +1,204 @@
+/* The setup guide (src/setup.js): full screen on a phone, one wide card on a computer.
+   The picture sits on Stadium and the question on a card below it, or beside it. */
+.su-dialog{width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:var(--stadium);color:var(--ink)}
+.su-dialog::backdrop{background:color-mix(in srgb,var(--stadium) 65%,transparent)}
+.su{--glow:color-mix(in srgb,var(--on-stadium) 34%,var(--stadium));display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100%;background:var(--stadium);overflow:hidden}
+.su [hidden]{display:none!important}
+.su-bar{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:10px;min-height:60px;padding:8px 10px;color:white}
+.su-key{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;color:white;cursor:pointer}
+.su-key .ui-icon{width:24px;height:24px}
+.su-key[data-su=back] .ui-icon{rotate:180deg}
+.su-key[data-su=close]{grid-column:3}
+.su-key:focus-visible{outline:2px solid white;outline-offset:-3px}
+@media(hover:hover){.su-key:hover{background:#ffffff1c}}
+.su-steps{grid-column:2;grid-row:1;display:flex;gap:6px;width:min(200px,100%);margin:0 auto;padding:0;list-style:none}
+.su-steps li{position:relative;flex:1;height:4px;border-radius:2px;background:#ffffff2e;overflow:hidden}
+.su-steps li:before{content:'';position:absolute;inset:0;border-radius:inherit;background:var(--brand);transform:scaleX(0);transform-origin:left}
+.su-steps li.on:before{transform:none}
+.su-art{position:relative;display:grid;place-items:center;min-height:0}
+.su-art .unit-art{position:absolute;inset:0;width:100%;height:100%;padding:0 12px 14px}
+.su-code{position:relative;z-index:1}
+.su-code .qr{width:min(94vw,50dvh);aspect-ratio:1;border-radius:18px;overflow:hidden;background:white;line-height:0}
+.su-code .qr svg{display:block;width:100%;height:100%}
+.su-showing .unit-art{visibility:hidden}
+.su-small .su-art{height:150px}
+.su-small{grid-template-rows:auto auto minmax(0,1fr)}
+.su-panel{position:relative;min-height:0;max-height:calc(100dvh - 60px);overflow-y:auto;overscroll-behavior:contain;border-radius:24px 24px 0 0;background:var(--card);color:var(--ink);box-shadow:0 60dvh 0 60dvh var(--card);clip-path:inset(0 0 -100dvh 0 round 24px 24px 0 0);border-top:1px solid light-dark(transparent,var(--line))}
+.su-in{display:flex;flex-direction:column;gap:24px;min-height:100%;padding:28px 22px calc(20px + env(safe-area-inset-bottom))}
+.su-text{display:grid;gap:14px;align-content:start;flex:1}
+.su :is(h1,h2){margin:0;font:700 36px/1 var(--display);text-transform:uppercase;letter-spacing:-.005em;outline:none!important;overflow-wrap:anywhere;text-wrap:balance}
+.su p{margin:0}
+.su-lead{font-size:17px;line-height:1.45;color:var(--mut)}
+.su-lead b{color:var(--ink);font-weight:600;overflow-wrap:anywhere}
+.su-foot{display:grid;gap:8px}
+.su-foot:empty{display:none}
+.su :is(.pri,.btn,.ghost){min-height:54px;padding-inline:20px;border-radius:14px;font-size:17px;text-align:center}
+.su .ghost{min-height:48px;font-size:16px}
+.su-foot>*{width:100%}
+.su-safe{display:flex;align-items:center;justify-content:center;gap:7px;font-size:14px;color:var(--mut)}
+.su-safe .ui-icon{width:16px;height:16px;flex:none}
+
+/* A button that fills while the unit needs time. */
+.su .su-wait{position:relative;isolation:isolate;overflow:hidden;background:color-mix(in srgb,var(--action) 14%,var(--card));color:var(--ink);font-variant-numeric:tabular-nums;cursor:default}
+.su-wait:before{content:'';position:absolute;inset:0;z-index:-1;background:color-mix(in srgb,var(--action) 22%,var(--card));transform:scaleX(var(--p,0));transform-origin:left;transition:transform .22s linear}
+.su-timer{height:8px;margin-bottom:8px;border-radius:4px;background:var(--track);overflow:hidden}
+.su-timer i{display:block;height:100%;border-radius:inherit;background:var(--brand);transform-origin:left;animation:su-fill 15s linear both}
+@keyframes su-fill{from{transform:scaleX(0)}}
+
+/* Fields */
+.su-field{display:grid;gap:7px}
+.su-field+.su-field,.su-text>[data-secret]{margin-top:2px}
+.su .su-field label{font-size:15px;font-weight:600}
+.su-input{position:relative;display:grid}
+.su .su-input input,.su input.su-codebox{width:100%;min-height:54px;padding:10px 16px;border:1.5px solid var(--field-line);border-radius:14px;background:var(--card);color:var(--ink);font:500 17px/1.3 var(--sans)}
+.su .su-input:has(.su-peek) input{padding-right:58px}
+.su .su-input input:focus-visible,.su input.su-codebox:focus-visible{outline:3px solid color-mix(in srgb,var(--focus) 24%,transparent);outline-offset:0;border-color:var(--focus)}
+.su input[aria-invalid=true]{border-color:var(--bad)!important}
+.su-peek{position:absolute;right:5px;top:5px;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:10px;background:none;color:var(--mut);cursor:pointer}
+.su-peek:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.su .su-note{font-size:14px;line-height:1.4;color:var(--mut)}
+.su .su-note.bad{color:var(--bad);font-weight:600}
+.su-note:empty{display:none}
+.su-more{margin-top:-4px}
+.su .su-more>summary{justify-content:flex-start;color:var(--mut);font-size:15px}
+.su .chk{display:flex;align-items:center;gap:12px;min-height:44px;margin:0;font-size:16px;font-weight:500;cursor:pointer}
+.su .chk input{width:22px;height:22px;margin:0;flex:none;accent-color:var(--action)}
+
+/* What to do, in order */
+.su-list,.su-taps{display:grid;gap:14px;margin:0;padding:0;list-style:none;counter-reset:n}
+.su-list li,.su-taps li{display:grid;grid-template-columns:30px 1fr;gap:12px;align-items:start;counter-increment:n;font-size:17px;line-height:1.45}
+.su-list li:before,.su-taps li:before{content:counter(n);display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--track);color:var(--ink);font:600 14px/1 var(--sans)}
+.su-list b{font-weight:650}
+.su-card{display:grid;gap:8px;padding:16px;border-radius:16px;background:var(--track)}
+.su-card h3{margin:0;font:650 16px/1.3 var(--sans);letter-spacing:-.01em}
+.su-card p{font-size:15px;line-height:1.45;color:var(--mut)}
+.su-taps{gap:8px;margin-top:4px}
+.su-taps li{grid-template-columns:28px auto 1fr;align-items:center;font-size:15px}
+.su-taps li:before{background:var(--card)}
+.su kbd{padding:6px 11px;border-radius:9px;background:var(--card);box-shadow:0 1px 3px rgb(0 0 0/.14);font:600 15px/1.2 var(--sans)}
+.su-help{margin:0}
+.su-help>li{display:flex;gap:14px;min-height:70px}
+.su-help>li>span{flex:1;min-width:0}
+.su-help>li>.ui-icon:not(.go){flex:none;color:var(--mut);width:22px;height:22px}
+.su-help .who-name{font-size:16px}
+.su-typed{color:var(--ink);font-weight:600;overflow-wrap:anywhere}
+.su-cable{font-size:15px;line-height:1.45;color:var(--mut)}
+.su-cable b{color:var(--ink);font-weight:600}
+
+/* Two choices worth a picture each */
+.su-picks{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.su-picks button{display:grid;justify-items:start;gap:10px;padding:14px 16px;border:1.5px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);font:600 16px/1.25 var(--sans);text-align:left;cursor:pointer}
+.su-picks .ui-icon{width:26px;height:26px;color:var(--mut)}
+.su-picks [aria-pressed=true]{border-color:var(--action);box-shadow:inset 0 0 0 1px var(--action)}
+.su-picks [aria-pressed=true] .ui-icon{color:var(--brand)}
+.su-chips{display:flex;flex-wrap:wrap;gap:8px}
+.su-chips button{min-height:44px;padding:8px 16px;border:0;border-radius:22px;background:var(--track);color:var(--ink);font:600 15px/1 var(--sans);cursor:pointer}
+.su-chips [aria-pressed=true]{background:var(--action);color:var(--on-action)}
+.su :is(.su-picks,.su-chips) button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.su-meter{display:flex;align-items:center;gap:10px}
+.su-meter i{flex:1;height:5px;border-radius:3px;background:linear-gradient(90deg,var(--tone,var(--warn)) var(--p,0%),var(--track) var(--p,0%))}
+.su-meter .btn{min-height:44px;width:auto;padding-inline:14px;border-radius:12px;font-size:15px}
+.su-checks{display:grid;margin:0;padding:0;list-style:none}
+.su-checks li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:58px;font-size:16px}
+.su-checks li+li{border-top:1px solid var(--line)}
+.su-checks b{display:block;font-weight:600}
+.su-checks small{display:block;color:var(--mut);font-size:14px;line-height:1.4}
+.su-checks i{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--track);color:var(--mut);font-style:normal}
+.su-checks .ok i{background:var(--ok);color:var(--card)}
+.su-checks .bad i{background:color-mix(in srgb,var(--bad) 16%,var(--card));color:var(--bad)}
+.su-checks i .ui-icon{width:16px;height:16px;stroke-width:3}
+.su input.su-codebox{min-height:64px;font:600 26px/1 var(--sans);letter-spacing:.12em;text-align:center;text-transform:uppercase;font-variant-numeric:tabular-nums}
+.su input.su-codebox::placeholder{color:color-mix(in srgb,var(--mut) 45%,transparent)}
+.su-look{display:flex;align-items:center;gap:12px;min-height:54px;padding:12px 16px;border-radius:14px;background:var(--track);font-size:16px;font-weight:600}
+.su-look:before{content:'';flex:none;width:10px;height:10px;border-radius:50%;background:var(--brand);animation:waiting 1.4s ease-in-out infinite}
+.su-look[data-state=near]:before{background:var(--ok)}
+.su-look[data-state=bad]:before{background:var(--bad);animation:none}
+@keyframes waiting{50%{opacity:.25}}
+
+/* The picture. Its colors come from the Stadium set, so it looks the same in light and dark mode. */
+.ua-g1{stop-color:var(--glow);stop-opacity:.62}.ua-g2{stop-color:var(--glow);stop-opacity:0}
+.ua-s1{stop-color:color-mix(in srgb,white 34%,var(--stadium))}.ua-s2{stop-color:color-mix(in srgb,white 13%,var(--stadium))}
+.ua-side{fill:color-mix(in srgb,white 7%,var(--stadium))}
+.ua-under{fill:color-mix(in srgb,white 17%,var(--stadium))}
+.ua-edge{fill:none;stroke:white;stroke-opacity:.26;stroke-width:1.4}
+.ua-rim{fill:none;stroke:white;stroke-opacity:.2;stroke-width:1.5}
+.ua-vents{fill:none;stroke:var(--stadium);stroke-width:2;stroke-linecap:round}
+.ua-plate{fill:color-mix(in srgb,white 36%,var(--stadium))}
+.ua-mark{fill:var(--brand)}
+.ua-halo{fill:var(--brand);opacity:0}
+.ua-ring{fill:var(--stadium);stroke:color-mix(in srgb,white 30%,var(--stadium));stroke-width:2.5}
+.ua-glass{fill:color-mix(in srgb,var(--home) 45%,var(--stadium))}
+.ua-glint{fill:none;stroke:white;stroke-opacity:.8;stroke-width:1.8;stroke-linecap:round}
+.ua-lens[data-state=on]{--tone:color-mix(in srgb,var(--ok) 45%,white)}
+.ua-lens[data-state=bad]{--tone:var(--away)}
+.ua-lens[data-state] .ua-ring{stroke:var(--tone,color-mix(in srgb,white 30%,var(--stadium)))}
+.ua-lens:is([data-state=on],[data-state=bad]) .ua-halo{fill:var(--tone);opacity:.32}
+.ua-outlet rect{fill:color-mix(in srgb,white 90%,var(--stadium))}
+.ua-outlet path{fill:none;stroke:var(--stadium);stroke-width:4;stroke-linecap:round}
+.ua-cable>path{fill:none;stroke:color-mix(in srgb,white 48%,var(--stadium));stroke-width:5;stroke-linecap:round}
+.ua-plug rect{fill:color-mix(in srgb,white 30%,var(--stadium));stroke:color-mix(in srgb,white 55%,var(--stadium));stroke-width:1.500}
+.ua-arcs path{fill:none;stroke:var(--brand);stroke-width:6;stroke-linecap:round}
+.ua-back{fill:color-mix(in srgb,white 88%,var(--stadium));stroke:white;stroke-width:1.5}
+.ua-bump{fill:color-mix(in srgb,white 70%,var(--stadium))}.ua-eye{fill:var(--stadium)}
+.ua-beam{fill:var(--brand);opacity:.3}
+.ua-far rect{fill:var(--brand)}
+.ua-far text{fill:var(--stadium);font:700 14px var(--sans);text-anchor:middle}
+.ua-post{fill:color-mix(in srgb,white 22%,var(--stadium))}
+.ua-board{fill:color-mix(in srgb,white 14%,var(--stadium));stroke:white;stroke-width:5}
+.ua-square{fill:none;stroke:white;stroke-width:4}
+.ua-net{fill:none;stroke:white;stroke-opacity:.7;stroke-width:2}
+.ua-iron{stroke:var(--brand);stroke-width:7;stroke-linecap:round}
+.ua-name{fill:white;font-family:var(--display);font-weight:700;text-transform:uppercase;text-anchor:middle;letter-spacing:.02em}
+.unit-art :is(.ua-outlet,.ua-cable,.ua-arcs,.ua-phone,.ua-hoop){opacity:0}
+.ua-unit,.ua-phone,.ua-hoop,.ua-outlet,.ua-cable,.ua-plug{transform-box:view-box;transform-origin:200px 130px}
+.ua-phone{transform:translate(-30px,150px)}
+.ua-hoop{transform:translateY(24px)}
+.ua-outlet{transform:translateX(30px)}
+.ua-plug{transform:translateY(18px)}
+.ua-arcs{transform:translateY(16px)}
+[data-scene=plug] .ua-unit{transform:translate(-44px,-28px) scale(.92)}
+[data-scene=plug] :is(.ua-outlet,.ua-cable){opacity:1;transform:none}
+[data-scene=plug] .ua-plug{transform:none}
+[data-scene=plug] .ua-halo,:is([data-scene=joined],[data-scene=done]) .ua-halo{opacity:.3}
+:is([data-scene=wifi],[data-scene=join],[data-scene=joined]) .ua-unit{transform:translateY(36px) scale(.94)}
+:is([data-scene=wifi],[data-scene=join],[data-scene=joined]) .ua-arcs{opacity:1}
+[data-scene=wifi] .ua-arcs path{stroke:color-mix(in srgb,white 45%,var(--stadium))}
+[data-scene=hold] .ua-unit{transform:translate(24px,-40px) scale(1.06)}
+[data-scene=hold] .ua-phone{opacity:1;transform:translate(6px,-18px)}
+[data-scene=hold] [data-lens=a] :is(.ua-halo){opacity:.55}
+[data-scene=hold] [data-lens=a] .ua-ring{stroke:var(--brand)}
+[data-scene=hoop] .ua-unit{opacity:0;transform:translateY(-60px) scale(.5)}
+[data-scene=hoop] .ua-hoop{opacity:1;transform:none}
+
+@media(min-width:761px){
+  .su-dialog{width:min(920px,100vw - 48px);height:min(600px,100dvh - 48px);margin:auto;border-radius:24px;box-shadow:0 24px 80px rgb(0 0 0/.4)}
+  .su,.su-small{grid-template:auto minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr)}
+  .su-bar{grid-area:1/1}
+  .su-steps{width:180px}
+  .su-art,.su-small .su-art{grid-area:2/1;height:auto}
+  .su-code .qr{width:min(360px,56dvh)}
+  .su-panel{grid-area:1/2/3/3;max-height:none;border-radius:0;box-shadow:none;clip-path:none}
+  .su-in{padding:52px 40px 32px}
+  .su-key[data-su=close]{position:absolute;top:10px;right:10px;z-index:2;color:var(--mut)}
+  .su-key[data-su=close]:focus-visible{outline-color:var(--focus)}
+  .su-dialog .su{position:relative}
+}
+@media(max-width:760px) and (max-height:700px){.su-small .su-art{height:84px}.su-in{padding-top:20px;gap:14px}.su-small .su-text{gap:10px}.su :is(h1,h2){font-size:32px}}
+@media(prefers-reduced-motion:no-preference){
+  .su-dialog[open]{animation:su-up 320ms var(--ease)}
+  .su-dialog[open]::backdrop{animation:scrim-in 180ms ease}
+  .su-steps li:before{transition:transform 380ms var(--ease)}
+  .ua-unit,.ua-phone,.ua-hoop,.ua-outlet,.ua-cable{transition:transform 380ms var(--ease),opacity 260ms ease}
+  .ua-plug{transition:transform 380ms var(--ease) 300ms}
+  .ua-lens *{transition:opacity 300ms ease,stroke 300ms ease,fill 300ms ease}
+  [data-scene=plug] .ua-halo{transition-delay:700ms}
+  .ua-arcs{transition:opacity 260ms ease}
+  /* The arcs light up one after another while the unit is joining. It is the one picture that waits. */
+  [data-scene=join] .ua-arcs path{animation:su-arc 1.8s ease-in-out infinite}
+  [data-scene=join] .ua-arcs path:nth-child(2){animation-delay:.22s}
+  [data-scene=join] .ua-arcs path:nth-child(3){animation-delay:.44s}
+}
+@media(prefers-reduced-motion:reduce){.su-look:before{animation:none}.su-timer i{animation-timing-function:steps(15)}}
+@keyframes su-arc{0%,70%,100%{opacity:.25}30%{opacity:1}}
+@keyframes su-up{from{opacity:0;transform:translateY(24px)}}
+@media(forced-colors:active){.su-wait:before,.su-steps li.on:before{background:Highlight}}

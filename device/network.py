@@ -11,6 +11,16 @@ NM = 'org.freedesktop.NetworkManager'
 PREFIX = 'Fieldhouse Wi-Fi '
 
 
+def likely(typed, visible):
+    """The network in range that someone meant. Phones change capitals, spaces and quotes while a person types."""
+    if typed in visible:
+        return typed
+    def simple(name):
+        return re.sub(r'[\s_-]+', '', re.sub('[\u2018\u2019`\u00b4]', "'", name)).casefold()
+    close = {name for name in visible if name and simple(name) == simple(typed)}
+    return close.pop() if len(close) == 1 else None
+
+
 def parse(text):
     """The network in a Wi-Fi code, or None when it is something else or cannot be joined."""
     if not text.startswith('WIFI:') or len(text) > 400:
@@ -62,6 +72,16 @@ class Network:
                         name = bytes(self.get(point, '.AccessPoint', 'Ssid')).decode(errors='replace')
         return online, name
 
+    def names(self, device):
+        """The network names in range."""
+        found = set()
+        for path in self.get(device, '.Device.Wireless', 'AccessPoints'):
+            try:
+                found.add(bytes(self.get(path, '.AccessPoint', 'Ssid')).decode())
+            except (self.dbus.DBusException, UnicodeDecodeError):
+                pass
+        return found
+
     def points(self, device, name):
         """Radios in range with this network name, strongest first."""
         found = []
@@ -81,9 +101,10 @@ class Network:
             return 'missing'
         point = None
         for _ in range(6):
-            points = self.points(device, name)
+            meant = likely(name, self.names(device))
+            points = self.points(device, meant) if meant else []
             if points:
-                point = points[0]
+                name, point = meant, points[0]
                 break
             try:
                 dbus.Interface(self.bus.get_object(NM, device), NM+'.Device.Wireless').RequestScan({})

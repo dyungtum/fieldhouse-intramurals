@@ -1,8 +1,12 @@
 // Puts a new court unit on the home Wi-Fi. The phone shows the network as a QR code and the unit's own cameras read it.
 // Nothing here is sent or saved. The password exists only on this screen and in the code it draws.
-import {escape,qr,sheet} from './dialog.js';
+import {escape,qr} from './dialog.js';
+import {icon} from './identity.js';
+import {chime,field,filling,guide,peeking,readySound,trustSteps,wrong} from './setup.js';
 
 const unit='https://basketball.local:8443';
+// A cold unit starts, wakes its cameras and then waits 30 seconds for a network before it looks for a code.
+const waking=75000,holding=15000,joining=30000;
 const plain=text=>text.replace(/[\\;,:"]/g,'\\$&');
 const hex=bytes=>[...bytes].map(b=>b.toString(16).padStart(2,'0')).join('');
 // The unit sees only a hash of this phone's key. The phone then opens the unit with the key itself,
@@ -13,42 +17,106 @@ async function proof(){
 }
 export const wifiCode=({name,password='',hidden=false},shown='')=>
   `WIFI:S:${plain(name)};${password?`P:${plain(password)};`:''}${hidden?'H:true;':''}${shown?`F:${shown};`:''};`;
+// Phones swap in curly quotes and long dashes while someone types. A Wi-Fi password never has either.
+export const typedPassword=text=>text.trim().replace(/[‘’]/g,'\'').replace(/[“”]/g,'"').replace(/–/g,'-').replace(/—/g,'--').replace(/…/g,'...');
+export function passwordProblem(text){
+  if(/[^ -~]/.test(text))return 'Wi-Fi passwords use only plain letters, numbers and symbols.';
+  if(text.length<8)return `Wi-Fi passwords have at least 8 characters. This has ${text.length}.`;
+  return text.length>63&&!/^[0-9a-f]{64}$/i.test(text)?'That’s too long for a Wi-Fi password.':'';
+}
 
 export function wifiSetup(){
-  const mine=crypto.subtle?proof():Promise.resolve({key:'',shown:''}),typed={name:'',password:'',open:false,hidden:false};
-  const dialog=sheet('Put your unit on Wi-Fi','<div data-step></div>'),step=dialog.querySelector('[data-step]'),title=dialog.querySelector('h2');
-  dialog.classList.add('wifi-setup');
-  function form(){
-    title.textContent='Put your unit on Wi-Fi';
-    step.innerHTML=`<form class="qp-setup" autocomplete="off"><p class="muted">Use the network this phone is on. Your phone shows it to the unit as a code. Nothing is sent or saved.</p>
-      <label>Network name<input name="network" maxlength="32" required autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" value="${escape(typed.name)}"></label>
-      <label>Wi-Fi password<span class="with-show"><input name="wifi" type="password" minlength="8" maxlength="63" autocomplete="off" autocapitalize="none" spellcheck="false" value="${escape(typed.password)}"><button type="button" class="ghost" data-peek aria-pressed="false">Show</button></span></label>
-      <details class="fold"${typed.open||typed.hidden?' open':''}><summary>Other kinds of network</summary><label class="chk"><input type="checkbox" name="open"${typed.open?' checked':''}> It has no password</label><label class="chk"><input type="checkbox" name="hidden"${typed.hidden?' checked':''}> Its name is hidden</label></details>
-      <p class="err" role="alert"></p><button class="pri">Show code</button></form>`;
-    const f=step.firstElementChild,peek=f.querySelector('[data-peek]'),error=f.querySelector('.err'),{network,wifi,open,hidden}=f.elements;
-    const sync=()=>{wifi.required=!open.checked;wifi.disabled=peek.disabled=open.checked};
-    sync();open.onchange=sync;
-    peek.onclick=()=>{const show=wifi.type==='password';wifi.type=show?'text':'password';peek.textContent=show?'Hide':'Show';peek.setAttribute('aria-pressed',show)};
-    f.oninput=()=>{error.textContent=''};
-    f.onsubmit=async e=>{
+  const mine=crypto.subtle?proof():Promise.resolve({key:'',shown:''}),typed={name:'',password:'',open:false,hidden:false,more:false};
+  const dialog=document.createElement('dialog');
+  let ready=0,lock=null;
+  dialog.className='su-dialog';dialog.setAttribute('aria-label','Set up a court unit');
+  dialog.innerHTML='<div></div>';
+  document.body.append(dialog);
+  const g=guide(dialog.firstChild,{onclose:()=>dialog.close()}),on=(name,run)=>{g.find(`[data-go=${name}]`).onclick=run};
+  // The phone faces the unit for a while with nobody touching it, so it must not go dark.
+  const awake=async want=>{try{if(!want){await lock?.release();lock=null}else lock=await navigator.wakeLock?.request('screen')}catch{}};
+  dialog.addEventListener('close',()=>{awake(false);dialog.remove()});
+  const of=4,go=(name,text,look='pri')=>`<button type="button" class="${look}" data-go="${name}">${text}</button>`;
+
+  // Someone at a computer would have to turn the monitor around. The phone in their pocket is the right tool.
+  function handoff(){
+    const link=new URL('?play=setup',location.href.split(/[?#]/)[0]).href;
+    g.show({title:'Continue on your phone',lead:'The unit reads a code off your screen, so a phone works best. Scan this with your phone’s camera.',
+      foot:go('here','Use this computer instead','btn')});
+    g.code(qr(link,'',{level:'M',margin:16}),'Link that opens setup on your phone');
+    on('here',plug);
+  }
+  function plug(){
+    g.show({picture:'plug',step:1,of,title:'Plug in your unit',lead:'Any outlet will do. Keep it on a table for now. It goes up over the hoop at the end.',
+      foot:go('new','I just plugged it in')+go('on','It’s already on','ghost')});
+    on('new',()=>{ready=Date.now()+waking;network()});
+    on('on',()=>{ready=0;network()});
+  }
+  function network(){
+    g.show({picture:'wifi',step:2,of,small:true,form:true,back:plug,title:'What’s your Wi-Fi?',lead:'Use the network this phone is on.',
+      body:field({label:'Network name',name:'network',value:typed.name,hint:'It’s in your phone’s Wi-Fi settings.',attrs:'maxlength="32" autocomplete="off" enterkeyhint="next"'})+
+        `<div data-secret>${field({label:'Password',name:'wifi',value:typed.password,peek:true,hint:'Check it closely. The unit can’t tell you if it’s wrong.',attrs:'maxlength="64" autocomplete="off" enterkeyhint="go"'})}</div>
+        <details class="fold su-more"${typed.more?' open':''}><summary>Something different?</summary><label class="chk"><input type="checkbox" name="open"${typed.open?' checked':''}> No password</label><label class="chk"><input type="checkbox" name="hidden"${typed.hidden?' checked':''}> The name is hidden</label></details>`,
+      foot:`<button class="pri">Next</button><p class="su-safe">${icon('lock')}Never sent or saved. Only your unit sees it.</p>`});
+    const f=g.find('form'),{network:name,wifi,open,hidden}=f.elements,secret=g.find('[data-secret]');
+    const sync=()=>{secret.hidden=open.checked};
+    sync();open.onchange=sync;peeking(f);
+    f.onsubmit=e=>{
       e.preventDefault();
       // Phones add a space after a suggested word. Network names never start or end with one by choice.
-      Object.assign(typed,{name:network.value.trim(),password:open.checked?'':wifi.value,open:open.checked,hidden:hidden.checked});
-      if(!typed.name||new TextEncoder().encode(typed.name).length>32){error.textContent='Check the network name. It can have up to 32 characters.';return network.focus()}
-      show(await mine);
+      Object.assign(typed,{name:name.value.trim(),password:open.checked?'':typedPassword(wifi.value),open:open.checked,hidden:hidden.checked,more:f.querySelector('details').open});
+      if(!typed.name)return wrong(name,'Enter your network’s name.');
+      if(new TextEncoder().encode(typed.name).length>32)return wrong(name,'Network names have up to 32 characters.');
+      const problem=!typed.open&&passwordProblem(typed.password);
+      if(problem)return wrong(wifi,problem);
+      hold();
     };
-    network.focus();
+    if(!typed.name&&matchMedia('(hover:hover)').matches)name.focus();
   }
-  function show({key,shown}){
-    title.textContent='Show this to the unit';
-    step.innerHTML=`<p>Plug the unit in and give it a minute. Then turn your screen toward either camera, 5 to 7 inches away, and hold it still for ten seconds.</p>
-      <div class="code-card"><div class="qr" role="img" aria-label="Wi-Fi code for the unit’s cameras">${qr(wifiCode(typed,shown),'',{level:'L',margin:16})}</div></div>
-      <p class="muted">The unit needs about half a minute to join <b>${escape(typed.name)}</b>. The first time, your browser warns about its certificate.</p>
-      <a class="pri" href="${unit}/pair${key?'#wifi='+key:''}" target="_blank" rel="noopener">Open my court unit</a>
-      <button type="button" class="btn" data-back>Change Wi-Fi details</button>
-      <details class="fold"><summary>It didn’t open</summary><ul class="how"><li>Check the Wi-Fi password. The unit can’t tell you when it’s wrong.</li><li>Keep this phone on the same Wi-Fi.</li><li>Turn your brightness to about half and try a little closer.</li><li>Or plug the unit into your router with a network cable. It needs no code then.</li></ul></details>`;
-    step.querySelector('[data-back]').onclick=form;
-    title.tabIndex=-1;title.focus({preventScroll:true});dialog.scrollTop=0;
+  function hold(){
+    g.show({picture:'hold',step:3,of,back:network,title:'Next, show it a code',
+      body:`<ol class="su-list"><li><span>Turn your screen toward <b>either camera</b>, about 5 inches away.</span></li><li><span>Hold still until your phone <b>chimes</b>, about 15 seconds.</span></li></ol>`,
+      foot:go('code','Show the code')});
+    const b=g.find('[data-go=code]');
+    if(ready>Date.now())filling(b,{from:ready-waking,until:ready,wait:'Unit starting up',ready:'Show the code'});
+    b.onclick=()=>{if(!b.hasAttribute('aria-disabled')){readySound();code()}};
   }
-  form();
+  async function code(){
+    const {shown}=await mine,screen=g.show({step:3,of,back:hold,title:'Turn your phone around',lead:'About 5 inches from either camera. Hold still until it chimes, or count to 15.',
+      foot:`<div class="su-timer" role="timer"><i></i></div>${go('next','Done','btn')}`});
+    g.code(qr(wifiCode(typed,shown),'',{level:'L',margin:16}),'Wi-Fi code for the unit’s cameras');
+    awake(true);
+    const bar=g.find('.su-timer i');
+    bar.style.animationDuration=holding+'ms';
+    const timer=setTimeout(()=>{if(g.is(screen)&&dialog.open){chime();join()}},holding);
+    on('next',()=>{clearTimeout(timer);join()});
+  }
+  async function join(){
+    awake(false);
+    const {key}=await mine,[first,then]=trustSteps(),from=Date.now();
+    const screen=g.show({picture:'join',step:4,of,back:hold,title:'Give it a moment',lead:`Your unit needs about half a minute to join <b>${escape(typed.name)}</b>.`,
+      body:`<div class="su-card"><h3>Your browser will ask first</h3><p>It doesn’t know your unit yet. That’s expected, and it happens once.</p><ol class="su-taps"><li>Tap <kbd>${first}</kbd></li><li>Tap <kbd>${then}</kbd></li></ol></div>`,
+      foot:`<a class="pri" data-go="open" href="${unit}/pair${key?'#wifi='+key:''}" target="_blank" rel="noopener">Open my unit</a>${go('again','Show the code again','ghost')}`});
+    const link=g.find('[data-go=open]');
+    filling(link,{from,until:from+joining,done(){if(g.is(screen)){g.title('Open your unit');g.scene('joined')}}});
+    link.onclick=e=>{
+      if(link.hasAttribute('aria-disabled'))return e.preventDefault();
+      // The unit opens in its own tab. Coming back here usually means it did not work.
+      document.addEventListener('visibilitychange',function back(){if(document.hidden)return;document.removeEventListener('visibilitychange',back);if(dialog.open&&g.is(screen))asked()});
+    };
+    on('again',hold);
+  }
+  function asked(){
+    g.show({picture:'joined',step:4,of,back:join,title:'Did your unit open?',lead:'If it did, finish setting it up in that tab.',foot:go('yes','Yes, it opened')+go('no','No, help me','btn')});
+    on('yes',()=>dialog.close());on('no',help);
+  }
+  function help(){
+    const row=(name,symbol,title,text)=>`<li><button type="button" class="row-open" data-go="${name}" aria-label="${title}"></button>${icon(symbol)}<span><span class="who-name">${title}</span><span class="sub-line">${text}</span></span>${icon('right','go')}</li>`;
+    g.show({picture:'wifi',step:4,of,small:true,back:join,title:'Let’s fix it',lead:'Most of the time it’s the first one.',
+      body:`<ul class="rows su-help">${row('edit','lock','Check the password',typed.open?'You said there isn’t one':`You typed <b class="su-typed">${escape(typed.password)}</b>`)}${row('again','phone','Show the code again','A little closer, at half brightness')}${row('retry','computer','Try opening it again',`This phone has to be on <b>${escape(typed.name)}</b>`)}</ul>
+        <p class="su-cable"><b>Still stuck?</b> Plug the unit into your router with a network cable. It needs no Wi-Fi code then.</p>`,foot:''});
+    on('edit',network);on('again',hold);on('retry',join);
+  }
+  dialog.showModal();
+  if(matchMedia('(pointer:fine) and (min-width:900px)').matches)handoff();else plug();
 }

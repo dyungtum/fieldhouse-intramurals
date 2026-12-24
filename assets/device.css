@@ -308,23 +308,20 @@
 .pairing #unit{color:var(--on-stadium);font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pairing .pair{width:min(480px,100%);margin:28px auto;padding:28px;display:grid;gap:16px}
 .pairing .pair h1{font:700 34px/1.02 var(--display);text-transform:uppercase;letter-spacing:0;margin:0;outline:none;overflow-wrap:anywhere}
-.pairing form{display:grid;gap:14px}
+.pairing .pair form{display:grid;gap:14px}
 .pairing .pair :is(.pri,.btn,.ghost):not(.with-show *){width:100%;justify-content:center;min-height:48px;text-align:center}
 .pairing .pair .big{margin:0}
-.pairing .nexts{display:grid;gap:10px}
-.pairing .code{font:600 24px/1 var(--sans)!important;letter-spacing:.12em;text-align:center;text-transform:uppercase;min-height:56px!important;font-variant-numeric:tabular-nums}
-.pairing .code::placeholder{color:color-mix(in srgb,var(--mut) 55%,transparent)}
-.with-show{display:grid;grid-template-columns:1fr auto;gap:4px}
-.pairing .progress{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.pairing .progress li{padding-top:8px;border-top:4px solid var(--line);font-size:13px;font-weight:600;color:var(--mut)}
-.pairing .progress :is(.on,.past){color:var(--ink)}
-.pairing .progress .past{border-color:var(--ok)}
-.pairing .progress .on{border-color:var(--brand)}
-.pairing .look{display:flex;align-items:center;justify-content:center;gap:10px;text-align:center;font-weight:600;min-height:44px}
-:is(.pairing .look,.unit .wait):not([data-state=bad]):not(:has(button)):before{content:'';flex:none;width:9px;height:9px;border-radius:50%;background:var(--brand);animation:waiting 1.4s ease-in-out infinite}
-.pairing .look[data-state=near]:before{background:var(--ok)!important}
-.pairing .look[data-state=bad]{color:var(--bad)}
+.unit .wait:not([data-state=bad]):not(:has(button)):before{content:'';flex:none;width:9px;height:9px;border-radius:50%;background:var(--brand);animation:waiting 1.4s ease-in-out infinite}
 @keyframes waiting{50%{opacity:.25}}
+/* The setup guide fills a phone. On a computer it is one wide card. */
+.pairing main:has(.su){display:grid;place-items:center;max-width:none;min-height:calc(100dvh - 68px)}
+.pairing .su{width:min(920px,100%);height:min(600px,100dvh - 110px);border-radius:24px;box-shadow:var(--shadow)}
+@media(max-width:760px){
+ .pairing:has(.su) .top{display:none}
+ .pairing main:has(.su){padding:0;min-height:0}
+ .pairing .su{width:100%;height:100dvh;border-radius:0}
+ .pairing:has(.su){background:var(--stadium)}
+}
 @media(prefers-reduced-motion:reduce){.unit *:before{animation:none!important}.unit .code-card{transition:none}}
 @media(max-width:760px){
  .pairing .pair{padding:20px;margin:0 auto}

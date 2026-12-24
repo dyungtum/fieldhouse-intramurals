@@ -9,14 +9,36 @@
 /* First screen */
 .qp-home,.qp-side-by{display:grid;gap:16px;align-content:start}
 .qp-hero{position:relative;overflow:hidden;border-radius:14px;background:var(--stadium);color:white;box-shadow:var(--shadow)}
-.qp-hero>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 16px;padding:16px 18px 18px}
-.qp-hero h2{margin:0;font:700 30px/1.05 var(--display);text-transform:uppercase}
-.qp-hero p{margin:0;grid-row:2;color:var(--on-stadium);font-size:15px}
-.qp-hero .pri{grid-row:1/3;grid-column:2;min-height:52px;padding-inline:22px;background:var(--brand);color:var(--stadium);font-size:16px}
+/* The words stand on the near end of the floor, which fades into the band. */
+.qp-hero-text{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 20px;margin-top:-64px;padding:52px 20px 20px;background:linear-gradient(transparent,var(--stadium) 46px)}
+.qp-hero h2{margin:0;font:700 38px/1 var(--display);text-transform:uppercase}
+.qp-hero p{margin:4px 0 0;color:var(--on-stadium);font-size:15px}
+.qp-hero .pri{flex:0 1 220px;min-height:54px;border-radius:14px;background:var(--brand);color:var(--stadium);font-size:17px}
 @media(hover:hover){.qp-hero .pri:hover:not(:disabled){background:var(--brand-hover)}}
 .qp-kind,.qp-line{display:flex;align-items:center;gap:14px;min-width:0}
-.qp-kind>.ui-icon{flex:none;width:26px;height:26px;color:var(--mut)}
-.qp-side-by .rows>li{min-height:64px}
+.qp-kind>.ui-icon{flex:none;width:24px;height:24px;color:var(--mut)}
+.qp-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.qp-mode{display:grid;justify-items:start;align-content:start;gap:3px;padding:16px 12px 15px;border:0;border-radius:14px;background:var(--card);box-shadow:var(--shadow);color:var(--ink);text-align:left;cursor:pointer}
+.qp-mode .ui-icon{width:28px;height:28px;margin-bottom:12px;color:var(--brand)}
+.qp-mode b{font:650 14.5px/1.2 var(--sans);letter-spacing:-.015em}
+.qp-mode small{color:var(--mut);font-size:13px}
+.qp-going{display:flex;align-items:center;gap:14px;min-height:68px;padding:12px 16px;border:0;border-radius:14px;background:var(--stadium);color:white;text-align:left;cursor:pointer;box-shadow:var(--shadow)}
+.qp-going>span{flex:1;min-width:0}
+.qp-going>.ui-icon:first-child{width:26px;height:26px;color:var(--brand)}
+.qp-going>.go{color:var(--on-stadium)}
+.qp-going small{display:block;color:var(--on-stadium);font-size:13px}
+.qp-going b{display:block;font:650 17px/1.3 var(--sans);overflow-wrap:anywhere}
+@media(hover:hover){.qp-mode:hover{background:color-mix(in srgb,var(--track) 45%,var(--card))}.qp-going:hover{background:color-mix(in srgb,white 8%,var(--stadium))}}
+@media(prefers-reduced-motion:no-preference){:is(.qp-mode,.qp-going):active{transform:scale(.98)}}
+@media(min-width:900px){
+  .qp-modes{grid-template-columns:minmax(0,1fr)}
+  .qp-mode{grid-template-columns:auto 1fr;align-items:center;gap:2px 16px;padding:18px 20px}
+  .qp-mode .ui-icon{grid-row:1/3;margin:0}
+  .qp-mode b{font-size:17px}.qp-mode small{font-size:14px}
+}
+/* Alone on the floor nobody is the home team, so your own shots are orange. */
+.qp-solo .ar-shot{--c:var(--brand)}
+.qp-solo .ar-shot.latest .ar-halo{stroke:white}
 
 /* A session */
 .qp-head{margin:0!important;display:flex;flex-wrap:nowrap;align-items:center;gap:8px}
@@ -68,7 +90,7 @@
 .qp-add.away{--team:var(--away)}
 @media(hover:hover){.qp-add:hover{background:color-mix(in srgb,var(--team),black 12%)}}
 .qp-pad.game .qp-add{font-size:26px;font-family:var(--display)}
-.qp-demo.pri{width:100%;min-height:60px;margin-bottom:10px;background:var(--brand);color:var(--stadium);font-size:17px}
+.qp-demo.pri{width:100%;min-height:60px;border-radius:14px;margin-bottom:10px;background:var(--brand);color:var(--stadium);font-size:17px}
 @media(hover:hover){.qp-demo.pri:hover:not(:disabled){background:var(--brand-hover)}}
 .qp-demo.pri:disabled{opacity:.6}
 @media(prefers-reduced-motion:no-preference){:is(.qp-make,.qp-miss,.qp-add):active{transform:scale(.97)}}
@@ -89,7 +111,9 @@
 .qp-result h2{margin:0;font:700 32px/1.05 var(--display);text-transform:uppercase;overflow-wrap:anywhere}
 .qp-result>.ui-icon{width:40px;height:40px;color:var(--brand)}
 .qp-result p{margin:0}.qp-result p span{display:block;color:var(--mut);font-size:14px}.qp-result p b{font-size:18px}
-.qp-result .pri{min-height:50px;padding-inline:26px}.qp-result .btn{min-height:50px}
+.qp-result .row{width:min(420px,100%);display:grid;grid-template-columns:1.5fr 1fr;gap:10px}
+.qp-result :is(.pri,.btn){min-height:54px;padding-inline:26px;border-radius:14px;font-size:17px}
+.qp-result>.pri{width:min(420px,100%)}
 
 /* Go deeper */
 .qp-deeper{padding-bottom:8px}
@@ -109,41 +133,42 @@
 .qp-deeper .gc-rim{display:grid;justify-items:center}
 
 /* Dialogs */
-.qp-setup{display:grid;gap:18px}
-.qp-setup>.pri{min-height:52px;font-size:16px}
-.qp-field{display:grid;gap:7px}.qp-field>span,.qp-names legend{font-weight:600;font-size:14px}
-.qp-setup .seg{width:100%}.qp-setup .seg button{flex:1 1 0;min-height:44px;padding-inline:8px}
-.qp-names{display:grid;gap:8px;margin:0;padding:0;border:0;min-width:0}
-.qp-names legend{padding:0 0 7px}
-.qp-names input,.qp-setup label input:not([type=checkbox],[type=color]){width:100%;min-height:46px;padding:8px 12px;border:1px solid var(--field-line);border-radius:10px;background:var(--card);color:var(--ink)}
+.unit-dialog .qp-setup{gap:22px}
+.unit-dialog .qp-setup .pri{width:100%;min-height:54px;border-radius:14px;font-size:17px}
+.qp-field{display:grid;gap:9px}.qp-field>span,.qp-names-head>span{font-weight:600;font-size:15px}
+.qp-setup .seg{width:100%;padding:4px;border-radius:14px}
+.qp-setup .seg button{flex:1 1 0;min-height:48px;padding-inline:6px;border-radius:10px;font-size:16px;font-variant-numeric:tabular-nums}
+.qp-names{margin:0;padding:0;border:0;min-width:0}
+.qp-names-head{display:flex;align-items:center;justify-content:space-between;min-height:44px;margin-bottom:7px}
+.qp-names-list{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.qp-names :is(input,output),.qp-setup label input:not([type=checkbox],[type=color]){min-width:0}
+.qp-names input,.qp-setup label input:not([type=checkbox],[type=color]){width:100%;min-height:50px;padding:8px 14px;border:1.5px solid var(--field-line);border-radius:12px;background:var(--card);color:var(--ink);font-size:16px}
+.qp-step{display:flex;align-items:center;border-radius:22px;background:var(--track)}
+.qp-step button{display:grid;place-items:center;width:46px;height:44px;border:0;border-radius:22px;background:none;color:var(--ink);cursor:pointer}
+.qp-step button:disabled{opacity:.3}
+.qp-step output{min-width:22px;text-align:center;font-weight:650;font-size:17px;font-variant-numeric:tabular-nums}
+.qp-go{display:grid;gap:10px}
+.qp-sum{margin:0;text-align:center;color:var(--mut);font-size:15px}
 .qp-more{display:grid;gap:18px;padding:6px 0}
-.qp-setup .chk{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600}
+.qp-setup .chk{display:flex;align-items:center;gap:12px;min-height:44px;font-size:16px;font-weight:500}
+.qp-setup .chk input{width:22px;height:22px;margin:0;accent-color:var(--action)}
 .qp-shirts label{display:flex;align-items:center;gap:8px}
 .qp-shirts input{width:44px;height:44px;padding:2px;border:1px solid var(--line);border-radius:8px;background:none}
 .qp-setup:not(:has([name=shirts]:checked)) .qp-shirts{display:none}
-.qp-connect>:is(.pri,.btn){width:100%;justify-content:center;min-height:50px;margin-top:10px}
-.qp-connect>.pri{margin-top:18px}
-.wifi-setup [data-step]{display:grid;gap:14px}
-.wifi-setup p{margin:0}
-.wifi-setup .with-show{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px}
-.wifi-setup :is(.pri,[data-back]){width:100%;justify-content:center;min-height:50px}
-.wifi-setup .chk{display:flex;align-items:center;gap:10px;min-height:44px}
-.wifi-setup .err:empty{display:none}
-/* As wide as the phone allows. Every extra millimeter lets the cameras read it from farther away. */
-.wifi-setup .code-card{justify-self:center;width:100%;max-width:380px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:white;line-height:0}
-.wifi-setup .qr svg{display:block;width:100%;height:auto}
-.wifi-setup h2:focus{outline:none}
-.qp-connect .how{gap:10px}
-.qp-or{display:flex;align-items:center;gap:14px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
-.qp-or p{flex:1;margin:0}.qp-or :is(b,small){display:block}.qp-or small{color:var(--mut)}
+.qp-connect>.pri{width:100%;min-height:54px;border-radius:14px;font-size:17px;margin:18px 0 8px}
+.qp-connect>p{margin:0;color:var(--mut);font-size:17px}
+.qp-connect>.rows>li{min-height:64px}
+.qp-connect-art{--glow:color-mix(in srgb,var(--on-stadium) 34%,var(--stadium));height:180px;margin:4px 0 18px;border-radius:16px;overflow:hidden;background:var(--stadium)}
+.qp-connect-art .unit-art{width:100%;height:100%}
 .unit-dialog .ends{justify-content:flex-end;margin-top:18px}
 
 @media(max-width:680px){
   [data-play-view]{gap:12px}
   .qp-board,.qp-hero{margin-inline:calc(-1*max(4vw,14px));border-radius:0;box-shadow:none}
-  .qp-hero>div{padding-inline:max(4vw,14px)}
+  .qp-hero-text{padding-inline:max(4vw,14px)}
+  .qp-hero .pri{flex:1 0 100%}
 }
-@media(max-width:350px){.qp-hero>div{grid-template-columns:1fr}.qp-hero .pri{grid-row:auto;grid-column:1;margin-top:10px}}
+@media(max-width:350px){.qp-mode{padding:14px 10px}.qp-mode b{font-size:14px}}
 @media(min-width:900px){
   .qp-home,.qp-session{grid-template-columns:minmax(0,3fr) minmax(300px,2fr);gap:20px;align-items:start}
   .qp-session:not(:has(.qp-deeper:not([hidden]))){grid-template-columns:minmax(0,720px);justify-content:center}
