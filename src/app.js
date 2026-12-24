@@ -1437,7 +1437,7 @@ function staffSignIn({note=''}={}){
 function signIn({id,intent,guestOnly=false,gameSection}={}){
   if(hosted)return staffSignIn();
   const pending=intent&&S.tours[id],guestEvent=guestOnly&&S.tours[id];
-  const gameTour=gameSection&&S.games[gameDay.selectedId()]?.tour;
+  const fromGame=gameSection&&gameDay.selectedId(),gameTour=S.games[fromGame]?.tour;
   const choices=gameTour?demoAccounts.filter(demo=>canSeeTournamentStats(gameDayAccount(demo),gameTour)):
     guestEvent?demoAccounts.filter(demo=>demo.role==='guest'):
     pending?demoAccounts.filter(demo=>canBuyAs(demo,id)):demoAccounts;
@@ -1448,7 +1448,11 @@ function signIn({id,intent,guestOnly=false,gameSection}={}){
       return;
     }
     changeAccount(next);
-    if(gameSection && tab==='gameDay')gameDay.actions.gdSection({id:gameSection});
+    // Back to the game, on the view that asked for the account.
+    if(fromGame&&gameDay.canOpen(S.games[fromGame])){
+      if(tab!=='gameDay')A.gdOpen({id:fromGame});
+      gameDay.actions.gdSection({id:gameSection});
+    }
     if(guestEvent){
       const url=new URL(location.href);
       url.searchParams.delete('demo');
@@ -1466,7 +1470,7 @@ function signIn({id,intent,guestOnly=false,gameSection}={}){
   const sheet=modal(`<div class="gd-sign-head"><h2 id="gd-sign-title"><img alt="" width="27" height="22" src="./assets/mark.svg">Sign in</h2><button type="button" class="ghost close-x" aria-label="Close" data-act="close">${icon('close')}</button></div>
     ${pending?`<p class="muted gd-sign-context">${intent==='ticket'?'Buy tickets':'Register a team'} · ${esc(pending.name)}</p>`:
       guestEvent?`<p class="muted gd-sign-context">${esc(guestEvent.name)}</p>`:''}
-    <div class="gd-demo-accounts"><p>${gameSection?'Choose a demo account to view '+(gameSection==='plays'?'play-by-play':'the box score')+'.':'Choose a demo account. Changes stay in this browser.'}</p>
+    <div class="gd-demo-accounts"><p>${gameSection?'Choose a demo account to view '+(gameSection==='plays'?'Gamecast':'the box score')+'.':'Choose a demo account. Changes stay in this browser.'}</p>
       ${accountGroups(choices,pick)}
     </div>
     <details class="gd-credentials"><summary tabindex="0"><span class="gd-use-credentials">Use a username and password</span><span class="gd-back-to-accounts">Back to demo accounts</span></summary>
@@ -1698,11 +1702,21 @@ function render(){
   }
   gameDay.refreshOpenDialog(openSheet);
   sheetUpdates.get(openSheet)?.();
+  siteFoot();
   const [page,section]=sceneOf(main);
   nameBar(main);
   enter(main,page,section);
   slide();
   remember();
+}
+// Computers get a way on at the end of every page. A phone already has its bar.
+function siteFoot(){
+  const foot=$('#foot');
+  if(!foot)return;
+  const html=`<div><span class="brand"><img src="./assets/mark.svg" width="39" height="32" alt=""><span class="wordmark">Fieldhouse</span></span>
+    <nav aria-label="More pages">${places().map(([id,label])=>`<button type="button" data-act="tab" data-id="${id}">${label}</button>`).join('')}</nav>
+    ${hosted?'':'<p>Teams, players and games are samples. Changes stay in this browser.</p>'}</div>`;
+  if(foot._html!==html){foot._html=html;foot.innerHTML=html}
 }
 // On a phone the bar at the top carries the page's name, so the page itself can start right under it.
 function nameBar(main){
@@ -5119,7 +5133,7 @@ function tStats(T,games){
     return teamStatsPanel(games,S.teams,team.id,players,esc,{playerId:ctx.statPlayer,when:fmtWhen,signedIn:Boolean(account),canOpen:game=>gameDay.canOpen(game)&&!T.archive,
       pool:[S.leagues[team.league]?.name,team.pool?`${ord(place)} in Pool ${team.pool}`:''].filter(Boolean).join(' · ')});
   }
-  return divChips(T)+statsPanel(games.filter(g=>!ctx.tdiv||g.league===ctx.tdiv),S.teams,players,esc,Boolean(account));
+  return divChips(T)+statsPanel(games.filter(g=>!ctx.tdiv||g.league===ctx.tdiv),S.teams,players,esc,Boolean(account),game=>gameDay.canOpen(game)&&!T.archive);
 }
 function tDivView(T){if(role()==='admin'&&!tournamentHasSchedule(T.id)&&T.status!=='complete')return tDivPlan(T);
   const filters=divChips(T),all=tDivs(T.id),ds=all.filter(l=>!ctx.tdiv||l.id===ctx.tdiv),A=role()==='admin';
@@ -5342,7 +5356,8 @@ function eventFacts(T){
   const g=formats[0]?.g||guaranteeParts(T),fee=+T.fee?money(T.fee):'Free';
   const regText=registration==='open'?`Open${T.regClose?` until ${esc(fmtDate(T.regClose))}`:''}`:registration==='full'?'Full':'Closed';
   const several=(T.venues||[]).length>1;
-  const fact=(art,name,main,rows)=>`<section class="fact"><h3>${icon(art)}${name}</h3><strong>${main}</strong><dl>${rows.filter(Boolean).join('')}</dl></section>`;
+  const fact=(art,name,main,rows,more='')=>`<section class="fact"><h3>${icon(art)}${name}</h3><strong>${main}</strong><dl>${rows.filter(Boolean).join('')}</dl>${more}</section>`;
+  const crests=tTeams(T.id).slice(0,24).map(t=>`<li><button type="button" data-act="tTeam" data-id="${esc(t.id)}" aria-label="${esc(t.name)}" title="${esc(t.name)}">${crest(t.id,t.name)}</button></li>`).join('');
   const venues=T.venues||[],capped=tDivs(T.id).every(d=>+d.maxTeams),filled=tTeams(T.id).length;
   return `<div class="event-facts">
     ${fact('games','When',esc(tRange(T)),hours)}
@@ -5350,7 +5365,7 @@ function eventFacts(T){
       several?'':detail('Courts',(venues[0]?.courts||[]).map(esc).join(', ')||'To be announced'),
       ...(several?venues.map(v=>detail(esc(v.name),(v.courts||[]).map(esc).join(', ')||'Courts to be announced')):[]),T.city?detail('City',esc(T.city)):''])}
     ${fact('people','Teams',capped&&capacities.length?`${filled} of ${tCap(T)} teams`:pl1(filled,'team'),[
-      detail(capacities.length===1?'Division':'Divisions',capacities.join('')||'None'),detail('Entry fee',+T.fee?`${esc(fee)} per team`:'Free'),signUp?'':detail('Registration',regText)])}
+      detail(capacities.length===1?'Division':'Divisions',capacities.join('')||'None'),detail('Entry fee',+T.fee?`${esc(fee)} per team`:'Free'),signUp?'':detail('Registration',regText)],crests?`<ul class="crest-wall">${crests}</ul>`:'')}
     ${fact('trophy','Format',sameFormat?`${pl1(g.total,'game')} guaranteed`:'By division',[
       ...(!sameFormat?formats.map(f=>detail(esc(f.name),`${f.label}<small>${esc(pl1(f.g.total,'game'))} guaranteed${f.advance?`. ${esc(f.advance)}`:''}</small>`)):
         [detail('Format',`${esc(formats[0]?.label||'Pool play to bracket')}${formats[0]?.advance?`<small>${esc(formats[0].advance)}</small>`:''}`),g.bracket&&g.pool?detail('Games',`${pl1(g.pool,'pool game')} and ${pl1(g.bracket,'bracket game')}`):'']),
@@ -6129,7 +6144,7 @@ function teamDialog(id){
   const rosterRow=player=>picking?`<li><button type="button" class="follow-pick" data-act="followPlayer" data-id="${esc(id)}" data-b="${esc(player.id)}" aria-pressed="${player.id===follow.player}"><b>${esc(player.number||'–')}</b><span>${esc(player.name)}</span>${player.id===follow.player?`<small>My player</small>${icon('check')}`:''}</button></li>`:`<li><b>${esc(player.number||'–')}</b><span>${esc(player.name)}</span></li>`;
   const paid=entryPaid(T,t),due=entryDue(T,t);
   const entry=fee||paid?`<div class="team-entry"><div class="row sp"><b>Entry fee · ${money(fee)}</b>${entryPill(T,t)}</div><span class="muted">${entryState(T,t)==='paid'?'Paid in full':paid?`${money(paid)} paid · ${money(due)} still due`:`${money(due)} due`}</span></div>`:'';
-  const sh=modal(`<header class="team-band" style="${matchColors(id)}">${arenaMark(id)}<div class="team-dialog-head">${crest(id)}<div><h3>${esc(t.name)}</h3><p>${esc(L?.name||'')}${t.pool?'&nbsp;· Pool '+esc(t.pool):''}${t.club?'&nbsp;· '+esc(t.club):''}</p></div><button class="ghost sm" type="button" data-act="close">Close</button></div>
+  const sh=modal(`<header class="team-band" style="${matchColors(id)}">${arenaMark(id)}<div class="team-dialog-head">${crest(id)}<div><h3>${esc(t.name)}</h3><p>${esc(L?.name||'')}${t.pool?'&nbsp;· Pool '+esc(t.pool):''}${t.club?'&nbsp;· '+esc(t.club):''}</p></div><button class="ghost close-x" type="button" data-act="close" aria-label="Close">${icon('close')}</button></div>
     <dl class="team-stats"><div><dt>Record</dt><dd>${record?.gp?`${record.w}-${record.l}`:'0-0'}</dd></div><div><dt>Point differential</dt><dd>${record?.gp?(record.diff>0?'+':'')+record.diff:'–'}</dd></div><div><dt>${t.pool?'Pool '+esc(t.pool):'Division'}</dt><dd>${place&&record?.gp?ordinalPlace(place):'–'}</dd></div><div><dt>Players</dt><dd>${roster.length}</dd></div></dl></header>
     ${admin?`<div class="team-contact"><p><b>Coach</b> ${esc(t.coachName||'Not given')}</p><p class="muted">${t.email?esc(t.email):'No email'}${t.phone?' · '+esc(t.phone):''}</p>${entry}</div>`:''}
     <div class="team-dialog-cols"><section><h4>Roster</h4>${picking&&roster.length&&!follow.player?'<p class="muted follow-hint">Here for one player? Tap their name to see their stats on Home.</p>':''}${roster.length&&roster.every(player=>isNumberOnly(player.name)||player.name==='Player')?`<p class="roster-numbers">${roster.map(player=>`<b>${esc(player.name)}</b>`).join('')}</p>`:roster.length?`<ol class="team-roster">${roster.map(rosterRow).join('')}</ol>`:'<p class="muted">No players added yet.</p>'}</section>

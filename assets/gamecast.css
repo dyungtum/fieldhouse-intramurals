@@ -180,6 +180,7 @@
   .gc-now .gc-shirt.big{width:46px;height:46px;font-size:29px}
   .gc-now small{font-size:13px}
   .gc-do i{display:none}
+  .gc-do{gap:6px}.gc-do .btn{padding-inline:10px}
   .gc-latest{right:auto;left:50%;translate:-50% 0;top:0;min-height:44px;background:none;padding:0}
   .gc-latest::before{content:"";position:absolute;z-index:-1;inset:7px -12px;border-radius:999px;background:white}
 }

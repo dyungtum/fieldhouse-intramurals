@@ -1,11 +1,19 @@
 /* Games, teams and events: the stage at the top of Home, the game card used on every page, and the event posters.
    A game is lit in its two teams' colors (--c1 and --c2, from matchColors in src/identity.js). */
 
+/* The dark end of a team's band. It stays visible on a dark page. */
+:root { --dark-end: light-dark(#0a1220, #1b273e); }
 /* A field of team color, dark enough for white text on any of the logo colors. */
-.stage-art, .tile, .team-band, .team-tile, .matchup, .bk-c { --f1: color-mix(in oklab, var(--c1) 84%, var(--stadium)); --f2: color-mix(in oklab, var(--c2) 84%, var(--stadium)); }
+.stage-art, .tile, .team-band, .team-tile, .matchup, .bk-c, .leader { --f1: color-mix(in oklab, var(--c1) 84%, var(--stadium)); --f2: color-mix(in oklab, var(--c2) 84%, var(--stadium)); }
 @supports (color: oklch(from red l c h)) {
-  .stage-art, .tile, .team-band, .team-tile, .matchup, .bk-c { --f1: oklch(from var(--c1) min(l,.53) c h); --f2: oklch(from var(--c2) min(l,.53) c h); }
+  .stage-art, .tile, .team-band, .team-tile, .matchup, .bk-c, .leader { --f1: oklch(from var(--c1) min(l,.53) c h); --f2: oklch(from var(--c2) min(l,.53) c h); }
 }
+
+/* ---------- One voice for every heading: page, block, card and dialog. Labels, rows and buttons are in Inter. ---------- */
+:is(.card, .sheet, .gd-panel) h2, .sheet :is(h2,h3):where(#fh-dialog-title), .fan-view .gd-panel h2, .scoring-layout .gd-controls h2,
+.gc-log > h3, .gc-deeper > h3, .qp-deeper h2 { font: 700 24px/1.1 var(--display); letter-spacing: 0; text-transform: uppercase; }
+:is(h1,h2,h3) :is(small, .count, .pill, .info-tip, .muted) { font-family: var(--sans); text-transform: none; }
+.sheet :is(h2,h3):where(#fh-dialog-title) { font-size: 28px; }
 
 /* ---------- A page is made of blocks. The heading stands on the page, and what's in it is made of cards. ---------- */
 .event-home, .schedule-list { display: grid; gap: clamp(26px,3vw,40px); min-width: 0; }
@@ -61,8 +69,8 @@ button.tile-main { cursor: pointer; }
 
 .tile.live, .team-tile { --focus: white; --mut: #d3dbea; --line: rgba(255,255,255,.18); color: white; }
 /* A live game is a score bug: each team on its own color, cut at the slant, with the clock on the dark end. */
-.tile.live { overflow: hidden; background: #0a1220; }
-.tile.live .tile-main { padding: 0 18px 0 0; }
+.tile.live { overflow: hidden; background: var(--dark-end); }
+.tile.live .tile-main { align-content: stretch; padding: 0 18px 0 0; }
 .tile.live .tile-teams { align-self: stretch; grid-auto-rows: 1fr; gap: 0; clip-path: polygon(0 0, 100% 0, calc(100% - 26px) 100%, 0 100%); }
 .tile.live .tile-team { padding: 10px 40px 10px 18px; background: var(--f1); }
 .tile.live .tile-team + .tile-team { background: var(--f2); }
@@ -337,10 +345,10 @@ main:has(> .event-home > .stage:first-child, > .gd-page > .gd-game > .stage:firs
 /* The champion's card is a field of their color, with the trophy on the dark end. */
 .bk-c {
   grid-template-columns: minmax(0,1fr) 25%; place-content: normal; align-items: center; justify-items: start; gap: 10px; padding: 14px 0 14px 18px; border: 0; border-radius: 14px;
-  background: linear-gradient(101deg, #131f35 70%, var(--tier-deep) calc(70% + 1px) calc(70% + 6px), #0a1220 calc(70% + 7px)); color: #dbe3f1; box-shadow: var(--lift); text-align: left;
+  background: linear-gradient(101deg, #131f35 70%, var(--tier-deep) calc(70% + 1px) calc(70% + 6px), var(--dark-end) calc(70% + 7px)); color: #dbe3f1; box-shadow: var(--lift); text-align: left;
 }
 .bk-c .ui-icon, .bk-c.w .ui-icon { order: 2; justify-self: center; color: var(--tier); }
-.bk-c.w { background: linear-gradient(101deg, var(--f1) 70%, var(--tier) calc(70% + 1px) calc(70% + 6px), #0a1220 calc(70% + 7px)); color: white; box-shadow: var(--lift-more); }
+.bk-c.w { background: linear-gradient(101deg, var(--f1) 70%, var(--tier) calc(70% + 1px) calc(70% + 6px), var(--dark-end) calc(70% + 7px)); color: white; box-shadow: var(--lift-more); }
 .bk-c b { justify-content: start; gap: 12px; font-size: 27px; line-height: 1; text-transform: uppercase; }
 .bk-c b .club { flex: none; width: 52px; height: 52px; }
 /* In the list the whole card opens the game. */
@@ -415,7 +423,7 @@ main:has(> .event-home > .stage:first-child, > .gd-page > .gd-game > .stage:firs
 /* ---------- One team: its color, its crest, its numbers ---------- */
 .team-band, .team-tile {
   --focus: white; position: relative; isolation: isolate; overflow: hidden; color: white;
-  background: linear-gradient(101deg, var(--f1) var(--cut,69%), color-mix(in oklab, var(--f1), white 18%) calc(var(--cut,69%) + 1px) calc(var(--cut,69%) + 6px), #0a1220 calc(var(--cut,69%) + 7px));
+  background: linear-gradient(101deg, var(--f1) var(--cut,69%), color-mix(in oklab, var(--f1), white 18%) calc(var(--cut,69%) + 1px) calc(var(--cut,69%) + 6px), var(--dark-end) calc(var(--cut,69%) + 7px));
 }
 .team-band > .arena-mark { position: absolute; z-index: -1; inset: -40% -3% -40% auto; width: 38%; opacity: .12; }
 .team-band > .arena-mark :is(img, svg) { width: 100%; height: 100%; object-fit: contain; filter: grayscale(1) brightness(2); }
@@ -425,7 +433,7 @@ main:has(> .event-home > .stage:first-child, > .gd-page > .gd-game > .stage:firs
 .sheet .team-dialog-head h3 { margin: 0; font: 700 clamp(28px,4vw,40px)/1 var(--display); letter-spacing: -.01em; text-transform: uppercase; text-wrap: balance; }
 .team-dialog-head p { margin: 6px 0 0; color: #dbe3f1; }
 .team-dialog-head > button { align-self: start; border: 1px solid rgba(255,255,255,.28); border-radius: 99px; background: rgba(10,19,35,.4); color: white; }
-.team-dialog .team-stats { grid-template-columns: repeat(4,auto); justify-content: space-between; gap: 8px 16px; margin: 22px -24px 0; padding: 13px 24px 12px; background: #0a1220; }
+.team-dialog .team-stats { grid-template-columns: repeat(4,auto); justify-content: space-between; gap: 8px 16px; margin: 22px -24px 0; padding: 13px 24px 12px; background: var(--dark-end); }
 .team-dialog .team-stats div { padding: 0; border: 0; border-radius: 0; }
 .team-dialog .team-stats dt { color: #dbe3f1; }
 .team-dialog .team-stats dd { font: 700 32px/1.1 var(--display); }
@@ -436,6 +444,125 @@ main:has(> .event-home > .stage:first-child, > .gd-page > .gd-game > .stage:firs
   .team-band { --cut: 74%; }
   .team-dialog-head { gap: 12px; }
   .team-dialog .team-stats dd { font-size: 28px; }
+}
+
+/* ---------- Leaders: one number, the team that owns it, and its crest on the dark end ---------- */
+.leaders { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.leader { --focus: white; display: grid; align-content: start; width: 100%; height: 100%; padding: 0 0 14px; overflow: hidden; border: 0; border-radius: 16px; background: var(--dark-end); box-shadow: var(--lift); color: white; text-align: left; cursor: pointer; }
+.leader-top { display: flex; align-items: center; justify-content: space-between; height: 104px; margin-bottom: 14px; padding: 0 20px 0 18px; background: linear-gradient(101deg, var(--f1) 62%, color-mix(in oklab, var(--f1), white 18%) calc(62% + 1px) calc(62% + 6px), var(--dark-end) calc(62% + 7px)); }
+.leader-top strong, .stage-side > strong { white-space: nowrap; }
+.leader-top strong { font: 700 68px/1 var(--display); font-variant-numeric: tabular-nums; }
+.leader-top .club { width: 62px; height: 62px; margin: 0; }
+.leader b { padding-inline: 18px; font: 700 22px/1.05 var(--display); text-transform: uppercase; }
+.leader small { margin-top: 4px; padding-inline: 18px; color: #dbe3f1; font-size: 14px; line-height: 1.35; }
+@media (max-width: 1100px) { .leaders { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 500px) {
+  .leader-top { height: 78px; padding: 0 10px 0 12px; margin-bottom: 10px; }
+  .leader-top strong { font-size: 46px; } .leader-top .club { width: 44px; height: 44px; }
+  .leader :is(b, small), .leader b { padding-inline: 12px; } .leader b { font-size: 19px; } .leader small { font-size: 13px; }
+}
+
+@media (max-width: 360px) {
+  .leader-top strong { font-size: 36px; } .leader-top .club { width: 36px; height: 36px; }
+  .team-hero .team-stats { grid-template-columns: repeat(3, minmax(0,1fr)) !important; }
+  .fan-view.compact .stage-side > strong { font-size: 44px; } .fan-view.compact .stage-side .club { width: 40px; height: 40px; }
+}
+
+/* ---------- Tournament stats ---------- */
+.tour-panel:has(> .tour-stats:not(.team-report)) { grid-template-columns: minmax(0,1fr); gap: clamp(20px,2.4vw,28px); }
+.tour-stats:not(.team-report) thead th { color: var(--mut); font-weight: 600; }
+.tour-stats:not(.team-report) tbody :is(th,td) { height: 58px; padding-block: 6px; border-color: var(--line); font-size: 15px; }
+.tour-stats:not(.team-report) tbody tr:last-child > * { border-bottom: 0; }
+.tour-stats:not(.team-report) .team-cell { gap: 14px; }
+.tour-stats:not(.team-report) .team-cell .club { flex: none; width: 36px; height: 36px; margin: 0; }
+.tour-stats:not(.team-report) td:is(.record), .tour-stats:not(.team-report) td b { font: 700 22px/1 var(--display); }
+.tour-panel .tour-stats:not(.team-report) tr > :not(:first-child) { width: 10%; }
+.tour-stats .team-link { overflow-wrap: break-word; }
+.tour-stats small:has(.club) { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+.tour-stats small .club { width: 18px; height: 18px; margin: 0; }
+.tour-stats.locked { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 2px 20px; }
+.tour-stats.locked header { margin: 0; } .tour-stats.locked p { grid-column: 1; margin: 0; } .tour-stats.locked .btn { grid-area: 1 / 2 / 3; margin: 0; }
+@media (max-width: 820px) { .tour-stats .wide { display: none; } }
+@media (max-width: 500px) {
+  .tour-stats:not(.team-report) tbody :is(th,td) { height: 52px; font-size: 14px; }
+  .tour-stats:not(.team-report) .team-cell { gap: 9px; } .tour-stats:not(.team-report) .team-cell .club { width: 28px; height: 28px; }
+}
+
+/* ---------- Beside the score chart ---------- */
+.gd-side { display: grid; align-content: start; gap: 20px; min-width: 0; }
+.comparison.brief header { display: flex; align-items: center; justify-content: space-between; margin: -4px -8px 4px 0; }
+.comparison.brief header h2 { margin: 0; }
+.comparison li b { font: 700 32px/1 var(--display); white-space: nowrap; }
+.comparison li b small { font: 500 14px/1 var(--sans); }
+.comparison.brief li { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); padding: 11px 0; }
+.comparison.brief li + li { border-top: 1px solid var(--line); }
+.comparison.brief li b { font-size: 26px; }
+.comparison.brief li h3 { color: var(--mut); font-weight: 500; }
+
+/* ---------- Box score: each team under its own color ---------- */
+.gd-details .gd-team-stats .team-band { --cut: 78%; display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 14px; margin: 0 0 6px; padding: 12px 22px 12px 16px; border-radius: 12px; font: 700 24px/1 var(--display); letter-spacing: 0; text-transform: uppercase; }
+.gd-team-stats .team-band .club { width: 46px; height: 46px; margin: 0; }
+.gd-team-stats .team-band span { max-width: 12ch; }
+.gd-team-stats .team-band strong { font-size: 46px; font-variant-numeric: tabular-nums; }
+.gd-details .gd-team-stats tbody :is(th,td) { height: 46px; border-color: var(--line); }
+.gd-details .gd-team-stats .gd-points { font: 700 20px/1 var(--display); }
+
+/* ---------- Every team in the event ---------- */
+.crest-wall { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 -6px; padding: 10px 0 0; border-top: 1px solid var(--line); list-style: none; }
+.crest-wall button { display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 14px; background: none; cursor: pointer; }
+.crest-wall .club { width: 42px; height: 42px; margin: 0; transition: transform 200ms var(--ease); }
+@media (hover: hover) { .crest-wall button:hover .club { transform: scale(1.12); } }
+
+/* ---------- The end of the page, on a computer ---------- */
+.site-foot { display: none; }
+@media (min-width: 760px) {
+  body:has(> .site-foot) { display: flex; flex-direction: column; min-height: 100dvh; }
+  body > main { flex: 1 0 auto; width: 100%; box-sizing: border-box; align-content: start; }
+  .site-foot { display: block; background: var(--stadium); color: white; }
+  .site-foot > div { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 34px; max-width: 1248px; margin: 0 auto; padding: 30px max(4vw,14px); }
+  .site-foot .brand { display: flex; align-items: center; gap: 11px; color: white; }
+  .site-foot .brand img { width: 29px; height: 24px; }
+  .site-foot .wordmark { font: italic 800 25px/1 var(--display); letter-spacing: 0; text-transform: uppercase; }
+  .site-foot nav { display: flex; gap: 4px; }
+  .site-foot button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: #dbe3f1; font: 600 14px/1 var(--sans); cursor: pointer; }
+  .site-foot button:hover { background: rgba(255,255,255,.1); color: white; }
+  .site-foot p { margin: 0 0 0 auto; color: var(--on-stadium); font-size: 14px; }
+}
+@media (min-width: 760px) and (max-width: 960px) { .site-foot p { margin: 0; } }
+@media print { .site-foot { display: none; } }
+
+/* Signing a team up is the way in, so it's orange wherever it appears. */
+.event-actions [data-act=tRegister] { background: var(--brand); color: var(--stadium); font-weight: 700; }
+.event-actions [data-act=tRegister]:hover { background: var(--brand-hover); }
+.tour-event-status + .tour-next-up { margin-top: clamp(8px,1vw,14px); }
+
+/* ---------- One team's tournament ---------- */
+.team-report-top { display: grid; gap: 12px; }
+.team-report-top > * { margin: 0; }
+.team-report-top .stat-back { justify-self: start; margin: 0 0 -4px -10px; }
+.team-hero { overflow: hidden; border-radius: 16px; background: var(--dark-end); box-shadow: var(--lift); color: white; }
+.team-hero .team-band { --cut: 80%; padding: 24px 28px; }
+.team-hero h2 { font: 700 clamp(32px,4.4vw,52px)/1 var(--display); letter-spacing: -.01em; text-transform: uppercase; text-wrap: balance; outline-offset: 6px; }
+.team-record { font: 700 clamp(44px,5.4vw,68px)/1 var(--display); font-variant-numeric: tabular-nums; }
+.team-hero .team-stats { display: flex; flex-wrap: wrap; gap: 14px clamp(24px,4vw,58px); margin: 0; padding: 16px 28px 18px; }
+.team-hero .team-stats div { padding: 0; border: 0; border-radius: 0; }
+.team-hero .team-stats :is(dt, small) { display: block; color: #dbe3f1; font-size: 14px; }
+.team-hero .team-stats dd { margin: 0; font: 700 38px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+@media (max-width: 680px) {
+  .team-hero .team-band { --cut: 71%; padding: 18px 16px; }
+  .team-hero .team-dialog-head .club { width: 54px; height: 54px; }
+  .team-hero .team-dialog-head p { padding-right: 18px; text-wrap: balance; }
+  .team-hero .team-stats { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px 8px; padding: 14px 16px 16px; }
+  .team-hero .team-stats dd { font-size: 30px; } .team-hero .team-stats :is(dt, small) { font-size: 13px; }
+  .gd-details .gd-team-stats .team-band { --cut: 71%; padding-right: 18px; }
+}
+
+/* ---------- League homes: short lists stand side by side ---------- */
+.campus-home-results .tiles { grid-template-columns: minmax(0,1fr); }
+@media (min-width: 700px) {
+  .official-work > .gd-game:has(> .block ~ .block) { grid-template-columns: repeat(2, minmax(0,1fr)); align-items: start; column-gap: 24px; }
+  .official-work > .gd-game:has(> .block ~ .block) > :not(.block) { grid-column: 1 / -1; }
+  .official-work > .gd-game:has(> .block ~ .block) > .block .tiles { grid-template-columns: minmax(0,1fr); }
 }
 
 /* ---------- Event posters ---------- */

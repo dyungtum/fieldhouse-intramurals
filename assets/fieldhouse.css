@@ -120,22 +120,20 @@ main:has(> .fan-view) { padding-top: 0; }
 .quarter-card .gd-line-score { margin: 12px 0 -8px; }
 .fan-view .gd-layout > * { min-width: 0; }
 @media(min-width:821px) {
-  .fan-view .gd-layout:has(> .quarter-card) {
+  .fan-view .gd-layout:has(> .gd-side) {
     grid-template-columns: minmax(0,1.68fr) minmax(345px,1fr);
-    grid-template-rows: auto 1fr;
     gap: 20px;
   }
-  .fan-view .gd-layout > .gd-game { grid-row: 1 / 3; align-self: start; }
   .fan-view .gd-layout > .gd-game:only-child { grid-column: 1 / -1; }
-  .fan-view .gd-layout > .quarter-card { grid-column: 2; padding: 20px; }
-  .gd-layout > .quarter-card th:first-child { width: auto; }
-  .gd-layout > .quarter-card :is(th,td) { min-width: 25px; padding: 10px 3px; font-size: 13px; }
-  .gd-layout > .quarter-card .team-cell { gap: 6px; overflow-wrap: anywhere; }
-  .gd-layout > .quarter-card .team-cell .club { width: 20px; height: 20px; }
-  .gd-layout > .quarter-card .gd-total { min-width: 42px; }
+  .fan-view .gd-side > .gd-panel { padding: 20px; }
+  .gd-side > .quarter-card th:first-child { width: auto; }
+  .gd-side > .quarter-card :is(th,td) { min-width: 25px; padding: 10px 3px; font-size: 13px; }
+  .gd-side > .quarter-card .team-cell { gap: 6px; overflow-wrap: anywhere; }
+  .gd-side > .quarter-card .team-cell .club { width: 20px; height: 20px; }
+  .gd-side > .quarter-card .gd-total { min-width: 42px; }
 }
 @media(min-width:821px) and (max-width:1024px) {
-  .gd-layout > .quarter-card .team-cell .club { display: none; }
+  .gd-side > .quarter-card .team-cell .club { display: none; }
 }
 .quarter-card .gd-line-score table { font-variant-numeric: tabular-nums; }
 .quarter-card :is(th,td) { color: var(--ink); border-color: var(--line); text-align: center; padding: 12px 4px; font-size: 15px; font-weight: 550; }

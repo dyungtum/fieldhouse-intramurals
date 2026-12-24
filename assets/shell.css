@@ -162,7 +162,7 @@ select:not([multiple], [size]) { appearance: none; padding-right: 34px !importan
 .unit-dialog{width:min(460px,100% - 24px);max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;padding:22px 24px 24px;border:0;border-radius:20px;background:var(--card);color:var(--ink);box-shadow:0 24px 70px #0006}
 .unit-dialog::backdrop{background:color-mix(in srgb,var(--stadium) 65%,transparent)}
 .unit-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 -10px 10px 0;background:none;color:inherit}
-.unit-dialog header h2{margin:0;font:680 22px/1.2 var(--sans);letter-spacing:-.025em}
+.unit-dialog header h2{margin:0;font:700 28px/1.1 var(--display);text-transform:uppercase}
 .unit-dialog header .ghost{display:grid;place-items:center;min-width:44px;padding:0;border-radius:50%;color:var(--mut)}
 .unit-dialog header .ghost .ui-icon{width:22px;height:22px}
 .unit-dialog>p{margin:0;line-height:1.5}

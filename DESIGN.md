@@ -32,7 +32,7 @@ Use the CSS variables, never raw hex codes, so light and dark mode both work. Th
 | Name | Hex | Variable | Use it for |
 |---|---|---|---|
 | Stadium | `#0C1628` | `--stadium` | The top bar, event headers, scoreboards. Looks the same in light and dark mode. |
-| Orange | `#FF6035` | `--brand` | The brand accent: the selected tab underline, the logo, and **one** main money action per screen (Buy tickets, Register a team). |
+| Orange | `#FF6035` | `--brand` | The brand accent: the selected tab underline, the logo, and the **one** button that gets someone playing or in the door (Start, Shoot again, Buy tickets, Register a team). |
 | Home | `#2262E9` | `--home` | The home team (left side of a scoreboard). |
 | Away | `#DB334D` | `--away` | The away team (right side of a scoreboard). |
 | Ink | `#111B2C` | `--ink` | Main text. |
@@ -64,11 +64,11 @@ Rules:
 
 | Font | Weights | Use it for |
 |---|---|---|
-| **Barlow Condensed** (`--display`) | Bold 700 (Semibold 600 at most) | Page titles (`h1`), event titles, scores, team names on scoreboards, and headings that stand on the page (`.block-head h2`). All of these are uppercase. |
+| **Barlow Condensed** (`--display`) | Bold 700 (Semibold 600 at most) | Page titles (`h1`), event titles, scores, team names on scoreboards, and every heading: page, block, card and dialog. All of these are uppercase. |
 | **Inter** (`--sans`) | Regular 400, Semibold 600 | Everything else: navigation, tables, forms, buttons, body text. |
 
 Rules:
-- Barlow Condensed is for branding, scores, titles, and headings that stand on the page. A heading inside a card or a dialog and every form label uses Inter. The one exception is a team's name on its band.
+- Every heading speaks with one voice, Barlow Condensed: 44px for a page, 30px for a block, 28px for a dialog, 24px for a card. A row's title, a form label, a tab and a full sentence, such as the unit's status, use Inter.
 - Body text is 15px. Never go below 13px for anything a person has to read.
 - Score numbers use tabular figures (`font-variant-numeric: tabular-nums`) so they don't jump as they change.
 - Both fonts are bundled in `assets/fonts`. Don't load fonts from the internet.
@@ -78,7 +78,7 @@ Rules:
 | Kind | Class | Looks like | Use it for |
 |---|---|---|---|
 | Primary | `pri` | Navy (`--action`), white text | The main next step on a screen: Save, Next, View schedule. |
-| Money action | `pri` inside an event header | Orange, dark text | Buy tickets, Register a team. One per screen. |
+| Go | `pri` in an event header, on a tournament card or in Quick play | Orange, dark text | Buy tickets, Register a team, Start, Make, Shoot again. One per area. |
 | Secondary | `btn` | White, thin border | Other actions: Share, Back, Edit. |
 | Quiet | `ghost` | Text only, tinted on hover | Low-priority actions: Cancel, Decline, Show all. |
 | Destructive | add `dan` | Red text | Remove, Delete, Leave. With `btn` when it stands alone, `ghost` beside other buttons. |
@@ -173,9 +173,13 @@ A page is made of blocks (`block(title, body, more)` in `src/app.js`). The headi
 - **The game card** (`gameTile()`, used by `gameRow()` and the schedule) is the only way to show a game in a list: both crests, names and scores, then when and where after a thin line. The winner is ink, the other team is gray. A live game is a small scoreboard: each team on its own color, cut at the slant, with the clock on the dark end. Alone on its row it becomes one wide line.
 - **Standings** look the same everywhere: position, crest, name, then wins and losses in the score font. Points are gray. Teams that advance have a green position and a green line under the last one in.
 - **Tournament so far** (`matchup()` in `src/game-day.js`) fills a game page before the first play and after a game without stats. It only uses real results.
+- **Leaders** (`leaders()` in `src/tournament-stats.js`) are one number on the team's color with the crest on the dark end. They only count finished games, and they say so when teams are tied.
+- **One team's page** opens with its band: crest, name, record, then a dark strip of its averages. A number nobody recorded is left out, not shown as a dash.
+- **Beside the score chart** a game page shows the score by quarter and a short Team stats card that leads to the full tab.
+- **The footer** (`siteFoot()` in `src/app.js`) is for computers only: the mark, the same places as the bar, and the line that says teams and games are samples. It sits at the bottom of short pages.
 - **League cards** show the name, the sport and size, the crests of its teams and its stage.
 - **Posters** (`posterRow()`) show a tournament by its photo, dates and name.
-- **Fact cards** (`.fact`) answer one question each on Event info: When, Where, Teams, Format.
+- **Fact cards** (`.fact`) answer one question each on Event info: When, Where, Teams, Format. The Teams card ends with a crest for each team, which opens that team.
 - The schedule key only shows in the Courts layout, where color is the only label.
 - Tables stack into rows on phones (the `table.stack` pattern).
 - Dark bands (event headers, Quick play's first screen) use Stadium with a photo or the court. Text on them is white.
@@ -186,6 +190,8 @@ A page is made of blocks (`block(title, body, more)` in `src/app.js`). The headi
 - Labels sit above their field. In dialogs `form()` builds them. On a page use `<label class="field">`, or `.field.inline` for a short filter.
 - On a phone every dialog comes up from the bottom, as wide as the screen. The plain ones (`src/dialog.js`) can also be pulled down or closed with a tap outside, unless something was typed.
 - Pick how many with a − and +, not with a list of Add and Remove buttons. In a form use `bump()`: the number can still be typed.
+- A dialog opened from a picture starts with that picture (`.pictured`), with its title on it. Quick play's setup dialogs do this.
+- Signing in from a locked tab returns to that game and that tab.
 - A dialog with typed changes asks before it closes (`confirmCancel`, `onDraftEscape`).
 - Errors say what to fix, right under the field they are about, and move focus there. `presentFormIssue()` and `form()` do this. An error about no single field appears next to the buttons in `.err` with `role="alert"`.
 - A long form is split into steps with `stepBars()`: a thin bar for each step, with names on a computer and "Step 2 of 6" on a phone.
@@ -228,6 +234,9 @@ Setting up something physical gets the whole screen, not a pop-up form. Use `gui
 - Quick play shows your own last session on its first screen. Demo sessions are marked Demo and never count as your last time or your best.
 - Quick play opens on the floor itself, with Start shooting on it. The other ways to play are cards with a picture of the court they use. Those pictures never show real or invented shots as results.
 - Until a court unit is connected, one of the cards shows its picture and leads to setup. After that a small button on the floor shows its state.
+- On a computer the floor is on the left and everything a person presses is on the right. Go deeper only appears once there are shots.
+- A pickup game scored by hand has no floor to show, so its scoreboard takes the whole width: two solid fields cut at the slant, with each team's buttons right under its side.
+- The end of a session is one dark card: the result, that it was saved, and Shoot again.
 - The first shot fills in the page. It never moves the buttons.
 - Quick play uses one giant number that reads from across a driveway, and buttons at least 76px tall for Make and Miss.
 
@@ -251,7 +260,7 @@ Setting up something physical gets the whole screen, not a pop-up form. Use `gui
 
 - [ ] Colors come from the variables above. No new hex codes.
 - [ ] Only Barlow Condensed and Inter are used.
-- [ ] At most one orange action per screen.
+- [ ] At most one orange action per area.
 - [ ] Checked in light **and** dark mode, on a phone-width screen and a desktop.
 - [ ] New buttons, badges and icons reuse the existing classes.
 - [ ] Explanations sit in an info bubble, not in a paragraph on screen.

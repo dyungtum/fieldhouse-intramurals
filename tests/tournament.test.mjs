@@ -45,7 +45,7 @@ test('tournament records use finals, live stats count once per player per game, 
   assert.equal(result.finals,2);
   assert.equal(result.live,1);
   assert.equal(result.partial,false);
-  assert.deepEqual(result.clubs[0],{ id:'blue',name:'Blue',wins:1,losses:1,ties:0,points:4,rebounds:2,assists:0 });
+  assert.deepEqual(result.clubs[0],{ id:'blue',name:'Blue',wins:1,losses:1,ties:0,games:1,own:2,against:0,points:4,rebounds:2,assists:0 });
   assert.deepEqual(result.players,[{id:'p',team:'blue',name:'Test Player',number:'12',games:2,points:4,assists:0,rebounds:2}]);
 });
 

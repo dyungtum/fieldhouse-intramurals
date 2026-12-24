@@ -20,6 +20,7 @@
 .unit .card{padding:20px}
 .unit main a:not(.btn,.pri,.ghost){color:var(--ink);font-weight:600}
 .unit .card>.row:first-child>h2{margin-right:auto}
+.unit .card>h2,.unit .card>.row:first-child>h2{font:700 22px/1.1 var(--display);text-transform:uppercase;letter-spacing:0}
 .unit h3{font-size:15px;margin:0}
 .unit :is(.btn,.pri,.ghost){min-height:44px}
 .unit .narrow{display:none}

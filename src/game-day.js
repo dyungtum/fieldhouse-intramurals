@@ -451,7 +451,7 @@ export function createGameDay({ records, account, requestAccess, poolStandings, 
               <td class="n">${shots([2, 3])}</td><td class="n">${shots([3])}</td><td class="n">${shots([1])}</td>`;
       };
       return `<section class="gd-team-stats">
-        <h3 class="team-cell">${crest(game[teamSide],name)}${esc(name)}</h3>
+        <h3 class="team-band" style="${matchColors(game[teamSide])}">${crest(game[teamSide],name)}<span>${esc(name)}</span><strong>${esc((teamSide==='home'?game.hs:game.as) ?? '–')}</strong></h3>
         ${players.length ? `<table aria-label="${esc(name)} box score"><thead><tr>
           <th scope="col">Player</th><th scope="col" class="n" aria-label="Points">PTS</th>
           <th scope="col" class="n" aria-label="Rebounds">REB</th><th scope="col" class="n" aria-label="Assists">AST</th>
@@ -853,27 +853,29 @@ export function createGameDay({ records, account, requestAccess, poolStandings, 
     </section>`;
   }
 
-  function comparison(game) {
+  // Brief is the short version beside the score chart.
+  function comparison(game, brief = false) {
     const events = scoringEvents(game);
     if (!events.some(play => play.type === 'shot' || isStat(play.type))) {
-      return '<section class="gd-panel comparison"><h2 class="vh">Team stats</h2><p>Team stats appear when the first shot, rebound or assist is recorded.</p></section>';
+      return brief ? '' : '<section class="gd-panel comparison"><h2 class="vh">Team stats</h2><p>Team stats appear when the first shot, rebound or assist is recorded.</p></section>';
     }
     const lines = sides.map(side => playerStats(events.filter(event => event.side === side)));
     const metrics = [
       ['Field goals', [2, 3]], ['3-pointers', [3]], ['Free throws', [1]],
       ['Rebounds', 'rebounds'], ['Assists', 'assists']
-    ];
+    ].filter(([label]) => !brief || !['Free throws', 'Assists'].includes(label));
     const rows = metrics.map(([label, stat]) => {
       const data = lines.map(line => {
         if (typeof stat === 'string') return { value: line[stat], text: line[stat] };
         const sum = key => stat.reduce((total, n) => total + line.byValue[n][key], 0);
         const made = sum('makes'), taken = sum('attempts');
-        return { value: taken ? made / taken : 0, text: taken ? `${made}/${taken} <small>${percentage(made,taken)}</small>` : '—' };
+        return { value: taken ? made / taken : 0, text: taken ? `${percentage(made,taken)} <small>${made}/${taken}</small>` : '–' };
       });
       const scale = typeof stat === 'string' ? Math.max(1, ...data.map(d => d.value)) : 1;
       const value = i => `<div class="${sides[i]}"><b>${data[i].text}</b><span aria-hidden="true"><i style="width:${100*data[i].value/scale}%"></i></span></div>`;
       return `<li>${value(0)}<h3>${label}</h3>${value(1)}</li>`;
     });
+    if (brief) return `<section class="gd-panel comparison brief"><header><h2>Team stats</h2><button type="button" class="ghost see-all" data-act="gdSection" data-id="teams">All stats${icon('right')}</button></header><ul>${rows.join('')}</ul></section>`;
     return `<section class="gd-panel comparison"><h2 class="vh">Team stats</h2>
       <div class="comparison-teams">${sides.map(side=>`<span>${crest(game[side],teamName(game[side]))}${esc(teamName(game[side]))}</span>`).join('')}</div>
       <ul>${rows.join('')}</ul><small>Based on recorded plays. Team score adjustments are excluded.</small>
@@ -912,7 +914,7 @@ export function createGameDay({ records, account, requestAccess, poolStandings, 
       ${saved}
       <div class="gd-layout${current === 'summary' ? preview || !flow ? ' preview' : '' : ' gd-wide'}">
         <div class="gd-game">${panel || preview || eventCard(game)}</div>
-        ${flow ? quarters : preview && game.pool && !game.cross ? eventCard(game) : ''}
+        ${flow ? `<div class="gd-side">${quarters}${comparison(game, true)}</div>` : preview && game.pool && !game.cross ? eventCard(game) : ''}
       </div>
       ${others}
     </div>`;

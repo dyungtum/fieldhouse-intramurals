@@ -49,8 +49,6 @@ main:has(.qp-hero){padding-top:0}
 .qp-going b{display:block;font:650 17px/1.3 var(--sans);overflow-wrap:anywhere}
 @media(hover:hover){.qp-mode:hover{transform:translateY(-2px);box-shadow:var(--lift-more)}.qp-going:hover{background:color-mix(in srgb,white 8%,var(--stadium))}}
 @media(prefers-reduced-motion:no-preference){.qp-mode{transition:transform 200ms var(--ease),box-shadow 200ms var(--ease)}:is(.qp-mode,.qp-going):active{transform:scale(.98)}}
-.qp-none{margin:0 0 8px;color:var(--mut)}
-@media(max-width:899px){.qp-deeper:has(.qp-none){display:none}}
 /* Alone on the floor nobody is the home team, so your own shots are orange. */
 .qp-solo .ar-shot{--c:var(--brand)}
 .qp-art .ar-shot{--c:var(--home)}.qp-art .ar-shot.away{--c:var(--away)}
@@ -84,14 +82,16 @@ main:has(.qp-hero){padding-top:0}
 .qp-people button[aria-pressed=true]{color:var(--stadium)}
 .qp-people button[aria-pressed=true]::before{background:white!important}
 .qp-people small{display:block;font-weight:400}
-.qp-versus{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;text-align:center}
-.qp-versus p{display:grid;gap:2px;margin:0;color:var(--on-stadium);font-size:13px}
-.qp-versus p b{color:white;font-size:14px}
-.qp-team{display:grid;gap:6px;padding:16px 10px 14px;color-scheme:light;border-top:5px solid var(--home)}
-.qp-team.away{border-color:var(--away)}
+/* Two solid fields cut at the slant, like the scoreboard of a real game. */
+.qp-versus{--mid:84px;--slant:26px;display:grid;grid-template-columns:minmax(0,1fr) var(--mid) minmax(0,1fr);text-align:center}
+.qp-versus p{display:grid;align-content:center;gap:6px;margin:0;color:var(--on-stadium);font-size:14px;line-height:1.2}
+.qp-versus p b{display:block;color:white;font:700 40px/1 var(--display)}
+.qp-versus em{color:white;font-style:normal;font-weight:600}
+.qp-team{display:grid;align-content:center;gap:8px;min-width:0;margin-right:calc(var(--slant)/-2);padding:20px calc(var(--slant) + 2px) 18px 12px;background:var(--home);color-scheme:light;clip-path:polygon(0 0,100% 0,calc(100% - var(--slant)) 100%,0 100%)}
+.qp-team.away{margin:0 0 0 calc(var(--slant)/-2);padding:20px 12px 18px calc(var(--slant) + 2px);background:var(--away);clip-path:polygon(var(--slant) 0,100% 0,100% 100%,0 100%)}
 .qp-team b{font:700 24px/1.05 var(--display);text-transform:uppercase;overflow-wrap:anywhere}
 .qp-team strong{font:700 clamp(92px,27vw,132px)/.84 var(--display)}
-.qp-team.lost{opacity:.6}
+.qp-team.lost{background:color-mix(in oklab,var(--home) 42%,#0a1220)}.qp-team.away.lost{background:color-mix(in oklab,var(--away) 42%,#0a1220)}
 .qp-aim .arena{cursor:pointer;touch-action:manipulation}
 
 .qp-pad{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -123,13 +123,17 @@ main:has(.qp-hero){padding-top:0}
 .qp-mark{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--track);color:var(--mut)}
 .qp-mark.made{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
 .qp-mark .ui-icon{width:17px;height:17px;stroke-width:2.6}
-.qp-result{display:grid;justify-items:center;gap:12px;padding:20px 16px;border-radius:16px;background:var(--card);box-shadow:var(--shadow);text-align:center}
-.qp-result h2{margin:0;font:700 32px/1.05 var(--display);text-transform:uppercase;overflow-wrap:anywhere}
-.qp-result>.ui-icon{width:40px;height:40px;color:var(--brand)}
-.qp-result p{margin:0}.qp-result p span{display:block;color:var(--mut);font-size:14px}.qp-result p b{font-size:18px}
-.qp-result .row{width:min(420px,100%);display:grid;grid-template-columns:1.5fr 1fr;gap:10px}
-.qp-result :is(.pri,.btn){min-height:54px;padding-inline:26px;border-radius:16px;font-size:17px}
-.qp-result>.pri{width:min(420px,100%)}
+/* The end of a session, said once and clearly. */
+.qp-result{display:grid;justify-items:center;gap:6px;padding:26px 18px 18px;border-radius:16px;background:radial-gradient(90% 130% at 50% 0,color-mix(in srgb,var(--on-stadium) 30%,var(--stadium)),var(--stadium) 74%);color:white;box-shadow:var(--shadow);text-align:center}
+.qp-result h2{margin:0;font:700 clamp(34px,3.4vw,46px)/1 var(--display);text-transform:uppercase;overflow-wrap:anywhere;text-wrap:balance}
+.qp-result>.ui-icon{width:52px;height:52px;margin-bottom:4px;color:var(--gold,#ffc64b)}
+.qp-result p{margin:0;color:var(--on-stadium)}.qp-result p span{display:block;font-size:14px}.qp-result p b{color:white;font-size:18px}
+.qp-result .row{width:min(460px,100%);display:grid;grid-template-columns:1.5fr 1fr;gap:10px;margin-top:18px}
+.qp-result :is(.pri,.btn){min-height:56px;padding-inline:20px;border-radius:14px;font-size:17px}
+.qp-result .pri{background:var(--brand);color:var(--stadium);font-weight:700}
+.qp-result .btn{border-color:#ffffff40;background:none;color:white}
+@media(hover:hover){.qp-result .pri:hover{background:var(--brand-hover)}.qp-result .btn:hover{background:#ffffff1f}}
+.qp-result>.pri{width:min(460px,100%);margin-top:14px}
 
 /* Go deeper */
 .qp-deeper{padding-bottom:8px}
@@ -174,8 +178,6 @@ main:has(.qp-hero){padding-top:0}
 .qp-connect>.pri{width:100%;min-height:54px;border-radius:16px;font-size:17px;margin:18px 0 8px}
 .qp-connect>p{margin:0;color:var(--mut);font-size:17px}
 .qp-connect>.rows>li{min-height:64px}
-.qp-connect-art{--glow:color-mix(in srgb,var(--on-stadium) 34%,var(--stadium));height:180px;margin:4px 0 18px;border-radius:16px;overflow:hidden;background:var(--stadium)}
-.qp-connect-art .unit-art{width:100%;height:100%}
 .unit-dialog .ends{justify-content:flex-end;margin-top:18px}
 
 @media(max-width:680px){
@@ -183,11 +185,40 @@ main:has(.qp-hero){padding-top:0}
   .qp-board{margin-inline:calc(-1*max(4vw,14px));border-radius:0;box-shadow:none}
 }
 @media(min-width:900px){
-  .qp-session{gap:20px;align-items:start}
-  /* The floor gives up some size on a short window, so the buttons stay in view. */
-  .qp-session{grid-template-columns:clamp(520px,(100dvh - 540px)*2,700px) minmax(300px,1fr)}
+  /* The floor on the left, everything you press on the right. It gives up some size on a short window. */
+  .qp-session{gap:20px;align-items:start;grid-template-columns:min(clamp(520px,(100dvh - 330px)*2,790px),100% - 340px) minmax(0,1fr)}
+  .qp-main{gap:16px}
+  .qp-pad>button{min-height:124px;font-size:24px}
+  .qp-pad>button .ui-icon{width:26px;height:26px}
+  .qp-pad.small>button{min-height:58px;font-size:17px}
+  .qp-count{padding:20px 28px 16px}
+  .qp-count dl{grid-auto-flow:column;gap:34px;align-self:center}
+  .qp-count dl div{flex-direction:column-reverse;align-items:center;gap:2px}
+  .qp-count dd{font-size:44px;line-height:.95}
+  .qp-dots{padding:0 28px 22px}
 }
+
+/* A setup dialog opens on the picture from the card that was tapped. */
+.unit-dialog.pictured{padding-top:0}
+.unit-dialog.pictured header{position:relative;isolation:isolate;align-items:end;min-height:156px;margin:0 -24px 22px;padding:16px 24px;overflow:hidden;background:var(--stadium);color:white}
+.unit-dialog.pictured header:after{content:'';position:absolute;z-index:-1;inset:0;background:linear-gradient(transparent 20%,color-mix(in srgb,var(--stadium) 92%,transparent) 88%)}
+.pictured .qp-art{position:absolute;z-index:-1;inset:0;height:auto}
+.unit-dialog.pictured header h2{font-size:36px;line-height:1}
+.unit-dialog.pictured header .ghost{position:absolute;top:12px;right:12px;background:rgba(10,19,35,.6);color:white}
+@media(max-width:680px){.unit-dialog.pictured header{margin-inline:-20px;padding-inline:20px;border-radius:22px 22px 0 0}.unit-dialog.pictured header:before{z-index:1;top:8px;background:#ffffff8c}}
+.unit-dialog .qp-setup .pri{background:var(--brand);color:var(--stadium);font-weight:700}
+@media(hover:hover){.unit-dialog .qp-setup .pri:hover:not(:disabled){background:var(--brand-hover)}}
+.pictured .qp-art:has(.qp-bracket){inset:8px 0 52px}
+.qp-rounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:0 40px}
 @media(min-width:900px){
-  .qp-deeper:has(.qp-none){align-self:stretch;align-content:center;justify-items:center;text-align:center;box-shadow:none;background:none;border:2px dashed var(--line)}
-  .qp-deeper:has(.qp-none) h2{margin:0 0 6px}.qp-none{max-width:26ch}
+  /* Scored by hand there is no floor to show, so the scoreboard takes the whole width and each team's buttons sit under it. */
+  .qp-duel .qp-session{grid-template-columns:minmax(0,1fr)}
+  .qp-duel .qp-versus{--mid:170px;--slant:70px;min-height:min(400px,100dvh - 420px)}
+  .qp-duel .qp-team b{font-size:38px}
+  .qp-duel .qp-team strong{font-size:clamp(170px,30dvh,260px)}
+  .qp-duel .qp-versus p{font-size:16px}.qp-duel .qp-versus p b{font-size:60px}
+  .qp-duel .qp-pad.game{gap:16px}.qp-duel .qp-pad.game>div{gap:12px}
+  .qp-duel .qp-pad.game .qp-add{min-height:92px;border-radius:16px;font-size:44px}
 }
+.unit-dialog.qp-connect header{min-height:196px}
+.unit-dialog.qp-connect .qp-art{inset:0 0 34px}
