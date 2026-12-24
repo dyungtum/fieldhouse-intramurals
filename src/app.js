@@ -9,7 +9,7 @@ import { enter, fadeAway, slide, tick } from './motion.js';
 import { collections, openPrototypeStore } from './prototype-store.js';
 import { authenticateDemo, canScore, canSeeTournamentStats, demoAccounts, readDemoSession, writeDemoSession } from './demo-auth.js';
 import * as gameDayModule from './game-day.js';
-import { changeScore, checkScoreMatchup, periodLabel, rosterFor, scoringState, statNames } from './scoring.js';
+import { changeScore, checkScoreMatchup, hideNames, isNumberOnly, periodLabel, rosterFor, scoringState, statNames } from './scoring.js';
 
 import { quickPlay } from './quick-play.js';
 const { createGameDay, searchText, matchupTeamLabels }=gameDayModule;
@@ -4566,6 +4566,13 @@ const followStore=followingStore(()=>localStorage);
 const canFollow=()=>role()==='player'&&!leagueSpace();
 const following=()=>canFollow()?followStore.read(me).filter(({team})=>S.teams[team]&&tournamentVisible(S.tours[S.teams[team].tour])):[];
 const followsTeam=id=>following().some(item=>item.team===id);
+// Fans, parents and coaches see player names for the teams they follow, coach or have a child on. Other teams show
+// jersey numbers. Directors and staff see every name.
+hideNames(id=>{
+  const team=S.teams[id];
+  return Boolean(team?.tour)&&role()==='player'&&!mineT(team)&&!followsTeam(id)&&
+    !(team.roster||[]).some(player=>(account?.children||[]).includes(player.playerId));
+});
 const isBasketballEvent=T=>/^basketball$/i.test(S.sports[T.sport]?.name?.trim());
 const canPickPlayer=T=>isBasketballEvent(T)&&canSeeTournamentStats(gameDayAccount(),T.id);
 const followPrompt=(tour='')=>`<section class="card follow-prompt"><div><h2>Here for one team?</h2><p class="muted">Follow them and their games and live scores come first.</p></div>
@@ -6063,7 +6070,7 @@ function teamDialog(id){
   const sh=modal(`<div class="row sp team-dialog-head"><div><h3>${crest(id)}${esc(t.name)}</h3><p class="muted">${esc(L?.name||'')}${t.pool?' · Pool '+esc(t.pool):''}${t.club?' · '+esc(t.club):''}</p></div><button class="ghost sm" type="button" data-act="close">Close</button></div>
     <dl class="team-stats"><div><dt>Record</dt><dd>${record?.gp?`${record.w}-${record.l}`:'0-0'}</dd></div><div><dt>Point differential</dt><dd>${record?.gp?(record.diff>0?'+':'')+record.diff:'–'}</dd></div><div><dt>${t.pool?'Pool '+esc(t.pool):'Division'}</dt><dd>${place&&record?.gp?ordinalPlace(place):'–'}</dd></div><div><dt>Players</dt><dd>${roster.length}</dd></div></dl>
     ${admin?`<div class="team-contact"><p><b>Coach</b> ${esc(t.coachName||'Not given')}</p><p class="muted">${t.email?esc(t.email):'No email'}${t.phone?' · '+esc(t.phone):''}</p>${entry}</div>`:''}
-    <div class="team-dialog-cols"><section><h4>Roster</h4>${picking&&roster.length&&!follow.player?'<p class="muted follow-hint">Here for one player? Tap their name to see their stats on Home.</p>':''}${roster.length?`<ol class="team-roster">${roster.map(rosterRow).join('')}</ol>`:'<p class="muted">No players added yet.</p>'}</section>
+    <div class="team-dialog-cols"><section><h4>Roster</h4>${picking&&roster.length&&!follow.player?'<p class="muted follow-hint">Here for one player? Tap their name to see their stats on Home.</p>':''}${roster.length&&roster.every(player=>isNumberOnly(player.name)||player.name==='Player')?`<p class="roster-numbers">${roster.map(player=>`<b>${esc(player.name)}</b>`).join('')}</p>`:roster.length?`<ol class="team-roster">${roster.map(rosterRow).join('')}</ol>`:'<p class="muted">No players added yet.</p>'}</section>
     <section><h4>Games</h4>${games.length?`<ul class="team-games">${games.map(gameRow).join('')}</ul>`:'<p class="muted">Not on the schedule yet.</p>'}</section></div>
     ${admin||mine||fan||tGames(T.id).length?`<div class="row end team-dialog-actions">${admin?moreMenu([{act:'tDelTeam',id,icon:'close',label:'Remove team',danger:true}],{name:`More actions for ${t.name}`}):''}${tGames(T.id).length&&/^basketball$/i.test(S.sports[T.sport]?.name?.trim())?`<button class="btn" type="button" data-act="tStatTeam" data-id="${esc(id)}">View stats</button>`:''}${fan?`<button class="${follow?'btn':'pri'}" type="button" data-act="followToggle" data-id="${esc(id)}">${follow?'Stop following':'Follow team'}</button>`:''}${admin&&fee&&(due>0||entryPayments(T,t).length)?`<button class="${due>0?'pri':'btn'}" type="button" data-act="tPaid" data-id="${esc(id)}">${due>0?'Record payment':'Payments'}</button>`:''}${guestPreview()||!(admin||mine)?'':`<button class="${admin&&due>0?'btn':'pri'}" type="button" data-act="tEditTeam" data-id="${esc(id)}">${admin?'Edit team':'Edit team & roster'}</button>`}</div>`:''}`);
   sh.classList.add('team-dialog');

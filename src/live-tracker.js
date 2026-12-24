@@ -3,13 +3,13 @@ import {floor,basketball,rimPanel,rimFrame,frameAt} from './court.js';
 import {crest,icon} from './identity.js';
 import {replayTrack} from './replay-track.js';
 import {describe,jersey,safe} from './gamecast.js';
-import {periodLabel,playerStats,pointsFor,sides} from './scoring.js';
+import {numberAndName,periodLabel,playerStats,pointsFor,sides} from './scoring.js';
 export {scoreboard,floor,player,ball,trail,mark,box,safe,name,action};
 
 const color=side=>sides.includes(side)?'var(--'+side+')':'var(--mut)';
 const pct=(m,a)=>a?Math.round(100*m/a)+'%':'—';
 const courtDefault={length:94,width:50,rim:5.25,ft:19,lane:12,arc:19.75,corner:19.75,height:10};
-const name=p=>p.playerName?`#${safe(p.jersey)} ${safe(p.playerName)}`:'Unassigned';
+const name=p=>p.playerName?safe(numberAndName(p.jersey,p.playerName)):'Unassigned';
 const action=describe;
 
 function scoreboard(g){

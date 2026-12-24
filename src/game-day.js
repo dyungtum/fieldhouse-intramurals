@@ -4,7 +4,7 @@ import {collections,openReplays,shotBook} from './replays.js';
 import { arenaMark, crest, icon } from './identity.js';
 import { calm, tick } from './motion.js';
 import { canScore, canSeeTournamentStats } from './demo-auth.js';
-import { ScoreConflictError, ScoreMatchupError, periodLabel, periodScores, playerLines, playerStats, statNames, isStat, rosterFor, leadSummary, scoreProgression, scoreSnapshot, scoringEvents, scoringState, pointsFor, shotValues, sides } from './scoring.js';
+import { ScoreConflictError, ScoreMatchupError, periodLabel, periodScores, playerLines, playerStats, statNames, isStat, rosterFor, leadSummary, scoreProgression, scoreSnapshot, scoringEvents, scoringState, shownScoring, isNumberOnly, numberAndName, pointsFor, shotValues, sides } from './scoring.js';
 
 const showcase = 'demo-hoops-classic';
 const unassignedId = '__unassigned';
@@ -386,7 +386,7 @@ export function createGameDay({ records, account, requestAccess, poolStandings, 
   }
 
   function playerOption(player) {
-    return player.number === '' || player.number == null ? player.name : `#${player.number} ${player.name}`;
+    return numberAndName(player.number, player.name);
   }
 
   function otherShooter(people, activeSide, events) {
@@ -438,7 +438,7 @@ export function createGameDay({ records, account, requestAccess, poolStandings, 
           <th scope="col" class="n" aria-label="Free throws made and attempted">FT</th>
           </tr></thead><tbody>${players.map(p => {
             const shots = recorded.some(event => event.type === 'shot' && event.playerId === p.id);
-            return `<tr data-player="${esc(p.id)}"><th scope="row"><span class="gd-jersey" aria-hidden="true">${esc(p.number || '—')}</span>${p.number?`<span class="vh">Number ${esc(p.number)}, </span>`:''}${shots
+            return `<tr data-player="${esc(p.id)}"><th scope="row">${isNumberOnly(p.name)?'':`<span class="gd-jersey" aria-hidden="true">${esc(p.number || '—')}</span>`}${p.number&&!isNumberOnly(p.name)?`<span class="vh">Number ${esc(p.number)}, </span>`:''}${shots
               ? `<button type="button" class="gd-player-link" data-act="gdPlayerShots" data-id="${esc(p.id)}" title="See shots on the court">${esc(p.name)}${icon('right')}</button>` : esc(p.name)}</th>${line(p)}</tr>`;
           }).join('')}</tbody><tfoot><tr><th scope="row">Team</th>${line(total)}</tr><tr class="gd-rates"><th scope="row" colspan="4"><span class="vh">Shooting percentage</span></th>${[[2, 3], [3], [1]].map(values => {
             const sum = key => values.reduce((n, points) => n + total.byValue[points][key], 0);
@@ -497,7 +497,7 @@ export function createGameDay({ records, account, requestAccess, poolStandings, 
     }).join('');
   }
   function plays(game, period = 0) {
-    const { opening, events } = scoringState(game);
+    const { opening, events } = shownScoring(game);
     const rows = feed(events, opening).filter(({ event }) => !period || event.period === period);
     const editable = canEdit(game) && game.status !== 'forfeit';
     if (!rows.length) return '<p class="gd-note">No plays recorded.</p>';
@@ -634,7 +634,7 @@ export function createGameDay({ records, account, requestAccess, poolStandings, 
     const find=()=>from?records.games[from]:currentGame();
     const game=find();
     if(!game||!canSeeTournamentStats(account(),game.tour))return;
-    const {events,opening}=scoringState(game);
+    const {events,opening}=shownScoring(game);
     const items=shotBook(events,{home:teamName(game.home),away:teamName(game.away)},opening,{home:game.home,away:game.away});
     if(id&&!items.some(s=>s.play.id===id))return;
     const versions=new Map(items.map(({play})=>[play.id,play.version]));
@@ -649,7 +649,7 @@ export function createGameDay({ records, account, requestAccess, poolStandings, 
 
   // One court with one play on it, the list of plays that drives it, and everything else folded underneath.
   function gamecast(game) {
-    const { opening, events } = scoringState(game);
+    const { opening, events } = shownScoring(game);
     const teams = { home: teamName(game.home), away: teamName(game.away) }, ids = { home: game.home, away: game.away };
     const book = feed(events, opening), editable = canEdit(game) && game.status !== 'forfeit';
     const latest = book.at(-1)?.event.id || '';
@@ -696,7 +696,7 @@ export function createGameDay({ records, account, requestAccess, poolStandings, 
           `<option value="${period}"${period === playPeriod ? ' selected' : ''}>${label}</option>`).join('')}</select>` : ''}
         ${people.size ? `<select aria-label="Player" data-ctl="gdChartPlayer" id="gdChartPlayer"><option value="">All players</option>${sides.map(key => {
           const mine = [...people.values()].filter(event => event.side === key);
-          return mine.length ? `<optgroup label="${esc(teams[key])}">${mine.map(event => `<option value="${esc(event.playerId)}"${event.playerId === chartPlayer ? ' selected' : ''}>#${esc(event.jersey)} ${esc(event.playerName)}</option>`).join('')}</optgroup>` : '';
+          return mine.length ? `<optgroup label="${esc(teams[key])}">${mine.map(event => `<option value="${esc(event.playerId)}"${event.playerId === chartPlayer ? ' selected' : ''}>${esc(numberAndName(event.jersey, event.playerName))}</option>`).join('')}</optgroup>` : '';
         }).join('')}</select>` : ''}
       </div>`;
     const chart = `<details class="gc-block fold gc-chart" data-keep-open><summary><h3>Shot chart</h3><small>${all.length} shot${all.length === 1 ? '' : 's'}</small></summary>${filters}
@@ -965,7 +965,7 @@ export function createGameDay({ records, account, requestAccess, poolStandings, 
   function historyMatches(childId) {
     return Object.values(records.games).filter(game => {
       if (!visible(game) || !isBasketball(game) || !['live', 'final', 'forfeit'].includes(game.status)) return false;
-      const { events, audit } = scoringState(game);
+      const { events, audit } = shownScoring(game);
       return events.some(event => isChildPlay(event, childId)) || audit?.some(entry => isChildPlay(entry.before, childId));
     }).sort((a, b) => (b.when || '').localeCompare(a.when || ''));
   }
@@ -1049,7 +1049,7 @@ export function createGameDay({ records, account, requestAccess, poolStandings, 
     const shots = credits.filter(event => event.type === 'shot');
     const located = shots.filter(event => event.spot);
     if (!located.length || !canSeeTournamentStats(account(), game.tour)) return '';
-    const { opening, events } = scoringState(game);
+    const { opening, events } = shownScoring(game);
     const teams = { home: teamName(game.home), away: teamName(game.away) }, ids = { home: game.home, away: game.away };
     const items = shotBook(events, teams, opening, ids);
     const reel = collections(items).find(([, , player]) => player?.playerId === childId);
@@ -1064,7 +1064,7 @@ export function createGameDay({ records, account, requestAccess, poolStandings, 
   function playerGame(game, childId, stats) {
     const credits = scoringEvents(game).filter(event => isChildPlay(event, childId));
     const counted = new Set(credits.map(shot => shot.id));
-    const { events, audit = [] } = scoringState(game);
+    const { events, audit = [] } = shownScoring(game);
     const removed = new Set(events.filter(event => event.voided && isChildPlay(event, childId)).map(event => event.id));
     for (const { before } of audit) {
       if (isChildPlay(before, childId) && !counted.has(before.id)) removed.add(before.id);
