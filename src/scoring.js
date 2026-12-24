@@ -59,8 +59,23 @@ export function scoreSnapshot(game) {
   return { ...scoreFor(scoring), period: scoring.period, status: game.status || 'scheduled' };
 }
 
+// Fans see names only for their own team. The app sets the rule; every screen that shows a player reads through
+// scoringEvents, shownScoring or rosterFor, so an opposing player is a jersey number everywhere. Saved games keep the names.
+let namesHidden = () => false;
+export const hideNames = rule => { namesHidden = rule; };
+const numberOnly = number => number === '' || number == null ? 'Player' : `#${number}`;
+export const isNumberOnly = name => /^#\d+$/.test(name || '');
+// "#12 Alex Ellis", or just "#12" when the name is hidden.
+export const numberAndName = (number, name) => isNumberOnly(name) || number === '' || number == null ? name : `#${number} ${name}`;
+
+// The saved scoring with names hidden, for anything on screen. scoringState is the record itself, for saving.
+export function shownScoring(game) {
+  const scoring = scoringState(game), hidden = { home: namesHidden(game.home), away: namesHidden(game.away) };
+  if (!hidden.home && !hidden.away) return scoring;
+  return { ...scoring, events: scoring.events.map(event => hidden[event.side] && event.playerName ? { ...event, playerName: numberOnly(event.jersey) } : event) };
+}
 export function scoringEvents(game) {
-  return scoringState(game).events.filter(event => !event.voided);
+  return shownScoring(game).events.filter(event => !event.voided);
 }
 
 export function periodScores(game) {
@@ -79,9 +94,10 @@ export function periodScores(game) {
 }
 
 export function rosterFor(team) {
+  const hidden = Boolean(team?.id) && namesHidden(team.id);
   return (team?.roster || []).map((player, index) => ({
     id: player.playerId || `${team.id}:${player.num}:${player.name.toLowerCase()}:${index}`,
-    name: player.name,
+    name: hidden ? numberOnly(player.num) : player.name,
     number: player.num,
   }));
 }
