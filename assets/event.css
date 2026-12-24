@@ -476,22 +476,22 @@ main .tour-heading:not(.event-hub) .event-title [data-act=tShare] { padding-inli
 /* Setup wizard */
 .tour-setup-sheet .opt:has(input:checked) { border-color: var(--ink); background: transparent; }
 :is(#modal,.modal-out) .tour-setup-sheet .opt input { accent-color: var(--action); }
-.tour-setup-sheet .wrow .x { min-width: 40px; min-height: 44px; font-size: 20px; }
+.tour-setup-sheet .wrow .x { display: grid; place-items: center; min-width: 44px; min-height: 48px; align-self: start; margin-top: 25px; }
 :is(#modal,.modal-out) .sheet.tour-setup-sheet .wrow { grid-template-columns: minmax(0,2.2fr) minmax(0,1fr) minmax(0,1fr) 44px; }
-:is(#modal,.modal-out) .sheet.tour-setup-sheet .wrow.v { grid-template-columns: minmax(0,1fr) 110px 44px; }
+:is(#modal,.modal-out) .sheet.tour-setup-sheet .wrow.v { grid-template-columns: minmax(0,1fr) 170px; align-items: start; }
+:is(#modal,.modal-out) .sheet.tour-setup-sheet .wrow.v.many { grid-template-columns: minmax(0,1fr) 170px 44px; }
+.tour-setup-sheet .wrow .bump-field { margin: 0; }
 :is(#modal,.modal-out) .sheet.tour-setup-sheet .wrow.d { grid-template-columns: minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr); }
 :is(#modal,.modal-out) .sheet.tour-setup-sheet .wrow .x { margin-bottom: 0; }
 @media(max-width: 775px) {
-  .sheet.tour-setup-sheet .wz.t6 { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 6px; }
-  .sheet.tour-setup-sheet .wz.t6 button { justify-content: center; }
-  .tour-setup-sheet .wz .step-number { width: 26px; height: 26px; }
   .tour-setup-sheet footer .row { gap: 6px; }
   .tour-setup-sheet footer button { padding-inline: 11px; }
-  .tour-setup-sheet .wz-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media(max-width: 600px) {
   :is(#modal,.modal-out) .sheet.tour-setup-sheet .wrow { grid-template-columns: minmax(0,1fr) minmax(0,1fr) 44px; }
-  :is(#modal,.modal-out) .sheet.tour-setup-sheet .wrow.v { grid-template-columns: minmax(0,1fr) 78px 44px; }
+  :is(#modal,.modal-out) .sheet.tour-setup-sheet .wrow.v { grid-template-columns: minmax(0,1fr) 146px; }
+  :is(#modal,.modal-out) .sheet.tour-setup-sheet .wrow.v.many { grid-template-columns: minmax(0,1fr) 44px; }
+  .tour-setup-sheet .wrow.v.many > label { grid-column: 1/-1!important; }
   :is(#modal,.modal-out) .sheet.tour-setup-sheet .wrow.d { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
 }
 
@@ -639,7 +639,6 @@ main:has(.tour-index) > .directory-heading { display: flex; flex-flow: row; alig
 .team-dialog .team-stats { gap: 0; padding-block: 12px; border-block: 1px solid var(--line); }
 .team-dialog .team-stats div { border: 0; border-radius: 0; padding: 0 8px 0 0; }
 .team-dialog .team-contact { border: 0; padding: 0; }
-.tour-setup-sheet .wrow .x:disabled { visibility: hidden; }
 @media(min-width: 776px) {
   .tour-setup-sheet .opt-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 10px; }
 }
@@ -658,7 +657,8 @@ main:has(.tour-index) > .directory-heading { display: flex; flex-flow: row; alig
 .division-setup > header { display: flex; align-items: center; gap: 10px; min-height: 36px; margin-bottom: 8px; }
 .division-setup > header h3 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 :is(.division-setup > header,.division-row) > i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
-.division-names { display: grid; grid-template-columns: minmax(0,1fr) 120px; gap: 10px; }
+.division-names { display: grid; grid-template-columns: minmax(0,1fr) 170px; gap: 10px; }
+.division-names .bump-field { margin: 0; }
 :is(#modal,.modal-out) .sheet .division-setup label { margin: 0; }
 .play-choice { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin: 18px 0 0; padding: 0; border: 0; min-width: 0; }
 .play-choice legend { padding: 0; margin-bottom: 8px; font-weight: 650; }
@@ -686,7 +686,7 @@ main:has(.tour-index) > .directory-heading { display: flex; flex-flow: row; alig
 @media(max-width: 600px) {
   .play-choice { grid-template-columns: minmax(0,1fr); }
   :is(#modal,.modal-out) .sheet .division-setup .play-option:has(svg) { grid-template-columns: 64px minmax(0,1fr); align-items: center; }
-  .division-names { grid-template-columns: minmax(0,1fr) 96px; }
+  .division-names { grid-template-columns: minmax(0,1fr) 140px; }
   .division-setup { padding: 14px; }
 }
 

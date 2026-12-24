@@ -45,7 +45,7 @@ async function check(){
       // Free throws for two, five each. The ball changes hands by itself.
       await act('setup','[data-kind=free]').click();
       await page.locator('.qp-setup [data-value="5"]').click();
-      await page.locator('.qp-setup [data-add]').click();
+      await page.getByRole('button',{name:'Add a shooter'}).click();
       await page.locator('.qp-setup [name=name]').nth(1).fill('Sam');
       await page.locator('.qp-setup .pri').click();
       for(let i=0;i<10;i++){
@@ -78,22 +78,51 @@ async function check(){
       // A new unit gets the home Wi-Fi from this phone's screen. Nothing is sent or saved.
       await act('connect').click();
       await page.getByRole('button',{name:'Set up a new unit'}).click();
-      const sheet=page.locator('.wifi-setup'),sent=[];
+      const guide=page.locator('.su-dialog'),sent=[],shot=async name=>{
+        if(width>900&&name!=='handoff')assert.doesNotMatch(await guide.innerText(),/phone/i,name+' talks about the computer');
+        assert.equal(await guide.evaluate(e=>e.scrollWidth<=e.clientWidth&&e.querySelector('.su-panel').scrollWidth<=e.querySelector('.su-panel').clientWidth),true,name+' fits');
+        if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/wifi-${name}-${width}.png`});
+      };
       page.on('request',r=>sent.push(r.url()+(r.postData()||'')));
-      await sheet.getByLabel('Network name').fill('Sam’s; House');
-      await sheet.getByLabel('Wi-Fi password').fill('short');
-      await sheet.getByRole('button',{name:'Show code'}).click();
-      assert.equal(await sheet.locator('.qr').count(),0,'a password that cannot work is caught here');
-      await sheet.getByLabel('Wi-Fi password').fill('basketball2024');
-      if(process.env.SHOTS)await sheet.screenshot({path:`${process.env.SHOTS}/wifi-form-${width}.png`});
-      await sheet.getByRole('button',{name:'Show code'}).click();
-      await sheet.locator('.qr svg').waitFor();
-      assert.match(await sheet.getByRole('link',{name:'Open my court unit'}).getAttribute('href'),/^https:\/\/basketball\.local:8443\/pair#wifi=[0-9a-f]{32}$/);
-      if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/wifi-code-${width}.png`});
-      assert.equal(await sheet.evaluate(e=>e.scrollWidth<=e.clientWidth),true);
-      await sheet.getByRole('button',{name:'Change Wi-Fi details'}).click();
-      assert.equal(await sheet.getByLabel('Network name').inputValue(),'Sam’s; House');
-      await sheet.locator('[data-close]').click();
+      if(width>900){
+        // A computer hands setup to the phone, and the link opens it there.
+        await guide.getByRole('heading',{name:'Continue on your phone'}).waitFor();
+        await shot('handoff');
+        const phone=await context.newPage();
+        await phone.setViewportSize({width:390,height:844});
+        await phone.goto(home+'?play=setup');
+        await phone.getByRole('heading',{name:'Plug in your unit'}).waitFor();
+        await phone.close();
+        await guide.getByRole('button',{name:'Use this computer instead'}).click();
+      }
+      await shot('plug');
+      // A cold unit gets its minute while the person types.
+      await guide.getByRole('button',{name:'I just plugged it in'}).click();
+      await guide.getByRole('button',{name:'Next'}).click();
+      await guide.getByText('Enter your network’s name.').waitFor();
+      await guide.getByLabel('Network name').fill('Sam’s; House');
+      await guide.getByLabel('Password',{exact:true}).fill('short');
+      await guide.getByRole('button',{name:'Next'}).click();
+      await guide.getByText('at least 8 characters').waitFor();
+      await guide.getByLabel('Password',{exact:true}).fill('basketball2024');
+      await shot('form');
+      await guide.getByRole('button',{name:'Next'}).click();
+      await guide.getByRole('button',{name:/Unit starting up 1:/}).waitFor();
+      await shot('hold');
+      await guide.getByRole('button',{name:'Back'}).click();
+      assert.equal(await guide.getByLabel('Network name').inputValue(),'Sam’s; House');
+      await guide.getByRole('button',{name:'Back'}).click();
+      await guide.getByRole('button',{name:'It’s already on'}).click();
+      await guide.getByRole('button',{name:'Next'}).click();
+      await guide.getByRole('button',{name:'Show the code'}).click();
+      await guide.locator('.qr svg').waitFor();
+      await shot('code');
+      await guide.getByRole('button',{name:'Done'}).click();
+      const link=guide.locator('[data-go=open]');
+      assert.match(await link.getAttribute('href'),/^https:\/\/basketball\.local:8443\/pair#wifi=[0-9a-f]{32}$/);
+      assert.equal(await link.getAttribute('aria-disabled'),'true','the unit gets half a minute to join');
+      await shot('join');
+      await guide.getByRole('button',{name:'Close'}).click();
       assert.ok(!sent.concat(await page.evaluate(()=>JSON.stringify({...localStorage,...sessionStorage}))).some(text=>text.includes('basketball2024')));
       await act('connect').click();
       await page.locator('[data-demo]').click();

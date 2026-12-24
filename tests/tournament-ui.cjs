@@ -66,6 +66,7 @@ async function check(browser, { name, width, height, colorScheme }) {
   await page.click('[data-act=tNew]');
   await page.click('[data-x=next]');
   await focused('[data-k=name]');
+  assert.equal(await page.innerText('.field-err'), 'Name the tournament.', 'the error sits under its field');
   await page.fill('[data-k=name]', event);
   await page.fill('[data-k=city]', 'Lakeside, IL');
   await page.fill('[data-k=start]', dayFromNow(0));
@@ -74,7 +75,20 @@ async function check(browser, { name, width, height, colorScheme }) {
   // Courts come first, so the Divisions step can show how much of them each team limit uses.
   await page.fill('[data-vn="0:name"]', 'Lakeside Gym');
   await page.fill('[data-vn="0:courts"]', '3');
+  assert.equal(await page.locator('.field-err').count(), 0);
+  // The buttons land on round numbers, and typing still works.
+  await page.fill('[data-k=gameLen]', '52');
+  await page.locator('.court-time [data-bump="5"]').click();
+  assert.equal(await page.inputValue('[data-k=gameLen]'), '55');
   await page.fill('[data-k=gameLen]', '50');
+  // Every day shares its hours until someone sets them one by one.
+  assert.equal(await page.locator('[data-dy$=":start"]').count(), 1);
+  await page.fill('[data-dy="all:start"]', '09:00');
+  await page.click('[data-x=eachDay]');
+  assert.deepEqual(await page.locator('[data-dy$=":start"]').evaluateAll(all => all.map(one => one.value)), ['09:00', '09:00']);
+  await page.fill('[data-dy="1:start"]', '10:00');
+  await page.click('[data-x=everyDay]');
+  await page.fill('[data-dy="all:start"]', '08:00');
   await fits('Setup: courts');
   await page.click('[data-x=next]');
   await page.fill('[data-dv="0:name"]', '14U Boys');

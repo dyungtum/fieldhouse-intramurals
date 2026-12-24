@@ -138,7 +138,7 @@ Keep badge text to one or two words. Most badges are neutral; save the solid col
 ## Icons
 
 - One line-icon set lives in `src/identity.js`. Call it with `icon('name')`.
-- Available icons: overview, list, stats, timeline, check, close, people, user, arrow, right, scan, ticket, family, whistle, games, trophy, court, share, pin, lock, play, pause, prev, next, film, rim, expand, download, pencil, phone, tablet, computer, camera, plus, home, gear, filter, more.
+- Available icons: overview, list, stats, timeline, check, close, people, user, arrow, right, scan, ticket, family, whistle, games, trophy, court, share, pin, lock, play, pause, prev, next, film, rim, expand, download, minus, eye, eyeOff, wifi, pencil, phone, tablet, computer, camera, plus, home, gear, filter, more.
 - Icons are 20px and use the text color (`currentColor`). Add a new icon to `identity.js` in the same thin outline style rather than pulling one from another library.
 
 ## Keep screens short: info bubbles
@@ -156,7 +156,8 @@ Smooth and quiet. Motion shows where something came from or what changed. It nev
 - `src/motion.js` runs it after each redraw: a new screen fades up block by block, a new tab only moves its own content, and blocks further down fade up as they scroll into view.
 - The orange underline and the raised segment slide to the new choice. Menus, dialogs and fold-outs ease open. A score ticks over when it changes.
 - Keep it between 120 and 380 milliseconds, and use `--ease`. Move things 12px at most, except a sheet that comes from the edge of the screen.
-- A live update never replays an entrance. Nothing loops, except the LIVE dot.
+- A live update never replays an entrance. Nothing loops, except the LIVE dot and a picture that is waiting for the unit.
+- Hover styles go inside `@media(hover:hover)`. On a touch screen they would stick to the last thing tapped.
 - With "reduce motion" on, everything appears at once. Check `calm()` before any scripted motion.
 
 ## Layout and cards
@@ -169,8 +170,12 @@ Smooth and quiet. Motion shows where something came from or what changed. It nev
 ## Forms, dialogs and messages
 
 - Labels sit above their field. In dialogs `form()` builds them. On a page use `<label class="field">`, or `.field.inline` for a short filter.
+- On a phone every dialog comes up from the bottom, as wide as the screen. The plain ones (`src/dialog.js`) can also be pulled down or closed with a tap outside, unless something was typed.
+- Pick how many with a − and +, not with a list of Add and Remove buttons. In a form use `bump()`: the number can still be typed.
 - A dialog with typed changes asks before it closes (`confirmCancel`, `onDraftEscape`).
-- Errors appear next to the buttons in `.err` with `role="alert"`, say what to fix, and move focus to the field.
+- Errors say what to fix, right under the field they are about, and move focus there. `presentFormIssue()` and `form()` do this. An error about no single field appears next to the buttons in `.err` with `role="alert"`.
+- A long form is split into steps with `stepBars()`: a thin bar for each step, with names on a computer and "Step 2 of 6" on a phone.
+- Ask once when the answer is usually the same, such as the same hours every day, and offer to set each one.
 - Notices are plain cards with a colored border: `.warn` for "do this soon," `.alert` for "you're blocked." Put the action inside the notice.
 - An empty screen (`.card.empty`) says what will show up there and gives the one button that gets things started.
 - After an action, `toast()` confirms what happened, in a few words.
@@ -184,11 +189,27 @@ The game header in the style guide is the signature piece:
 - A large Barlow Condensed score in the middle, with the LIVE badge and the period (Q2) between the two scores.
 - A quiet details line underneath: date and time, court, division.
 
+## Step-by-step guides
+
+Setting up something physical gets the whole screen, not a pop-up form. Use `guide()` in `src/setup.js`.
+
+- One picture, one question, one main button, and a bar that shows how far along you are. The picture shows the real unit. Between steps its parts move. It is never swapped for another picture.
+- On a phone the picture is on top and the question sits on a card below it. On a computer they stand side by side. If a phone does the job better, offer a code that opens the guide there.
+- When something takes time, the button itself counts down and fills, then becomes ready. Never let someone press ahead into an error.
+- Say what is wrong under the field it is about, in one short line. Don't use the browser's own bubbles.
+- Name the thing in the person's hands. Don't say "this phone" to someone at a computer.
+- On a computer the button sits right under the words, not at the far end of the card.
+- If a person can't see the screen at that moment, use sound. If the app can't know that something worked, ask instead of claiming it.
+
 ## The court
 
 - `arena()` in `src/arena.js` draws the court from the stands: `full` for a game between two teams, `half` for one basket. Use it to show what just happened. Use the flat court in `src/gamecast.js` for a chart of many shots.
 - Show one play at a time. Choosing a row in the play list puts that play on the court, and the buttons for it sit under the court, not in every row.
 - Draw a ball's path only from tracked samples. A shot without a track gets a mark and no path.
+- When someone shoots alone their shots are orange. Blue and red stay for two teams.
+- Quick play shows your own last session on its first screen. Demo sessions are marked Demo and never count as your last time or your best.
+- Until a court unit is connected, Quick play shows its picture in a row that leads to setup. After that a small button at the top shows its state.
+- The first shot fills in the page. It never moves the buttons.
 - Quick play uses one giant number that reads from across a driveway, and buttons at least 76px tall for Make and Miss.
 
 ## Writing
