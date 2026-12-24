@@ -20,14 +20,17 @@ main:has(.qp-hero){padding-top:0}
 .qp-hero .qp-unit{position:absolute;top:14px;right:max(4vw,14px);gap:9px;border:1px solid #ffffff47;border-radius:99px;background:rgba(10,19,35,.55);backdrop-filter:blur(8px);color:white}
 @media(hover:hover){.qp-hero .pri:hover:not(:disabled){background:var(--brand-hover)}}
 @media(min-width:760px){
-  .qp-hero-in{grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:center}
-  .qp-hero .arena{grid-area:1/2;background:none;margin-right:-6vw;width:calc(100% + 6vw);mask-image:linear-gradient(90deg,transparent,#000 16%,#000 78%,transparent)}
-  .qp-hero .ar-room{fill:none}
-  .qp-hero-text{grid-area:1/1;z-index:1;justify-items:start;gap:28px;margin:0;padding-block:40px;background:none}
+  /* The floor fills the right side to the edge of the window, cut at the slant with the mark's orange bar beside it. */
+  .qp-hero{--from:42vw;--slant:84px}
+  .qp-hero-in{min-height:clamp(380px,33vw,500px);align-items:center}
+  .qp-hero .arena{position:absolute;inset:0 calc(50% - 50vw) 0 auto;width:calc(100vw - var(--from));height:100%;clip-path:polygon(var(--slant) 0,100% 0,100% 100%,0 100%)}
+  .qp-hero-in::before{content:'';position:absolute;inset:0 calc(50% - 50vw) 0 auto;width:calc(100vw - var(--from) + 22px);background:var(--brand);clip-path:polygon(var(--slant) 0,calc(var(--slant) + 9px) 0,9px 100%,0 100%)}
+  .qp-hero-text{z-index:1;justify-items:start;max-width:calc(var(--from) - max(0px,(100vw - 1248px)/2));gap:28px;margin:0;padding-block:40px;background:none}
 }
 .qp-kind,.qp-line{display:flex;align-items:center;gap:14px;min-width:0}
 .qp-kind>.ui-icon{flex:none;width:24px;height:24px;color:var(--mut)}
 .qp-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(calc(50% - 6px),250px),1fr));gap:12px}
+@media(min-width:900px){.qp-modes:has(>:nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}}
 .qp-mode{display:grid;grid-template-rows:auto 1fr;padding:0;overflow:hidden;border:0;border-radius:16px;background:var(--card);box-shadow:var(--lift);color:var(--ink);text-align:left;cursor:pointer}
 .qp-mode>span:last-child{padding:14px 16px 16px}
 .qp-art{display:block;height:clamp(104px,12vw,150px);overflow:hidden;background:var(--stadium)}

@@ -79,6 +79,8 @@ function hoop(s,flip){
 function draw(s){
   const c=s.court,l=c.length,w=c.width,mid=w/2,{full,reach}=s,id='ar-'+s.kind,stop=full?l:reach;
   const planks=Array.from({length:Math.floor(w/1.6)},(_,i)=>path(s,[[0,i*1.6,0],[stop,i*1.6,0]])).join('');
+  // Every few boards are a little darker, the way a real floor is laid.
+  const dark=Array.from({length:Math.floor(w/1.6)},(_,i)=>i*7%5<2?path(s,[[0,i*1.6,0],[stop,i*1.6,0],[stop,Math.min(w,i*1.6+1.6),0],[0,Math.min(w,i*1.6+1.6),0]])+'Z':'').join('');
   const seams=Array.from({length:Math.floor(stop/3)},(_,i)=>{
     const row=(i*17)%Math.floor(w/1.6),y=row*1.6;return path(s,[[3*i+1.2,y,0],[3*i+1.2,Math.min(w,y+1.6),0]]);
   }).join('');
@@ -90,15 +92,20 @@ function draw(s){
   }).join('')).join('');
   const floor=full?[[0,0,0],[l,0,0],[l,w,0],[0,w,0]]:[[0,0,0],[reach,0,0],[reach,w,0],[0,w,0]];
   const apron=full?[[-3.4,-3.4,0],[l+3.4,-3.4,0],[l+3.4,w+3.4,0],[-3.4,w+3.4,0]]:[[-5,-4,0],[reach,-4,0],[reach,w+4,0],[-5,w+4,0]];
+  // The lamps over the floor, and the shine they leave on it.
+  const lamps=full?[]:[-2,-1,1,2].map(i=>s.at([-9,mid+i*w*.2,17.2]));
+  const shine=(full?[[l*.27,mid],[l*.73,mid]]:[[reach*.62,mid-w*.17],[reach*.62,mid+w*.17]]).map(([a,b])=>{const [x,y]=s.at([a,b,0]);
+    return `<ellipse cx="${n2(x)}" cy="${n2(y)}" rx="${full?210:190}" ry="${full?70:110}" fill="url(#${id}-shine)"/>`}).join('');
   const far=s.at(full?[l/2,w,0]:[0,mid,0])[1],near=s.at(full?[l/2,0,0]:[reach,mid,0])[1];
   return `<defs><linearGradient id="${id}-wood" gradientUnits="userSpaceOnUse" x1="0" y1="${n2(far)}" x2="0" y2="${n2(near)}">
-      <stop stop-color="var(--stadium)" stop-opacity=".34"/><stop offset=".55" stop-color="var(--stadium)" stop-opacity=".05"/><stop offset="1" stop-color="white" stop-opacity=".1"/></linearGradient>
+      <stop stop-color="var(--stadium)" stop-opacity=".2"/><stop offset=".5" stop-color="var(--stadium)" stop-opacity="0"/><stop offset="1" stop-color="white" stop-opacity=".1"/></linearGradient>
       <radialGradient id="${id}-light" cx=".5" cy=".12" r=".75"><stop stop-color="white" stop-opacity=".16"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
+      <radialGradient id="${id}-shine"><stop stop-color="white" stop-opacity=".34"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
       <clipPath id="${id}-in"><path d="${path(s,floor)}Z"/></clipPath></defs>
     <rect class="ar-room" x="-200" y="${n2(s.box[1]-200)}" width="1400" height="${n2(s.box[3]+400)}"/>
-    <g class="ar-seats">${seats}</g><path class="ar-apron" d="${path(s,apron)}Z"/>
-    <g clip-path="url(#${id}-in)"><path class="ar-wood" d="${path(s,floor)}Z"/><path class="ar-planks" d="${planks}${seams}"/>
-      <path fill="url(#${id}-wood)" d="${path(s,floor)}Z"/><g class="ar-lines">${end(s,false,'home')}${full?end(s,true,'away'):''}
+    <g class="ar-seats">${seats}</g>${lamps.map(([x,y])=>`<circle cx="${n2(x)}" cy="${n2(y)}" r="74" fill="url(#${id}-shine)"/><rect class="ar-lamp" x="${n2(x-24)}" y="${n2(y-5)}" width="48" height="10" rx="5"/>`).join('')}<path class="ar-apron" d="${path(s,apron)}Z"/>
+    <g clip-path="url(#${id}-in)"><path class="ar-wood" d="${path(s,floor)}Z"/><path class="ar-dark" d="${dark}"/><path class="ar-planks" d="${planks}${seams}"/>
+      <path fill="url(#${id}-wood)" d="${path(s,floor)}Z"/>${shine}<g class="ar-lines">${end(s,false,'home')}${full?end(s,true,'away'):''}
         ${full?`<path d="${path(s,[[l/2,0,0],[l/2,w,0]])}"/>`:''}<path class="ar-center" d="${path(s,ring(l/2,mid,6))}Z"/></g>${full?emblem(s):''}</g>
     <path class="ar-edge" d="${path(s,floor)}${full?'Z':''}"/><rect fill="url(#${id}-light)" x="0" y="${n2(s.box[1])}" width="1000" height="${n2(s.box[3])}"/>`;
 }

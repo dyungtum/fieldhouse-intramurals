@@ -216,10 +216,7 @@ select:not([multiple], [size]) { appearance: none; padding-right: 34px !importan
 }
 
 /* Default team logos (src/team-logos.js), on the site and on the court unit. */
-.team-logo text { fill: white; font-family: "Barlow Condensed", sans-serif; font-weight: 700; }
-.logo-art { fill: white; color: white; }
-.logo-art .tone { fill: var(--light); }
-.logo-art .lines { fill: none; stroke: var(--edge); stroke-width: 6; }
+.team-logo text { fill: white; stroke-width: 9; stroke-linejoin: round; paint-order: stroke; font-family: "Barlow Condensed", sans-serif; font-weight: 700; }
 .open-spot { fill: none; stroke: currentColor; stroke-width: 6; stroke-dasharray: 12 9; opacity: .45; }
 :is(.follow-card, .follow-list) .rows > li { display: flex; align-items: center; gap: 12px; }
 :is(.follow-card, .follow-list) .rows > li > span:not(.row-end, .follow-number) { flex: 1; min-width: 0; }

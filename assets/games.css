@@ -55,7 +55,7 @@ button.tile-main { cursor: pointer; }
 .tile-team strong { font: 700 30px/1 var(--display); font-variant-numeric: tabular-nums; }
 .tile-team.lost :is(b, strong) { color: var(--mut); }
 .tile-team.lost b { font-weight: 500; }
-.tile-when { display: grid; align-content: center; justify-items: end; gap: 4px; min-width: 94px; max-width: 150px; margin-left: 18px; padding-left: 16px; border-left: 1px solid var(--line); text-align: right; }
+.tile-when { display: grid; align-content: center; justify-items: end; gap: 4px; min-width: 86px; max-width: 150px; margin-left: 14px; padding-left: 14px; border-left: 1px solid var(--line); text-align: right; }
 .tile-when > b { font: 650 15px/1.2 var(--sans); letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tile-when small, .tile-notes { color: var(--mut); font-size: 13px; }
 .tile-when small { max-width: 120px; text-wrap: balance; }
@@ -84,7 +84,7 @@ button.tile-main { cursor: pointer; }
 @container (min-width: 820px) {
   .tile.live:only-child .tile-teams { grid-template-columns: 1fr 1fr; clip-path: polygon(0 0, 100% 0, calc(100% - 30px) 100%, 0 100%); }
   .tile.live:only-child .tile-team { grid-template-columns: 56px minmax(0,1fr) auto; gap: 18px; padding: 16px 54px 16px 24px; }
-  .tile.live:only-child .tile-team + .tile-team { margin-left: -24px; padding-left: 48px; clip-path: polygon(30px 0, 100% 0, 100% 100%, 0 100%); }
+  .tile.live:only-child .tile-team + .tile-team { margin-left: -30px; padding-left: 54px; clip-path: polygon(30px 0, 100% 0, 100% 100%, 0 100%); }
   .tile.live:only-child .tile-team .club { width: 56px; height: 56px; }
   .tile.live:only-child .tile-team b { font: 700 26px/1 var(--display); letter-spacing: 0; text-transform: uppercase; }
   .tile.live:only-child .tile-team strong { font-size: 60px; }
@@ -108,11 +108,11 @@ main:has(> .event-home > .stage:first-child, > .gd-page > .gd-game > .stage:firs
 .stage-art { --mid: 78px; --slant: 54px; position: absolute; inset: 0; z-index: -1; overflow: hidden; background: #070d18; }
 .stage-art > i { position: absolute; inset: 0; overflow: hidden; }
 .stage-art > .one {
-  background: linear-gradient(90deg, var(--f1), color-mix(in oklab, var(--f1) 80%, var(--stadium)) 50%);
+  background: linear-gradient(90deg, var(--f1), color-mix(in oklab, var(--f1) 84%, black) 50%);
   clip-path: polygon(0 0, calc(50% - var(--mid) + var(--slant) / 2) 0, calc(50% - var(--mid) - var(--slant) / 2) 100%, 0 100%);
 }
 .stage-art > .two {
-  background: linear-gradient(270deg, var(--f2), color-mix(in oklab, var(--f2) 80%, var(--stadium)) 50%);
+  background: linear-gradient(270deg, var(--f2), color-mix(in oklab, var(--f2) 84%, black) 50%);
   clip-path: polygon(calc(50% + var(--mid) + var(--slant) / 2) 0, 100% 0, 100% 100%, calc(50% + var(--mid) - var(--slant) / 2) 100%);
 }
 /* A thin bar beside each field, like the bars of the mark. */
@@ -124,9 +124,9 @@ main:has(> .event-home > .stage:first-child, > .gd-page > .gd-game > .stage:firs
   background: color-mix(in oklab, var(--f2), white 18%);
   clip-path: polygon(calc(50% + var(--mid) + var(--slant) / 2 - 13px) 0, calc(50% + var(--mid) + var(--slant) / 2 - 7px) 0, calc(50% + var(--mid) - var(--slant) / 2 - 7px) 100%, calc(50% + var(--mid) - var(--slant) / 2 - 13px) 100%);
 }
-.stage-art .arena-mark { position: absolute; inset: -55% auto -55% 0; width: 44%; opacity: .1; }
-.stage-art .two .arena-mark { inset-inline: auto 0; }
-.stage-art .arena-mark :is(img, svg) { width: 100%; height: 100%; object-fit: contain; filter: grayscale(1) brightness(2.4); }
+.stage-art .arena-mark { position: absolute; inset: -70% auto -70% -4%; width: 50%; opacity: .3; mix-blend-mode: soft-light; }
+.stage-art .two .arena-mark { inset-inline: auto -4%; }
+.stage-art .arena-mark :is(img, svg) { width: 100%; height: 100%; object-fit: contain; filter: grayscale(1) contrast(1.5) brightness(1.5); }
 
 .stage-match { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; padding: clamp(26px,3vw,42px) var(--edge); }
 .stage-side { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: clamp(12px,1.6vw,24px); min-width: 0; }
@@ -136,13 +136,17 @@ main:has(> .event-home > .stage:first-child, > .gd-page > .gd-game > .stage:firs
 .stage-side.away > .stage-name { order: 2; }
 .stage-side .club { width: clamp(72px,8.8vw,128px); height: clamp(72px,8.8vw,128px); margin: 0; filter: drop-shadow(0 6px 14px rgba(0,0,0,.35)); }
 .stage-name { container-type: inline-size; display: grid; gap: 10px; min-width: 0; }
-.stage-name b { --size: clamp(25px,3.2vw,46px); font: 700 min(var(--size), calc(172cqi / var(--word,8)))/.96 var(--display); letter-spacing: -.005em; text-transform: uppercase; text-wrap: balance; overflow-wrap: break-word; }
+.stage-name b { --size: clamp(25px,3.4vw,50px); font: 700 min(var(--size), calc(97cqi / var(--word,4)))/.96 var(--display); letter-spacing: -.005em; text-transform: uppercase; text-wrap: balance; overflow-wrap: break-word; }
 .stage-side.long .stage-name b { --size: clamp(20px,2.4vw,34px); }
 .stage-name small { font: 600 clamp(14px,1.15vw,16px)/1.2 var(--sans); }
 .stage-side > strong { font: 700 clamp(72px,9vw,132px)/.8 var(--display); letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
 .stage-side.lost > strong { opacity: .66; }
 .stage-mid { display: grid; justify-items: center; width: 116px; text-align: center; }
 .stage-state { display: grid; justify-items: center; gap: 10px; font: 700 clamp(24px,2.3vw,34px)/1 var(--display); text-transform: uppercase; }
+.stage-quarters { display: flex; gap: 4px; margin-top: 14px; }
+.stage-quarters i { width: 15px; height: 6px; background: rgba(255,255,255,.24); transform: skewX(-15deg); }
+.stage-quarters .done { background: white; }
+.stage-quarters .now { background: var(--brand); }
 .stage-match.soon .stage-side.home { grid-template-columns: auto minmax(0,1fr); }
 .stage-match.soon .stage-side.away { grid-template-columns: minmax(0,1fr) auto; }
 .stage-match.soon .stage-art { --mid: 164px; }
@@ -214,6 +218,7 @@ main:has(> .event-home > .stage:first-child, > .gd-page > .gd-game > .stage:firs
   .stage-mid { grid-area: 3 / 1 / 4 / -1; justify-self: center; align-self: center; width: 60px; margin-top: 20px; }
   .stage-state { width: 60px; padding: 9px 0; border-radius: 10px; background: #070d18; font-size: 23px; gap: 7px; }
   .stage-state .gd-state-saved { font-size: 13px; }
+  .stage-quarters { display: none; }
   .stage-match.soon { padding-bottom: 0; }
   .stage-match.soon .stage-side:is(.home, .away) { grid-template-columns: minmax(0,1fr); }
   .stage-match.soon .stage-art { --mid: 3px; grid-row: auto / 3; }
@@ -256,7 +261,7 @@ main:has(> .event-home > .stage:first-child, > .gd-page > .gd-game > .stage:firs
 }
 .matchup .comparison-teams { margin: 14px 0 4px; }
 .matchup .comparison-teams .club { width: 34px; height: 34px; }
-.matchup li b { font: 700 30px/1 var(--display); }
+.matchup .comparison-teams + ul b { font: 700 30px/1 var(--display); }
 .comparison.matchup li span i { background: light-dark(var(--c1), color-mix(in oklab, var(--c1), white 26%)); }
 .comparison.matchup li .away span i { background: light-dark(var(--c2), color-mix(in oklab, var(--c2), white 26%)); }
 .comparison.matchup .form { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; margin-top: 14px; padding-top: 16px; border-top: 1px solid var(--line); }
@@ -268,12 +273,14 @@ main:has(> .event-home > .stage:first-child, > .gd-page > .gd-game > .stage:firs
 .form li > button { cursor: pointer; }
 .comparison .form li i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: var(--track); color: var(--mut); font: 700 13px/1 var(--sans); }
 .comparison .form li i.w { background: var(--ok); color: var(--card); }
-.form li b { font: 700 20px/1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.comparison .form li b { font: 700 20px/1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .form li .club { width: 24px; height: 24px; }
 .form li em { overflow: hidden; color: var(--mut); font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
 .gd-page .gd-fixtures { display: grid; overflow: visible; margin-top: clamp(26px,3vw,40px); background: none; box-shadow: none; }
 .gd-page .gd-rail .gd-fixtures { margin-top: 0; }
 .gd-page .gd-fixtures > h2 { margin: 0; padding: 0; font: 700 clamp(25px,2.1vw,30px)/1.1 var(--display); letter-spacing: -.005em; text-transform: uppercase; }
+/* Too narrow for a name beside the score: the crest says who it was. */
+@media (min-width: 941px) and (max-width: 1240px) { .form li > * { grid-template-columns: 26px auto 24px; justify-content: start; } .form li em { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 @media (max-width: 940px) { .fan-view .gd-layout.preview { grid-template-columns: minmax(0,1fr); } }
 @media (max-width: 700px) {
   .scoring-layout .gd-fixtures { display: none; }
@@ -528,12 +535,14 @@ main:has(> .event-home > .stage:first-child, > .gd-page > .gd-game > .stage:firs
   .site-foot button:hover { background: rgba(255,255,255,.1); color: white; }
   .site-foot p { margin: 0 0 0 auto; color: var(--on-stadium); font-size: 14px; }
 }
-@media (min-width: 760px) and (max-width: 960px) { .site-foot p { margin: 0; } }
+@media (min-width: 760px) and (max-width: 1130px) { .site-foot p { margin: 0; } }
 @media print { .site-foot { display: none; } }
 
 /* Signing a team up is the way in, so it's orange wherever it appears. */
 .event-actions [data-act=tRegister] { background: var(--brand); color: var(--stadium); font-weight: 700; }
 .event-actions [data-act=tRegister]:hover { background: var(--brand-hover); }
+/* The whole list, one tap away. */
+.show-all { width: 100%; min-height: 50px; border-radius: 14px; }
 .tour-event-status + .tour-next-up { margin-top: clamp(8px,1vw,14px); }
 
 /* ---------- One team's tournament ---------- */
@@ -564,6 +573,62 @@ main:has(> .event-home > .stage:first-child, > .gd-page > .gd-game > .stage:firs
   .official-work > .gd-game:has(> .block ~ .block) > :not(.block) { grid-column: 1 / -1; }
   .official-work > .gd-game:has(> .block ~ .block) > .block .tiles { grid-template-columns: minmax(0,1fr); }
 }
+
+/* ---------- Buying a ticket, and the ticket itself: the event's picture on top, torn off at the dashes ---------- */
+.event-band { --cover: none; position: relative; overflow-x: clip; color: white; background: linear-gradient(0deg, rgba(8,14,28,.82), transparent 62%), linear-gradient(90deg, rgba(8,14,28,.82), rgba(8,14,28,.2)), var(--cover) center / cover no-repeat, var(--stadium); }
+.event-band.rim { --cover: url(rim.webp); } .event-band.ball { --cover: url(ball.webp); }
+.event-band::before, .event-band::after { content: ''; position: absolute; z-index: 1; bottom: -10px; width: 20px; height: 20px; border-radius: 50%; background: var(--card); }
+.event-band::before { left: -10px; } .event-band::after { right: -10px; }
+.sheet .checkout-heading.event-band { margin: -20px -20px 0; padding: 74px 24px 20px; border: 0; border-bottom: 2px dashed var(--card); border-radius: inherit; border-end-start-radius: 0; border-end-end-radius: 0; }
+.sheet .checkout-heading.event-band h3 { font: 700 38px/1 var(--display); text-wrap: balance; }
+.sheet .checkout-heading.event-band p { margin-top: 7px; color: #dbe3f1; font-size: 15px; }
+@media (max-width: 480px) { .sheet .checkout-heading.event-band { margin: -14px -14px 0; padding-inline: 18px; } }
+.checkout .checkout-quantity { margin: 0; padding: 18px 0; }
+.checkout .checkout-quantity b { font-size: 18px; } .checkout .checkout-quantity .muted { font-size: 15px; }
+.checkout .qty { gap: 0; border-radius: 22px; background: var(--track); }
+.checkout .qty b { min-width: 34px; font: 700 28px/1 var(--display); font-variant-numeric: tabular-nums; }
+.checkout .qty .mini { display: grid; place-items: center; width: 48px; min-height: 44px; border: 0; background: none; color: var(--ink); }
+.checkout .qty .mini:disabled { opacity: .3; }
+.checkout-who { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; padding-top: 14px; }
+.checkout .checkout-terms { margin: 12px 0 14px; }
+.checkout .checkout-summary .tot { margin-block: 10px 14px; padding-top: 12px; }
+.checkout .checkout-summary .tot strong { font: 700 28px/1 var(--display); font-variant-numeric: tabular-nums; }
+.checkout .row.end { flex-wrap: nowrap; }
+.checkout #pay { flex: 1; min-height: 54px; border-radius: 14px; background: var(--brand); color: var(--stadium); font-size: 17px; font-weight: 700; }
+@media (hover: hover) { .checkout #pay:hover:not(:disabled) { background: var(--brand-hover); } }
+.tix { overflow: hidden; padding: 0 0 18px; gap: 10px; border-radius: 18px; background: #101c33; box-shadow: var(--lift-more); }
+.tix > * { margin-inline: 18px; }
+.tix-top.event-band { margin: 0; padding: 62px 20px 16px; border-bottom-color: var(--card); }
+.tix-top b { font: 700 30px/1 var(--display); text-transform: uppercase; }
+.tix-top span { display: block; margin-top: 5px; font-size: 14px; opacity: 1; }
+.tix .tix-qr { margin: 8px auto 0; }
+
+/* ---------- Registering a team: its crest and color appear as the name is typed ---------- */
+.crest-preview { --cut: 82%; display: flex; align-items: center; gap: 16px; margin: 0 0 16px; padding: 14px 18px; border-radius: 14px; }
+.crest-preview .club { flex: none; width: 60px; height: 60px; margin: 0; }
+.crest-preview span { display: grid; gap: 4px; min-width: 0; max-width: 72%; }
+.crest-preview b { overflow: hidden; font: 700 26px/1 var(--display); text-transform: uppercase; text-overflow: ellipsis; white-space: nowrap; }
+.crest-preview small { color: #dbe3f1; font-size: 14px; }
+
+/* Signing a team up is the way in, like buying a ticket. */
+.team-form.go .row.end .pri { background: var(--brand); color: var(--stadium); font-weight: 700; }
+@media (hover: hover) { .team-form.go .row.end .pri:hover:not(:disabled) { background: var(--brand-hover); } }
+
+/* ---------- The account menu drops down from its button on a computer ---------- */
+@media (min-width: 760px) {
+  :is(#modal,.modal-out):has(> .account-menu) { place-items: start end; padding: 74px calc(max(0px, (100vw - 1248px) / 2) + max(4vw, 14px)) 20px; background: rgba(8,14,28,.28) !important; }
+  .sheet.account-menu { width: 400px; box-shadow: 0 24px 60px rgba(8,14,28,.35); }
+}
+.team-dialog .team-games li { grid-template-columns: 36px minmax(0,1fr) auto; gap: 12px; padding: 10px 0; }
+.team-dialog .team-games li > .club { width: 36px; height: 36px; margin: 0; }
+.team-dialog .team-games li > span { grid-column: auto; font-size: 15px; }
+.team-dialog .team-games small { display: block; margin-top: 2px; color: var(--mut); font-size: 14px; }
+.team-dialog .team-games .team-link { font-weight: 600; }
+.team-dialog .team-games .team-game-result { font: 700 20px/1 var(--display); white-space: nowrap; }
+.team-dialog .team-games .team-game-result .muted { font: 400 14px/1.2 var(--sans); }
+.roster-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 0; padding: 0; list-style: none; }
+.roster-chips li { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 99px; background: var(--track); font-size: 15px; font-weight: 600; }
+.roster-chips .gd-jersey { margin: 0; color: var(--mut); }
 
 /* ---------- Event posters ---------- */
 .posters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }

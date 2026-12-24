@@ -109,7 +109,7 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
     const before=sessions.find(s=>s.kind==='shoot'&&s!==now&&settled(s).length&&!simulated(s)),t=before&&tally(settled(before));
     const floor=before?stageShots({...before,turn:null}).slice(-30):[];
     return `<div class="gd-heading"><h1 class="vh" tabindex="-1">Quick play</h1></div>
-      <section class="qp-hero" aria-labelledby="qp-shoot"><div class="qp-hero-in">${arena({kind:'half',shots:floor,court:floor.findLast?.(e=>e.court)?.court||homeCourt,name:floor.length?'Your last shoot around':'A basket from half court',describe:e=>shotText(before,e)})}
+      <section class="qp-hero" aria-labelledby="qp-shoot"><div class="qp-hero-in">${arena({kind:'half',shots:floor,court:floor.findLast?.(e=>e.court)?.court||homeCourt,name:floor.length?'Your last shoot around':'A basket from half court',describe:e=>shotText(before,e)}).replace('<svg','<svg preserveAspectRatio="xMidYMax slice"')}
         <div class="qp-hero-text"><div><h2 id="qp-shoot">Shoot around</h2><p>${t?`Last time ${t.makes} of ${t.attempts}, ${t.pct}%`:'Every shot, make and streak'}</p></div><button type="button" class="pri" data-qp="start" data-kind="shoot">Start shooting</button></div>
         ${cameras?`<button type="button" class="btn qp-unit ${cameras[1]}" data-qp="connect"><i></i>${cameras[0]}</button>`:''}</div></section>
       <div class="qp-side-by" data-stagger>${now?`<button type="button" class="qp-going" data-qp="open" data-id="${escape(now.id)}">${icon(kinds[now.kind].icon)}<span><small>Keep going · ${kinds[now.kind].name}${simulated(now)?' · Demo':''}</small><b>${escape(summary(now))}</b></span>${icon('right','go')}</button>`:''}

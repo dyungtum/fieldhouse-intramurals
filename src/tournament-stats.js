@@ -110,6 +110,8 @@ export function teamStatsPanel(games, teams, id, includePlayers, esc, { playerId
   const playerTable = !includePlayers
     ? (signedIn ? '<p>Player stats are available to tournament participants.</p>' : '<p>Sign in with a tournament account to see player stats.</p><button class="btn" data-act="signIn">Sign in</button>')
     : !players.length ? '<p>This team has no roster yet.</p>'
+    // Before any plays are recorded a table would only hold dashes, so this is the roster.
+    : !players.some(row => row.games.length) ? `<ul class="roster-chips">${players.map(row => `<li>${number(row.number, row.name)}${esc(row.name)}</li>`).join('')}</ul><p>Player stats appear once a game’s plays are recorded.</p>`
     : `<div class="scroll"><table class="stat-table" aria-label="Player stats"><thead><tr><th scope="col">Player</th><th scope="col" aria-label="Games with recorded stats">GP</th><th scope="col" aria-label="Points per game">PPG</th>${head}</tr></thead>
       <tbody>${players.map(row => `<tr${row.id === playerId ? ' class="on"' : ''}><th scope="row">${number(row.number, row.name)}${row.games.length ? `<button class="team-link" type="button" data-act="tStatTeam" data-id="${esc(id)}" data-b="${esc(row.id)}" aria-expanded="${row.id === playerId}">${esc(row.name)}</button>` : esc(row.name)}</th>
         <td>${row.games.length}</td>${row.games.length ? `<td>${oneDecimal(row.points / row.games.length)}</td>${line(row)}` : '<td>–</td>'.repeat(7)}</tr>${row === player && row.games.length ? `
@@ -121,7 +123,7 @@ export function teamStatsPanel(games, teams, id, includePlayers, esc, { playerId
   return `<div class="team-report team-report-top"><button class="ghost sm stat-back" type="button" data-act="tStatTeam" data-id="">← All teams</button>
       <section class="team-hero"><div class="team-band" style="${matchColors(id)}">${arenaMark(id)}<div class="team-dialog-head">${crest(id, team.name)}<div><h2 tabindex="-1" data-stat-title>${esc(team.name)}</h2><p>${esc(pool).replaceAll(' · ', '&nbsp;· ')}</p></div><strong class="team-record"><span class="vh">Record </span>${wins}–${losses}${ties ? '–' + ties : ''}</strong></div></div>
       ${tiles.length ? `<dl class="team-stats">${tiles.map(row => tile(...row)).join('')}</dl>` : ''}</section>
-      ${rows.length && report.tracked < rows.length ? `<p class="muted">${report.tracked ? `Shooting, rebounds, assists and player stats cover the ${report.tracked} of ${rows.length} games with recorded plays.` : 'Shooting, rebounds, assists and player stats appear once a game’s plays are recorded.'}</p>` : ''}
+      ${report.tracked && report.tracked < rows.length ? `<p class="muted">Shooting, rebounds, assists and player stats cover the ${report.tracked} of ${rows.length} games with recorded plays.</p>` : ''}
     </div>
     <section class="card tour-stats team-report${includePlayers ? '' : ' locked'}"><header><h2>Players</h2></header>${playerTable}</section>
     <section class="card tour-stats team-report"><header><h2>Games</h2></header>${rows.length ? `<div class="scroll"><table class="stat-table" aria-label="Team stats by game"><thead><tr><th scope="col">Opponent</th><th scope="col">Result</th>${report.tracked ? head.replace(/<th scope="col" aria-label="Points">PTS<\/th>/, '') : ''}</tr></thead>

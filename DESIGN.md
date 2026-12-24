@@ -78,7 +78,7 @@ Rules:
 | Kind | Class | Looks like | Use it for |
 |---|---|---|---|
 | Primary | `pri` | Navy (`--action`), white text | The main next step on a screen: Save, Next, View schedule. |
-| Go | `pri` in an event header, on a tournament card or in Quick play | Orange, dark text | Buy tickets, Register a team, Start, Make, Shoot again. One per area. |
+| Go | `pri` in an event header, on a tournament card or in Quick play | Orange, dark text | Buy tickets, Register a team, Pay for tickets, Start, Make, Shoot again. One per area. |
 | Secondary | `btn` | White, thin border | Other actions: Share, Back, Edit. |
 | Quiet | `ghost` | Text only, tinted on hover | Low-priority actions: Cancel, Decline, Show all. |
 | Destructive | add `dan` | Red text | Remove, Delete, Leave. With `btn` when it stands alone, `ghost` beside other buttons. |
@@ -178,6 +178,11 @@ A page is made of blocks (`block(title, body, more)` in `src/app.js`). The headi
 - **Beside the score chart** a game page shows the score by quarter and a short Team stats card that leads to the full tab.
 - **The footer** (`siteFoot()` in `src/app.js`) is for computers only: the mark, the same places as the bar, and the line that says teams and games are samples. It sits at the bottom of short pages.
 - **League cards** show the name, the sport and size, the crests of its teams and its stage.
+- **A ticket** (`.event-band`) starts with the event's photo and tears off at a dashed line. Checkout and the ticket in the wallet share it.
+- **Registering a team** shows its crest and color while the name is typed (`.crest-preview`).
+- **The account menu** drops down from its button on a computer, and comes up from the bottom on a phone.
+- A list under the heading Final doesn't say "Final" on every card. The time takes that place.
+- A table that would hold only dashes isn't shown. Before a team has recorded plays, its Players card is the roster.
 - **Posters** (`posterRow()`) show a tournament by its photo, dates and name.
 - **Fact cards** (`.fact`) answer one question each on Event info: When, Where, Teams, Format. The Teams card ends with a crest for each team, which opens that team.
 - The schedule key only shows in the Courts layout, where color is the only label.
@@ -209,7 +214,9 @@ The stage (`src/stage.js`) is the signature piece. Home, a league's home and eve
 - The score is the biggest thing on the screen, with the red live dot and the period between or under the numbers. A game that hasn't started shows its time there. The losing score is dimmed.
 - The scorekeeper's board uses the same two fields in a smaller size, with the event on a dark strip above them.
 - A team's dialog and team page open with a `.team-band`: its color, its crest, its name and its record.
-- Teams get a default logo from `src/team-logos.js`. A mascot in the name picks the symbol (Wolves, a paw). Any other name shows its own initials. Never show a letter or mascot that isn't in the team's name.
+- Teams get a default logo from `src/team-logos.js`. A mascot in the name picks the symbol (Wolves, a wolf). Any other name shows its own initials. Never show a letter or mascot that isn't in the team's name.
+- **Drawing a new symbol:** flat facets on a 100 by 100 square, lit from the left, in five tones only: white, the accent, the accent in shadow, the dark edge and the field. Give it an outline (`out`) for the dark edge, let it break out of its badge a little, and check it at 24px before you keep it. The badge is a shield, a circle or a hexagon.
+- Both names on the stage are the same size, set by the longest word of the two. While a game is live, four small bars under the period show how far along it is.
 - A large Barlow Condensed score in the middle, with the LIVE badge and the period (Q2) between the two scores.
 - A quiet details line underneath: date and time, court, division.
 
@@ -232,7 +239,7 @@ Setting up something physical gets the whole screen, not a pop-up form. Use `gui
 - Draw a ball's path only from tracked samples. A shot without a track gets a mark and no path.
 - When someone shoots alone their shots are orange. Blue and red stay for two teams.
 - Quick play shows your own last session on its first screen. Demo sessions are marked Demo and never count as your last time or your best.
-- Quick play opens on the floor itself, with Start shooting on it. The other ways to play are cards with a picture of the court they use. Those pictures never show real or invented shots as results.
+- Quick play opens on the floor itself, with Start shooting beside it. On a computer the floor runs to the edge of the window and is cut at the slant, with the orange bar of the mark along it. The other ways to play are cards with a picture of the court they use. Those pictures never show real or invented shots as results.
 - Until a court unit is connected, one of the cards shows its picture and leads to setup. After that a small button on the floor shows its state.
 - On a computer the floor is on the left and everything a person presses is on the right. Go deeper only appears once there are shots.
 - A pickup game scored by hand has no floor to show, so its scoreboard takes the whole width: two solid fields cut at the slant, with each team's buttons right under its side.
