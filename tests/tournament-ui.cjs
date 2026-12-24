@@ -58,7 +58,7 @@ async function check(browser, { name, width, height, colorScheme }) {
     for (let i = 0; i < 30 && JSON.stringify(await rows()) !== JSON.stringify(expected); i++) await page.waitForTimeout(100);
     assert.deepEqual(await rows(), expected);
   };
-  const rows = () => page.locator('.court-agenda-game').evaluateAll(games => games.map(game => game.innerText.replace(/\s+/g, ' ')).sort());
+  const rows = () => page.locator('.tile-main').evaluateAll(games => games.map(game => game.innerText.replace(/\s+/g, ' ')).sort());
 
   /* ---- Director: create, fill, schedule, change, score, seed, finish ---- */
   await visit('?screen=tournaments&signin=organizer');
@@ -146,7 +146,7 @@ async function check(browser, { name, width, height, colorScheme }) {
   await page.locator('[data-act=tday]').first().click();
   const planned = await rows();
   assert.ok(planned.length > 1, 'the first day has games to change');
-  const firstGame = page.locator('.court-agenda-game[data-act=tGame]').first();
+  const firstGame = page.locator('.tile-main[data-act=tGame]').first();
   await firstGame.click();
   await fits('Game actions');
   await page.click('#gm');
@@ -182,11 +182,11 @@ async function check(browser, { name, width, height, colorScheme }) {
       const days = page.locator('[data-act=tday]');
       if (await days.count()) await days.nth(day).click();
       for (;;) {
-        const id = await page.evaluate(poolOnly => [...document.querySelectorAll('.court-agenda-game[data-act=tGame]')]
-          .find(row => !row.querySelector('strong') && !/Seed|Winner of/.test(row.innerText) && !(poolOnly && row.matches('.playoff-game')))?.dataset.id, poolOnly);
+        const id = await page.evaluate(poolOnly => [...document.querySelectorAll('.tile-main[data-act=tGame]')]
+          .find(row => !row.querySelector('strong') && !/Seed|Winner of/.test(row.innerText) && !(poolOnly && row.closest('.playoff-game')))?.dataset.id, poolOnly);
         if (!id) break;
         assert.ok(++entered < 60, 'results stop being asked for once they are entered');
-        await page.click(`.court-agenda-game[data-id="${id}"]`);
+        await page.click(`.tile-main[data-id="${id}"]`);
         await page.click('#gs');
         await page.fill('#hs', String(30 + (entered * 7) % 23));
         assert.equal(await page.inputValue('#st'), 'final');

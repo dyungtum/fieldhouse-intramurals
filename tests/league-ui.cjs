@@ -173,7 +173,7 @@ async function check(browser, width, height, colorScheme) {
   await dialog.locator('#sv').click();
   await dialog.getByRole('button', { name: 'Save result' }).click();
   await dialog.waitFor({ state: 'hidden' });
-  const result = main.locator('.game', { has: page.locator(`[data-act=sheet][data-id="${picked}"]`) });
+  const result = main.locator('.tile', { has: page.locator(`[data-act=sheet][data-id="${picked}"]`) });
   assert.match(await result.innerText(), /44[\s\S]*40/);
   await fits('result-posted');
   await go('standings');
@@ -231,7 +231,7 @@ async function check(browser, width, height, colorScheme) {
   await toast('Scheduled 1 new game');
 
   // Correct a result: the first score is wrong, the second is what counts.
-  const game = main.locator('.game [data-act=sheet]').first();
+  const game = main.locator('.tile [data-act=sheet]').first();
   for (const [home, away] of [[30, 28], [30, 38]]) {
     await game.click();
     await dialog.locator('#st').selectOption('final');
@@ -242,7 +242,7 @@ async function check(browser, width, height, colorScheme) {
     await Promise.race([early.waitFor(), dialog.waitFor({ state: 'hidden' })]);
     if (await early.count()) await early.click();
     await dialog.waitFor({ state: 'hidden' });
-    await main.locator('.game', { hasText: new RegExp(`${home}[\\s\\S]*${away}`) }).first().waitFor();
+    await main.locator('.tile', { hasText: new RegExp(`${home}[\\s\\S]*${away}`) }).first().waitFor();
   }
 
   await section('post');

@@ -1,4 +1,4 @@
-import { teamLogo } from './team-logos.js';
+import { teamColor, teamLogo } from './team-logos.js';
 
 // Small, stroke-based controls. The text or the parent button provides the name.
 const paths = {
@@ -61,8 +61,15 @@ function clubArt(club) {
   try { return new URL('../assets/' + club + '.svg', import.meta.url).href; }
   catch { return `./assets/${club}.svg`; }
 }
+const clubColors = { bolt: '#1f63e0', summit: '#b3263a', storm: '#6a3fc4', rush: '#0b8a72' };
 let nameOf = () => '';
 export const setTeamNames = lookup => { nameOf = lookup; };
+// Each game is lit in its two teams' colors. When both are the same, the away team turns slate.
+const colorOf = id => clubColors[clubs.get(id)] || (id && teamColor(nameOf(id))) || '#48566e';
+export function matchColors(home, away) {
+  const first = colorOf(home), second = colorOf(away);
+  return `--c1:${first};--c2:${first === second ? '#48566e' : second}`;
+}
 export function arenaMark(id) {
   const club = clubs.get(id), name = nameOf(id);
   return `<span class="arena-mark" aria-hidden="true">${club ? `<img src="${clubArt(club)}" alt="">` : name ? teamLogo(name, '') : ''}</span>`;

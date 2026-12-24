@@ -23,7 +23,9 @@
   --stadium: #0c1628;
   --on-stadium: #c1ccde;
   --display: "Barlow Condensed", Arial, sans-serif;
-  --shadow: 0 3px 14px color-mix(in srgb, var(--stadium) 5%, transparent);
+  --shadow: 0 1px 2px light-dark(rgba(16,28,52,.05),transparent), 0 6px 20px light-dark(rgba(16,28,52,.045),transparent);
+  --lift: 0 1px 2px light-dark(rgba(16,28,52,.06),transparent), 0 8px 24px light-dark(rgba(16,28,52,.06),transparent);
+  --lift-more: 0 2px 4px light-dark(rgba(16,28,52,.07),transparent), 0 16px 36px light-dark(rgba(16,28,52,.13),rgba(0,0,0,.4));
   --signal: light-dark(var(--bad),color-mix(in srgb,var(--bad) 46%,white));
   --ok: light-dark(#226049,#a6d9c7);
   --bad: light-dark(#9f3230,#ffa09d);
@@ -68,13 +70,9 @@ input:is([type=checkbox],[type=radio]) { accent-color: var(--action); }
 .top .who { opacity: 1; }
 .top .gd-account-button, .top .gd-account { color: var(--on-stadium); }
 .top .gd-header-button {
-  background: #ffffff0b; color: white; border: 1px solid #ffffff38; font-weight: 580;
+  background: none; color: white; border: 1px solid #ffffff40; border-radius: 99px; font-size: 14px; font-weight: 600;
 }
 .top .gd-header-button:hover { background: #ffffff1c; }
-.top .gd-header-button[data-act="signIn"] {
-  color: var(--stadium); background: white; font-size: 14px; font-weight: 680;
-}
-.top .gd-header-button[data-act="signIn"]:hover { background: var(--on-stadium); }
 .top .who button { flex: none; }
 .top .who .gd-account-button { flex: 0 1 auto; min-width: 0; }
 .top .gd-account-button > :is(.ui-icon,.role-caret) { flex: none; }
@@ -82,74 +80,7 @@ input:is([type=checkbox],[type=radio]) { accent-color: var(--action); }
 .top :is(button,select):focus-visible { outline-color: var(--focus); outline-offset: -2px; }
 /* The arena spans the browser. Navigation and tables share the page grid. */
 main:has(> .fan-view) { padding-top: 0; }
-.gd-page.fan-view #game-scoreboard {
-  width: 100vw; margin-inline: calc(50% - 50vw); border-radius: 0; box-shadow: none;
-  background: var(--stadium);
-}
-.fan-view #game-scoreboard .gd-arena {
-  padding: 16px 4vw 26px;
-  position: relative;
-  isolation: isolate;
-  background: linear-gradient(90deg,#06398430,transparent 45%,transparent 55%,#82142840),
-    linear-gradient(#070f2080,#060b1812 55%,#060d1bf5), #0a1323 url(arena.webp) center 44%/cover;
-}
-.match-banner .arena-mark {
-  position: absolute; inset-block: 0; width: 34%; z-index: -1; overflow: hidden; pointer-events: none;
-  mask-image: linear-gradient(90deg,#000,transparent);
-}
-.match-banner .arena-mark:first-child { left: 0; }
-.match-banner .arena-mark:nth-child(2) { right: 0; mask-image: linear-gradient(270deg,#000,transparent); }
-.match-banner .arena-mark :is(img, svg) {
-  position: absolute; top: 50%; left: -18%; transform: translateY(-50%) rotate(-12deg);
-  height: 168%; width: 105%; object-fit: contain; filter: grayscale(1) brightness(2); opacity: .115;
-}
-.match-banner .arena-mark:nth-child(2) :is(img, svg) { right: -18%; left: auto; transform: translateY(-50%) rotate(12deg); }
-/* Games on the left, the event in the middle, Share on the right. All in the flow, so nothing can jump. */
-.match-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; max-width: calc(1248px - 8vw); margin-inline: auto; }
-.match-top .match-event { grid-column: 2; }
-.match-top > button {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 9px;
-  border: 1px solid color-mix(in srgb, white 22%, transparent); background: color-mix(in srgb, var(--stadium) 45%, transparent); color: white; font: 600 14px/1 var(--sans); cursor: pointer;
-}
-.match-top > button:first-child { justify-self: start; }
-.match-top > button:last-child { grid-column: 3; justify-self: end; }
-.match-top > button:hover { background: color-mix(in srgb, white 14%, transparent); }
-.match-top > button:focus-visible { outline-color: white; }
-.match-top > button .ui-icon { width: 17px; }
-.match-event, .match-meta, .match-meta span { display: flex; align-items: center; justify-content: center; }
-.match-event { gap: 9px; text-align: center; min-height: 44px; font-weight: 610; font-size: 16px; }
-.match-event > .ui-icon { width: 18px; color: var(--brand); }
-.match-event .gd-board-event:focus-visible { outline-color: white; border-radius: 4px; }
-.match-event .gd-board-event { width: auto; gap: 5px; }
-.match-event b { font-weight: 590; letter-spacing: -.015em; }
-.match-meta { gap: 6px 18px; flex-wrap: wrap; font-size: 13px; color: #e2e8f3; font-weight: 480; text-align: center; }
-.match-meta span { gap: 6px; }
-.match-meta .ui-icon { width: 15px; height: 15px; }
-.match-meta span + span:before { content: ''; width: 1px; height: 13px; background: #ffffff47; margin-right: 12px; }
-.match-banner .gd-center { gap: 10px; }
 .gd-scoreline strong { font-variant-numeric: tabular-nums; }
-.match-banner .gd-scoreline strong { text-shadow: 0 6px 18px #0005; }
-.match-banner [data-score] { white-space: nowrap; }
-.match-banner .gd-forfeit-team { grid-row: 1 / 3; align-self: start; gap: 6px; }
-.match-banner .gd-forfeit-team strong { margin: 0; text-wrap: balance; }
-.match-banner .gd-scoreline:has(.gd-forfeit-team) .gd-center { grid-column: 2; grid-row: 1 / 3; }
-@media (max-width: 700px) {
-  .match-banner .gd-center .gd-state-saved { min-width: min-content; width: min-content; overflow-wrap: normal; }
-}
-.match-banner .gd-center .gd-score-period { letter-spacing: -.03em; }
-.match-banner .gd-center .gd-state { font: 600 13px/1.2 var(--sans); letter-spacing: normal; text-transform: none; padding: 6px 10px; border-radius: 5px; }
-.match-banner .gd-center .gd-score-period { font: 650 18px/1.2 var(--sans); }
-.fan-view .match-banner .gd-scoreline { max-width: 1060px; margin: auto; gap: clamp(24px,3vw,48px); padding: 14px 0 26px; }
-.fan-view .match-banner .gd-score-team:not(.gd-forfeit-team) {
-  grid-template-rows: auto auto; align-self: start; gap: 12px clamp(14px,2.2vw,36px);
-}
-.fan-view .match-banner .gd-score-team:not(.gd-forfeit-team) strong {
-  font-size: clamp(76px,9vw,130px); font-weight: 700; line-height: .98; padding-bottom: .12em;
-}
-.fan-view .match-banner .gd-arena .gd-team-name, .match-banner .gd-scheduled-teams b {
-  font: 700 clamp(21px,1.9vw,28px)/1.1 var(--display); letter-spacing: .008em; text-transform: uppercase;
-}
-.fan-view .match-banner .club { width: clamp(76px,8vw,122px); height: clamp(76px,8vw,122px); font-size: 38px; }
 .fan-view .gd-score-team .gd-team-name { align-self: start; overflow-wrap: anywhere; }
 /* Both scores span the same rows even when only one club has a long name. */
 @media (min-width: 562px) {
@@ -160,12 +91,6 @@ main:has(> .fan-view) { padding-top: 0; }
   .fan-view .gd-scoreline .gd-center { grid-column: 2; grid-row: 1 / 3; }
   .fan-view .gd-score-team strong { min-width: 2ch; }
 }
-.match-banner .gd-scheduled-match { padding: 0 0 24px; max-width: 780px; margin: auto; gap: 4px; }
-.match-banner .gd-tipoff { display: block; }
-.match-banner .gd-tipoff strong { font-size: 36px; }
-.match-banner .gd-tipoff span { display: block; }
-.match-banner .gd-scheduled-teams { margin-top: -42px; }
-.match-banner .gd-scheduled-teams > span { align-self: end; }
 .match-menu {
   background: var(--card); box-shadow: 0 1px var(--line);
   margin-inline: calc(50% - 50vw); padding-inline: calc(50vw - 50%); margin-bottom: 24px;
@@ -281,10 +206,6 @@ main:has(> .fan-view) { padding-top: 0; }
 .comparison li i { background: var(--home); border-radius: inherit; }
 .comparison li .away i { background: var(--away); }
 @media (min-width: 861px) and (max-height: 930px) {
-  .fan-view #game-scoreboard .gd-arena { padding-block: 9px 20px; }
-  .fan-view .match-banner .gd-scoreline { padding-block: 8px 19px; }
-  .fan-view .match-banner .club { width: 96px; height: 96px; }
-  .fan-view .match-banner .gd-score-team:not(.gd-forfeit-team) strong { font-size: clamp(94px,9vw,122px); }
   .fan-view .gd-panel:not(.gd-fixtures) { padding-block: 18px; }
   .fan-view .plot { height: 120px; }
   .gd-fixtures .gd-fixture { padding-block: 14px; gap: 8px; }
@@ -296,7 +217,6 @@ main:has(> .fan-view) { padding-top: 0; }
   .quarter-card .team-cell { gap: 6px; }
   .quarter-card .gd-line-score :is(td,th) { font-size: 14px; min-width: 32px; }
   .match-tabs { gap: 20px; }
-  .match-banner .gd-scheduled-teams { margin-top: -28px; }
 }
 @media (max-width: 820px) {
   .fan-view .gd-layout { grid-template-columns: minmax(0,1fr); }
@@ -304,39 +224,13 @@ main:has(> .fan-view) { padding-top: 0; }
   .match-tabs { gap: 14px; }
   .match-menu { margin-bottom: 16px; }
   .match-tabs button { font-size: 14px; min-height: 50px; gap: 5px; }
-  .fan-view .match-banner .gd-scoreline { gap: 20px; }
-  .fan-view .match-banner .gd-score-team:not(.gd-forfeit-team) { gap: 9px 10px; }
 }
 @media (max-width: 680px) {
   .top .gd-header-button, .top .gd-header-button[data-act=signIn] { font-size: 13px; }
   .gd-account, .gd-account-button { font-size: 13px; }
-  .fan-view #game-scoreboard .gd-arena {
-    padding: 8px max(4vw,14px) 18px;
-    background-size: 100% 100%,100% 100%,100% 100%;
-    background-position: center;
-  }
-  /* The bar at the bottom has All games. */
-  .match-top { grid-template-columns: 44px minmax(0,1fr) 44px; gap: 4px; }
-  .match-top > button:first-child { width: 44px; padding: 0; font-size: 0; gap: 0; }
-  .match-top > button:last-child { width: 44px; padding: 0; }
-  .match-top > button:last-child > span { display: none; }
-  .match-event { gap: 6px; font-size: 14px; }
-  .match-event .gd-board-event { gap: 2px; }
-  .match-event > .ui-icon { display: none; }
-  .match-banner .arena-mark { display: none; }
-  .match-meta { gap: 4px 8px; }
-  .match-meta .match-division { display: none; }
-  .match-meta span { gap: 4px; }
-  .match-meta span + span:before { margin-right: 4px; }
-  .match-meta .ui-icon { width: 14px; }
   .match-tabs { justify-content: space-between; gap: 4px; width: 100%; }
   .match-tabs button { font-size: clamp(13px,3.34vw,14px); padding: 0; gap: 4px; }
   .match-tabs .ui-icon { width: 12px; }
-  .match-banner .gd-scheduled-teams { margin: 6px 0 0; }
-  .fan-view .match-banner .gd-scoreline { gap: 12px; padding-block: 14px 20px; }
-  .fan-view .match-banner .gd-arena .gd-team-name,.match-banner .gd-scheduled-teams b { font-size: 16px; }
-  .fan-view .match-banner .club { width: 68px; height: 68px; font-size: 24px; }
-  .fan-view .match-banner .gd-center .gd-score-period { font-size: 16px; }
   .card, .gd-panel { border-radius: 12px; }
   .fan-view .gd-panel:not(.gd-fixtures) { padding: 16px; }
   :is(.card,.sheet,.gd-panel) h2 { font-size: 18px; }
@@ -356,26 +250,8 @@ main:has(> .fan-view) { padding-top: 0; }
   .comparison li small { font-size: 13px; }
   .gd-team-stats table :is(th,td) { padding-inline: 3px; font-size: 13px; }
 }
-@media (max-width: 561px) {
-  .fan-view .match-banner .gd-scoreline:has([data-score]) { grid-template-rows: auto auto auto; row-gap: 7px; }
-  .fan-view .match-banner .gd-score-team:is(.home,.away):not(.gd-forfeit-team) {
-    grid-row: 1 / 4; grid-template-columns: minmax(0,1fr);
-    grid-template-rows: subgrid; align-self: stretch; gap: 7px;
-  }
-  .fan-view .match-banner .gd-score-team:is(.home,.away):not(.gd-forfeit-team) strong { grid-area: auto; font-size: clamp(60px,21vw,92px); line-height: .9; padding: 0; }
-  .fan-view .match-banner .gd-arena .gd-team-name { max-width: 11ch; font-size: clamp(17px,4.7vw,20px); }
-  .fan-view .match-banner .club { width: clamp(52px,15vw,68px); height: clamp(52px,15vw,68px); }
-  .fan-view .match-banner .gd-scoreline { padding-block: 10px 18px; gap: 5px; }
-  .match-banner .gd-scoreline:has([data-score]) .gd-center { grid-column: 2; grid-row: 2; gap: 5px; }
-  .match-banner .gd-center .gd-state { padding: 5px 7px; }
-  .match-meta { line-height: 1.4; }
-}
 @media (max-width: 370px) {
   .top .who { column-gap: 5px; }
-  .match-event { font-size: 13px; }
-  .match-meta .ui-icon { display: none; }
-  .match-meta { display: grid; gap: 2px; }
-  .match-meta span + span::before { display: none; }
   .match-tabs { gap: 3px; }
   .match-tabs button { flex-shrink: 0; font-size: 13px; gap: 3px; }
   .match-tabs .long-tab { display: none; }
@@ -385,50 +261,36 @@ main:has(> .fan-view) { padding-top: 0; }
 
 /* Event directory and registration */
 .tcard .event-cover {
-  display: flex; flex-direction: column; justify-content: center; color: white;
-  padding: clamp(24px,3vw,40px); background: var(--stadium); gap: 12px;
+  display: flex; flex-direction: column; justify-content: flex-end; color: white; min-height: clamp(210px,20vw,270px);
+  padding: 22px clamp(20px,2.2vw,28px); background: var(--stadium); gap: 8px;
 }
 .tcard .event-cover:is(.rim,.ball) {
-  background: linear-gradient(90deg, var(--stadium), color-mix(in srgb,var(--stadium) 78%,transparent) 45%, transparent 100%),
-    var(--photo) center right / cover no-repeat var(--stadium);
+  background: linear-gradient(transparent 20%, rgba(8,14,28,.86) 92%), linear-gradient(90deg, rgba(8,14,28,.74), transparent 72%),
+    var(--photo) center / cover no-repeat var(--stadium);
 }
 .tcard .event-cover h2 {
-  font: 700 clamp(32px,3.3vw,48px)/1.02 var(--display);
+  font: 700 clamp(34px,3.4vw,50px)/.98 var(--display);
   letter-spacing: -.01em; text-transform: uppercase; color: white; margin: 0; text-wrap: balance;
 }
 .tcard .event-cover > * { max-width: 74%; overflow-wrap: anywhere; }
-.tcard .event-cover p { margin: 0; color: white; font-size: 14px; }
-.event-date { display: flex; flex-wrap: wrap; gap: 4px 12px; font-weight: 600; font-size: 14px; }
+.tcard .event-cover p { margin: 0; color: #e4ebf7; font-size: 15px; }
+.event-date { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-weight: 600; font-size: 15px; }
 .event-date small { color: var(--on-stadium); border-left: 1px solid currentColor; padding-left: 12px; font-weight: 500; }
-.event-entry { display: flex; flex-direction: column; gap: 16px; padding: 24px clamp(24px,2.4vw,32px); min-width: 0; }
+.event-entry { display: flex; flex-direction: column; gap: 16px; padding: 20px clamp(18px,2.2vw,28px) 24px; min-width: 0; }
 .event-name { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; }
 .event-name strong { font-size: 18px; letter-spacing: -.025em; font-weight: 650; }
 .event-name span, .capacity-preview small { color: var(--mut); font-size: 13px; }
 .event-preview { min-height: 72px; padding: 0; }
-.matchup-preview {
-  display: grid; grid-template-columns: minmax(0,1fr) auto 18px; gap: 24px;
-  align-items: center; border: 0; text-align: left; color: var(--ink); cursor: pointer;
-  font: 600 15px/1.3 var(--sans); background: none;
-}
-.matchup-preview:hover .preview-side > span:not(.club) { text-decoration: underline; text-underline-offset: 3px; }
-.matchup-preview > .ui-icon { color: var(--mut); width: 18px; }
-.preview-clock {
-  grid-area: 1 / 2; display: grid; gap: 4px; justify-items: center;
-  font-size: 14px; font-weight: 600; padding-left: 24px; border-left: 1px solid var(--line);
-}
-.preview-status { color: var(--signal); }
-.preview-side { display: flex; align-items: center; gap: 10px; overflow-wrap: anywhere; }
-.preview-side + .preview-side { margin-top: 8px; }
-.preview-side b { margin-left: auto; font: 700 26px/1 var(--display); font-variant-numeric: tabular-nums; }
-.preview-side .club { width: 28px; height: 28px; }
-.capacity-preview { display: flex; align-items: center; gap: 16px; }
+.capacity-preview { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 14px 16px; }
+/* How full the field is. */
+.spots { grid-column: 1 / -1; height: 8px; border-radius: 8px; background: linear-gradient(var(--action) 0 0) 0 / calc(var(--full) * 100%) 100% no-repeat var(--track); }
 .capacity-preview strong { font: 700 56px/1 var(--display); }
 .capacity-preview span { font-weight: 600; }
 .capacity-preview small { display: block; font-weight: 450; margin-top: 3px; }
 .capacity-division b { color: var(--ink); font-weight: 600; }
 .event-details { margin: auto 0 0; font-size: 14px; color: var(--mut); }
 .event-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.event-actions button { min-height: 44px; flex: 1 1 auto; }
+.event-actions button { min-height: 50px; flex: 1 1 auto; border-radius: 12px; font-size: 15px; }
 .event-actions [data-act=tRegister] { background: var(--action); color: var(--on-action); border-color: transparent; }
 .event-actions [data-act=tRegister]:hover { background: color-mix(in srgb,var(--action) 90%,var(--on-action)); }
 @media(max-width:780px) {
@@ -438,19 +300,11 @@ main:has(> .fan-view) { padding-top: 0; }
 }
 @media(max-width:480px) {
   .event-entry { padding: 16px; }
-  .matchup-preview { gap: 10px; font-size: 14px; }
-  .preview-side { gap: 6px; }
-  .preview-side .club { width: 22px; height: 22px; }
-  .preview-clock { padding-left: 12px; }
   .event-actions button { font-size: 13px; padding-inline: 8px; }
   .event-details { font-size: 13px; }
 }
 @media(max-width:380px) {
   .event-actions .ui-icon { display: none; }
-  .matchup-preview { gap: 6px; grid-template-columns: minmax(0,1fr) auto 14px; }
-  .preview-clock { padding-left: 6px; }
-}
-@media(max-width: 600px) {
 }
 .event-actions button, .event-hub .tour-head-actions button, .tour-heading .back {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -817,6 +671,20 @@ main:has(> .fan-view) { padding-top: 0; }
   color: #fff; padding-bottom: 20px;
   background: linear-gradient(97deg,#101d33 30%,#111e36a8),url(court.svg) right 8% center / auto 154% no-repeat,#1b3356;
 }
+.tour-heading:is(.rim,.ball):not(.event-hub, .compact) .event-title {
+  background: linear-gradient(90deg,var(--stadium) 34%,transparent 78%),linear-gradient(transparent 30%,rgba(8,14,28,.7)),var(--cover) right center / 74% auto no-repeat,var(--stadium);
+}
+@media(max-width: 680px) {
+  .tour-heading:is(.rim,.ball):not(.event-hub, .compact) .event-title { background: linear-gradient(90deg,var(--stadium) 30%,rgba(8,14,28,.8) 66%,rgba(8,14,28,.5)),var(--cover) right -10vw center / auto 118% no-repeat,var(--stadium); }
+}
+/* On a wide screen the tournament's menu shares the title's line. */
+@media(min-width: 681px) {
+  .tour-heading:not(.event-hub) .event-title { display: grid; grid-template-columns: minmax(0,1fr) auto; column-gap: 10px; }
+  .tour-heading:not(.event-hub) .event-links { display: contents; }
+  .tour-heading:not(.event-hub) .event-links .back { justify-self: start; grid-column: 1 / -1; }
+  .tour-heading:not(.event-hub) .event-links > :last-child:not(.back) { grid-area: 2 / 2; align-self: end; }
+  .tour-heading:not(.event-hub) .tour-heading-row { grid-area: 2 / 1; }
+}
 .tour-heading:not(.event-hub) h1 {
   font: 700 clamp(29px,3.2vw,44px)/1.07 var(--display); text-transform: uppercase;
   letter-spacing: -.01em; color: white;
@@ -886,7 +754,6 @@ main:has(> .fan-view) { padding-top: 0; }
   .director-actions button { flex: 1; }
   .shared-builder .schedule-builder-publish { flex: 1; min-width: 170px; }
 }
-.shared-builder .court-agenda-teams { overflow-wrap: anywhere; }
 .shared-builder .agenda-event { font-size: 13px; margin-bottom: 4px; }
 .director-actions .btn { display: inline-flex; justify-content: center; gap: 7px; align-items: center; }
 .event-cover:not(.rim,.ball) {
@@ -904,19 +771,6 @@ main:has(> .fan-view) { padding-top: 0; }
   background: var(--card);
   border-bottom: 1px solid var(--line);
 }
-.shared-builder .court-agenda { margin-top: 0; }
 @media(min-width: 780px) {
-  .shared-builder .court-agenda-game { align-items: center; gap: 16px; padding-block: 14px; }
-  .shared-builder .court-agenda-time { font-weight: 620; font-variant-numeric: tabular-nums; }
-  .shared-builder .court-agenda-teams {
-    display: grid;
-    grid-template-columns: 1.15fr 1fr 1fr;
-    grid-template-rows: auto auto;
-    column-gap: 22px;
-    align-items: center;
-  }
-  .shared-builder .court-agenda-teams .agenda-event { grid-area: 1/1/3/2; font-size: 14px; margin: 0; }
-  .shared-builder .court-agenda-teams > span { grid-column: 2; }
-  .shared-builder .court-agenda-teams .agenda-venue { grid-area: 1/3/3/4; }
   .shared-builder .fixture-change { grid-column: 2/4; }
 }

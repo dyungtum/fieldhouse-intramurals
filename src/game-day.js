@@ -1,7 +1,8 @@
 import {arena,fly,wake} from './arena.js';
 import {contactOf,court,describe,feed,jersey,legend,reels,rimLabel,rimMap,shotDistance,splits,youthCourt} from './gamecast.js';
 import {collections,openReplays,shotBook} from './replays.js';
-import { arenaMark, crest, icon } from './identity.js';
+import { crest, icon } from './identity.js';
+import { stageArt, stageMatch, stageStyle } from './stage.js';
 import { calm, tick } from './motion.js';
 import { canScore, canSeeTournamentStats } from './demo-auth.js';
 import { ScoreConflictError, ScoreMatchupError, periodLabel, periodScores, playerLines, playerStats, statNames, isStat, rosterFor, leadSummary, scoreProgression, scoreSnapshot, scoringEvents, scoringState, shownScoring, isNumberOnly, numberAndName, pointsFor, shotValues, sides } from './scoring.js';
@@ -243,23 +244,23 @@ export function createGameDay({ records, account, requestAccess, poolStandings, 
       ${previousSchedule?`<p class="gd-previous-schedule">${esc(previousSchedule)}</p>`:''}</div>`
       : `<div class="gd-scoreline">${renderSide('home')}${middle}${renderSide('away')}</div>`;
     if (fan) {
-      const date = game.when && !scheduled ? formatDate(game.when) : '';
-      return `<section id="game-scoreboard" class="gd-board match-banner" aria-label="Scoreboard" tabindex="-1">
-        <div class="gd-arena">
-          ${sides.map(side=>arenaMark(game[side])).join('')}
-          <div class="match-top">${gamesBack}
-            <div class="match-event">${icon('trophy')}${eventHeading}</div>${share}</div>
-          ${matchup}
-          <div class="match-meta">${date ? `<span>${icon('games')}${esc(date)}</span>` : ''}
-            <span>${icon('pin')}${esc(court)}</span><span class="match-division">${division}</span>
-          </div>
+      const date = game.when && !scheduled ? formatDate(game.when) : '', over = game.status === 'final' || game.status === 'forfeit';
+      const side = (key, other) => ({ id: game[key], name: labels[key].name,
+        score: scheduled ? undefined : game.status === 'forfeit' ? (game[key] === game.forfeit ? 'FF' : 'W') : (key === 'home' ? game.hs : game.as) ?? '—',
+        lost: over && (game.status === 'forfeit' ? game[key] === game.forfeit : (key === 'home' ? game.hs < game.as : game.as < game.hs)) });
+      const state = game.status === 'live' && !usingSavedSchedule() ? `<span class="stage-period">${period}</span>` : badge;
+      return `<section id="game-scoreboard" class="stage game-stage" style="${stageStyle(game.home, game.away)}" aria-label="Scoreboard" tabindex="-1">${stageArt(game.home, game.away)}
+        <div class="stage-in">
+          <div class="match-top">${gamesBack}<div class="match-event">${eventHeading}</div>${share}</div>
+          ${stageMatch({ home: side('home'), away: side('away'), live: game.status === 'live' && !usingSavedSchedule(), state: `${game.status === 'live' && !usingSavedSchedule() ? badge : ''}${state}`, when: time || day, day: time ? day : '' })}
+          <div class="stage-foot"><p>${[date, ...court.split(' · '), records.leagues[game.league]?.name || 'Basketball'].filter(Boolean).map(part => `<span>${esc(part)}</span>`).join(' · ')}</p>${previousSchedule ? `<p>${esc(previousSchedule)}</p>` : ''}</div>
         </div>
         <p class="vh" aria-live="polite" aria-atomic="true">${esc(gameAnnouncement(game))}</p>
       </section>`;
     }
     const freshness=isShort&&usingSavedSchedule()?savedScheduleFreshness():'';
-    return `<section id="game-scoreboard" class="gd-board" aria-label="Scoreboard" tabindex="-1">
-      <div class="gd-arena">
+    return `<section id="game-scoreboard" class="gd-board" style="${stageStyle(game.home, game.away)}" aria-label="Scoreboard" tabindex="-1">
+      <div class="gd-arena">${stageArt(game.home, game.away)}
       <div class="gd-board-top">
         <div class="gd-board-location">${eventHeading}<span>${isShort?'':icon('pin')}<span class="gd-board-division">${division} · </span>${esc(court)}</span>${freshness?`<small class="gd-board-saved-time">${esc(freshness)}</small>`:''}</div>
         ${isShort || scheduled ? badge : ''}
@@ -586,7 +587,7 @@ export function createGameDay({ records, account, requestAccess, poolStandings, 
   const boardWatch = typeof IntersectionObserver === 'function' ? new IntersectionObserver(([entry]) =>
     document.documentElement.classList.toggle('score-away', !entry.isIntersecting && entry.boundingClientRect.top < 0)) : null;
   function watchBoard() {
-    const board = document.querySelector('#game-scoreboard .gd-scoreline');
+    const board = document.querySelector('#game-scoreboard :is(.gd-scoreline, .stage-match)');
     if (board === watchedBoard) return;
     boardWatch?.disconnect();
     document.documentElement.classList.remove('score-away');

@@ -49,6 +49,9 @@ const colors = [
 ];
 const hash = text => { let value = 7; for (const letter of text) value = (value * 31 + letter.charCodeAt(0)) >>> 0; return (value ^ value >>> 9) >>> 0; };
 
+// The team's own color, for the light behind its crest.
+export const teamColor = name => colors[hash(String(name).trim().toLowerCase()) % colors.length][0];
+
 export function teamSymbol(name) {
   // The mascot is normally the last word, so read the name from the end.
   for (const word of String(name).toLowerCase().replace(/['’]/g, '').match(/[a-z]+/g)?.reverse() || []) {

@@ -593,9 +593,7 @@ button:not(:disabled):active { filter: brightness(.92); }
 .gd-page[data-game-day-view]:not(.gd-short-scorekeeper) .gd-game, .gd-rail { display: grid; gap: 20px; }
 .club { vertical-align: middle; object-fit: contain; flex-shrink: 0; }
 .team-cell { display: flex; align-items: center; gap: 10px; }
-.court-agenda-teams .club,.pool td .club { margin-inline-end: 8px; }
-.court-agenda-teams b:has(.club) { display: flex; align-items: center; }
-.court-agenda-teams > span:has(.club) + span { margin-top: 6px; }
+.pool td .club { margin-inline-end: 8px; }
 }
 @media (max-width: 680px) {
   .top .gd-header-button[data-act="signIn"] { padding-inline: 10px; font-size: 14px; gap: 5px; }
@@ -615,14 +613,12 @@ button:not(:disabled):active { filter: brightness(.92); }
   padding: 0; background: var(--card); box-shadow: 0 0 0 1px var(--gd-outline); overflow: hidden;
 }
 .gd-arena {
-  background: linear-gradient(#060c1b40, #060c1b20 55%, #060b19e6), #0a1223 url(arena.webp) center/100% 100% no-repeat;
-  text-shadow: 0 2px 8px #0008;
+  position: relative; isolation: isolate; overflow: hidden; background: var(--stadium);
 }
 .gd-short-scorekeeper .gd-board {
-  background: linear-gradient(#061124c9,#061124a6), #0a1223 url(arena.webp) center 42%/cover;
-  padding-bottom: 10px;
+  position: relative; isolation: isolate; overflow: hidden; background: var(--stadium); padding-bottom: 10px;
 }
-.gd-short-scorekeeper .gd-arena { background: none; text-shadow: none; }
+.gd-short-scorekeeper .gd-arena { position: static; background: none; }
 /* A short phone gives the room to the buttons. */
 @media (max-height: 720px) {
   .gd-short-scorekeeper .gd-score-team strong { font-size: 50px; }
@@ -759,16 +755,13 @@ button:not(:disabled):active { filter: brightness(.92); }
 }
 @media (forced-colors:active) {
   .plot .away { stroke-dasharray: 5 5; }
-  .gd-arena { background: Canvas; text-shadow: none; }
+  .gd-arena { background: Canvas; }
 }
 
 @media (max-width: 480px) {
   .gd-sign-in { padding: 16px; }
 }
 @media (max-width: 540px) {
-  .gd-page:not(.gd-short-scorekeeper) .gd-arena {
-    background-image: linear-gradient(#060b19af, #060b1955 40%, #060b19df), url(arena.webp);
-  }
   .gd-page:has(.gd-controls) .gd-arena .club { display: none; }
   .gd-page:has(.gd-controls) .gd-scoreline { padding-block: 8px 0; }
   .gd-page:has(.gd-controls):not(.gd-short-scorekeeper) .gd-arena { padding-block: 14px; }
