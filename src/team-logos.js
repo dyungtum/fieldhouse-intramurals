@@ -38,7 +38,7 @@ const mascots = {
   fin: 'shark barracuda marlin',
   waves: 'wave tide surf tsunami riptide current',
   sun: 'sun sunshine solar',
-  ball: 'hoop hooper baller basketball swish bucket net',
+  ball: 'hoop hooper baller basketball swish bucket',
 };
 const symbolFor = new Map(Object.entries(mascots).flatMap(([symbol, words]) => words.split(' ').map(word => [word, symbol])));
 // Main color, darker edge and light detail. Orange stays reserved for the main action.

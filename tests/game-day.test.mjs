@@ -23,6 +23,7 @@ function gameDay(t, role) {
     records, account: () => demoAccounts.find(account => account.role === role),
     visible: () => true, publishedGame: () => true, publishedTournament: () => true,
     usingSavedSchedule: () => false, viewTitle: () => 'Game day', formatDate: String,
+    gameCards: games => games.map(game => game.id).join(' '),
     esc: String, draw: () => {}, closeDialog: () => {}
   });
 }

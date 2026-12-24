@@ -1,7 +1,7 @@
 import {arena,fly,wake} from './arena.js';
 import {contactOf,court,describe,feed,jersey,legend,reels,rimLabel,rimMap,shotDistance,splits,youthCourt} from './gamecast.js';
 import {collections,openReplays,shotBook} from './replays.js';
-import { crest, icon } from './identity.js';
+import { crest, icon, matchColors } from './identity.js';
 import { stageArt, stageMatch, stageStyle } from './stage.js';
 import { calm, tick } from './motion.js';
 import { canScore, canSeeTournamentStats } from './demo-auth.js';
@@ -51,7 +51,7 @@ function percentage(makes, attempts) {
   return attempts ? `${Math.round(100 * makes / attempts)}%` : '—';
 }
 
-export function createGameDay({ records, account, requestAccess, poolStandings, refreshGames, gameRoute, publishedGame, publishedTournament = () => false, visibleTournament = publishedTournament, previousScheduleText = () => '', visible, usingSavedSchedule, savedScheduleFreshness = () => '', startsLater = () => false, extraActions = () => [], moreMenu = () => '', infoTip = () => '', esc, formatDate, shortDate = formatDate, save, draw, patchChildren, openForm, openDialog, closeDialog, resumeDialog, confirm, fail }) {
+export function createGameDay({ records, account, requestAccess, poolStandings, teamNote = () => '', gameCards = () => '', refreshGames, gameRoute, publishedGame, publishedTournament = () => false, visibleTournament = publishedTournament, previousScheduleText = () => '', visible, usingSavedSchedule, savedScheduleFreshness = () => '', startsLater = () => false, extraActions = () => [], moreMenu = () => '', infoTip = () => '', esc, formatDate, shortDate = formatDate, save, draw, patchChildren, openForm, openDialog, closeDialog, resumeDialog, confirm, fail }) {
   let gameId = '';
   let historicalGame = '';
   try {
@@ -245,16 +245,14 @@ export function createGameDay({ records, account, requestAccess, poolStandings, 
       : `<div class="gd-scoreline">${renderSide('home')}${middle}${renderSide('away')}</div>`;
     if (fan) {
       const date = game.when && !scheduled ? formatDate(game.when) : '', over = game.status === 'final' || game.status === 'forfeit';
-      const side = (key, other) => ({ id: game[key], name: labels[key].name,
+      const side = (key, other) => ({ id: game[key], name: labels[key].name, note: teamNote(game[key]),
         score: scheduled ? undefined : game.status === 'forfeit' ? (game[key] === game.forfeit ? 'FF' : 'W') : (key === 'home' ? game.hs : game.as) ?? '—',
         lost: over && (game.status === 'forfeit' ? game[key] === game.forfeit : (key === 'home' ? game.hs < game.as : game.as < game.hs)) });
       const state = game.status === 'live' && !usingSavedSchedule() ? `<span class="stage-period">${period}</span>` : badge;
-      return `<section id="game-scoreboard" class="stage game-stage" style="${stageStyle(game.home, game.away)}" aria-label="Scoreboard" tabindex="-1">${stageArt(game.home, game.away)}
-        <div class="stage-in">
-          <div class="match-top">${gamesBack}<div class="match-event">${eventHeading}</div>${share}</div>
-          ${stageMatch({ home: side('home'), away: side('away'), live: game.status === 'live' && !usingSavedSchedule(), state: `${game.status === 'live' && !usingSavedSchedule() ? badge : ''}${state}`, when: time || day, day: time ? day : '' })}
-          <div class="stage-foot"><p>${[date, ...court.split(' · '), records.leagues[game.league]?.name || 'Basketball'].filter(Boolean).map(part => `<span>${esc(part)}</span>`).join(' · ')}</p>${previousSchedule ? `<p>${esc(previousSchedule)}</p>` : ''}</div>
-        </div>
+      return `<section id="game-scoreboard" class="stage game-stage" style="${stageStyle(game.home, game.away)}" aria-label="Scoreboard" tabindex="-1">
+        <div class="match-top">${gamesBack}<div class="match-event">${eventHeading}</div>${share}</div>
+        ${stageMatch({ home: side('home'), away: side('away'), live: game.status === 'live' && !usingSavedSchedule(), state, when: time || day, day: time ? day : '' })}
+        <div class="stage-foot"><p>${game.status === 'live' && !usingSavedSchedule() ? badge : ''}${[date, ...court.split(' · '), records.leagues[game.league]?.name || 'Basketball'].filter(Boolean).map(part => `<span>${esc(part)}</span>`).join(' ')}</p>${previousSchedule ? `<p>${esc(previousSchedule)}</p>` : ''}</div>
         <p class="vh" aria-live="polite" aria-atomic="true">${esc(gameAnnouncement(game))}</p>
       </section>`;
     }
@@ -404,19 +402,42 @@ export function createGameDay({ records, account, requestAccess, poolStandings, 
     const others = available.filter(game => game.id !== current.id)
       .sort((a, b) => (b.status === 'live') - (a.status === 'live') || (b.tour === current.tour) - (a.tour === current.tour) || near(a) - near(b)).slice(0, 3);
     if (!others.length) return '';
-    const rows = others.map(game => {
-      const trailing = key => game.status === 'final' && (key==='home' ? game.hs<game.as : game.as<game.hs);
-      const teamRow = (key, points) => `<span class="gd-fixture-team${trailing(key)?' trailing':''}">${crest(game[key],teamName(game[key]))}<b>${esc(teamName(game[key]))}</b> ${
-        game.status === 'scheduled' ? '' : game.status === 'forfeit' ? `<span>${game[key] === game.forfeit ? 'Forfeited' : 'Win'}</span>` :
-          `<span class="gd-fixture-score">${esc(points ?? 0)}</span>`}</span>`;
-      return `<li><button type="button" class="gd-fixture" data-act="gdOpen" data-id="${esc(game.id)}">
-        <span class="gd-fixture-teams">${teamRow('home', game.hs)} <span class="vh">versus</span> ${teamRow('away', game.as)}</span>
-        <span class="gd-fixture-context">${game.status === 'scheduled' ? '' : `<span class="gd-fixture-state${game.status === 'live' && !usingSavedSchedule() ? ' live' : ''}">${esc(status(game))}</span>`}
-          <span>${esc(formatDate(game.when))}</span></span>
-      </button></li>`;
-    }).join('');
-    return `<aside class="gd-panel gd-fixtures" aria-labelledby="gd-games-title">
-      <h2 id="gd-games-title">Other games</h2><ul class="gd-fixture-list">${rows}</ul></aside>`;
+    return `<section class="block gd-fixtures" aria-labelledby="gd-games-title"><h2 id="gd-games-title">Other games</h2>${gameCards(others)}</section>`;
+  }
+
+  // Both teams' results in this event, side by side. Forfeits count in the record, not in the points.
+  function matchup(game) {
+    const event = game.tour ? 'tour' : 'league';
+    const teams = sides.map(side => {
+      const id = game[side], team = { w: 0, l: 0, t: 0, gp: 0, pf: 0, pa: 0 };
+      team.games = Object.values(records.games).filter(row => game[event] && row[event] === game[event] && ['final', 'forfeit'].includes(row.status) && [row.home, row.away].includes(id))
+        .sort((a, b) => (b.when || '').localeCompare(a.when || '')).map(row => {
+          const [us, them] = row.home === id ? [row.hs, row.as] : [row.as, row.hs], forfeit = row.status === 'forfeit';
+          const mark = forfeit ? row.forfeit === id ? 'l' : 'w' : us > them ? 'w' : us < them ? 'l' : 't';
+          team[mark]++;
+          if (!forfeit) { team.gp++; team.pf += us; team.pa += them; }
+          return { row, mark, text: forfeit ? 'Forfeit' : `${us}–${them}`, other: row.home === id ? row.away : row.home };
+        });
+      return team;
+    });
+    if (!teams.every(team => team.games.length)) return '';
+    const each = (total, team) => team.gp ? total / team.gp : 0;
+    const rows = [
+      ['Record', team => team.w / team.games.length, team => [team.w, team.l, ...team.t ? [team.t] : []].join('–')],
+      ['Points a game', team => each(team.pf, team)], ['Points allowed', team => each(team.pa, team)],
+    ].map(([label, number, text = team => team.gp ? number(team).toFixed(1) : '–']) => {
+      const scale = label === 'Record' ? 1 : Math.max(1, ...teams.map(number));
+      const value = i => `<div class="${sides[i]}"><b>${text(teams[i])}</b><span aria-hidden="true"><i style="width:${100 * number(teams[i]) / scale}%"></i></span></div>`;
+      return `<li>${value(0)}<h3>${label}</h3>${value(1)}</li>`;
+    });
+    const words = { w: 'Won', l: 'Lost', t: 'Tied' };
+    const results = (team, side) => `<ul aria-label="${esc(teamName(game[side]))}">${team.games.slice(0, 3).map(({ row, mark, text, other }) => {
+      const inside = `<i class="${mark}" aria-hidden="true">${mark.toUpperCase()}</i><span class="vh">${words[mark]}</span><b>${text}</b>${crest(other, teamName(other))}<em>${esc(teamName(other))}</em>`;
+      return `<li>${row.id !== game.id && canOpen(row) ? `<button type="button" data-act="gdOpen" data-id="${esc(row.id)}">${inside}</button>` : `<div>${inside}</div>`}</li>`;
+    }).join('')}</ul>`;
+    return `<section class="gd-panel comparison matchup" style="${matchColors(game.home, game.away)}"><h2>${game.tour ? 'Tournament so far' : 'Season so far'}</h2>
+      <div class="matchup-cols"><div><div class="comparison-teams">${sides.map(side => `<span>${crest(game[side], teamName(game[side]))}${esc(teamName(game[side]))}</span>`).join('')}</div>
+      <ul>${rows.join('')}</ul></div><div class="form"><h3>Latest results</h3>${teams.map((team, i) => results(team, sides[i])).join('')}</div></div></section>`;
   }
 
   function boxScore(game) {
@@ -881,18 +902,19 @@ export function createGameDay({ records, account, requestAccess, poolStandings, 
     const panel = current === 'teams' ? comparison(game)
       : current !== 'summary' ? `<section class="gd-panel gd-details">${playerView(game, current)}</section>`
       : flow || quarters;
-    const others = fixtures(available,game);
+    const others = current === 'summary' ? fixtures(available,game) : '';
+    const preview = panel ? '' : matchup(game);
     return `<div class="gd-page fan-view${current === 'summary' ? '' : ' compact'}" data-game-day-view="${esc(game.id)}" data-view-account="${esc(account()?.id || '')}">
       <h1 class="vh" tabindex="-1">${esc(gameName(game))}</h1>
       ${scoreStrip(game, current, canSee)}
       ${scoreboard(game, false, labels, true, share)}
       ${hasStats ? `<div class="match-menu">${viewTabs(game, current, canSee)}</div>` : ''}
       ${saved}
-      <div class="gd-layout${current === 'summary' ? '' : ' gd-wide'}">
-        <div class="gd-game">${panel || eventCard(game)}</div>
-        ${flow ? quarters : ''}
-        ${others ? `<div class="gd-rail">${others}</div>` : ''}
+      <div class="gd-layout${current === 'summary' ? preview || !flow ? ' preview' : '' : ' gd-wide'}">
+        <div class="gd-game">${panel || preview || eventCard(game)}</div>
+        ${flow ? quarters : preview && game.pool && !game.cross ? eventCard(game) : ''}
       </div>
+      ${others}
     </div>`;
   }
 
@@ -903,7 +925,7 @@ export function createGameDay({ records, account, requestAccess, poolStandings, 
     const division = records.leagues[game.league]?.name;
     const heading = rows.length ? 'Pool '+game.pool+' standings' : division || event.name;
     return `<section class="gd-panel matchup-info"><h2>${esc(heading)}</h2>
-      ${rows.length ? `<table aria-label="${esc(heading)}"><thead><tr>
+      ${rows.length ? `<table class="standing" aria-label="${esc(heading)}"><thead><tr>
         <th scope="col">Team</th><th class="n" scope="col" aria-label="Wins">W</th>
         <th class="n" scope="col" aria-label="Losses">L</th>${ties?'<th class="n" scope="col" aria-label="Ties">T</th>':''}
         <th class="n" scope="col" aria-label="Points for">PF</th><th class="n" scope="col" aria-label="Points against">PA</th>

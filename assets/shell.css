@@ -62,7 +62,8 @@ main > .gd-heading { margin: 0; }
   .top .brand { font-size: 27px; gap: 7px; }
   .bar-title { letter-spacing: -.005em; }
   .named-bar .wordmark, body:not(.named-bar) .bar-title { display: none; }
-  .top .brand .bar-title { transform: none; }
+  .top .brand .bar-title { transform: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .named-bar .top .brand { min-width: 0; }
   /* The bar already says where you are. */
   .named-bar main > .gd-heading > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .named-bar main > .gd-heading:not(:has(> :nth-child(2))) { display: contents; }

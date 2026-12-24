@@ -53,12 +53,12 @@ Use the CSS variables, never raw hex codes, so light and dark mode both work. Th
 Rules:
 - Orange is for attention, not decoration. Don't use it for large backgrounds or body text.
 - Home blue and Away red only mean "home team" and "away team." Don't reuse them for other meanings.
-- **Team colors** light a game or a team: `matchColors(home, away)` in `src/identity.js` sets `--c1` and `--c2` from the crests. Use them only on the stage, a live game card, a followed team and the team band, always mixed into Stadium so white text stays readable. Charts, courts and the scoring panel keep Home blue and Away red, where a color has to mean a side.
+- **Team colors** light a game or a team: `matchColors(home, away)` in `src/identity.js` sets `--c1` and `--c2` from the crests. Use them only on the stage, a live game card, a followed team and the team band, always as `--f1` and `--f2`, which are dark enough for white text on any crest color. Charts, courts and the scoring panel keep Home blue and Away red, where a color has to mean a side.
 - Red only means something is wrong or live. Never use it for a normal button.
 
 **Schedule colors** (`TCOL` in `src/app.js`): each division gets its own color on schedule cards. In a one-division tournament the color shows the pool instead. Pool games are light, tinted cards. Bracket games are dark cards with a trophy. Always pair the color with a label, and keep the key above the schedule. These colors avoid orange, home blue, away red and status green on purpose.
 
-**Brackets** use the same page, card and line colors as the rest of the app, so they follow light and dark mode. Gold (or silver for a Silver bracket) marks only the winner's path and the champion.
+**Brackets** use the same page, card and line colors as the rest of the app, so they follow light and dark mode. They stand on the page, and every game in them is a card. The champion's card is a field of their team color with the trophy on the dark end. Gold (or silver for a Silver bracket) marks only the winner's path and the champion.
 
 ## Typography
 
@@ -103,10 +103,11 @@ There are four patterns. Don't add a fifth.
 | More menu | `moreMenu()` in `src/menu.js` | Actions people need less often. It drops down on a computer and slides up from the bottom on a phone. |
 
 - Every role gets the same places in the same order: Home, Games, Tournaments (or Leagues), Quick play. A league adds My team or People before Quick play. Never more than five, and never a More button in the bar.
-- **Home** answers "what matters now?" The stage shows the live or next game with the one main button. Below it: the teams someone follows (or a row of crests to pick from), up to six more games, and the tournaments as posters.
+- **Home** answers "what matters now?" The stage shows the live or next game with the one main button. Below it: the teams someone follows (or a row of crests to pick from), three games under Up next, three under Latest scores, and the tournaments as posters.
 - **On a phone the top bar carries the page's name** (`nameBar()` in `src/app.js`), so the page doesn't spend a line on it. The bottom bar is light and the current place has a filled orange icon.
 - **A page inside a place keeps that place lit.** A game sits inside Games, so Games stays underlined and the page has a "‹ Games" link at the top. Tapping a place always opens its list, not the last thing you had open there.
 - **Setup and records live in the account menu:** Staff, Settings and Player history. They are pages people need now and then, so they don't take a place in the bar.
+- **Games are listed by day.** The day is the heading (Tomorrow, then the date), so a card only says the time and the court.
 - Two views of the same list are a `.seg` beside the page title, such as Schedule and Results, or Schedule and Standings.
 - An event introduces itself with artwork, dates and sign-up buttons on its first tab and Event info. On the other tabs the header shrinks to the name (`.tour-heading.compact`).
 - On a phone or tablet, live scoring is its own tab. Stats never stack under the scoring panel.
@@ -158,7 +159,8 @@ Smooth and quiet. Motion shows where something came from or what changed. It nev
 
 - `src/motion.js` runs it after each redraw: a new screen fades up block by block, a new tab only moves its own content, and blocks further down fade up as they scroll into view.
 - The orange underline and the raised segment slide to the new choice. Menus, dialogs and fold-outs ease open. A score ticks over when it changes.
-- Keep it between 120 and 380 milliseconds, and use `--ease`. Move things 12px at most, except a sheet that comes from the edge of the screen.
+- Opening a game carries its two crests from the card to the scoreboard (`crestFlight()` in `src/app.js`, 420 milliseconds). Nothing else flies.
+- Keep everything else between 120 and 380 milliseconds, and use `--ease`. Move things 12px at most, except a sheet that comes from the edge of the screen.
 - A live update never replays an entrance. Nothing loops, except the LIVE dot and a picture that is waiting for the unit.
 - Hover styles go inside `@media(hover:hover)`. On a touch screen they would stick to the last thing tapped.
 - With "reduce motion" on, everything appears at once. Check `calm()` before any scripted motion.
@@ -168,7 +170,9 @@ Smooth and quiet. Motion shows where something came from or what changed. It nev
 A page is made of blocks (`block(title, body, more)` in `src/app.js`). The heading stands on the page and the cards sit under it. Never put cards inside a card with its own heading.
 
 - Cards are white with 16px rounded corners and a soft shadow (`--lift`), on the light gray page. Leave 26 to 40px between blocks.
-- **The game card** (`gameTile()`, used by `gameRow()` and the schedule) is the only way to show a game in a list: both crests, names and scores, then when and where after a thin line. The winner is ink, the other team is gray. A live game is lit in its teams' colors.
+- **The game card** (`gameTile()`, used by `gameRow()` and the schedule) is the only way to show a game in a list: both crests, names and scores, then when and where after a thin line. The winner is ink, the other team is gray. A live game is a small scoreboard: each team on its own color, cut at the slant, with the clock on the dark end. Alone on its row it becomes one wide line.
+- **Standings** look the same everywhere: position, crest, name, then wins and losses in the score font. Points are gray. Teams that advance have a green position and a green line under the last one in.
+- **Tournament so far** (`matchup()` in `src/game-day.js`) fills a game page before the first play and after a game without stats. It only uses real results.
 - **League cards** show the name, the sport and size, the crests of its teams and its stage.
 - **Posters** (`posterRow()`) show a tournament by its photo, dates and name.
 - **Fact cards** (`.fact`) answer one question each on Event info: When, Where, Teams, Format.
@@ -193,10 +197,11 @@ A page is made of blocks (`block(title, body, more)` in `src/app.js`). The headi
 ## Scoreboard
 
 The stage (`src/stage.js`) is the signature piece. Home, a league's home and every game page open with it, edge to edge.
-- Stadium in the middle, the home team's color coming in from the left and the away team's from the right, with their crests huge and faint behind.
-- A large crest over each team name, in uppercase Barlow Condensed. The names get smaller before they break.
+- Two solid fields, home on the left and away on the right, cut at the slant of the Fieldhouse mark. The dark gap between them holds the period, Final or the start time. The slant is the site's own shape: live cards, team bands and the champion's card use it too.
+- Crest, name and score stand in one line on a computer. A phone stacks them, and both teams share the same rows. A name shrinks to fit its longest word and never breaks inside one.
+- Text never crosses a slant.
 - The score is the biggest thing on the screen, with the red live dot and the period between or under the numbers. A game that hasn't started shows its time there. The losing score is dimmed.
-- The scorekeeper's board uses the same light in a smaller size.
+- The scorekeeper's board uses the same two fields in a smaller size, with the event on a dark strip above them.
 - A team's dialog and team page open with a `.team-band`: its color, its crest, its name and its record.
 - Teams get a default logo from `src/team-logos.js`. A mascot in the name picks the symbol (Wolves, a paw). Any other name shows its own initials. Never show a letter or mascot that isn't in the team's name.
 - A large Barlow Condensed score in the middle, with the LIVE badge and the period (Q2) between the two scores.

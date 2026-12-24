@@ -4,7 +4,7 @@ import { followTeam, followingStore, pickPlayer, unfollowTeam } from './followin
 import { startScanner, serviceFee, feeLabel, ticketAlphabet } from './tickets.js';
 import { NEW_TIEBREAKERS, TIEBREAKERS, rankRows, advanceOrder, tieOrder, tieText } from './standings.js';
 import { arenaMark, crest, icon, matchColors, setTeamNames } from './identity.js';
-import { stageArt, stageMatch } from './stage.js';
+import { stageMatch } from './stage.js';
 import { moreMenu } from './menu.js';
 import { enter, fadeAway, slide, tick } from './motion.js';
 import { collections, openPrototypeStore } from './prototype-store.js';
@@ -515,7 +515,33 @@ function gameTile({home,away,first,second,live=false,over=false,top,lines=[],not
     <span class="tile-when">${top}${lines.filter(Boolean).map(line=>`<small>${line}</small>`).join('')}</span>
     ${notes?`<span class="tile-notes">${notes}</span>`:''}</${tag}>${after?`<div class="tile-actions">${after}</div>`:''}</li>`;
 }
-const shortDay=when=>when.startsWith(today())?'Today':dayName(when.slice(0,10));
+const nearDay=day=>({'-1':'Yesterday',0:'Today',1:'Tomorrow'}[Math.round((Date.parse(day)-Date.parse(today()))/864e5)]||'');
+// A day in words: ['Tomorrow', 'Fri, Dec 25'] or ['Saturday', 'Dec 26'].
+function dayWords(day){
+  if(!day)return ['Time TBD',''];
+  const near=nearDay(day);
+  const [y,m,d]=day.split('-').map(Number),date=new Date(y,m-1,d);
+  return near?[near,dayName(day)]:[date.toLocaleDateString([],{weekday:'long'}),date.toLocaleDateString([],{month:'short',day:'numeric'})];
+}
+// Opening a game carries its two crests from the card to the scoreboard. Call the result once the game's page is drawn.
+function crestFlight(trigger,id){
+  const from=trigger?.dataset?.id===id&&(trigger.closest('.stage')||trigger),crests=from?[...from.querySelectorAll(':is(.tile-team,.stage-side,.bk-t) > .club')]:[];
+  if(crests.length!==2||matchMedia('(prefers-reduced-motion: reduce)').matches)return ()=>{};
+  const starts=crests.map(item=>item.getBoundingClientRect());
+  return ()=>['home','away'].forEach((side,i)=>{
+    const target=$(`#main #game-scoreboard .stage-side.${side} > .club`);
+    if(!target)return;
+    const start=starts[i],end=target.getBoundingClientRect(),flyer=target.cloneNode(true);
+    flyer.style.cssText=`position:fixed;z-index:60;left:${end.left}px;top:${end.top}px;width:${end.width}px;height:${end.height}px;margin:0;transform-origin:0 0;pointer-events:none`;
+    flyer.setAttribute('aria-hidden','true');
+    document.body.append(flyer);
+    target.style.visibility='hidden';
+    flyer.animate([{transform:`translate(${start.left-end.left}px,${start.top-end.top}px) scale(${start.width/end.width})`},{transform:'none'}],{duration:420,easing:'cubic-bezier(.2,.75,.25,1)'})
+      .finished.finally(()=>{target.style.visibility='';flyer.remove()});
+  });
+}
+// The spaces don't break, so a date stays on one line.
+const shortDay=when=>when.startsWith(today())?'Today':dayName(when.slice(0,10)).replaceAll(' ','\u00a0');
 function gameRow(g,{showOfficials=true,openResult=false,showLeague=true}={}){
   const R=role(),r=result(g),live=g.status==='live',over=done(g);
   const closed=!g.tour&&S.leagues[g.league]?.status==='complete';
@@ -537,7 +563,7 @@ function gameRow(g,{showOfficials=true,openResult=false,showLeague=true}={}){
   const time=g.when?esc(hm(g.when.slice(11))):'Time TBD',day=g.when?esc(shortDay(g.when)):'';
   return gameTile({home:g.home,away:g.away,first:side('home'),second:side('away'),live,over,
     top:live?`<b class="tile-live${showingSavedSchedule()?' saved':''}">${liveScheduleLabel()}</b>`:`<b>${over?g.status==='forfeit'?'Forfeit':'Final':time}</b>`,
-    lines:[over?[day,time].filter(Boolean).join(', '):live?time:day,esc(g.location||'Location TBD')],
+    lines:[over?day||time:live?time:day,esc(g.location||'Location TBD')],
     notes:[showLeague?esc(lgName(g.league)):'',esc(stageNote),officials].filter(Boolean).join(' · '),
     open:canOpen?`data-act="sheet" data-id="${g.id}"${openResult?' data-section="summary"':''}`:'',
     label:`${openResult?'View result':editable?'Game sheet':'View game sheet'} for ${matchup}${g.when?`, ${fmtWhen(g.when)}`:''}`,after:actions.join('')});
@@ -587,8 +613,8 @@ function bracketCard(lid,b,multi,st,withSetup){
     if(r===2){if(sh.bye(2*i))v.hSeed=o[4*i];if(sh.bye(2*i+1))v.aSeed=o[4*i+2]}
     return v});
   const main=$('#main'),mainStyle=main&&getComputedStyle(main);
-  const available=(main?.clientWidth||900)-(parseFloat(mainStyle?.paddingLeft)||0)-(parseFloat(mainStyle?.paddingRight)||0)-44;
-  const gap=36,step=Math.max(222,Math.min(360,Math.floor((available-32+gap)/(R+1)))),cardWidth=step-gap;
+  const available=(main?.clientWidth||900)-(parseFloat(mainStyle?.paddingLeft)||0)-(parseFloat(mainStyle?.paddingRight)||0)-2;
+  const gap=36,step=Math.max(222,Math.min(400,Math.floor((available+gap)/(R+1)))),cardWidth=step-gap;
   const labelSize=document.createElement('canvas').getContext('2d');
   if(labelSize)labelSize.font=`600 14px ${getComputedStyle(document.body).fontFamily}`;
   const measure=label=>labelSize?.measureText(label).width??label.length*8;
@@ -651,7 +677,7 @@ function bracketCard(lid,b,multi,st,withSetup){
     });
   }
   const champion=tName(champ),winnerTooLong=champ&&champion.split(/\s+/).some(word=>measure(word)*1.5>cardWidth-32);
-  const championCard=`<div class="bk-c${champ?' w':''}">${icon('trophy')}${champ?`<b>${crest(champ)}${esc(champion)}</b>`:`<span>Winner of Game ${sh.num[R+'_0']}</span>`}</div>`;
+  const championCard=`<div class="bk-c${champ?' w':''}"${champ?` style="${matchColors(champ)}"`:''}>${icon('trophy')}${champ?`<b>${crest(champ)}${esc(champion)}</b>`:`<span>Winner of Game ${sh.num[R+'_0']}</span>`}</div>`;
   tx+=`<h4 class="bk-h" style="${position(X(R+1),0)}">Champion</h4>
     <div class="bk-c-spot" style="${position(X(R+1),Y(R,0)+(cardHeight-champHeight)/2)};height:${champHeight}px">${championCard}</div>`;
   const byes=B-sh.n;
@@ -757,18 +783,23 @@ function soonLabel(when){
 }
 /* The one game that matters, on a stage lit in its two teams' colors. The page starts with it, edge to edge.
    `score` is a pair of numbers or empty, `note` is what the person has to do and `action` the one button. */
-function bigGame({home,away,title,chip='',live=false,score,lost,when='',day='',detail='',note='',action='',photo=true}){
-  const side=(id,i)=>({id,name:tName(id),score:score?.[i],lost:lost===id});
-  return `<section class="stage${live?' live':''}${photo?'':' plain'}" style="${matchColors(home,away)}" aria-labelledby="stage-title">${stageArt(home,away,photo)}
-    <div class="stage-in"><h2 id="stage-title">${title}</h2>${stageMatch({home:side(home,0),away:side(away,1),state:chip,live,when,day})}
-      <div class="stage-foot"><p>${detail}</p>${note?`<p class="stage-note">${icon('check')}<span>${note}</span></p>`:''}${action}</div></div>
+function bigGame({home,away,title,chip='',live=false,score,lost,when='',day='',detail='',note='',action=''}){
+  const side=(id,i)=>({id,name:tName(id),note:teamNote(id),score:score?.[i],lost:lost===id});
+  return `<section class="stage${live?' live':''}" style="${matchColors(home,away)}" aria-labelledby="stage-title">${stageMatch({home:side(home,0),away:side(away,1),state:chip,live,when,day})}
+    <div class="stage-foot"><div><h2 id="stage-title">${title}</h2><p>${detail}</p></div>${note?`<p class="stage-note">${icon('check')}<span>${note}</span></p>`:''}${action}</div>
   </section>`;
 }
+// What a team has done so far, in a few characters: its record, and its pool in a tournament.
+function teamNote(id){
+  const team=S.teams[id];if(!team)return '';
+  const row=(team.tour?rankTeams(lgTeams(team.league),lgGames(team.league)):standings(team.league)).find(entry=>entry.t.id===id),ties=row?.ti||0;
+  return [row?.gp?`${row.w}–${row.l}${ties?`–${ties}`:''}`:'',team.pool&&!oneDivisionPool(team)?`Pool ${team.pool}`:''].filter(Boolean).join(' · ');
+}
+const oneDivisionPool=team=>new Set(lgTeams(team.league).map(entry=>entry.pool)).size<2;
 const stageWhen=game=>game.when?{when:hm(game.when.slice(11)),day:[soonLabel(game.when)==='Today'||soonLabel(game.when)==='Tomorrow'?soonLabel(game.when):'',dayName(game.when.slice(0,10))].filter(Boolean).join(' · ')}:{when:'TBD',day:'Time to be set'};
 function campusNextGame(game,first,{note='',action=''}={}){
   const second=first===game.home?game.away:game.home,live=game.status==='live';
-  const basketball=S.sports[S.leagues[game.league]?.sport]?.name?.toLowerCase()==='basketball';
-  return bigGame({home:first,away:second,live,photo:basketball,title:live?(showingSavedSchedule()?'In progress when last saved':'In progress'):'Next game',
+  return bigGame({home:first,away:second,live,title:live?(showingSavedSchedule()?'In progress when last saved':'In progress'):'Next game',
     ...(live&&game.hs!=null?{score:first===game.home?[game.hs??0,game.as??0]:[game.as??0,game.hs??0],chip:showingSavedSchedule()?'Saved':'Live'}:stageWhen(game)),
     detail:[game.location||'Court TBD',lgName(game.league),game.stage==='playoff'?'Playoffs':''].filter(Boolean).map(esc).join(' · '),note,action});
 }
@@ -890,7 +921,7 @@ V.team=()=>{
   const recordText=record?`${plural(record.w,'win')}, ${plural(record.l,'loss','losses')}${record.ti?`, ${plural(record.ti,'tie')}`:''}`:'No games yet';
   return `${mt.length>1?`<div class="seg" role="group" aria-label="Your teams">${mt.map(x=>`<button type="button" data-act="openTeam" data-id="${x.id}" aria-pressed="${x.id===t.id}">${esc(x.name)}</button>`).join('')}</div>`:''}
   <header class="campus-team-head team-band" style="${matchColors(t.id)}" data-campus-team="${esc(t.id)}">${arenaMark(t.id)}<div class="with-crest">${teamCrest(t.id)}<div><h1 id="campus-team-title" tabindex="-1">${esc(t.name)}</h1>
-      <p class="muted">${esc(lgName(t.league))}${slot?` · ${DAYL[slot.day]} at ${esc(slot.times.map(t12).join(' or '))} ${+slot.times.at(-1).split(':')[0]<12?'AM':'PM'}`:''} · ${t.visibility==='public'?'Anyone can join':'Invite only'}</p></div></div>
+      <p class="muted">${esc(lgName(t.league)).replaceAll(' · ','&nbsp;· ')}${slot?`&nbsp;· ${DAYL[slot.day]} at ${esc(slot.times.map(t12).join(' or '))} ${+slot.times.at(-1).split(':')[0]<12?'AM':'PM'}`:''}&nbsp;· ${t.visibility==='public'?'Anyone can join':'Invite only'}</p></div></div>
     <strong class="team-record"><span aria-hidden="true">${record?`${record.w}–${record.l}${record.ti?'–'+record.ti:''}`:'0–0'}</span><span class="vh">${recordText}</span></strong>
     ${captain?`<div class="row team-actions"><button class="pri" data-act="invite" data-id="${t.id}">Invite players</button>${moreMenu([{act:'editTeam',id:t.id,icon:'gear',label:'Team settings'},'-',leave],{name:'More team actions'})}</div>`:''}</header>
   ${members.length<min?`<div class="warn"><div><b>${plural(min-members.length,'more player','more players')} needed</b><span class="muted">Teams need ${min} registered players${S.leagues[t.league]?.requireCheckin?' before the first game':''}.</span></div></div>`:''}
@@ -1217,6 +1248,8 @@ const gameDay=createGameDay({
   requestAccess:gameSection=>signIn({gameSection}),
   poolStandings:game=>rankRows(rankTeams(lgTeams(game.league),lgGames(game.league))
     .filter(row=>row.t.pool===game.pool),tieOrder(S.tours[game.tour])),
+  teamNote,
+  gameCards:games=>courtAgenda(games,'',{day:true,list:true}),
   refreshGames:()=>store.refresh('games'),
   gameRoute,
   publishedGame:game=>store.hasPublishedMatchup(game),
@@ -2194,7 +2227,7 @@ const A={
     if(!game||!gameDay.canOpen(game))return;
     const previous=currentView();
     const navigating=previous.tab!=='gameDay'||previous.game!==id;
-    const trigger=document.activeElement;
+    const trigger=document.activeElement,land=crestFlight(trigger,id);
     const fixture=previous.tab==='tours'&&trigger?.dataset?.id===id&&trigger.matches('.cb-g,.tile-main,.matchup-preview')?id:null;
     if(navigating)saveCurrentView(fixture?{fixture}:undefined);
     gameDay.open(id);
@@ -2203,6 +2236,7 @@ const A={
     closeM();
     render();
     scrollTo(0,0);
+    land();
     if(navigating)$('#main #game-scoreboard')?.focus({preventScroll:true});
     announce(gameDay.gameAnnouncement(game));
   },
@@ -4603,7 +4637,7 @@ function followPrompt(tour=''){
   const events=arr('tours').filter(T=>tournamentVisible(T)&&T.status!=='complete'&&!eventEnded(T)&&(!tour||T.id===tour));
   const teams=events.flatMap(T=>tTeams(T.id)).sort((a,b)=>a.name.localeCompare(b.name)),shown=teams.slice(0,teams.length>12?11:12);
   if(!teams.length)return '';
-  return `<section class="follow-prompt" aria-labelledby="follow-title"><div><h2 id="follow-title">Here for one team?</h2><p>Tap it. Their games come first.</p></div>
+  return `<section class="follow-prompt" aria-labelledby="follow-title"><div><h2 id="follow-title">Follow a team</h2><p>Their games come first.</p></div>
     <ul>${shown.map(team=>`<li><button type="button" data-act="followPick" data-id="${esc(team.id)}" aria-label="Follow ${esc(team.name)}">${crest(team.id,team.name)}<span>${esc(team.name)}</span></button></li>`).join('')}
     ${teams.length>shown.length?`<li><button type="button" data-act="followFind" data-id="${esc(tour)}"><i>${icon('people')}</i><span>All teams</span></button></li>`:''}</ul></section>`;
 }
@@ -4677,21 +4711,25 @@ function eventHome(){
   // Someone with their own team sees that team first, even while other games are on.
   const lead=live.find(ours)||next.find(ours)||results.find(ours)||live[0]||next[0]||results[0];
   const rest=[...live,...next,...results].filter(game=>game!==lead),theirs=rest.filter(ours).slice(0,3),shown=new Set([lead,...theirs]);
-  // Everything else on one wall: what's on, then what's next, then what just finished.
-  const wall=[...live,...next.slice(0,4),...results].filter(game=>!shown.has(game)).slice(0,6);
-  const several=new Set(all.map(game=>game.tour)).size>1,tiles=(games,enter=false)=>courtAgenda(games,'',{day:true,list:true,several,enter});
+  // Everything else: what's on, what's next and what just finished. A heading names the day when its games share one.
+  const several=new Set(all.map(game=>game.tour)).size>1,tiles=(games,enter=false,day=true)=>courtAgenda(games,'',{day,list:true,several,enter});
+  const wall=[['Also live',live],['Up next',next],['Latest scores',results]].map(([title,list])=>[title,list.filter(game=>!shown.has(game)).slice(0,3)]).filter(([,list])=>list.length);
+  const allGames=all.length>1?seeAll('games','All games'):'';
+  const walls=wall.map(([title,list],i)=>{
+    const days=new Set(list.map(game=>(game.when||'').slice(0,10))),[day]=days,one=day&&days.size===1&&title!=='Also live';
+    return block(title+(one?` <small>${esc(nearDay(day)||dayName(day))}</small>`:''),tiles(list,false,!one),i?'':allGames);
+  }).join('');
   const phase=T=>{const status=tournamentRegistration(T);return R==='admin'?tNext(T).t:status==='open'&&!eventEnded(T)?'Registration open':T.venues?.[0]?.name||T.city||''};
   const open=tours.filter(T=>T.status!=='complete'&&!eventEnded(T)).sort((a,b)=>(a.start||'9').localeCompare(b.start||'9'));
   const events=(open.length?open:tours).slice(0,3),children=(account?.children||[]).filter(id=>S.people[id]);
   const kids=children.length?block('My player',`<ul class="rows card">${children.slice(0,1).map(id=>`<li><button type="button" class="row-open" data-act="tab" data-id="playerHistory" aria-label="Open ${esc(nm(id))}’s history"></button>
       <span><span class="who-name">${esc(nm(id))}</span><span class="sub-line">Games, stats and shots</span></span><span class="row-end">${goIcon()}</span></li>`).join('')}</ul>`):'';
-  const allGames=all.length>1?seeAll('games','All games'):'';
   return `<h1 class="vh" tabindex="-1">Home</h1><div class="event-home" data-home="${esc(me)}">
     ${lead?leadGame(lead,ours(lead)):''}
     ${canFollow()&&!teams.size&&tours.some(T=>tTeams(T.id).length)?followPrompt():''}${followingCard()}${kids}
     ${offish()&&late.length?block('Needs a result',tiles(late.slice(0,3),true)):''}
     ${theirs.length?block(teams.size===1?`More ${esc(S.teams[[...teams][0]].name)} games`:'More of your teams’ games',tiles(theirs)):''}
-    ${wall.length?block(theirs.length||teams.size?'Other games':'More games',tiles(wall),allGames):''}
+    ${walls}
     ${events.length?block('Tournaments',posterRow(events,phase),tours.length>events.length?seeAll('tours','All tournaments'):''):''}
     ${lead||events.length?'':`<section class="card empty"><h2>No games yet</h2><p class="muted">Games and tournaments show up here once they’re scheduled.</p>${R==='admin'?`<button class="pri" data-act="tNew">${newTourLabel()}</button>`:''}</section>`}
   </div>`;
@@ -4706,9 +4744,9 @@ V.games=()=>{
   const found=all.filter(g=>gameDayModule.matchesSearch(text(g),terms));
   const groups=groupAgenda(found,nowS()),upcoming=groups.filter(({key})=>key!=='done'),results=(groups.find(({key})=>key==='done')?.games||[]).slice().reverse();
   const view=ctx.gv||(all.some(g=>!done(g))?'next':'done'),several=new Set(all.map(g=>g.tour)).size>1;
-  const options={day:true,list:true,several};
+  const options={day:true,byDay:true,list:true,several};
   const none=terms.length?`No games match “${esc(query.trim())}”.`:view==='done'?'No results yet.':'No games coming up.';
-  const body=view==='done'?results.length?courtAgenda(results,'',options):'':upcoming.length===1&&upcoming[0].key==='next'?courtAgenda(upcoming[0].games,'',options):upcoming.length?agendaGroups(upcoming,options):'';
+  const body=agendaGroups(view!=='done'?upcoming:results.length?[{key:'done',games:results}]:[],options);
   return `<div class="gd-heading games-heading"><h1 tabindex="-1">Games</h1>
     <div class="seg" role="group" aria-label="Show">${[['next','Schedule'],['done','Results']].map(([id,label])=>`<button type="button" data-act="gamesView" data-id="${id}" aria-pressed="${id===view}">${label}</button>`).join('')}</div>
     ${theirs.length?`<div class="seg" role="group" aria-label="Whose games">${[['mine',mineOnly.size===1?'My team':'My teams'],['all','All teams']].map(([id,label])=>`<button type="button" data-act="gamesMine" data-id="${id}" aria-pressed="${(id==='mine')===Boolean(own)}">${label}</button>`).join('')}</div>`:''}
@@ -4890,15 +4928,17 @@ function agendaRow(game,{previewBrackets,previewTime,shared=false,enter=false,da
   };
   const time=game.when?esc(hm(game.when.slice(11))):'Time TBD',date=day&&game.when?esc(shortDay(game.when)):'';
   const top=game.status==='live'?`<b class="tile-live${live?'':' saved'}">${live?'Live':'Saved'}${period?` <i>${esc(period)}</i>`:''}</b>`:`<b>${over?game.status==='forfeit'?'Forfeit':'Final':time}</b>`;
+  const tag=tagged?`<span${coded?` style="--dc:${gameColor(game)}"`:''}>${gameTag(game,gTag(game,brackets))}</span>`:'';
+  const about=[shared||list&&several?S.tours[game.tour]?.name:'',shared||list?'':division].filter(Boolean).map(esc).join(' · ');
+  // A pool or round on its own fits under the court. With more to say, the notes get their own row.
   const notes=[
-    [shared||list&&several?S.tours[game.tour]?.name:'',shared||list?'':division].filter(Boolean).map(esc).join(' · '),
-    tagged?`<span${coded?` style="--dc:${gameColor(game)}"`:''}>${gameTag(game,gTag(game,brackets))}</span>`:'',
+    about,about?tag:'',
     previewBrackets&&game.when?`<small class="fixture-change" data-preview-start="${esc(game.when)}"${game.when<previewTime?'':' hidden'}>Start time passed</small>`:'',
     change?`<small class="fixture-change">${esc(change)}</small>`:'',warning,
   ].filter(Boolean).join(' ');
   const scoreIt=enter&&action&&canEditGameSheet(game);
   return gameTile({home:game.home,away:game.away,first:team('home'),second:team('away'),live,over,top,
-    lines:[over?[date,time].filter(Boolean).join(', '):date,shared?esc(game.location||'Court TBD'):esc(courtText(game))],
+    lines:[over?date||time:game.status==='live'?'':date,shared?esc(game.location||'Court TBD'):esc(courtText(game)),about?'':tag],
     notes,cls:game.stage==='playoff'?'playoff-game':'',
     open:action?`data-act="${action}" data-id="${esc(game.id)}" data-schedule-version="${esc(scheduleVersion(game))}"`:'',
     after:scoreIt?`<button class="btn sm agenda-enter" type="button" data-act="tResult" data-id="${esc(game.id)}">Enter result<span class="vh"> for ${esc(teamLabel(game,'home'))} vs ${esc(teamLabel(game,'away'))}</span></button>`:''});
@@ -4910,11 +4950,13 @@ function groupedAgenda(games,emptyMessage,minutes){
   if(groups.length<2&&!['live','result'].includes(groups[0]?.key))return courtAgenda(games,emptyMessage);
   return agendaGroups(groups);
 }
-function agendaGroups(groups,{limit=Infinity,...options}={}){
+// With `byDay`, what's coming up and what's finished sit under the day they're played.
+function agendaGroups(groups,{limit=Infinity,byDay=false,...options}={}){
   const staff=role()!=='player';
-  return groups.map(({key,games:list})=>`<section class="agenda-group group-${key}" aria-labelledby="agenda-${key}">
-    <h2 id="agenda-${key}">${key==='live'&&showingSavedSchedule()?'In progress when saved':key==='result'&&!staff?'Waiting for a result':AGENDA_GROUPS[key]} <span>${list.length}</span></h2>
-    ${courtAgenda(list.slice(0,limit),'',{enter:key==='result',...options})}</section>`).join('');
+  const days=({key,games:list})=>[...list.reduce((map,game)=>{const day=(game.when||'').slice(0,10);return map.set(day,[...map.get(day)||[],game])},new Map())].map(([day,games])=>({key,day,games}));
+  return groups.flatMap(group=>byDay&&['next','done'].includes(group.key)?days(group):group).map(({key,day,games:list})=>`<section class="agenda-group group-${key}" aria-labelledby="agenda-${key}${day||''}">
+    <h2 id="agenda-${key}${day||''}">${day!==undefined?dayWords(day).map((part,i)=>part&&i?`<small>${esc(part)}</small>`:esc(part)).join(' '):key==='live'&&showingSavedSchedule()?'In progress when saved':key==='result'&&!staff?'Waiting for a result':AGENDA_GROUPS[key]} <span>${list.length}</span></h2>
+    ${courtAgenda(list.slice(0,limit),'',{enter:key==='result',...options,...day!==undefined&&{day:false}})}</section>`).join('');
 }
 // Coaches and parents came for their own team's next game, so it sits above the full schedule.
 const followedTeams=tid=>tTeams(tid).filter(team=>mineT(team)||followsTeam(team.id)||(account?.children||[]).some(id=>rosterFor(team).some(player=>player.id===id)));
@@ -5045,7 +5087,7 @@ function revealFirstCourtGame(board=$('#court-board')){
   else if(game.left<railEnd)board.scrollLeft+=game.left-railEnd;
 }
 
-function poolCard(L,p,rows,places=0){return `<div class="pool"><h4>${oneDivision(L.tour)?`<i class="pool-dot" style="background:${poolColor(p)}"></i>`:''}Pool ${esc(p)}</h4><table><thead><tr><th>Team</th><th class="n">W</th><th class="n">L</th><th class="n"><abbr title="Points for">PF</abbr></th><th class="n"><abbr title="Points against">PA</abbr></th><th class="n">Diff</th></tr></thead><tbody>${rows.map((r,i)=>`<tr${i<places?` class="advancing${i===places-1&&i<rows.length-1?' cut':''}"`:''}><td><span class="pool-team"><b>${i+1}.</b> ${crest(r.t.id,r.t.name)}<button class="team-link" type="button" data-act="tTeam" data-id="${esc(r.t.id)}">${esc(r.t.name)}</button></span></td><td class="n">${r.w}</td><td class="n">${r.l}</td><td class="n">${r.pf}</td><td class="n">${r.pa}</td><td class="n">${r.diff>0?'+':''}${r.diff}</td></tr>`).join('')}</tbody></table></div>`}
+function poolCard(L,p,rows,places=0){return `<div class="pool"><h4>${oneDivision(L.tour)?`<i class="pool-dot" style="background:${poolColor(p)}"></i>`:''}Pool ${esc(p)}</h4><table><thead><tr><th>Team</th><th class="n">W</th><th class="n">L</th><th class="n"><abbr title="Points for">PF</abbr></th><th class="n"><abbr title="Points against">PA</abbr></th><th class="n">Diff</th></tr></thead><tbody>${rows.map((r,i)=>`<tr${i<places?` class="advancing${i===places-1&&i<rows.length-1?' cut':''}"`:''}><td><span class="pool-team"><b>${i+1}</b>${crest(r.t.id,r.t.name)}<button class="team-link" type="button" data-act="tTeam" data-id="${esc(r.t.id)}">${esc(r.t.name)}</button></span></td><td class="n">${r.w}</td><td class="n">${r.l}</td><td class="n">${r.pf}</td><td class="n">${r.pa}</td><td class="n">${r.diff>0?'+':''}${r.diff}</td></tr>`).join('')}</tbody></table></div>`}
 // The teams still in the running for a wild card, best first, with a line under the last one in.
 function wildCardRace(T,L,teams,games,spots){
   const gold=rulesFor(T,L).bracket==='gold';
@@ -5054,7 +5096,7 @@ function wildCardRace(T,L,teams,games,spots){
   const uneven=new Set(all.map(row=>row.gp)).size>1,finished=poolsDone(L.id);
   const title=places?'Wild cards':'Best records',points=(row,value)=>uneven?(row.gp?value/row.gp:0).toFixed(1):value;
   return `<div class="pool wild-cards"><h4>${title} ${infoTip(`${places?'The best teams left in any pool':'Teams from every pool'}, by winning percentage. Ties go to ${tieText(T)}.${uneven?' Points are shown per game because teams have played a different number of games.':''}`,'How this is ranked')}${uneven?'<small>Points per game</small>':''}</h4>
-    <table><thead><tr><th>Team</th><th class="n">W</th><th class="n">L</th><th class="n"><abbr title="Points for${uneven?' per game':''}">PF</abbr></th><th class="n"><abbr title="Points against${uneven?' per game':''}">PA</abbr></th><th class="n">Diff</th></tr></thead><tbody>${rows.map((row,i)=>`<tr${i<spots?` class="advancing${i===spots-1&&i<rows.length-1?' cut':''}"`:''}><td><span class="pool-team"><b>${i+1}.</b> ${crest(row.t.id,row.t.name)}<span class="wild-team"><button class="team-link" type="button" data-act="tTeam" data-id="${esc(row.t.id)}">${esc(row.t.name)}</button><small>Pool ${esc(row.t.pool)}${i<spots?`<span class="vh">, ${finished?(gold?'plays in Gold':'advances'):gold?'in Gold for now':'advancing for now'}</span>`:''}</small></span></span></td><td class="n">${row.w}</td><td class="n">${row.l}</td><td class="n">${points(row,row.pf)}</td><td class="n">${points(row,row.pa)}</td><td class="n">${row.diff>0?'+':''}${points(row,row.diff)}</td></tr>`).join('')}</tbody></table></div>`;
+    <table><thead><tr><th>Team</th><th class="n">W</th><th class="n">L</th><th class="n"><abbr title="Points for${uneven?' per game':''}">PF</abbr></th><th class="n"><abbr title="Points against${uneven?' per game':''}">PA</abbr></th><th class="n">Diff</th></tr></thead><tbody>${rows.map((row,i)=>`<tr${i<spots?` class="advancing${i===spots-1&&i<rows.length-1?' cut':''}"`:''}><td><span class="pool-team"><b>${i+1}</b>${crest(row.t.id,row.t.name)}<span class="wild-team"><button class="team-link" type="button" data-act="tTeam" data-id="${esc(row.t.id)}">${esc(row.t.name)}</button><small>Pool ${esc(row.t.pool)}${i<spots?`<span class="vh">, ${finished?(gold?'plays in Gold':'advances'):gold?'in Gold for now':'advancing for now'}</span>`:''}</small></span></span></td><td class="n">${row.w}</td><td class="n">${row.l}</td><td class="n">${points(row,row.pf)}</td><td class="n">${points(row,row.pa)}</td><td class="n">${row.diff>0?'+':''}${points(row,row.diff)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 // Director's view before the schedule is published: the pools, and each bracket with its games.
 function tDivPlan(T){
@@ -6087,7 +6129,7 @@ function teamDialog(id){
   const rosterRow=player=>picking?`<li><button type="button" class="follow-pick" data-act="followPlayer" data-id="${esc(id)}" data-b="${esc(player.id)}" aria-pressed="${player.id===follow.player}"><b>${esc(player.number||'–')}</b><span>${esc(player.name)}</span>${player.id===follow.player?`<small>My player</small>${icon('check')}`:''}</button></li>`:`<li><b>${esc(player.number||'–')}</b><span>${esc(player.name)}</span></li>`;
   const paid=entryPaid(T,t),due=entryDue(T,t);
   const entry=fee||paid?`<div class="team-entry"><div class="row sp"><b>Entry fee · ${money(fee)}</b>${entryPill(T,t)}</div><span class="muted">${entryState(T,t)==='paid'?'Paid in full':paid?`${money(paid)} paid · ${money(due)} still due`:`${money(due)} due`}</span></div>`:'';
-  const sh=modal(`<header class="team-band" style="${matchColors(id)}">${arenaMark(id)}<div class="team-dialog-head">${crest(id)}<div><h3>${esc(t.name)}</h3><p>${esc(L?.name||'')}${t.pool?' · Pool '+esc(t.pool):''}${t.club?' · '+esc(t.club):''}</p></div><button class="ghost sm" type="button" data-act="close">Close</button></div>
+  const sh=modal(`<header class="team-band" style="${matchColors(id)}">${arenaMark(id)}<div class="team-dialog-head">${crest(id)}<div><h3>${esc(t.name)}</h3><p>${esc(L?.name||'')}${t.pool?'&nbsp;· Pool '+esc(t.pool):''}${t.club?'&nbsp;· '+esc(t.club):''}</p></div><button class="ghost sm" type="button" data-act="close">Close</button></div>
     <dl class="team-stats"><div><dt>Record</dt><dd>${record?.gp?`${record.w}-${record.l}`:'0-0'}</dd></div><div><dt>Point differential</dt><dd>${record?.gp?(record.diff>0?'+':'')+record.diff:'–'}</dd></div><div><dt>${t.pool?'Pool '+esc(t.pool):'Division'}</dt><dd>${place&&record?.gp?ordinalPlace(place):'–'}</dd></div><div><dt>Players</dt><dd>${roster.length}</dd></div></dl></header>
     ${admin?`<div class="team-contact"><p><b>Coach</b> ${esc(t.coachName||'Not given')}</p><p class="muted">${t.email?esc(t.email):'No email'}${t.phone?' · '+esc(t.phone):''}</p>${entry}</div>`:''}
     <div class="team-dialog-cols"><section><h4>Roster</h4>${picking&&roster.length&&!follow.player?'<p class="muted follow-hint">Here for one player? Tap their name to see their stats on Home.</p>':''}${roster.length&&roster.every(player=>isNumberOnly(player.name)||player.name==='Player')?`<p class="roster-numbers">${roster.map(player=>`<b>${esc(player.name)}</b>`).join('')}</p>`:roster.length?`<ol class="team-roster">${roster.map(rosterRow).join('')}</ol>`:'<p class="muted">No players added yet.</p>'}</section>

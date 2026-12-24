@@ -609,14 +609,14 @@ button:not(:disabled):active { filter: brightness(.92); }
 }
 
 /* Arena and period ledger. Leave the short scoring console compact. */
-.gd-page:not(.gd-short-scorekeeper) #game-scoreboard {
+.gd-page:not(.gd-short-scorekeeper) #game-scoreboard:not(.stage) {
   padding: 0; background: var(--card); box-shadow: 0 0 0 1px var(--gd-outline); overflow: hidden;
 }
 .gd-arena {
-  position: relative; isolation: isolate; overflow: hidden; background: var(--stadium);
+  position: relative; isolation: isolate; overflow: hidden; background: #070d18;
 }
 .gd-short-scorekeeper .gd-board {
-  position: relative; isolation: isolate; overflow: hidden; background: var(--stadium); padding-bottom: 10px;
+  position: relative; isolation: isolate; overflow: hidden; background: #070d18; padding-bottom: 10px;
 }
 .gd-short-scorekeeper .gd-arena { position: static; background: none; }
 /* A short phone gives the room to the buttons. */

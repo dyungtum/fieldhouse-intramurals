@@ -61,7 +61,7 @@ function clubArt(club) {
   try { return new URL('../assets/' + club + '.svg', import.meta.url).href; }
   catch { return `./assets/${club}.svg`; }
 }
-const clubColors = { bolt: '#1f63e0', summit: '#b3263a', storm: '#6a3fc4', rush: '#0b8a72' };
+const clubColors = { bolt: '#1f63e0', summit: '#c0203a', storm: '#6a3fc4', rush: '#0b8a72' };
 let nameOf = () => '';
 export const setTeamNames = lookup => { nameOf = lookup; };
 // Each game is lit in its two teams' colors. When both are the same, the away team turns slate.
