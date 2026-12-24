@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Home | Fieldhouse</title>
 <meta name="description" content="Run games and tournaments, follow live scores, and see player history in Fieldhouse.">
 <meta name="theme-color" content="#0c1628">
@@ -20,10 +20,11 @@
 <link rel="stylesheet" href="./assets/quick-play.css">
 <link rel="stylesheet" href="./assets/setup.css">
 <link rel="stylesheet" href="./assets/shell.css">
+<link rel="stylesheet" href="./assets/games.css">
 </head>
 <body>
 
-<header class="top"><div class="mast"><div class="bar"><button type="button" class="brand" data-act="goHome" aria-label="Fieldhouse home"><img src="./assets/mark.svg" width="39" height="32" alt=""><span>Fieldhouse</span></button><div class="who" id="who"></div></div><nav id="nav" class="tabbar" aria-label="Main"></nav></div></header>
+<header class="top"><div class="mast"><div class="bar"><button type="button" class="brand" data-act="goHome" aria-label="Fieldhouse home"><img src="./assets/mark.svg" width="39" height="32" alt=""><span class="wordmark">Fieldhouse</span><span class="bar-title" aria-hidden="true"></span></button><div class="who" id="who"></div></div><nav id="nav" class="tabbar" aria-label="Main"></nav></div></header>
 
 <main id="main">
   <section class="gd-loading" aria-busy="true" aria-label="Loading Fieldhouse">
@@ -34,6 +35,7 @@
     <div class="loading-panels" aria-hidden="true"><div></div><div></div></div>
   </section>
 </main>
+<footer class="site-foot" id="foot"></footer>
 
 <template id="startup-failure">
   <section class="gd-panel gd-load-error" aria-labelledby="startup-error-title">

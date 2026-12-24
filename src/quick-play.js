@@ -55,6 +55,16 @@ function unitStore(){
     remove:id=>call('delete',{id}),tracks:async id=>(await call('replay',{id})).shots};
 }
 
+// Each way to play, shown on the court it uses. A picture only: the dots are not shots.
+const scenery=options=>arena(options).replace('role="img"','').replace('<svg','<svg preserveAspectRatio="xMidYMid slice"');
+const dot=(side,x,y)=>({side,made:true,value:2,spot:{x,y},basket:side==='away'?'right':'left'});
+const modeArt={
+  free:scenery({kind:'half',spot:{x:19,y:25}}),
+  game:scenery({kind:'full',shots:[dot('home',21,17),dot('home',30,36),dot('away',74,18),dot('away',66,36)]}),
+  cup:`<svg class="qp-bracket" viewBox="0 0 300 150" preserveAspectRatio="xMidYMid meet"><path d="M58 30h38v26h38M58 82h38V56M242 30h-38v26h-38M242 82h-38V56M150 56v28"/><path class="won" d="M58 30h38v26h54v28"/>
+    ${[[24,20],[24,72],[242,20],[242,72]].map(([x,y],i)=>`<rect x="${x}" y="${y}" width="34" height="20" rx="6"${i?'':' class="won"'}/>`).join('')}<g transform="translate(126 84) scale(2)">${icon('trophy').replace(/<\/?svg[^>]*>/g,'')}</g></svg>`,
+};
+
 export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast,navigate}){
   let root,store,view={id:null},session=null,sessions=[],unit=null,camera=false,problem='',spot={x:17,y:25},all=false,busy=false;
   let drawn='',latestKey='',pending=null,turnOf=0,lock=null,demo;
@@ -92,19 +102,20 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
   }
   function homeScreen(){
     const cameras=unitState(),going=sessions.filter(s=>!s.ended&&!over(s)&&s.shots.length),now=going[0];
-    const mode=(kind,hint)=>`<button type="button" class="qp-mode" data-qp="setup" data-kind="${kind}">${icon(kinds[kind].icon)}<b>${kinds[kind].name}</b><small>${hint}</small></button>`;
+    const mode=(kind,hint)=>`<button type="button" class="qp-mode" data-qp="setup" data-kind="${kind}"><span class="qp-art" aria-hidden="true">${modeArt[kind]}</span><span><b>${kinds[kind].name}</b><small>${hint}</small></span></button>`;
     const past=s=>`<li><button type="button" class="row-open" data-qp="open" data-id="${escape(s.id)}" aria-label="Open ${kinds[s.kind].name}, ${escape(summary(s))}"></button><span><span class="who-name">${escape(summary(s))}</span><span class="sub-line">${kinds[s.kind].name} · ${when(s.at)}${simulated(s)?' · Demo':''}</span></span><span class="row-end">${going.includes(s)?'<span class="pill">Keep going</span>':''}${icon('right','go')}</span></li>`;
     const list=sessions.filter(s=>s!==now&&(s.shots.length||!s.ended)),shown=list.slice(0,all?60:4);
     // The floor shows the last real shoot around, so the first thing you see is your own shots.
     const before=sessions.find(s=>s.kind==='shoot'&&s!==now&&settled(s).length&&!simulated(s)),t=before&&tally(settled(before));
     const floor=before?stageShots({...before,turn:null}).slice(-30):[];
-    return `<div class="gd-heading"><h1>Quick play</h1>${cameras?`<button type="button" class="btn qp-unit ${cameras[1]}" data-qp="connect"><i></i>${cameras[0]}</button>`:''}</div>
-      <div class="qp-home" data-stagger><section class="qp-hero" aria-labelledby="qp-shoot">${arena({kind:'half',shots:floor,court:floor.findLast?.(e=>e.court)?.court||homeCourt,name:floor.length?'Your last shoot around':'A basket from half court',describe:e=>shotText(before,e)})}
-        <div class="qp-hero-text"><div><h2 id="qp-shoot">Shoot around</h2><p>${t?`Last time ${t.makes} of ${t.attempts}, ${t.pct}%`:'Every shot, make and streak'}</p></div><button type="button" class="pri" data-qp="start" data-kind="shoot">Start shooting</button></div></section>
-      <div class="qp-side-by">${now?`<button type="button" class="qp-going" data-qp="open" data-id="${escape(now.id)}">${icon(kinds[now.kind].icon)}<span><small>Keep going · ${kinds[now.kind].name}${simulated(now)?' · Demo':''}</small><b>${escape(summary(now))}</b></span>${icon('right','go')}</button>`:''}
-      <section class="qp-modes" aria-label="More ways to play">${mode('free','5–50 shots')}${mode('game','1v1 to 5v5')}${mode('cup','3 to 8 teams')}</section>
-      ${cameras?'':`<button type="button" class="qp-meet" data-qp="connect"><span data-scene="done">${unitArt}</span><span><b>Let the cameras count</b><small>Connect your court unit</small></span>${icon('right','go')}</button>`}
-      ${shown.length?`<section class="card"><h2>Recent</h2><ul class="rows">${shown.map(past).join('')}</ul>${list.length>shown.length&&!all?'<button type="button" class="ghost" data-qp="all">Show all</button>':''}</section>`:''}</div></div>`;
+    return `<div class="gd-heading"><h1 class="vh" tabindex="-1">Quick play</h1></div>
+      <section class="qp-hero" aria-labelledby="qp-shoot"><div class="qp-hero-in">${arena({kind:'half',shots:floor,court:floor.findLast?.(e=>e.court)?.court||homeCourt,name:floor.length?'Your last shoot around':'A basket from half court',describe:e=>shotText(before,e)})}
+        <div class="qp-hero-text"><div><h2 id="qp-shoot">Shoot around</h2><p>${t?`Last time ${t.makes} of ${t.attempts}, ${t.pct}%`:'Every shot, make and streak'}</p></div><button type="button" class="pri" data-qp="start" data-kind="shoot">Start shooting</button></div>
+        ${cameras?`<button type="button" class="btn qp-unit ${cameras[1]}" data-qp="connect"><i></i>${cameras[0]}</button>`:''}</div></section>
+      <div class="qp-side-by" data-stagger>${now?`<button type="button" class="qp-going" data-qp="open" data-id="${escape(now.id)}">${icon(kinds[now.kind].icon)}<span><small>Keep going · ${kinds[now.kind].name}${simulated(now)?' · Demo':''}</small><b>${escape(summary(now))}</b></span>${icon('right','go')}</button>`:''}
+      <section class="block"><header class="block-head"><h2>More ways to play</h2></header><div class="qp-modes">${mode('free','5 to 50 shots')}${mode('game','1v1 to 5v5')}${mode('cup','3 to 8 teams')}
+      ${cameras?'':`<button type="button" class="qp-mode qp-meet" data-qp="connect"><span class="qp-art" data-scene="done" aria-hidden="true">${unitArt}</span><span><b>Let the cameras count</b><small>Connect your court unit</small></span></button>`}</div></section>
+      ${shown.length?`<section class="block"><header class="block-head"><h2>Recent</h2>${list.length>shown.length&&!all?'<button type="button" class="ghost see-all" data-qp="all">Show all</button>':''}</header><ul class="rows card">${shown.map(past).join('')}</ul></section>`:''}</div>`;
   }
 
   /* ---------- a session ---------- */
@@ -136,7 +147,7 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
   function versus(s,g){
     const total=score(s,g),won=winner(s,g),name=side=>team(s,sideOf(s,g[side]))?.name||'';
     const side=key=>`<div class="qp-team ${key}${won&&won!==sideOf(s,g[key])?' lost':''}"><b>${escape(name(key))}</b><strong data-tick="${total[key]}">${total[key]}</strong></div>`;
-    return `<div class="qp-versus">${side('home')}<p>${s.kind==='cup'?`<b>${roundName(g)}</b>`:''}<span>First to ${s.to}</span>${s.byTwo?'<span>Win by 2</span>':''}</p>${side('away')}</div>`;
+    return `<div class="qp-versus">${side('home')}<p>${s.kind==='cup'?`<em>${roundName(g)}</em>`:''}<span>First to <b>${s.to}</b></span>${s.byTwo?'<span>Win by 2</span>':''}</p>${side('away')}</div>`;
   }
   function board(s){
     const g=isGame(s)?current(s):null;
@@ -184,8 +195,8 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
     const again=`<button type="button" class="pri" data-qp="again">${s.kind==='shoot'?'Shoot again':'Play again'}</button>`,back='<button type="button" class="btn" data-qp="home">Done</button>';
     if(s.kind==='cup'){
       const won=champion(s),g=current(s),next=!won&&upNext(s);
-      if(won)return `<div class="qp-result">${icon('trophy')}<h2>${escape(team(s,won).name)} won the tournament</h2><div class="row">${again}${back}</div></div>`;
-      if(s.ended)return `<div class="qp-result"><h2>Tournament stopped</h2><div class="row">${again}${back}</div></div>`;
+      if(won)return `<div class="qp-result">${icon('trophy')}<h2>${escape(team(s,won).name)} won the tournament</h2><p>Saved in Recent</p><div class="row">${again}${back}</div></div>`;
+      if(s.ended)return `<div class="qp-result"><h2>Tournament stopped</h2><p>Saved in Recent</p><div class="row">${again}${back}</div></div>`;
       if(!next)return '';
       const line=g?`${escape(team(s,winner(s,g)).name)} win${/s$/i.test(team(s,winner(s,g)).name)?'':'s'}`:'';
       return `<div class="qp-result">${line?`<h2>${line}</h2>`:''}<p><span>Up next · ${roundName(next)}</span><b>${escape(team(s,sideOf(s,next.home)).name)} vs ${escape(team(s,sideOf(s,next.away)).name)}</b></p><button type="button" class="pri" data-qp="next">Start game</button></div>`;
@@ -197,7 +208,7 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
       const key=x=>s.kind==='free'?x.t.makes:x.t.pct;
       title=key(list[0])===key(list[1])?'It’s a tie':escape(list[0].p.name)+' had the best '+(s.kind==='free'?'set':'day');
     }else title=verdict(s);
-    return `<div class="qp-result"><h2>${title}</h2><div class="row">${again}${back}</div></div>`;
+    return `<div class="qp-result"><h2>${title}</h2><p>Saved in Recent</p><div class="row">${again}${back}</div></div>`;
   }
   // How a finished set compares with the ones before it. Only real sessions of the same kind and length count.
   function verdict(s){
@@ -230,7 +241,7 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
       ${s.ended?'':`<span class="row-end">${moreMenu([!isGame(s)&&{label:e.made?'Change to missed':'Change to made',icon:e.made?'close':'check',attrs:{'data-qp':'settle','data-id':e.id,'data-made':String(!e.made)}},
         ...(!isGame(s)&&s.players.length>1?s.players.filter(p=>p.id!==e.by).map(p=>({label:'Shot by '+p.name,icon:'user',attrs:{'data-qp':'settle','data-id':e.id,'data-by':p.id}})):[]),
         '-',{label:'Remove shot',icon:'close',danger:true,attrs:{'data-qp':'drop','data-id':e.id}}],{name:`Shot ${list.length-i}`,look:'ghost'})}</span>`}</li>`).join('')}</ul>`,String(list.length));
-    return parts.length?`<h2>${s.kind==='cup'?'Tournament':'Go deeper'}</h2>${parts.join('')}`:open(s)?'<h2>Go deeper</h2><p class="qp-none">Charts and replays show up here as the shots come in.</p>':'';
+    return parts.length?`<h2>${s.kind==='cup'?'Tournament':'Go deeper'}</h2>${parts.join('')}`:'';
   }
   function cupTable(s){
     const line=g=>{
@@ -240,7 +251,7 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
     };
     const rounds=[...new Set(s.games.map(g=>g.round))];
     const table=s.format==='everyone'?`<table><thead><tr><th>Team</th><th class="n">W</th><th class="n">L</th><th class="n">+/−</th></tr></thead><tbody>${standings(s).map(r=>`<tr><td>${escape(r.name)}</td><td class="n">${r.wins}</td><td class="n">${r.losses}</td><td class="n">${r.points-r.against>0?'+':''}${r.points-r.against}</td></tr>`).join('')}</tbody></table>`:'';
-    return table+rounds.map(n=>`<h4>${roundName(s.format==='everyone'?{round:n}:s.games.find(g=>g.round===n))}</h4><ul class="rows">${s.games.filter(g=>g.round===n).map(line).join('')}</ul>`).join('');
+    return table+`<div class="qp-rounds">${rounds.map(n=>`<section><h4>${roundName(s.format==='everyone'?{round:n}:s.games.find(g=>g.round===n))}</h4><ul class="rows">${s.games.filter(g=>g.round===n).map(line).join('')}</ul></section>`).join('')}</div>`;
   }
 
   /* ---------- drawing ---------- */
@@ -258,11 +269,11 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
     if(!root?.isConnected||!store)return;
     const screen=session?'session:'+session.id:'home';
     if(drawn!==screen){
-      root.innerHTML=session?`<div class="gd-heading qp-head" data-part="head"></div><div class="qp-session" data-stagger><section class="qp-main"><section class="qp-board" aria-label="Score"><div data-part="board" aria-live="polite"></div><div data-part="stage"></div></section>
-        <section class="card qp-ask" data-part="ask" aria-live="assertive"></section><div data-part="pad"></div><div class="qp-last" data-part="last"></div></section><section class="card qp-deeper" data-part="deeper"></section></div>`:'<div data-part="home"></div>';
+      root.innerHTML=session?`<div class="gd-heading qp-head" data-part="head"></div><div class="qp-session" data-stagger><section class="qp-board" aria-label="Score"><div data-part="board" aria-live="polite"></div><div data-part="stage"></div></section>
+        <section class="qp-main"><section class="card qp-ask" data-part="ask" aria-live="assertive"></section><div data-part="pad"></div><div class="qp-last" data-part="last"></div><section class="card qp-deeper" data-part="deeper"></section></section></div>`:'<div data-part="home"></div>';
       drawn=screen;latestKey='';
     }
-    if(!session){root.classList.add('qp-solo');root.classList.remove('qp-aim');set('home',homeScreen())}
+    if(!session){root.classList.add('qp-solo');root.classList.remove('qp-aim','qp-duel');set('home',homeScreen())}
     else{
       const s=session;
       set('head',head(s));set('board',board(s));
@@ -272,9 +283,10 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
         if(svg){wake(svg,stageShots(s).findLast?.(x=>x.court)?.court||homeCourt);if(pending)fly(svg,pending);else if(latestKey&&key!==latestKey&&e?.trace&&e.source!=='demo')fly(svg,e)}
       }
       latestKey=key||'none';
-      root.classList.toggle('qp-solo',!isGame(s));root.classList.toggle('qp-aim',open(s)&&!watching()&&s.kind==='shoot');
+      root.classList.toggle('qp-solo',!isGame(s));root.classList.toggle('qp-duel',isGame(s)&&!stage(s));root.classList.toggle('qp-aim',open(s)&&!watching()&&s.kind==='shoot');
       set('ask',question(s));set('pad',pad(s));set('last',pending?'':last(s));set('deeper',deeper(s));
     }
+    root.dispatchEvent(new Event('play-screen',{bubbles:true}));
     enter(root,'play:'+screen);slide(root);awake();
   }
   // Keep the screen on while a session is open, because the phone usually leans against something by the court.
@@ -372,6 +384,9 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
       kind==='game'?size+to+`<details class="fold"><summary>Names and rules</summary><div class="qp-more">${names((was.teams||['Blue','Red']).slice(0,2),'Teams',2,'Team')}${rules}${shirts}</div></details>`:
       names(was.teams?.length?was.teams:['','','',''],'Teams',3,'Team')+seg('format','Format',[['knockout','Knockout'],['everyone','Everyone plays']])+`<details class="fold"><summary>Game rules</summary><div class="qp-more">${size}${to}${rules}</div></details>`;
     const dialog=sheet(kinds[kind].name,`<form class="qp-setup">${body}<div class="qp-go">${kind==='cup'?'<p class="qp-sum"></p>':''}<button class="pri">Start</button></div></form>`),form=dialog.querySelector('form');
+    // The picture from the card you tapped, so the dialog is clearly the same game.
+    dialog.classList.add('pictured');
+    dialog.querySelector('header').insertAdjacentHTML('afterbegin',`<span class="qp-art" aria-hidden="true">${modeArt[kind]}</span>`);
     dialog.addEventListener('click',e=>{
       const b=e.target.closest('button');
       if(!b)return;
@@ -410,11 +425,11 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
       return sheet('Court cameras',`<p>${text}</p><div class="row ends"><a class="btn" href="/device${!unit?.connected||!unit.online?'#health':''}">Open court camera</a></div>`);
     }
     const here=hosted&&hasUnit,row=(attrs,symbol,title,text,href)=>`<li>${href?`<a class="row-open" ${attrs} href="${href}" target="_blank" rel="noopener" aria-label="${title}"></a>`:`<button type="button" class="row-open" ${attrs} aria-label="${title}"></button>`}<span class="qp-kind">${icon(symbol)}<span><span class="who-name">${title}</span><span class="sub-line">${text}</span></span></span>${icon('right','go')}</li>`;
-    const dialog=sheet(here?'Use this unit’s cameras':'Let the cameras count',`<div class="qp-connect-art" data-scene="done">${unitArt}</div>
-      <p>${here?'Pair this phone once. After that the cameras count your shots.':'It watches the basket. You just play.'}</p>
+    const dialog=sheet(here?'Use this unit’s cameras':'Let the cameras count',`<p>${here?'Pair this phone once. After that the cameras count your shots.':'It watches the basket. You just play.'}</p>
       ${here?'<a class="pri" href="/pair">Pair this phone</a>':'<button type="button" class="pri" data-new>Set up a new unit</button>'}
       <ul class="rows">${here?'':row('','wifi','Open my unit','It’s already set up on this Wi-Fi',unitAddress)}${row('data-demo','play',demoOn()?'Turn the demo camera off':'Try the demo camera',demoOn()?'Then tap shots in by hand':'Simulated shots, to see how it works')}</ul>`);
-    dialog.classList.add('qp-connect');
+    dialog.classList.add('qp-connect','pictured');
+    dialog.querySelector('header').insertAdjacentHTML('afterbegin',`<span class="qp-art qp-meet" data-scene="done" aria-hidden="true">${unitArt}</span>`);
     dialog.querySelector('[data-new]')?.addEventListener('click',()=>{dialog.close();wifiSetup()});
     dialog.querySelector('[data-demo]').onclick=()=>{remember({demo:!demoOn()});dialog.close();draw();toast(demoOn()?'Demo camera on. Its shots are simulated.':'Demo camera off')};
   }

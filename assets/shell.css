@@ -44,6 +44,7 @@ main > .gd-heading { margin: 0; }
 .tabbar[data-more~=end] { mask-image: linear-gradient(270deg, transparent, #000 40px); }
 .tabbar[data-more="start end"] { mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
 @media (min-width: 681px) {
+  .bar-title { display: none; }
   .tabbar .ui-icon { display: none; }
   /* The logo, the places and the account share one line. */
   .mast { display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: clamp(20px,4vw,64px); max-width: 1248px; margin: auto; padding-inline: max(4vw,14px); }
@@ -56,21 +57,32 @@ main > .gd-heading { margin: 0; }
 /* On a phone the same tabs become a bar at the bottom, in reach of a thumb: an icon and a word each. */
 @media (max-width: 680px) {
   :root:has(.tabbar:not([hidden])) { --bar: calc(60px + env(safe-area-inset-bottom)); }
-  .top .bar { min-height: 56px; padding-block: 6px; }
-  .top .brand { font-size: 25px; gap: 4px; }
+  .top { padding-top: env(safe-area-inset-top); border: 0; }
+  .top .bar { min-height: 54px; padding-block: 5px; }
+  .top .brand { font-size: 27px; gap: 7px; }
+  .bar-title { letter-spacing: -.005em; }
+  .named-bar .wordmark, body:not(.named-bar) .bar-title { display: none; }
+  .top .brand .bar-title { transform: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .named-bar .top .brand { min-width: 0; }
+  /* The bar already says where you are. */
+  .named-bar main > .gd-heading > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .named-bar main > .gd-heading:not(:has(> :nth-child(2))) { display: contents; }
+  /* An event or a game is its own place for a visitor: its header takes the whole top of the screen. */
+  .top:has([data-act=signIn]):has(~ main > :is(.fan-view, .tour-heading)) .bar { display: none; }
+  /* So does a session: the count needs the room. */
+  .top:has(~ main .qp-session) .bar { display: none; }
   .tabbar {
     position: fixed; z-index: 5; inset: auto 0 0; max-width: none; height: var(--bar); margin: 0; padding: 0 4px env(safe-area-inset-bottom); gap: 0; overflow: visible;
-    background: var(--stadium); border-top: 1px solid #ffffff21; mask-image: none !important;
+    --bar-ink: light-dark(#5b687b,#a9b6cb); background: light-dark(rgba(255,255,255,.9),rgba(13,20,34,.88)); backdrop-filter: blur(18px) saturate(1.6); border-top: 1px solid light-dark(rgba(16,28,52,.1),rgba(255,255,255,.12)); mask-image: none !important;
   }
   .tabbar button {
-    position: relative; flex: 1 1 0; flex-direction: column; gap: 5px; min-height: 59px; padding: 0 3px; font: 600 13px/1 var(--sans); letter-spacing: -.02em; white-space: nowrap;
+    position: relative; flex: 1 1 0; flex-direction: column; gap: 5px; min-height: 59px; padding: 0 3px; color: var(--bar-ink); font: 600 13px/1 var(--sans); letter-spacing: -.02em; white-space: nowrap;
   }
-  .tabbar .ui-icon { width: 23px; height: 23px; transition: transform 200ms var(--ease); }
-  :is(#nav, .tabbar) > [aria-current=page]::after {
-    content: ''; position: absolute; inset: -1px 0 auto; width: 34px; height: 3px; margin-inline: auto; border-radius: 0 0 3px 3px; background: var(--brand);
-  }
-  .tabbar [aria-current=page] { color: white; }
-  .tabbar [aria-current=page] .ui-icon { color: var(--brand); }
+  .tabbar .ui-icon { width: 24px; height: 24px; transition: transform 200ms var(--ease); }
+  :is(#nav, .tabbar) > [aria-current=page]::after { display: none; }
+  .tabbar button[aria-current=page] { color: light-dark(#111b2c,white); }
+  .tabbar button:focus-visible { outline-color: light-dark(#111b2c,white); }
+  .tabbar [aria-current=page] .ui-icon { color: light-dark(#e04a1f,var(--brand)); fill: color-mix(in srgb, var(--brand) 22%, transparent); stroke-width: 2.1; }
   main { padding-top: 14px; padding-bottom: calc(var(--bar) + 28px); }
   .gd-heading { min-height: 44px; }
   .gd-page > .gd-heading { margin-bottom: 14px; }
@@ -88,50 +100,19 @@ main > .gd-heading { margin: 0; }
 .games-search { flex: 0 1 280px; min-height: 44px; padding: 8px 14px; border: 1px solid var(--field-line); border-radius: 8px; background: var(--card); color: var(--ink); font-size: 16px; }
 .see-all { display: inline-flex; align-items: center; gap: 4px; margin: -6px -10px -6px 0; min-height: 44px; padding-inline: 10px; font-size: 14px; }
 .see-all .ui-icon { width: 16px; height: 16px; }
-.event-home, .home-columns, .home-columns > div { display: grid; gap: 16px; align-items: start; min-width: 0; }
-/* A game on Home is two lines with the scores at the right, so it fits any column. */
-.event-home .court-agenda { display: block; margin: 6px 0 -8px; }
-.event-home .court-agenda-game { grid-template-columns: 92px minmax(0,1fr) 18px; align-items: center; gap: 6px 14px; padding: 12px 0; }
-.event-home .court-agenda-time > small { font-size: 13px; font-weight: 500; color: var(--mut); white-space: nowrap; }
-.event-home .court-agenda-teams { gap: 6px; }
-.event-home .court-agenda-teams > span + span { margin: 0; }
-.event-home .court-agenda-teams strong { font: 700 18px/1.2 var(--sans); }
-.event-home .court-agenda-teams .lost strong { font-weight: 600; }
-.event-home .agenda-vs { display: none; }
-.event-home .court-agenda-game > .ui-icon { width: 18px; color: var(--mut); }
 [data-games] > .agenda-group:first-child h3 { margin-top: 2px; }
-[data-games] > .court-agenda { margin-top: 0; border-top: 0; }
-.event-home .card-head { margin-bottom: 0; }
-.lead-teams { display: grid; gap: 10px; font: 700 clamp(30px,4.4vw,48px)/1.02 var(--display); text-transform: uppercase; }
-.lead-teams > span { display: grid; grid-template-columns: 48px minmax(0,1fr) auto; align-items: center; gap: 14px; }
-.lead-teams.scored > span { max-width: 620px; }
-.lead-teams .club { width: 48px; height: 48px; margin: 0; font-size: 20px; }
-.lead-teams .monogram { border: 0; background: color-mix(in srgb, white 16%, var(--stadium)); color: white; }
-.lead-teams b { font-weight: 700; overflow-wrap: anywhere; }
-.lead-teams strong { font-size: 1.25em; font-variant-numeric: tabular-nums; line-height: .9; }
-.lead-teams .lost { color: var(--on-stadium); }
-.lead-game .next-foot > button { margin-left: auto; }
-.lead-game .next-detail { font-weight: 500; }
-.campus-next-game button.pri.lead-main { background: var(--brand); color: var(--stadium); }
-.campus-next-game button.pri.lead-main:hover:not(:disabled) { background: var(--brand-hover); }
-@media (min-width: 960px) {
-  .home-columns:has(> :nth-child(2)) { grid-template-columns: minmax(0,1.7fr) minmax(300px,1fr); }
-}
 @media (max-width: 680px) {
-  /* The day and time go above the teams, so neither has to wrap. */
-  :is(.event-home, .tour-panel[data-games]) .court-agenda-game { grid-template-columns: minmax(0,1fr) 16px; gap: 8px; }
-  :is(.event-home, .tour-panel[data-games]) .court-agenda-time { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 0; font-size: 13px; color: var(--mut); }
   .games-heading > .games-search { flex: 1 0 100%; margin: 0; }
-  .games-heading > .seg { margin-left: auto; }
+  .games-heading > .seg { flex: 1 0 auto; }
+  .games-heading > .seg button { flex: 1; }
   .games-heading { gap: 10px 8px; }
   .games-heading > .btn { width: 44px; padding: 0; margin: 0; gap: 0; font-size: 0; }
-  .lead-game .next-foot > button { width: 100%; margin: 0; }
 }
 @media (max-width: 350px) { .games-heading > .seg button { padding-inline: 8px; } }
 .game-back { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -10px 0 6px; }
 .game-back .back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 8px 0 0; border: 0; background: none; color: var(--mut); font: 600 14px/1 var(--sans); cursor: pointer; }
 .game-back .back:hover { color: var(--ink); }
-:is(.game-back, .match-top) .back .ui-icon { width: 16px; height: 16px; transform: rotate(180deg); }
+.game-back .back .ui-icon { width: 16px; height: 16px; transform: rotate(180deg); }
 
 /* ---------- An event's header after its first tab: just the way back, the name and the tabs ---------- */
 .tour-heading.compact .event-title { background-image: none; background-color: var(--stadium); padding-bottom: 14px; }
@@ -181,7 +162,7 @@ select:not([multiple], [size]) { appearance: none; padding-right: 34px !importan
 .unit-dialog{width:min(460px,100% - 24px);max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;padding:22px 24px 24px;border:0;border-radius:20px;background:var(--card);color:var(--ink);box-shadow:0 24px 70px #0006}
 .unit-dialog::backdrop{background:color-mix(in srgb,var(--stadium) 65%,transparent)}
 .unit-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 -10px 10px 0;background:none;color:inherit}
-.unit-dialog header h2{margin:0;font:680 22px/1.2 var(--sans);letter-spacing:-.025em}
+.unit-dialog header h2{margin:0;font:700 28px/1.1 var(--display);text-transform:uppercase}
 .unit-dialog header .ghost{display:grid;place-items:center;min-width:44px;padding:0;border-radius:50%;color:var(--mut)}
 .unit-dialog header .ghost .ui-icon{width:22px;height:22px}
 .unit-dialog>p{margin:0;line-height:1.5}
@@ -240,11 +221,6 @@ select:not([multiple], [size]) { appearance: none; padding-right: 34px !importan
 .logo-art .tone { fill: var(--light); }
 .logo-art .lines { fill: none; stroke: var(--edge); stroke-width: 6; }
 .open-spot { fill: none; stroke: currentColor; stroke-width: 6; stroke-dasharray: 12 9; opacity: .45; }
-
-/* Following a team */
-.follow-prompt { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; }
-.follow-prompt h2 { margin: 0; }
-.follow-prompt p { margin: 4px 0 0; }
 :is(.follow-card, .follow-list) .rows > li { display: flex; align-items: center; gap: 12px; }
 :is(.follow-card, .follow-list) .rows > li > span:not(.row-end, .follow-number) { flex: 1; min-width: 0; }
 :is(.follow-card, .follow-list) .rows .club { flex: none; width: 32px; height: 32px; }

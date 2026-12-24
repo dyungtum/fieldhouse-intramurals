@@ -180,6 +180,7 @@
   .gc-now .gc-shirt.big{width:46px;height:46px;font-size:29px}
   .gc-now small{font-size:13px}
   .gc-do i{display:none}
+  .gc-do{gap:6px}.gc-do .btn{padding-inline:10px}
   .gc-latest{right:auto;left:50%;translate:-50% 0;top:0;min-height:44px;background:none;padding:0}
   .gc-latest::before{content:"";position:absolute;z-index:-1;inset:7px -12px;border-radius:999px;background:white}
 }
@@ -226,12 +227,6 @@
 /* Tabs other than Summary keep the arena short so the game itself is on screen. */
 .fan-view .gd-wide{grid-template-columns:minmax(0,1fr)}
 .fan-view .gd-wide .gd-rail{display:none}
-@media(min-width:701px){
-  .fan-view.compact .match-banner .gd-scoreline{padding-block:2px 8px}
-  .fan-view.compact .match-banner .gd-score-team:not(.gd-forfeit-team) strong{font-size:84px}
-  .fan-view.compact .match-banner .club{width:66px;height:66px}
-  .fan-view.compact #game-scoreboard .gd-arena{padding-block:4px 14px}
-}
 
 /* Box score: a player's name opens their shots on the court. */
 .gd-details .gd-box{grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:28px 32px}

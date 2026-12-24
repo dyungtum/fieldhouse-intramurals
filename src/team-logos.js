@@ -38,7 +38,7 @@ const mascots = {
   fin: 'shark barracuda marlin',
   waves: 'wave tide surf tsunami riptide current',
   sun: 'sun sunshine solar',
-  ball: 'hoop hooper baller basketball swish bucket net',
+  ball: 'hoop hooper baller basketball swish bucket',
 };
 const symbolFor = new Map(Object.entries(mascots).flatMap(([symbol, words]) => words.split(' ').map(word => [word, symbol])));
 // Main color, darker edge and light detail. Orange stays reserved for the main action.
@@ -48,6 +48,9 @@ const colors = [
   ['#3e7a24', '#17330d', '#cdf0b2'], ['#a02f7c', '#451036', '#ffc1ea'], ['#48566e', '#1a2233', '#cdd8ea'],
 ];
 const hash = text => { let value = 7; for (const letter of text) value = (value * 31 + letter.charCodeAt(0)) >>> 0; return (value ^ value >>> 9) >>> 0; };
+
+// The team's own color, for the light behind its crest.
+export const teamColor = name => colors[hash(String(name).trim().toLowerCase()) % colors.length][0];
 
 export function teamSymbol(name) {
   // The mascot is normally the last word, so read the name from the end.
