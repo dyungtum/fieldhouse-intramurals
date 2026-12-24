@@ -1,9 +1,11 @@
 /* The court from the stands (src/arena.js). It keeps its own light palette in both themes. */
-.arena{--maple:color-mix(in srgb,burlywood 62%,papayawhip);color-scheme:light;display:block;width:100%;height:auto;background:var(--stadium);border-radius:0;overflow:hidden}
+.arena{--maple:color-mix(in srgb,burlywood 74%,sandybrown);color-scheme:light;display:block;width:100%;height:auto;background:var(--stadium);border-radius:0;overflow:hidden}
 .ar-room{fill:var(--stadium)}
 .ar-seats{fill:var(--on-stadium);opacity:.13}
 .ar-apron{fill:color-mix(in srgb,var(--on-stadium) 17%,var(--stadium))}
 .ar-wood{fill:var(--maple)}
+.ar-dark{fill:saddlebrown;opacity:.09}
+.ar-lamp{fill:white}
 .ar-planks{fill:none;stroke:var(--stadium);stroke-opacity:.09;stroke-width:1}
 .ar-lines{fill:none;stroke:white;stroke-width:3;stroke-linejoin:round}
 .ar-lines .thin{stroke-width:2}

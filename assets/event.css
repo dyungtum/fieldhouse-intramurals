@@ -215,7 +215,7 @@ main .tour-heading:not(.event-hub) .event-title .pri:hover:not(:disabled) { back
 .division-filter button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-size: 14px; }
 .division-filter i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
 .division-filter span { color: var(--mut); font-variant-numeric: tabular-nums; }
-.schedule-options .schedule-dates { background: var(--gd-soft); border-radius: 9px; padding: 3px; gap: 1px; }
+.schedule-options .schedule-dates { background: var(--track); border-radius: 9px; padding: 3px; gap: 1px; }
 .schedule-options .schedule-dates button { border: 0; border-radius: 7px; min-height: 40px; }
 @media(max-width: 680px) {
   .schedule-options .schedule-dates button { min-height: 44px; }

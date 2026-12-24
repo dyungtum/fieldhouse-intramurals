@@ -645,7 +645,7 @@ main:has(> .fan-view) { padding-top: 0; }
 }
 
 /* Give the scrollable fields and the submit area distinct boundaries. */
-.sheet.pinned-form > h3 { font: 690 21px/1.25 var(--sans); letter-spacing: -.035em; margin: 0 0 8px; }
+.sheet.pinned-form > h3 { margin: 0 0 8px; }
 .sheet .fh b { font: 660 16px/1.4 var(--sans); letter-spacing: -.02em; }
 .sheet .fh span { font-size: 13px; margin-top: 3px; }
 .sheet.pinned-form .form-scroll .two { row-gap: 12px; }

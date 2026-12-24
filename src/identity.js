@@ -70,6 +70,8 @@ export function matchColors(home, away) {
   const first = colorOf(home), second = colorOf(away);
   return `--c1:${first};--c2:${first === second ? '#48566e' : second}`;
 }
+// A team that isn't saved yet, while its name is being typed.
+export const nameColors = name => `--c1:${name ? teamColor(name) : '#48566e'}`;
 export function arenaMark(id) {
   const club = clubs.get(id), name = nameOf(id);
   return `<span class="arena-mark" aria-hidden="true">${club ? `<img src="${clubArt(club)}" alt="">` : name ? teamLogo(name, '') : ''}</span>`;

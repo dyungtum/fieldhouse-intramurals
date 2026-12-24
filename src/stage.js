@@ -10,10 +10,15 @@ export const stageStyle = matchColors;
    and `day`. `state` is trusted markup, such as Q2 or Final. */
 export function stageMatch({ home, away, state = '', live = false, when = '', day = '' }) {
   const soon = home.score === undefined;
-  // The longest word sets the size of a name, so a word never breaks in two.
-  const word = name => Math.max(4, ...name.split(/[\s-]+/).map(part => part.length));
-  const side = (key, { id, name, note, score, lost }) => `<div class="stage-side ${key}${lost ? ' lost' : ''}${name.length > 22 ? ' long' : ''}">${crest(id, name)}
-      <div class="stage-name" style="--word:${word(name)}"><b>${esc(name)}</b>${note ? `<small>${esc(note)}</small>` : ''}</div>${soon ? '' : `<strong data-score="${key}" role="group" aria-label="${esc(name)} score">${esc(score)}</strong>`}</div>`;
+  // The longest word of the two names sets the size of both, so they match and a word never breaks in two.
+  const wide = word => [...word.toUpperCase()].reduce((sum, letter) => sum + (/[IJ1.']/.test(letter) ? .25 : /[MW]/.test(letter) ? .62 : .46), 0);
+  const word = Math.max(2, ...`${home.name} ${away.name}`.split(/[\s-]+/).map(wide)).toFixed(2);
+  const long = Math.max(home.name.length, away.name.length) > 22;
+  // How much of the game has been played, one bar for each quarter.
+  const quarter = live && +(/\bQ([1-4])\b/.exec(state)?.[1] || 0);
+  const played = quarter ? `<span class="stage-quarters" aria-hidden="true">${[1, 2, 3, 4].map(n => `<i${n < quarter ? ' class="done"' : n === quarter ? ' class="now"' : ''}></i>`).join('')}</span>` : '';
+  const side = (key, { id, name, note, score, lost }) => `<div class="stage-side ${key}${lost ? ' lost' : ''}${long ? ' long' : ''}">${crest(id, name)}
+      <div class="stage-name" style="--word:${word}"><b>${esc(name)}</b>${note ? `<small>${esc(note)}</small>` : ''}</div>${soon ? '' : `<strong data-score="${key}" role="group" aria-label="${esc(name)} score">${esc(score)}</strong>`}</div>`;
   return `<div class="stage-match${soon ? ' soon' : ''}">${stageArt(home.id, away.id)}${side('home', home)}
-    <div class="stage-mid">${soon ? `<strong>${esc(when)}</strong><span>${esc(day)}</span>` : `<span class="stage-state">${live ? '<i class="live-dot"></i>' : ''}${state}</span>`}</div>${side('away', away)}</div>`;
+    <div class="stage-mid">${soon ? `<strong>${esc(when)}</strong><span>${esc(day)}</span>` : `<span class="stage-state">${live ? '<i class="live-dot"></i>' : ''}${state}</span>${played}`}</div>${side('away', away)}</div>`;
 }
