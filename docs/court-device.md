@@ -21,7 +21,7 @@ If the cameras cannot read the phone, make a setup link over SSH instead. On Win
 
 A unit without a network looks for a Wi-Fi code with its cameras. It needs no hotspot, app or cable.
 
-1. On the public site, open **Quick play → Connect camera → Set up a new unit**. On a computer it offers a code that opens the same guide on a phone.
+1. On the public site, open **Quick play → Let the cameras count → Set up a new unit**. On a computer it offers a code that opens the same guide on a phone.
 2. Plug the unit in and tap **I just plugged it in**. A cold unit needs about 75 seconds before it looks for a code, so the guide counts that down while you type.
 3. Enter the network name and password. The phone draws them as a QR code. They are not sent or saved. Capitals, spaces, hyphens and curly quotes in the name don’t have to match when only one network in range fits.
 4. Turn the screen toward either camera, about 5 inches away, until the phone chimes. The chime is a 15 second timer. It does not mean the unit read the code.

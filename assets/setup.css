@@ -167,6 +167,9 @@
 [data-scene=hold] .ua-phone{opacity:1;transform:translate(6px,-18px)}
 [data-scene=hold] [data-lens=a] :is(.ua-halo){opacity:.55}
 [data-scene=hold] [data-lens=a] .ua-ring{stroke:var(--brand)}
+[data-scene=point] .ua-unit{transform:scale(1.12)}
+[data-scene=point] .ua-halo{opacity:.55}
+[data-scene=point] .ua-ring{stroke:var(--brand)}
 [data-scene=hoop] .ua-unit{opacity:0;transform:translateY(-60px) scale(.5)}
 [data-scene=hoop] .ua-hoop{opacity:1;transform:none}
 
@@ -178,7 +181,9 @@
   .su-art,.su-small .su-art{grid-area:2/1;height:auto}
   .su-code .qr{width:min(360px,56dvh)}
   .su-panel{grid-area:1/2/3/3;max-height:none;border-radius:0;box-shadow:none;clip-path:none}
-  .su-in{padding:52px 40px 32px}
+  /* The button stays close to the words it belongs to. */
+  .su-in{justify-content:safe center;gap:28px;padding:52px 40px 40px}
+  .su-text{flex:none}
   .su-key[data-su=close]{position:absolute;top:10px;right:10px;z-index:2;color:var(--mut)}
   .su-key[data-su=close]:focus-visible{outline-color:var(--focus)}
   .su-dialog .su{position:relative}

@@ -171,9 +171,11 @@ Smooth and quiet. Motion shows where something came from or what changed. It nev
 
 - Labels sit above their field. In dialogs `form()` builds them. On a page use `<label class="field">`, or `.field.inline` for a short filter.
 - On a phone every dialog comes up from the bottom, as wide as the screen. The plain ones (`src/dialog.js`) can also be pulled down or closed with a tap outside, unless something was typed.
-- Pick how many with a − and + beside the label, not with a list of Add and Remove buttons.
+- Pick how many with a − and +, not with a list of Add and Remove buttons. In a form use `bump()`: the number can still be typed.
 - A dialog with typed changes asks before it closes (`confirmCancel`, `onDraftEscape`).
-- Errors appear next to the buttons in `.err` with `role="alert"`, say what to fix, and move focus to the field.
+- Errors say what to fix, right under the field they are about, and move focus there. `presentFormIssue()` and `form()` do this. An error about no single field appears next to the buttons in `.err` with `role="alert"`.
+- A long form is split into steps with `stepBars()`: a thin bar for each step, with names on a computer and "Step 2 of 6" on a phone.
+- Ask once when the answer is usually the same, such as the same hours every day, and offer to set each one.
 - Notices are plain cards with a colored border: `.warn` for "do this soon," `.alert` for "you're blocked." Put the action inside the notice.
 - An empty screen (`.card.empty`) says what will show up there and gives the one button that gets things started.
 - After an action, `toast()` confirms what happened, in a few words.
@@ -195,6 +197,8 @@ Setting up something physical gets the whole screen, not a pop-up form. Use `gui
 - On a phone the picture is on top and the question sits on a card below it. On a computer they stand side by side. If a phone does the job better, offer a code that opens the guide there.
 - When something takes time, the button itself counts down and fills, then becomes ready. Never let someone press ahead into an error.
 - Say what is wrong under the field it is about, in one short line. Don't use the browser's own bubbles.
+- Name the thing in the person's hands. Don't say "this phone" to someone at a computer.
+- On a computer the button sits right under the words, not at the far end of the card.
 - If a person can't see the screen at that moment, use sound. If the app can't know that something worked, ask instead of claiming it.
 
 ## The court
@@ -204,6 +208,8 @@ Setting up something physical gets the whole screen, not a pop-up form. Use `gui
 - Draw a ball's path only from tracked samples. A shot without a track gets a mark and no path.
 - When someone shoots alone their shots are orange. Blue and red stay for two teams.
 - Quick play shows your own last session on its first screen. Demo sessions are marked Demo and never count as your last time or your best.
+- Until a court unit is connected, Quick play shows its picture in a row that leads to setup. After that a small button at the top shows its state.
+- The first shot fills in the page. It never moves the buttons.
 - Quick play uses one giant number that reads from across a driveway, and buttons at least 76px tall for Make and Miss.
 
 ## Writing

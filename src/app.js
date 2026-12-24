@@ -396,6 +396,7 @@ function form(title,fields,submit,o={}){
       invalidField=problem.control;
       invalidField.setAttribute('aria-invalid','true');
       invalidField.setAttribute('aria-describedby','ferr');
+      noteUnder(sh,invalidField,feedback);
       invalidField.focus({preventScroll:Boolean(o.pinnedActions)});
       if(o.pinnedActions)invalidField.scrollIntoView({block:'center',inline:'nearest'});
     }
@@ -443,12 +444,39 @@ function reviewFormFields(sheet,trigger,title,fields,describe,apply){
     announce('Draft updated. Save to apply your changes.');
   };
 }
+// Says what is wrong right under the field. The line by the buttons stays for screen readers, and for errors with no field.
+function noteUnder(sheet,control,notice){
+  const label=control.closest('label,.bump-field');
+  sheet.querySelector('.field-err')?.remove();
+  if(!label||control.matches('[type=checkbox],[type=radio],[type=file]'))return;
+  const note=document.createElement('span'),clear=e=>{
+    if(e.type==='click'&&!e.target.closest('button'))return;
+    note.remove();control.removeAttribute('aria-invalid');notice.textContent='';
+    control.removeEventListener('input',clear);sheet.removeEventListener('click',clear,true);sheet.removeEventListener('submit',clear,true);
+  };
+  note.className='field-err';note.setAttribute('aria-hidden','true');note.textContent=notice.textContent;label.append(note);
+  control.addEventListener('input',clear);sheet.addEventListener('click',clear,true);sheet.addEventListener('submit',clear,true);
+}
+// The steps of a long form: thin bars on a phone, bars with their names on a computer.
+const stepBars=(steps,step,seen,name,attrs)=>`<div class="wz" role="group" aria-label="${name} setup steps">${steps.map(([,label],i)=>`<button type="button" ${attrs(i)} class="${i===step?'on':i<=seen?'ok':''}"${i>seen?' disabled':''}${i===step?' aria-current="step"':''}><span>${label}</span></button>`).join('')}</div><p class="step-count">Step ${step+1} of ${steps.length}</p>`;
+// A number with − and + beside it. It can still be typed.
+let bumps=0;
+const bump=(label,attrs,value,{by=1,min=0,max=''}={})=>{const id='bump-'+ ++bumps;return `<div class="bump-field"><label for="${id}">${label}</label><span class="bump"><button type="button" data-bump="${-by}" aria-label="Less, ${label.toLowerCase()}">${icon('minus')}</button><input id="${id}" ${attrs} type="number" inputmode="numeric" min="${min}"${max?` max="${max}"`:''} value="${esc(value??'')}"><button type="button" data-bump="${by}" aria-label="More, ${label.toLowerCase()}">${icon('plus')}</button></span></div>`};
+document.addEventListener('click',e=>{
+  const b=e.target.closest?.('[data-bump]');if(!b)return;
+  const input=b.parentElement.querySelector('input'),by=+b.dataset.bump,now=+input.value||0,size=Math.abs(by);
+  // Odd numbers land on the next round one: 52 goes to 55, not 57.
+  const next=by>0?Math.floor(now/size)*size+size:Math.ceil(now/size)*size-size;
+  input.value=Math.max(+input.min||0,Math.min(+input.max||Infinity,next));
+  for(const type of ['input','change'])input.dispatchEvent(new Event(type,{bubbles:true}));
+});
 function presentFormIssue(sheet,{message,field}){
   const notice=sheet.querySelector('#ferr'),control=field?sheet.querySelector(field):null;
   notice.textContent=message;
   if(control){
     if(control.matches('input,select,textarea'))control.setAttribute('aria-invalid','true');
     control.setAttribute('aria-describedby','ferr');
+    noteUnder(sheet,control,notice);
     control.focus();
   }else notice.focus({preventScroll:true});
 }
@@ -1833,8 +1861,8 @@ function leagueWizard(L,fresh,startAt){const edit=!!L,sorted=()=>arr('sports').s
     const last=step===WZ.length-1;
     const sh=modal(`<header class="row sp schedule-builder-heading"><h3>${edit?'League settings':'New league'}</h3><button type="button" id="wx" class="ghost close-x" aria-label="Close">${icon('close')}</button></header>
       <form id="wf" novalidate><div class="tour-setup-body">
-      <div class="wz" role="group" aria-label="League setup steps">${WZ.map(([,label],i)=>`<button type="button" data-step="${i}" class="${i===step?'on':i<=seen?'ok':''}"${i>seen?' disabled':''}${i===step?' aria-current="step"':''}>${i+1}. ${label}</button>`).join('')}</div>
-      ${banner?`<div class="filebox row sp"><span>League draft resumed</span><button type="button" class="ghost sm" id="fresh">Start over</button></div>`:''}<p class="step-count">Step ${step+1} of ${WZ.length}</p><h2 id="league-step-title" tabindex="-1">${WZ[step][1]}</h2>${body()}
+      ${stepBars(WZ,step,seen,'League',i=>`data-step="${i}"`)}
+      ${banner?`<div class="filebox row sp"><span>League draft resumed</span><button type="button" class="ghost sm" id="fresh">Start over</button></div>`:''}<h2 id="league-step-title" tabindex="-1">${WZ[step][1]}</h2>${body()}
       </div><footer class="schedule-builder-actions"><p class="err" id="ferr" role="alert" tabindex="-1"></p><div class="row end">
       ${edit?'':'<button type="button" class="btn" id="sd" style="margin-right:auto">Save as draft</button>'}${step?'<button type="button" class="ghost" id="bk">Back</button>':''}${edit&&!last?'<button type="button" class="btn" id="sv2">Save changes</button>':''}<button class="pri">${last?(edit?'Save changes':'Create league'):'Next'}</button></div></footer></form>`);
     sh.classList.add('tour-setup-sheet','league-setup-sheet');
@@ -3272,6 +3300,7 @@ function needWaiver(lid,then){
     err.textContent=message;
     control.setAttribute('aria-invalid','true');
     control.setAttribute('aria-describedby','ferr');
+    noteUnder(sh,control,err);
     control.focus();
   };
   review.onclick=()=>run(async()=>{
@@ -5432,6 +5461,9 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
   const fake=()=>({...w,venues:w.venues.map(v=>({name:v.name||'Venue',courts:Array.from({length:Math.min(20,+v.courts)||0},(_,i)=>'Court '+(i+1))}))});
   const capacity=()=>tournamentCapacity(fake(),finalDivisions(),edit?tTeams(T.id):[]);
   let openDivision=w.divs.length===1||!edit?w.divs[0]?.id:'';
+  // Most events keep the same hours, so the days share one row until someone asks for more.
+  let eachDay=false;
+  const sameHours=()=>!eachDay&&w.days.length>0&&w.days.every(d=>d.start===w.days[0].start&&d.end===w.days[0].end);
   const playKind=d=>d.bracket==='only'?'bracket':d.bracket==='none'?'pools':'both';
   const lastBracket=new Map();
   const oneOrMore=(a,b)=>a===b?`${a}`:`${a} or ${b}`;
@@ -5481,7 +5513,7 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
     const title=d.name||`Division ${i+1}`,n=+d.maxTeams,dot=`<i style="background:${TCOL[i%TCOL.length]}" aria-hidden="true"></i>`;
     if(d.id!==openDivision)return `<button type="button" class="division-row" data-x="openDiv" data-i="${i}" aria-expanded="false">${dot}<span><b>${esc(title)}</b><small>${esc([n?`Up to ${pl1(n,'team')}`:'No team limit',divisionPlan(d).short].join(' · '))}</small></span><em>Edit</em></button>`;
     return `<section class="division-setup" aria-label="${esc(title)}"><header>${dot}<h3>${esc(title)}</h3>${w.divs.length>1?`<button type="button" class="ghost sm dan" data-x="rmDiv" data-i="${i}" aria-label="Remove ${esc(title)}">Remove</button>`:''}</header>
-      <div class="division-names"><label>Division name<input data-dv="${i}:name" value="${esc(d.name)}" placeholder="${['14U Boys','16U Boys','15U Girls','17U Boys'][i%4]}"></label><label>Max teams<input data-dv="${i}:maxTeams" type="number" min="2" value="${esc(d.maxTeams)}" placeholder="No limit"></label></div>
+      <div class="division-names"><label>Division name<input data-dv="${i}:name" value="${esc(d.name)}" placeholder="${['14U Boys','16U Boys','15U Girls','17U Boys'][i%4]}"></label>${bump('Max teams',`data-dv="${i}:maxTeams" placeholder="Any"`,d.maxTeams,{min:2})}</div>
       ${d.n?`<p class="hint">${pl1(d.n,'team')} registered so far.</p>`:''}${divisionDetails(d,i)}</section>`;
   }).join('');
   const capState=()=>{
@@ -5521,13 +5553,16 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
     return `<div class="cap cap-meter${over?' over':''}"><b>${head}</b><span>${fitCounts(f,over)}</span>${bar}${warnings}${open.length?`<span class="cap-open">Not counted: ${esc(open.map(d=>d.name||`Division ${w.divs.indexOf(d)+1}`).join(', '))}, because there’s no team limit.</span>`:''}</div>`;
   };
   const body=k=>{
-    if(k==='event')return `<div class="two event-fields">${inp('name','Tournament name','text',' placeholder="Winter Hoops Classic" required')}${inp('city','City or host site','text',' placeholder="Springfield, IL"')}${inp('start','First day','date')}${inp('end','Last day','date')}</div><p class="hint">Up to seven days. Next, you’ll set courts and game hours.</p>`;
+    if(k==='event')return `<div class="two event-fields">${inp('name','Tournament name','text',' placeholder="Winter Hoops Classic" required')}${inp('city','City or host site','text',' placeholder="Springfield, IL"')}<div class="date-pair">${inp('start','First day','date')}${inp('end','Last day','date')}</div></div><p class="hint">Up to seven days.</p>`;
     if(k==='divs')return `<p class="step-lead">Add one for each age group or skill level. Teams only play others in their division.</p><div class="division-list">${divisionList()}</div>
       <button type="button" class="division-add" data-x="addDiv">${icon('plus')}<span><b>Add another division</b><small>Starts with the same settings, so you only change what’s different.</small></span></button>`;
-    if(k==='courts')return `<div class="fl">Venues</div>${w.venues.map((v,i)=>`<div class="wrow v"><label>Venue name<input data-vn="${i}:name" value="${esc(v.name)}" placeholder="${i?'Westside Rec Center':'North Fieldhouse'}"></label><label>Courts<input data-vn="${i}:courts" type="number" min="1" max="20" value="${esc(v.courts)}"></label><button type="button" class="x" data-x="rmVen" data-i="${i}" aria-label="Remove venue"${w.venues.length<2?' disabled':''}>×</button></div>`).join('')}<button type="button" class="btn sm" data-x="addVen">+ Add a venue</button>
-      <div class="fl" style="margin-top:18px">Game hours ${infoTip('The first game can start at the opening time. The last game has to finish by closing.','About game hours')}</div>${w.days.length?w.days.map((d,i)=>`<div class="wrow d"><span class="dl">${esc(dayName(d.date))}</span><label>First game<input data-dy="${i}:start" type="time" value="${esc(d.start)}"></label><label>Done by<input data-dy="${i}:end" type="time" value="${esc(d.end)}"></label></div>`).join(''):'<p class="muted">Pick dates on the Event step first.</p>'}
-      <div class="two court-time">${inp('gameLen','Time per game (minutes)','number',' min="10" max="240"')}</div><p class="hint">Include warm-up and time to clear the court.</p>${roomBox()}`;
-    if(k==='rules')return `<div class="two">${inp('minRest','Rest between a team’s games (minutes)','number',' min="0" max="300"')}${inp('maxPerDay',!uses(format=>format!=='only')?'Daily limit per team':'Most pool games per team per day','number',' min="1" max="6"')}</div>
+    if(k==='courts'){
+      const same=sameHours(),hours=(key,label,d)=>`<div class="wrow d"><span class="dl">${label}</span><label>First game<input data-dy="${key}:start" type="time" value="${esc(d.start)}"></label><label>Done by<input data-dy="${key}:end" type="time" value="${esc(d.end)}"></label></div>`;
+      return `<div class="fl">Where</div>${w.venues.map((v,i)=>`<div class="wrow v${w.venues.length>1?' many':''}"><label>Venue name<input data-vn="${i}:name" value="${esc(v.name)}" placeholder="${i?'Westside Rec Center':'North Fieldhouse'}"></label>${bump('Courts',`data-vn="${i}:courts"`,v.courts,{min:1,max:20})}${w.venues.length>1?`<button type="button" class="x" data-x="rmVen" data-i="${i}" aria-label="Remove ${esc(v.name||'venue')}">${icon('close')}</button>`:''}</div>`).join('')}<button type="button" class="btn sm" data-x="addVen">${icon('plus')}Add a venue</button>
+      <div class="fl">When ${infoTip('The first game can start at the opening time. The last game has to finish by closing.','About game hours')}</div>${!w.days.length?'<p class="muted">Pick dates on the Event step first.</p>':same?hours('all',w.days.length>1?`Every day<small>${esc(tRange(w))}</small>`:esc(dayName(w.days[0].date)),w.days[0]):w.days.map((d,i)=>hours(i,esc(dayName(d.date)),d)).join('')}${w.days.length>1?`<button type="button" class="btn sm" data-x="${same?'eachDay':'everyDay'}">${same?'Set each day':'Same hours every day'}</button>`:''}
+      <div class="fl">How long</div><div class="court-time">${bump('Minutes per game','data-k="gameLen"',w.gameLen,{by:5,min:10,max:240})}<p class="hint">Include warm-up and time to clear the court.</p></div>${roomBox()}`;
+    }
+    if(k==='rules')return `<div class="two">${bump('Rest between a team’s games, in minutes','data-k="minRest"',w.minRest,{by:5,max:300})}${bump(!uses(format=>format!=='only')?'Most games per team per day':'Most pool games per team per day','data-k="maxPerDay"',w.maxPerDay,{min:1,max:6})}</div>
       ${w.days.length>1&&uses(format=>!['only','none'].includes(format))?`<div class="fl">When brackets start</div>${[['last','On the last day','Pool play fills the first day(s); every bracket game is on the final day.'],['asap','Right after pool play','A division’s bracket starts as soon as its pool games and rest time are done.']].map(([v,t,s])=>`<label class="opt"><input type="radio" name="bs" data-k="bracketStart" value="${v}"${(w.bracketStart||'last')===v?' checked':''}><span><b>${t}</b><small>${s}</small></span></label>`).join('')}`:''}${capBox()}`;
     if(k==='reg')return `<div class="two">${inp('fee','Entry fee per team ($, blank = free)','number',' min="0" step="0.01" placeholder="395"')}${inp('regClose','Registration closes','date',` min="${today()}"`)}</div><p class="hint">Fee changes apply to new registrations. You can record cash and check payments from Teams.</p>${hosted?'':'<p class="hint">Payments are simulated in this demo.</p>'}`;
     const F=fake(),dl=(a,b)=>`<dt>${a}</dt><dd>${b}</dd>`;
@@ -5536,11 +5571,11 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
       const plan=divisionPlan(d);
       return `<b>${esc(d.name)}</b> <span class="muted">${esc(limit)} · ${esc(plan.short)}<br>${esc(plan.strong)}</span>`;
     }).join('<br>');
-    return `<dl class="rv">${dl('Tournament',esc(w.name)+(w.city?' · '+esc(w.city):''))}${dl('Dates',esc(tRange(w)))}${dl('Divisions',divisions)}${dl('Courts',F.venues.map(v=>`${esc(v.name)}: ${v.courts.length}`).join(' · '))}${dl('Hours',w.days.map(d=>`${esc(dayName(d.date))} ${esc(hm(d.start))}–${esc(hm(d.end))}`).join('<br>'))}${dl('Games',`${esc(w.gameLen)} minutes each · ${esc(w.minRest)} minutes rest · up to ${esc(w.maxPerDay)} a day`)}${!uses(format=>format!=='only')?'':dl('Ranked by',esc(['Winning percentage',...tieOrder(w).map(rule=>TIEBREAKERS[rule].label)].join(' → ')))}${dl('Entry fee',+w.fee?money(w.fee):'Free')}${dl('Registration',w.regClose?'Closes '+esc(fmtDate(w.regClose)):'Open until you close it')}</dl>${capBox()}`};
+    return `<dl class="rv">${dl('Tournament',esc(w.name)+(w.city?' · '+esc(w.city):''))}${dl('Dates',esc(tRange(w)))}${dl('Divisions',divisions)}${dl('Courts',F.venues.map(v=>`${esc(v.name)}: ${v.courts.length}`).join(' · '))}${dl('Hours',sameHours()&&w.days.length>1?`Every day ${esc(hm(w.days[0].start))}–${esc(hm(w.days[0].end))}`:w.days.map(d=>`${esc(dayName(d.date))} ${esc(hm(d.start))}–${esc(hm(d.end))}`).join('<br>'))}${dl('Games',`${esc(w.gameLen)} minutes each · ${esc(w.minRest)} minutes rest · up to ${esc(w.maxPerDay)} a day`)}${!uses(format=>format!=='only')?'':dl('Ranked by',esc(['Winning percentage',...tieOrder(w).map(rule=>TIEBREAKERS[rule].label)].join(' → ')))}${dl('Entry fee',+w.fee?money(w.fee):'Free')}${dl('Registration',w.regClose?'Closes '+esc(fmtDate(w.regClose)):'Open until you close it')}</dl>${capBox()}`};
   const read=sh=>{sh.querySelectorAll('[data-k]').forEach(el=>{if(el.type==='checkbox')w[el.dataset.k]=el.checked;else if(el.type==='radio'){if(el.checked)w[el.dataset.k]=el.value}else w[el.dataset.k]=el.value.trim()});
     sh.querySelectorAll('[data-dv]').forEach(el=>{const[i,f]=el.dataset.dv.split(':');w.divs[i][f]=el.value.trim()});
     sh.querySelectorAll('[data-vn]').forEach(el=>{const[i,f]=el.dataset.vn.split(':');w.venues[i][f]=el.value.trim()});
-    sh.querySelectorAll('[data-dy]').forEach(el=>{const[i,f]=el.dataset.dy.split(':');w.days[i][f]=el.value});syncDays()};
+    sh.querySelectorAll('[data-dy]').forEach(el=>{const[i,f]=el.dataset.dy.split(':');for(const day of i==='all'?w.days:[w.days[i]])day[f]=el.value});syncDays()};
   const error=(message,field)=>({message,field});
   const check=i=>{
     const key=TWZ[i][0],num=(value,min,max)=>value!==''&&Number.isSafeInteger(+value)&&+value>=min&&+value<=max;
@@ -5579,7 +5614,7 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
       if(!num(w.gameLen,10,240))return error('Set time per game from 10 to 240 whole minutes.','[data-k="gameLen"]');
       for(const [index,day] of w.days.entries()){
         if(!day.start||!day.end||toMin(day.end)-toMin(day.start)<(+w.gameLen||50)){
-          return error(`${dayName(day.date)} needs enough time for at least one game.`,`[data-dy="${index}:${day.start?'end':'start'}"]`);
+          return error(`${dayName(day.date)} needs enough time for at least one game.`,`[data-dy="${sameHours()?'all':index}:${day.start?'end':'start'}"]`);
         }
       }
     }
@@ -5595,8 +5630,8 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
       if(w.regClose&&w.regClose>(w.end||w.start))return error('Registration must close by the last tournament day.','[data-k="regClose"]');
     }
   };
-  const draw=(problem)=>{if(!edit&&(step>0||resumed))keepDraft();const sh=modal(`<header class="row sp schedule-builder-heading"><h3 style="margin:0">${edit?'Edit tournament':'New tournament'}</h3><button type="button" data-wizard-close class="ghost close-x" aria-label="Close">${icon('close')}</button></header>
-    <div class="tour-setup-body"><div class="wz t6" role="group" aria-label="Tournament setup steps">${TWZ.map(([key,label],index)=>`<button type="button" data-x="go" data-i="${index}" class="${index===step?'on':index<=seen?'ok':''}"${index>seen?' disabled':''}${index===step?' aria-current="step"':''}><span class="step-number">${index+1}</span> <span class="wz-label">${label}</span></button>`).join('')}</div>${showResumed?'<div class="filebox row sp"><span>Draft restored.</span><button type="button" class="ghost sm" data-x="fresh">Start over</button></div>':''}<h2>${TWZ[step][1]}</h2>${body(TWZ[step][0])}</div>
+  const draw=(problem)=>{if(!edit&&(step>0||resumed))keepDraft();const sh=modal(`<header class="row sp schedule-builder-heading"><h3>${edit?'Edit tournament':'New tournament'}</h3><button type="button" data-wizard-close class="ghost close-x" aria-label="Close">${icon('close')}</button></header>
+    <div class="tour-setup-body">${stepBars(TWZ,step,seen,'Tournament',i=>`data-x="go" data-i="${i}"`)}${showResumed?'<div class="filebox row sp"><span>Draft restored.</span><button type="button" class="ghost sm" data-x="fresh">Start over</button></div>':''}<h2>${TWZ[step][1]}</h2>${body(TWZ[step][0])}</div>
     <footer class="schedule-builder-actions">${TWZ[step][0]==='divs'?capMeter():''}<p class="err" id="ferr" role="alert" tabindex="-1"></p><div class="row sp"><div class="row">${step?'<button type="button" class="btn" data-x="back">Back</button>':''}${edit?'':'<button type="button" class="ghost" data-x="later">Finish later</button>'}</div><div class="row">${edit&&step<TWZ.length-1?'<button type="button" class="btn" data-x="next">Next</button><button type="button" class="pri" data-x="save">Save changes</button>':`<button type="button" class="pri" data-x="next">${step===TWZ.length-1?(edit?'Save changes':capacity().over?'Create with registration closed':'Create tournament'):'Next'}</button>`}</div></div></footer>`);
     sh.classList.add('wide','tour-setup-sheet');dragTies(sh);
     const close=sh.querySelector('[data-wizard-close]');
@@ -5668,6 +5703,7 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
       if(x==='rmDiv'){if(w.divs[i].n)return draw(error(`${w.divs[i].name} has registered teams. Remove or move them first.`));w.divs.splice(i,1);openDivision=w.divs[Math.min(i,w.divs.length-1)].id;return drawAt('.division-setup input')}
       if(x==='openDiv'){openDivision=w.divs[i].id;const top=sh.querySelector('.tour-setup-body').scrollTop;drawAt(`[data-dv="${i}:name"]`);$('.tour-setup-body').scrollTop=top;$('.division-setup').scrollIntoView({block:'nearest'});return}
       if(x==='addVen'){w.venues.push({id:rid(),name:'',courts:2});return drawAt(`[data-vn="${w.venues.length-1}:name"]`)}
+      if(x==='eachDay'||x==='everyDay'){eachDay=x==='eachDay';if(!eachDay)for(const day of w.days)Object.assign(day,{start:w.days[0].start,end:w.days[0].end});return drawAt('[data-dy]')}
       if(x==='rmVen'){w.venues.splice(i,1);return drawAt('[data-x="addVen"]')}
       if(x==='back'){step--;return draw()}
       if(x==='save'){const m=check(step);if(m)return draw(m);return save(b)}

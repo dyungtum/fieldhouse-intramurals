@@ -79,6 +79,7 @@ async function check(){
       await act('connect').click();
       await page.getByRole('button',{name:'Set up a new unit'}).click();
       const guide=page.locator('.su-dialog'),sent=[],shot=async name=>{
+        if(width>900&&name!=='handoff')assert.doesNotMatch(await guide.innerText(),/phone/i,name+' talks about the computer');
         assert.equal(await guide.evaluate(e=>e.scrollWidth<=e.clientWidth&&e.querySelector('.su-panel').scrollWidth<=e.querySelector('.su-panel').clientWidth),true,name+' fits');
         if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/wifi-${name}-${width}.png`});
       };
