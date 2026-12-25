@@ -1618,7 +1618,7 @@ function render(){
 
   // Demo mode: the name in the top right is a button that switches accounts (and, for organizers, preview roles).
   const whoName=viewAs?previewName:esc(account?.label||'');
-  const whoHtml=account?`${viewAs?'<button type="button" class="gd-header-button" data-act="previewLegacyRole" data-id="">Exit preview</button>':''}<button class="gd-account-button${setupPage?' here':''}" type="button" data-act="switchRole" aria-haspopup="dialog" aria-label="Account menu. ${viewAs?`Viewing as ${whoName}`:`Signed in as ${whoName}`}">${icon('user')}<span>${whoName}</span><span class="role-caret" aria-hidden="true"></span></button>`
+  const whoHtml=tab==='play'&&!hosted&&!account?`<button type="button" class="gd-header-button" aria-haspopup="dialog" data-act="playerProfile">${icon('user')}Profile</button>`:account?`${viewAs?'<button type="button" class="gd-header-button" data-act="previewLegacyRole" data-id="">Exit preview</button>':''}<button class="gd-account-button${setupPage?' here':''}" type="button" data-act="switchRole" aria-haspopup="dialog" aria-label="Account menu. ${viewAs?`Viewing as ${whoName}`:`Signed in as ${whoName}`}">${icon('user')}<span>${whoName}</span><span class="role-caret" aria-hidden="true"></span></button>`
     :`<button type="button" class="gd-header-button" data-act="signIn">${icon('user')}Sign in</button>`;
   if(who.innerHTML!==whoHtml)who.innerHTML=whoHtml;
 
@@ -2200,6 +2200,7 @@ const A={
   signIn,
   signOut:()=>hosted?store.logout().catch(e=>toast(errMsg(e))):changeAccount(null),
   // One menu for who is signed in, what they manage, what they see, and signing out.
+  playerProfile:()=>quick.profile(),
   switchRole:()=>{
     if(!account)return;
     if(hosted)return hostedMenu();

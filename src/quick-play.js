@@ -8,6 +8,7 @@ import {icon} from './identity.js';
 import {moreMenu} from './menu.js';
 import {calm,enter,slide,tick} from './motion.js';
 import {boxScore,byImpact,champion,championName,change,counted,create,current,fromCamera,kinds,lineup,mine,open,over,personName,places,roster,roundName,score,settings,settled,sideOf,standings,summary,tally,team,upNext,valueAt,waiting,winner,zone} from './play.js';
+import {hasInvitation,takeInvitation,linkedProfile,profileCall,profileStore,profileSite} from './player-profile.js';
 import {unitArt} from './setup.js';
 import {wifiSetup} from './wifi.js';
 
@@ -70,10 +71,11 @@ const modeArt={
 export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast,navigate}){
   let root,store,view={id:null},session=null,sessions=[],unit=null,camera=false,problem='',spot={x:17,y:25},all=false,busy=false;
   let showFloor=false,drawn='',latestKey='',pending=null,turnOf=0,lock=null,demo,seen=[];
+  let profileName='',historyFilter='all';
   const skipped=new Set();
   const setup=recall(setupKey,{}),openFolds=new Set(),started=new Set();
   const remember=patch=>{Object.assign(setup,patch);keep(setupKey,setup)};
-  const demoOn=()=>!store.remote&&setup.demo===true;
+  const demoOn=()=>!store.remote&&!store.cloud&&setup.demo===true;
   const watching=()=>store.remote?camera:demoOn();
   const attempt=async run=>{try{problem='';return await run()}catch(e){toast(e.message)}};
 
@@ -108,29 +110,67 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
   function homeScreen(){
     const cameras=unitState(),going=sessions.filter(s=>!s.ended&&!over(s)&&s.shots.length),now=going[0];
     const mode=(kind,hint)=>`<button type="button" class="qp-mode" data-qp="setup" data-kind="${kind}"><span class="qp-art" aria-hidden="true">${modeArt[kind]}</span><span><b>${kinds[kind].name}</b><small>${hint}</small></span></button>`;
-    const past=s=>`<li><button type="button" class="row-open" data-qp="open" data-id="${escape(s.id)}" aria-label="Open ${kinds[s.kind].name}, ${escape(summary(s))}"></button><span><span class="who-name">${escape(summary(s))}</span><span class="sub-line">${kinds[s.kind].name} · ${s.review?'Camera review':when(s.at)}${simulated(s)?' · Demo':''}</span></span><span class="row-end">${s.review?'<span class="pill">3D + video</span>':going.includes(s)?'<span class="pill">Keep going</span>':''}${icon('right','go')}</span></li>`;
-    const list=sessions.filter(s=>s!==now&&(s.shots.length||!s.ended)),shown=list.slice(0,all?60:4);
+    const past=s=>{
+      const stats=!isGame(s)&&tally(settled(s)),tracks=s.shots.filter(e=>!e.removed&&(e.trace||e.tracked)).length;
+      const context=s.reviewed||s.review?'Camera review':s.inProgress?'Court snapshot':going.includes(s)?'In progress':s.archive?'Court unit':'';
+      const date=new Date(s.at).toLocaleDateString([],{month:'short',day:'numeric'});
+      const detail=[date,context,simulated(s)?'Demo':''].filter(Boolean).join(' · ');
+      return `<li><button type="button" class="row-open" data-qp="open" data-id="${escape(s.id)}" aria-label="Open ${kinds[s.kind].name}, ${escape(summary(s))}, ${escape(detail)}"></button>
+        <span class="qp-line"><span class="qp-kind-icon">${icon(kinds[s.kind].icon)}</span><span><span class="who-name">${kinds[s.kind].name}</span><span class="sub-line">${escape(detail)}</span></span></span>
+        <span class="row-end">${tracks?`<span class="qp-reel" aria-label="${plural(tracks,'replay')}">${icon('play')}3D</span>`:''}
+          ${stats?`<span class="qp-record"><b>${stats.makes}/${stats.attempts}</b><small>${stats.pct==null?'–':stats.pct+'%'}</small></span>`:`<span class="qp-match">${escape(summary(s))}</span>`}${icon('right','go')}</span></li>`;
+    };
+    const available=sessions.filter(s=>s!==now&&s.shots.length);
+    const list=available.filter(s=>historyFilter==='all'||(historyFilter==='shots'?!isGame(s):isGame(s))),shown=list.slice(0,all?100:4);
+    const history=available.length?`<section class="block qp-history"><header class="block-head"><h2>Past sessions</h2>
+      ${available.length>4?`<button type="button" class="ghost see-all" data-qp="all">${all?'Show less':'Show all'}</button>`:''}</header>
+      ${all&&available.some(isGame)&&available.some(s=>!isGame(s))?`<div class="seg" role="group" aria-label="Session type">${[['all','All'],['shots','Shooting'],['games','Games']].map(([filter,name])=>`<button data-qp="filter" data-filter="${filter}" aria-pressed="${filter===historyFilter}">${name}</button>`).join('')}</div>`:''}
+      <ul class="rows card">${shown.map(past).join('')}</ul></section>`:'';
     // The floor shows the last real shoot around, so the first thing you see is your own shots.
-    const before=sessions.find(s=>s.kind==='shoot'&&s!==now&&settled(s).length&&!simulated(s)),t=before&&tally(settled(before));
-    const floor=before?stageShots({...before,turn:null}).slice(-30):[];
+    const before=available.find(s=>!isGame(s)&&!s.inProgress&&settled(s).length&&!simulated(s)),t=before&&tally(settled(before));
+    const featured=store.cloud&&before?.shots.some(e=>e.tracked||e.trace);
+    const lastSet=t?`${kinds[before.kind].name} · ${t.makes} of ${t.attempts} made`:'Start a session or play with friends';
+    const floor=before?.kind==='shoot'?stageShots({...before,turn:null}).slice(-30):[];
     return `<div class="gd-heading"><h1 class="vh" tabindex="-1">Quick play</h1></div>
       <section class="qp-hero" aria-labelledby="qp-shoot"><div class="qp-hero-in">${arena({kind:'half',shots:floor,court:floor.findLast?.(e=>e.court)?.court||homeCourt,name:floor.length?'Your last shoot around':'A basket from half court',describe:e=>shotText(before,e)}).replace('<svg','<svg preserveAspectRatio="xMidYMax slice"')}
-        <div class="qp-hero-text"><div><h2 id="qp-shoot">Shoot around</h2><p>${t?`Last time ${t.makes} of ${t.attempts}, ${t.pct}%`:'Every shot, make and streak'}</p></div><div class="qp-starts"><button type="button" class="pri" data-qp="start" data-kind="shoot">Start shooting</button><button type="button" class="btn" data-qp="start" data-kind="free">${setup.free?.goal===0?'Free throws':(setup.free?.goal||10)+' free throws'}</button></div></div>
+        ${featured?`<canvas class="qp-feature" width="1024" height="570" data-session="${escape(before.id)}" aria-hidden="true"></canvas>`:''}
+        <div class="qp-hero-text"><div><h2 id="qp-shoot">${store.cloud?escape(profileName||'My court'):'Shoot around'}</h2>
+          ${before?`<button class="qp-last-set" data-qp="${featured?'lastReel':'open'}" data-id="${escape(before.id)}">${featured?icon('play')+'Replay last session':'Last time · '+escape(lastSet)} ${icon('right')}</button>`:`<p>${lastSet}</p>`}</div><div class="qp-starts"><button type="button" class="pri" data-qp="start" data-kind="shoot">Start shooting</button><button type="button" class="btn" data-qp="start" data-kind="free">${setup.free?.goal===0?'Free throws':(setup.free?.goal||10)+' free throws'}</button></div></div>
         ${cameras?`<button type="button" class="btn qp-unit ${cameras[1]}" data-qp="connect"><i></i>${cameras[0]}</button>`:''}</div></section>
       <div class="qp-side-by" data-stagger>${now?`<button type="button" class="qp-going" data-qp="open" data-id="${escape(now.id)}">${icon(kinds[now.kind].icon)}<span><small>Keep going · ${kinds[now.kind].name}${simulated(now)?' · Demo':''}</small><b>${escape(summary(now))}</b></span>${icon('right','go')}</button>`:''}
-      <section class="block"><header class="block-head"><h2>More ways to play</h2></header><div class="qp-modes">${mode('game','1v1 to 5v5')}${mode('cup','3 to 8 players or teams')}${mode('free','5 to 50 shots each')}
-      ${cameras?'':`<button type="button" class="qp-mode qp-meet" data-qp="connect"><span class="qp-art" data-scene="done" aria-hidden="true">${unitArt}</span><span><b>Let the cameras count</b><small>Connect your court unit</small></span></button>`}</div></section>
-      ${shown.length?`<section class="block"><header class="block-head"><h2>Recent</h2>${list.length>shown.length&&!all?'<button type="button" class="ghost see-all" data-qp="all">Show all</button>':''}</header><ul class="rows card">${shown.map(past).join('')}</ul></section>`:''}</div>`;
+      ${history}<section class="block"><header class="block-head"><h2>More ways to play</h2></header><div class="qp-modes">${mode('game','1v1 to 5v5')}${mode('cup','3 to 8 players or teams')}${mode('free','5 to 50 shots each')}
+      ${cameras||store.cloud?'':`<button type="button" class="qp-mode qp-meet" data-qp="connect"><span class="qp-art" data-scene="done" aria-hidden="true">${unitArt}</span><span><b>Let the cameras count</b><small>Connect your court unit</small></span></button>`}</div></section>
+      </div>`;
+  }
+
+  // A single frame from this player's last recorded set. Leave the regular
+  // court in place when WebGL isn't available.
+  async function cover(canvas){
+    let scene;
+    try{
+      const [shots,{createScene},{replayTrack}]=await Promise.all([
+        store.tracks(canvas.dataset.session),import('./replay-scene.js'),import('./replay-track.js')]);
+      if(!canvas.isConnected)return;
+      const tracks=shots.map(e=>replayTrack({...e,type:'shot'}));
+      const track=tracks.find(t=>t?.rimVisible)||tracks.find(Boolean);
+      if(!track)return;
+      const gl=document.createElement('canvas');
+      scene=createScene(gl);scene.load(track);
+      scene.paint({view:track.rimVisible?'rim':'wide',ms:track.focus,size:canvas.width,
+        aspect:canvas.width/canvas.height,safe:{top:.08,bottom:.19,left:.12,right:.02}});
+      canvas.getContext('2d').drawImage(gl,0,0);
+      canvas.classList.add('ready');
+    }catch{/* A still image is optional. */}finally{scene?.dispose()}
   }
 
   /* ---------- a session ---------- */
   function head(s){
-    const live=!s.ended&&!over(s),cam=store.remote?hasUnit:true;
+    const live=!s.ended&&!over(s),cam=!store.cloud&&(store.remote?hasUnit:true);
     const items=[cam&&live&&{label:watching()?'Turn the camera off':store.remote?'Use the cameras':'Use the demo camera',hint:watching()?'Then tap shots in by hand':'',icon:'camera',attrs:{'data-qp':'camera'}},
       s.players&&live&&{label:'Add a shooter',icon:'plus',attrs:{'data-qp':'player'}},{label:'Change names',icon:'pencil',attrs:{'data-qp':'names'}},
       s.ended&&!over(s)&&{label:'Keep going',icon:'play',attrs:{'data-qp':'resume'}},'-',{label:'Delete session',icon:'close',danger:true,attrs:{'data-qp':'delete'}}];
     return `<button type="button" class="ghost qp-back" data-qp="home" aria-label="Back to Quick play">${icon('right')}</button><h1>${heading(s)}</h1>
-      ${live?'<button type="button" class="btn" data-qp="end">Finish</button>':''}${s.review?'<span class="pill">Private review</span>':moreMenu(items,{name:'More for this session'})}`;
+      ${live?'<button type="button" class="btn" data-qp="end">Finish</button>':''}${s.archive?'<span class="pill">Court unit</span>':s.review?'<span class="pill">Private review</span>':moreMenu(items,{name:'More for this session'})}`;
   }
   const badge=s=>{
     const demoShots=demoOn()&&open(s)||s.shots.some(e=>e.source==='demo');
@@ -266,12 +306,12 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
       <button type="button" class="${watching()?'btn':'qp-miss'}" data-qp="shot" data-made="false">${icon('close')}Miss</button></div>`;
   }
   function result(s){
-    if(s.review)return '';
+    if(s.review||s.archive)return '';
     const again=`<button type="button" class="pri" data-qp="again">${s.kind==='shoot'?'Shoot again':'Play again'}</button>`,back='<button type="button" class="btn" data-qp="home">Done</button>';
     if(s.kind==='cup'){
       const won=champion(s),g=current(s),next=!won&&upNext(s);
-      if(won)return `<div class="qp-result">${icon('trophy')}<h2>${escape(championName(s))} won the tournament</h2>${leaders(boxScore(s))||'<p>Saved in Recent</p>'}<div class="row">${again}${back}</div></div>`;
-      if(s.ended)return `<div class="qp-result"><h2>Tournament stopped</h2><p>Saved in Recent</p><div class="row">${again}${back}</div></div>`;
+      if(won)return `<div class="qp-result">${icon('trophy')}<h2>${escape(championName(s))} won the tournament</h2>${leaders(boxScore(s))||'<p>Saved in Past sessions</p>'}<div class="row">${again}${back}</div></div>`;
+      if(s.ended)return `<div class="qp-result"><h2>Tournament stopped</h2><p>Saved in Past sessions</p><div class="row">${again}${back}</div></div>`;
       if(!next)return '';
       const line=g?`${escape(team(s,winner(s,g)).name)} won`:'';
       return `<div class="qp-result">${line?`<h2>${line}</h2>`:''}${g?leaders(boxScore(s,g)):''}<p><span>Up next · ${roundName(next)}</span><b>${pair(team(s,sideOf(s,next.home)).name)} vs ${pair(team(s,sideOf(s,next.away)).name)}</b></p><button type="button" class="pri" data-qp="next">Start game</button></div>`;
@@ -283,7 +323,7 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
       const key=x=>s.kind==='free'?x.t.makes:x.t.pct;
       title=key(list[0])===key(list[1])?'It’s a tie':escape(list[0].p.name)+' had the best '+(s.kind==='free'?'set':'day');
     }else title=verdict(s);
-    return `<div class="qp-result"><h2>${title}</h2>${s.people?leaders(boxScore(s)):''}<p>Saved in Recent</p><div class="row">${again}${back}</div></div>`;
+    return `<div class="qp-result"><h2>${title}</h2>${s.people?leaders(boxScore(s)):''}<p>Saved in Past sessions</p><div class="row">${again}${back}</div></div>`;
   }
   // The names a game is remembered for. Only stats someone actually has.
   function leaders(rows){
@@ -403,7 +443,13 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
         <section class="qp-main"><section class="card qp-ask" data-part="ask" aria-live="assertive"></section><section class="card qp-who" data-part="who" aria-label="Who is who"></section><div data-part="pad"></div><div class="qp-last" data-part="last"></div><section class="card qp-deeper" data-part="deeper"></section></section></div>`:'<div data-part="home"></div>';
       drawn=screen;latestKey='';showFloor=false;
     }
-    if(!session){root.classList.add('qp-solo');root.classList.remove('qp-aim','qp-duel');set('home',homeScreen())}
+    if(!session){
+      root.classList.add('qp-solo');root.classList.remove('qp-aim','qp-duel');
+      if(set('home',homeScreen())){
+        const canvas=root.querySelector('.qp-feature');
+        if(canvas)cover(canvas);
+      }
+    }
     else{
       const s=session;
       set('head',head(s));set('board',board(s));
@@ -446,14 +492,57 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
     if(!id){session=null;await list()}
     else{
       const got=await attempt(()=>store.get(id));
-      if(!got){view={id:null};session=null}
+      if(!got){view={id:null};session=null;await list()}
       else{session=got.session;camera=!!got.camera;unit=got.unit??unit;seen=[];for(const key of ['box','all'])openFolds.add(key);if(session.kind==='cup')openFolds.add('games');if(session.review)openFolds.add('shots')}
     }
     draw();
     if(push){navigate();scrollTo(0,0);const title=root.querySelector('h1');if(title){title.tabIndex=-1;title.focus({preventScroll:true})}}
   }
+  function profile(){
+    if(store.remote)return;
+    if(!store.cloud){
+      if(location.origin!==profileSite&&!['localhost','127.0.0.1'].includes(location.hostname)){
+        location.assign(profileSite+'/?play=1');return;
+      }
+      const dialog=sheet('Player profile',`<p>On a linked device, open your player profile and choose <b>Link another device</b>. Open that link here or paste it below.</p>
+        <form class="qp-profile-form"><label>Private profile link<input name="link" type="password" required autocomplete="off"></label>
+        <button class="pri">Link this device</button><p class="muted">Without a link, sessions stay in this browser.</p></form>`);
+      dialog.querySelector('form').onsubmit=event=>{
+        event.preventDefault();
+        const code=event.target.elements.link.value.trim().split('#connect=').at(-1);
+        attempt(async()=>{await profileCall('claim',{},code);dialog.close();location.replace('?play=1')});
+      };
+      return;
+    }
+    const dialog=sheet('Player profile',`<form class="qp-profile-form"><label>Display name<input name="name" maxlength="24" required value="${escape(profileName)}"></label>
+      <button class="pri">Save name</button></form>
+      <div class="qp-privacy"><b>${icon('lock')}Private history</b><p>Scores and 3D replays sync across linked devices. Camera video stays on the court unit.</p></div>
+      <div class="qp-profile-form"><button class="btn" data-link>${icon('phone')}Link another device</button><div data-code hidden></div>
+      <button class="ghost" data-out>Sign out on this device</button></div>`);
+    dialog.querySelector('form').onsubmit=event=>{
+      event.preventDefault();
+      attempt(async()=>{profileName=(await profileCall('rename',{name:event.target.elements.name.value})).name;dialog.close();draw()});
+    };
+    dialog.querySelector('[data-link]').onclick=()=>attempt(async()=>{
+      const {code}=await profileCall('link'),url=location.origin+'/?play=1#connect='+code;
+      const area=dialog.querySelector('[data-code]');
+      area.hidden=false;
+      area.innerHTML='<p>Open on your other device within 10 minutes. The link works once. Only share it with your own devices.</p><button class="btn">Copy private link</button>';
+      area.querySelector('button').onclick=async event=>{
+        try{await navigator.clipboard.writeText(url);event.target.textContent='Link copied'}
+        catch{const input=document.createElement('input');input.readOnly=true;input.value=url;area.append(input);input.select()}
+      };
+    });
+    dialog.querySelector('[data-out]').onclick=()=>attempt(async()=>{
+      if(!await ask('Sign out here?','You’ll need another linked device or a fresh court link to sign in again.','Sign out'))return;
+      await profileCall('disconnect');location.replace('?play=1');
+    });
+  }
   async function list(){
-    try{const got=await store.list();sessions=got.sessions;unit=got.unit}catch(e){if(!e.offline)toast(e.message);else unit={connected:false}}
+    try{const got=await store.list();sessions=got.sessions;unit=got.unit;profileName=got.name||''}catch(e){
+      if(store.cloud&&e.status===401){localStorage.removeItem('fieldhouse-linked');location.replace('?play=1');return}
+      if(!e.offline)toast(e.message);else unit={connected:false}
+    }
   }
   // The camera service was still starting or slow to answer. Join it as soon as it is there.
   async function later(id){
@@ -658,7 +747,11 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
     dialog.querySelector('input').focus();
   }
   const actions={
-    connect,all:()=>{all=true;draw()},home:()=>show(null),open:d=>show(d.id),setup:d=>choose(d.kind),
+    async lastReel(d){
+      await show(d.id);
+      if(session?.id===d.id)await replay(null,'Tracked shots');
+    },
+    profile,connect,filter:d=>{historyFilter=d.filter;all=true;draw()},all:()=>{all=!all;historyFilter='all';draw()},home:()=>{historyFilter='all';return show(null)},open:d=>show(d.id),setup:d=>choose(d.kind),
     start:d=>start({kind:d.kind,players:setup[d.kind]?.players,...(d.kind==='free'?{goal:setup.free?.goal??10}:{})}),
     again:()=>start(settings(session)),
     shot:d=>send({type:'shot',id:uid(),made:d.made==='true',...(session.kind==='shoot'&&!watching()?{spot,value:valueAt(spot,homeCourt)}:{})}),
@@ -688,9 +781,21 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
     const floor=event.target.closest('.qp-aim .arena');
     if(floor){const at=tapped(floor,event);if(at){spot=at;draw()}}
   }
-  addEventListener('storage',e=>{if(e.key===storeKey&&store&&!store.remote&&root?.isConnected){if(session)store.get(session.id).then(got=>{session=got.session;draw()},()=>show(null));else list().then(draw)}});
+  addEventListener('storage',e=>{if(e.key==='fieldhouse-linked'&&root?.isConnected){location.reload();return}if(e.key===storeKey&&store&&!store.remote&&!store.cloud&&root?.isConnected){if(session)store.get(session.id).then(got=>{session=got.session;draw()},()=>show(null));else list().then(draw)}});
   document.addEventListener('visibilitychange',()=>{if(root?.isConnected)awake()});
 
+  async function refreshLibrary(mine){
+    while(mine===turnOf&&root.isConnected){
+      await sleep(20000);
+      if(mine!==turnOf||!root.isConnected||document.hidden||!store.cloud)continue;
+      if(!session){await list();if(mine===turnOf)draw()}
+      else if(session.archive&&session.inProgress){
+        const id=session.id;
+        const fresh=await store.get(id).catch(()=>null);
+        if(fresh&&mine===turnOf&&session?.id===id&&fresh.session.version!==session.version){session=fresh.session;draw()}
+      }
+    }
+  }
   async function poll(mine){
     let wait=0;
     while(mine===turnOf&&root.isConnected){
@@ -733,16 +838,21 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
     }
   }
   return {
-    view:()=>view.id,
+    view:()=>view.id,profile,
     // Drawn once into its own part of the page. The rest of the app never redraws over it.
     async mount(node,id=view.id){
       if(root===node&&id===view.id)return;
-      const next=hosted&&hasUnit&&staff()?'unit':'browser';
+      if(!hosted&&hasInvitation()){
+        const code=takeInvitation();
+        await attempt(()=>profileCall('claim',{},code));
+      }
+      const next=hosted&&hasUnit&&staff()?'unit':!hosted&&linkedProfile()?'cloud':'browser';
       root=node;drawn='';root.onclick=press;
-      if(store?.kind!==next)store=Object.assign(next==='unit'?unitStore():browserStore(),{kind:next});
+      if(store?.kind!==next)store=Object.assign(next==='unit'?unitStore():next==='cloud'?profileStore():browserStore(),{kind:next});
       const mine=++turnOf;
       await show(id,{push:false});
       if(store.remote){poll(mine);follow(mine)}
+      if(store.cloud)refreshLibrary(mine);
       const what=linked;linked=null;
       if(what==='setup'&&!hosted)wifiSetup();
       else if(!session&&['shoot','free'].includes(what))await actions.start({kind:what});

@@ -292,3 +292,54 @@ main:has(.qp-hero){padding-top:0}
 .qp-crewlist{margin-top:10px}
 .qp-setup>.qp-crewlist{margin-top:-8px}
 .qp-setup [hidden]{display:none!important}
+
+/* The profile and the court share the same history rows. */
+.qp-last-set{display:inline-flex;align-items:center;gap:6px;min-height:44px;border:0;padding:0;background:none;color:var(--on-stadium);font:600 15px var(--sans);cursor:pointer}
+.qp-last-set .ui-icon{width:16px}
+.qp-history .rows>li{min-height:76px}
+.qp-history .qp-line{gap:12px}
+.qp-history .row-end{gap:18px;flex-wrap:nowrap}
+.qp-kind-icon{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:12px;background:var(--track);color:var(--ink)}
+.qp-kind-icon .ui-icon{width:24px;height:24px}
+.qp-record{display:grid;justify-items:end;min-width:54px}
+.qp-record b{font:700 28px/1 var(--display)}
+.qp-record small,.qp-history .sub-line{font:400 13px/1.4 var(--sans);color:var(--mut)}
+.qp-reel{display:inline-flex;align-items:center;gap:4px;color:var(--mut);font:600 13px var(--sans)}
+.qp-reel .ui-icon{width:15px;height:15px}
+.qp-match{font:600 14px var(--sans);max-width:18ch;text-align:right;overflow-wrap:anywhere}
+.qp-profile-form{display:grid;gap:14px}
+.qp-profile-form label{display:grid;gap:6px;font-weight:600}
+.qp-profile-form input{width:100%;min-width:0}
+.qp-profile-form .btn,.qp-profile-form .pri{min-height:48px}
+.qp-hero-text h2{overflow-wrap:anywhere}
+@media(max-width:759px){
+  .qp-side-by{margin-top:22px;gap:24px}
+  .qp-hero .qp-hero-text{gap:14px;padding-bottom:20px}
+  .qp-hero .qp-starts :is(.pri,.btn){min-height:52px;font-size:16px}
+  .qp-last-set{font-size:13px;gap:2px}
+  .qp-history .rows>li{gap:8px;min-height:70px}
+  .qp-history .row-end{gap:8px}
+  .qp-history .qp-line{gap:9px}
+  .qp-kind-icon{width:36px;height:40px}
+  .qp-kind-icon .ui-icon{width:20px;height:20px}
+  .qp-record{min-width:42px}
+  .qp-record b{font-size:25px}
+  .qp-match{max-width:10ch}
+}
+@media(max-width:380px){.qp-history .qp-kind-icon{display:none}}
+
+.qp-feature{position:absolute;inset:0;width:100%;height:100%;opacity:0;object-fit:cover;object-position:50% 42%}
+.qp-feature.ready{opacity:1}
+.qp-hero-in:has(.qp-feature.ready) .arena{visibility:hidden}
+@media(min-width:760px){
+  .qp-feature{inset:0 calc(50% - 50vw) 0 auto;width:calc(100vw - var(--from));clip-path:polygon(var(--slant) 0,100% 0,100% 100%,0 100%)}
+}
+@media(max-width:759px){
+  .qp-feature{grid-row:1;height:100%}
+  .qp-hero-in:has(.qp-feature) .qp-hero-text{margin-top:-68px;padding-top:54px;background:linear-gradient(transparent,var(--stadium) 76px)}
+}
+.qp-profile-form input{background:var(--card);border:1px solid var(--field-line);border-radius:12px;padding:12px 14px;min-height:48px;font:400 16px var(--sans);color:var(--ink)}
+.qp-privacy{margin:20px 0;padding:16px;border-radius:12px;background:var(--track)}
+.qp-privacy b{display:flex;align-items:center;gap:8px;font:600 15px var(--sans)}
+.qp-privacy p,.qp-profile-form p{margin:6px 0 0;color:var(--mut);line-height:1.45;font:400 14px/1.5 var(--sans)}
+.qp-profile-form [data-code] .btn{width:100%;margin-top:12px}
