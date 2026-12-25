@@ -8,6 +8,8 @@ import numpy as np
 import cv2
 from autocal import dark
 from geometry import Camera, initial, layout, solve, value_and_spot
+from solo import SecondView
+from worker import align_pair, companion_frame
 from tracking import Shots, Tracks, locate, impact
 from detect import Motion
 from network import Joiner, likely, parse
@@ -183,6 +185,27 @@ class Tests(unittest.TestCase):
         np.testing.assert_allclose(by_hand['rotation'], np.array(fitted['rotation'])+.1)
         back = Camera(fitted).floor(cam.project([[19, 25, 0]])[0])
         np.testing.assert_allclose(back, [19, 25], atol=.01)
+
+    def test_auto_pair(self):
+        views = {i: dict(view=dict(initial(i,(960,720)), position=[3.9, 25.2-.4*i, h+1]),
+                         lens='measured', rim=.8, court=dict(DEFAULT, height=h))
+                 for i,h in enumerate((9.,9.5))}
+        self.assertIsNone(align_pair({0:views[0]}, 0))
+        self.assertAlmostEqual(align_pair(views, 1), 121.9)
+        a,b = [Camera(v['view']) for v in views.values()]
+        self.assertEqual(a.center[2], b.center[2])
+        target = np.array([5.25,25.,9.5])
+        first = dict(uv=a.project([target])[0], xyz=target+.04)
+        second = dict(uv=b.project([target])[0], xyz=target-.04, quality=.95)
+        helper = SecondView(b, views[1]['court'], None)
+        np.testing.assert_allclose(helper.match(a, first, [second]), target, atol=.001)
+        for bad in ([], [second,second], [dict(second, xyz=target+1)], [dict(second, quality=.4)]):
+            self.assertIsNone(helper.match(a, first, bad))
+        self.assertEqual(companion_frame([(1., 'same'),(1.033,'later')],1.001),(1.,'same'))
+        self.assertIsNone(companion_frame([(1.,'late')],1.003))
+        self.assertIsNone(companion_frame([],1.))
+        views[1]['view']['position'][1] += 2
+        self.assertIsNone(align_pair(views, 1))
 
     def test_stereo(self):
         cams, observations = [], {}

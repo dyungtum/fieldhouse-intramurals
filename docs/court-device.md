@@ -68,6 +68,8 @@ The QR reading range comes from simulated pictures of a phone through the nomina
 
 ### Quick play
 
+When setup says **both cameras lined up**, one camera follows the shot and the other helps place the ball near the rim. The unit combines positions only when both views agree and the frames are within 2 milliseconds of each other. It can still count from the primary camera alone. This does not approve the unit for automatic posting to a scheduled game.
+
 Quick play counts shots without a schedule, teams or a tournament: shoot around, free throws, a pickup game or a mini tournament. Open **Quick play** in Fieldhouse on the unit, signed in as staff or on a paired phone, and press **Start shooting**. The cameras begin counting by themselves when they are lined up and no scheduled game is using them.
 
 - A shot counts by itself only when the ball was clearly followed at the rim, by both cameras or by one that lined itself up. Otherwise Quick play asks "Did it go in?" Two shots within 1.4 seconds also ask, because they may be one ball seen twice.

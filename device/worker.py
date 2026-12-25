@@ -20,12 +20,32 @@ from capture import open_pair, SIZE
 from detect import Motion, Detector, rim_hint, digits
 from geometry import Camera, initial, layout, board, intrinsics, solve
 from network import Joiner, Network
-from solo import Court, Solo
+from solo import Court, Solo, SecondView
 from tracking import Tracks, Shots, locate, live_sample
 
 cv2.setNumThreads(1)
 DEFAULT = dict(length=84, width=50, rim=5.25, ft=19, lane=12, height=10,
                arc=19.75, corner=19.75, diameter=.77)
+
+
+def align_pair(found, best):
+    """Express both poses relative to one rim, even if the two floor fits disagree."""
+    if len(found)!=2:
+        return None
+    height = found[best]['court']['height']
+    for f in found.values():
+        f['view']['position'][2] += height-f['court']['height']
+        f['court']['height'] = height
+    if any(f['lens']!='measured' or f['rim']<.55 for f in found.values()):
+        return None
+    delta = np.subtract(found[0]['view']['position'], found[1]['view']['position'])
+    baseline = float(np.linalg.norm(delta))*304.8
+    if 75<baseline<210 and abs(delta[2])<.15 and abs(delta[0])<.15:
+        return round(baseline, 1)
+
+
+def companion_frame(frames, stamp):
+    return next((f for f in reversed(frames) if abs(stamp-f[0])<=.002), None)
 
 
 def pair_frames(available, previous, now):
@@ -182,7 +202,7 @@ class Worker:
                     and any(not v.get('off') for v in p['views']))
 
     def eye(self):
-        """The camera that works alone, after the unit lined itself up. None for a pair lined up by hand."""
+        """The primary close-up camera. None for a pair lined up by hand."""
         return self.profile.get('solo') if self.ready() else None
 
     def watch(self):
@@ -359,17 +379,31 @@ class Worker:
                         self.keep(event)
             self.latency.append((time.monotonic()-stamp)*1000)
 
-    def start_solo(self, i):
+    def room(self, i):
         if not self.rooms[i]:
             shots = list(self.idle[i]) or [f for _, f in list(self.sensors[i].frames)]
             if not shots:
                 raise ValueError('No live signal.')
             self.rooms[i] = Court(steady(shots))
-        return Solo(Camera(self.profile['views'][i]), self.profile['court'], self.rooms[i])
+        return self.rooms[i]
+
+    def start_solo(self, i):
+        p = self.profile
+        tracker = Solo(Camera(p['views'][i]), p['court'], self.room(i))
+        j = 1-i
+        if p.get('paired') and self.sensors[j].frames:
+            tracker.second = SecondView(Camera(p['views'][j]), p['court'], self.room(j))
+        return tracker
 
     def follow(self, solo, i, previous, consumed, cfg):
         """Every frame counts this close to the rim, so work through all of them in order."""
         fresh = [f for f in list(self.sensors[i].frames) if f[0]>previous]
+        other = []
+        if solo.second and all(s.synchronized for s in self.sensors):
+            other = list(self.sensors[1-i].frames)
+            # Allow one frame interval for the other sensor, without stalling on dropout.
+            if fresh and time.monotonic()-fresh[-1][0]<.034 and (not other or other[-1][0]<fresh[-1][0]-.002):
+                fresh.pop()
         for t, image in fresh:
             at, people, found = self.neural.get(i, (0, [], []))
             self.turn = (getattr(self, 'turn', 0)+1) % 4
@@ -378,7 +412,12 @@ class Worker:
                 consumed[i] = at
             wall = int((time.time()-(time.monotonic()-t))*1000)
             held = [dict(uv=c, r=r) for c, r, score in found if score>.3] if new else ()
-            events = solo.step(t, image, people if new else None, cfg, wall, held)
+            companion = companion_frame(other, t)
+            if companion is not None:
+                stamp, companion = companion
+                self.counts[1-i].append(stamp)
+                self.skew.append(abs(stamp-t)*1000)
+            events = solo.step(t, image, people if new else None, cfg, wall, held, companion)
             self.counts[i].append(t)
             self.live = t, solo.live(t, cfg)
             self.layers[i] = t, [(uv, r, 'Ball' if on else '') for uv, r, on in solo.overlay]
@@ -449,7 +488,7 @@ class Worker:
         return dict(codes=sorted(codes), seen=seen, online=len(online))
 
     def line_up(self, court):
-        """Line up every camera that is in focus, then keep the one that sees the hoop best."""
+        """Use one rim frame of reference, with the best view leading the count."""
         views, found = [dict(initial(i, SIZE), off='missing') for i in range(2)], {}
         # Wait for the lights instead of failing. It carries on by itself once they are on.
         until = time.monotonic()+300
@@ -489,7 +528,9 @@ class Worker:
         best = max(found, key=lambda i: found[i]['rim']+.2*found[i]['lines'])
         court = found[best]['court']
         # The other camera measured the same hoop. Its floor is the same floor.
-        profile = dict(name='Lined up by itself', court=court, views=views, ids=self.ids(), solo=best, approved=False, baseline=None,
+        baseline = align_pair(found, best)
+        profile = dict(name='Lined up by itself', court=court, views=views, ids=self.ids(), solo=best, approved=False,
+                       baseline=baseline, paired=baseline is not None,
                        coverage=[[0]*2499 if v.get('off') else Camera(v).coverage(court) for v in views],
                        found={k: v for k, v in found[best].items() if k not in ('view', 'court')})
         self.profile = self.store.profile(profile['name'], profile)
@@ -515,7 +556,7 @@ class Worker:
         if found.get('lines'):
             for name, curves in lane_parts(court['lane'], court['ft']-court['rim'], court['arc'] if found.get('arc') else None, court['corner']).items():
                 lines[name] = [draw(np.column_stack([c[:, 0]+court['rim'], c[:, 1]+mid, np.zeros(len(c))])[::3]) for c in curves]
-        return dict(camera=i, draw=lines, court=court, **found,
+        return dict(camera=i, draw=lines, court=court, paired=bool(p.get('paired')), **found,
                     others=[v.get('off') for j, v in enumerate(p['views']) if j!=i])
 
     def calibration(self, body):
@@ -602,8 +643,10 @@ class Worker:
         with self.store.db() as db:
             profiles = [r[0] for r in db.execute('SELECT name FROM profiles')]
             pending = db.execute('SELECT COUNT(*) FROM queue').fetchone()[0]
+        tracker = self.solo
         return dict(cameras=[dict(s.status(), processing=rate(self.counts[i]), focus=self.focus[i]) for i, s in enumerate(self.sensors)],
                     lined=self.lined(), lining=self.lining['state'], dark=self.unlit(),
+                    matchedSamples=tracker.second.matches if tracker and tracker.second else 0,
                     cpu=getattr(self, 'cpu', None), memory=psutil.virtual_memory().percent,
                     temperature=float(temp.read_text())/1000 if temp.exists() else None,
                     network=[k for k, v in psutil.net_if_stats().items() if v.isup and k!='lo'],

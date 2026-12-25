@@ -337,12 +337,55 @@ class People:
         return out
 
 
+class SecondView:
+    """A second observation of the same ball. Only the primary tracker can issue a shot."""
+    def __init__(self, camera, court, scene):
+        self.camera, self.scene = camera, scene
+        self.balls = Balls(camera, court)
+        self.matches = 0
+
+    def refine(self, t, image, primary, ball):
+        mask, _ = self.scene.changed(image, t)
+        if not ball or np.linalg.norm(ball['xyz']-self.balls.hoop)>3:
+            return
+        candidates, _ = self.balls.find(mask)
+        point = self.match(primary, ball, candidates)
+        if point is not None:
+            ball['xyz'] = point
+            ball['paired'] = True
+            self.matches += 1
+
+    def match(self, primary, ball, candidates):
+        # The apparent diameter gives an independent depth check on each ray.
+        # Wide lenses and a short baseline make distant intersections unreliable.
+        p = ball['xyz']
+        a = primary.rays([ball['uv']])[0]
+        points = []
+        for other in candidates:
+            q = other['xyz']
+            if other['quality']<.72 or np.linalg.norm(p-q)>.32:
+                continue
+            b = self.camera.rays([other['uv']])[0]
+            if np.linalg.norm(np.cross(a, b))<.08:
+                continue
+            x, y = np.linalg.lstsq(np.column_stack([a, -b]), self.camera.center-primary.center, rcond=None)[0]
+            u, v = primary.center+x*a, self.camera.center+y*b
+            if min(x,y)<=0 or np.linalg.norm(u-v)>.08:
+                continue
+            mid = (u+v)/2
+            if max(np.linalg.norm(mid-p), np.linalg.norm(mid-q))<.22:
+                points.append((p+q+mid)/3)
+        if len(points)==1:
+            return points[0]
+
+
 class Solo:
     """Turns one camera's frames into shots, then says who shot and who got the rebound."""
     def __init__(self, cam, court, empty):
         self.court, self.cam = court, cam
         self.scene = empty if isinstance(empty, Court) else Court(empty)
         self.balls, self.people = Balls(cam, court), People(cam, court)
+        self.second = None
         self.hoop = self.balls.hoop
         self.path = deque(maxlen=150)
         self.seen = deque(maxlen=90)
@@ -355,7 +398,7 @@ class Solo:
         self.crowd, self.looks = 0, {}
         self.overlay = []
 
-    def step(self, t, image, neural, cfg, wall_ms, held=()):
+    def step(self, t, image, neural, cfg, wall_ms, held=(), companion=None):
         """Returns shots and rebounds. `neural` is None when the detector has nothing new. `held` are balls
         it recognized by their looks, which finds one in someone's hands. They never decide a make or a miss."""
         mask, small = self.scene.changed(image, t)
@@ -371,6 +414,8 @@ class Solo:
         # A ball this small in the picture helps to see who let go of it, and nothing else.
         balls = [b for b in balls if not b['far']]
         ball = self.choose(t, balls)
+        if self.second is not None and companion is not None:
+            self.second.refine(t, companion, self.cam, ball)
         if ball:
             self.path.append((t, ball['xyz'], ball['quality'], ball))
         self.overlay = [(b['uv'], b['r'], b is ball) for b in balls]

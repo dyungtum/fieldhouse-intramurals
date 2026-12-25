@@ -28,6 +28,7 @@ export function facts(found){
   const c=found.court,out=[`${found.height==='usual'?'Rim set to':found.height==='entered'?'Rim at':'Rim at about'} ${feet(c.height)}`];
   if(found.lines)out.push(`${feet(c.lane)} lane`,'free throw line');
   if(found.arc)out.push('three-point line');
+  if(found.paired)out.push('both cameras lined up');
   return out;
 }
 // The other camera is only worth a sentence when something is wrong with it.
