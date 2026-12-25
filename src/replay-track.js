@@ -77,11 +77,14 @@ export function timeline(track,{overview=false}={}) {
   let impact=null,cutAt=null;
   const length=()=>segments.reduce((n,s)=>n+s[1],0);
   if(cut===start)cutAt=length();
-  const hold=()=>{impact=length();segments.push([focus,sector?1900:rimVisible?260:0])};
+  // Nearest approach alone isn't an impact. Keep rolling unless the
+  // detector supplied a sector. Freeze at rim can still seek to this instant.
+  const hold=()=>{impact=length();if(sector)segments.push([focus,1900])};
   if(focus===start)hold();
   for(const to of stops){
     const blind=gaps.some(([a,b])=>from>=a&&to<=b),span=to-from;
-    run(to,blind?Math.min(1.1,420/span):to<=cut?1.75:to<=focus?5.4:Math.min(4.6,1750/Math.max(1,stop-focus)));
+    const pace=to<=cut?1.75:sector&&to<=focus?5.4:Math.min(3.4,Math.max(1.65,1900/Math.max(1,stop-cut)));
+    run(to,blind?Math.min(pace,320/span):pace);
     if(to===cut&&rimVisible)cutAt=length();
     if(to===focus&&impact===null)hold();
   }
@@ -93,7 +96,9 @@ export function timeline(track,{overview=false}={}) {
   function sample(t){
     let at=begin;
     for(const [to,span] of segments){
-      if(span>0&&t<=span)return at+(to-at)*Math.max(0,t)/span;
+      // Seeking to an exposure should land on it even at the edge of a gap.
+      if(Math.abs(t-span)<1e-7)return to;
+      if(span>0&&t<span)return at+(to-at)*Math.max(0,t)/span;
       t-=span;at=to;
     }
     return stop;

@@ -114,7 +114,7 @@ export function video(output,{simulation=false}={}){
   }
   const before=()=>{
     const p=item.play,score={...item.tally};
-    if(p.made)score[p.side]-=p.value;
+    if(p.made)score[p.side]-=p.pointsAwarded??p.value;
     return score;
   };
   // Score, then period. The scoring side counts up once the ball is through.
@@ -239,7 +239,7 @@ export function video(output,{simulation=false}={}){
       if(item===next)return;
       item=next;
       marks={home:artwork(next.ids?.home,next.teams?.home),away:artwork(next.ids?.away,next.teams?.away)};
-      model.load(next.track,{color:tone[next.play.side],brand:tone.brand,jersey:next.play.jersey});
+      model.load(next.track,{color:tone[next.play.side],brand:tone.brand,jersey:next.play.jersey,shot:next.number});
     },
     ready:()=>Promise.all([marks?.home?.ready,marks?.away?.ready]),
     draw,dispose:()=>model.dispose()

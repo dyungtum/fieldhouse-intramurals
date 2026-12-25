@@ -194,7 +194,12 @@ async function check(){
       await page.waitForFunction(n=>document.querySelector('.qp-big span')?.textContent==='/'+n,i+1);
     }
     assert.match(await page.locator('.qp-last').innerText(),/Missed 2-pointer[\s\S]*Front rim, estimated/i);
-    await page.locator('.qp-last [data-qp=replay]').click();
+    // The replay lives beside scoring. Check the return trip to the live floor.
+    await page.locator('.qp-theater').waitFor();
+    await page.locator('.qp-switch').click();
+    await page.locator('.qp-board .arena').waitFor();
+    await page.locator('.qp-switch').click();
+    await page.locator('.qp-theater').click();
     await page.locator('.rp-picture canvas').waitFor();
     await page.locator('.fh-replays [data-close]').click();
     const device=await context.newPage();
@@ -224,8 +229,16 @@ async function check(){
       }
     }
     await page.getByText('5 of 5',{exact:true}).waitFor();
-    await page.locator('.qp-theater').click();
+    assert.equal(await page.locator('.qp-log .row-open').count(),5);
+    assert.equal(await page.locator('.qp-log [aria-haspopup=menu]').count(),5);
+    await page.locator('.qp-log .row-open').nth(1).click();
     await page.locator('.rp-picture canvas').waitFor();
+    assert.match(await page.locator('.rp-who').innerText(),/Shot 2/i);
+    assert.equal(await page.locator('.rp-shots').isVisible(),false);
+    await page.locator('.rp-library').click();
+    await page.locator('[data-clip="3"]').click();
+    assert.match(await page.locator('.rp-who').innerText(),/Shot 4/i);
+    assert.equal(await page.locator('.rp-shots').isVisible(),false);
     assert.equal(await page.locator('.rp-shots [data-clip]').count(),5);
     await page.locator('.fh-replays [data-close]').click();
     await page.waitForFunction(()=>!document.querySelector('.qp-tag'));

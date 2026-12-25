@@ -1,4 +1,5 @@
 // Runtime renderer. The hoop is the origin in the track. The scene uses feet.
+import {replayMotion} from './replay-motion.js';
 import * as T from './three.js';
 
 export function createScene(el){
@@ -26,24 +27,6 @@ export function createScene(el){
 
 const pi=Math.PI, tau=2*pi, clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const ease=v=>{const t=clamp(v);return t*t*(3-2*t)};
-
-// Least-squares parabola through nearby samples, evaluated at one of them. It steadies
-// stereo depth jitter in free flight. It never sees across a gap or past the rim contact.
-function steady(samples,i){
-  const [t]=samples[i],near=[];
-  for(const step of [-1,1])for(let j=step<0?i:i+1;samples[j]&&Math.abs(j-i)<6;j+=step)near.push(samples[j]);
-  if(near.length<5)return samples[i].slice(1);
-  let s0=0,s1=0,s2=0,s3=0,s4=0;
-  const y=[[0,0,0],[0,0,0],[0,0,0]];
-  for(const p of near){
-    const x=(p[0]-t)/100,w=1/(1+x*x),q=x*x;
-    s0+=w;s1+=w*x;s2+=w*q;s3+=w*q*x;s4+=w*q*q;
-    for(let k=0;k<3;k++){y[k][0]+=w*p[k+1];y[k][1]+=w*p[k+1]*x;y[k][2]+=w*p[k+1]*q}
-  }
-  const det=s0*(s2*s4-s3*s3)-s1*(s1*s4-s2*s3)+s2*(s1*s3-s2*s2);
-  if(Math.abs(det)<1e-6)return samples[i].slice(1);
-  return y.map(([a,b,d])=>(a*(s2*s4-s3*s3)-s1*(b*s4-s3*d)+s2*(b*s3-s2*d))/det);
-}
 
 function build(render,track,look){
 const c=track.court;
@@ -253,37 +236,11 @@ ball.scale.setScalar((c.diameter||.77)/.78);
 
 // ---- the recorded path. Each unbroken run of observations is its own strand.
 const world=p=>vec(p[1],10+p[2],p[3]);
-const raw=track.points,runs=[];
-raw.forEach((p,i)=>{
-  if(!i||p[0]-raw[i-1][0]>85)runs.push([]);
-  runs.at(-1).push(p);
-});
-const smooth=runs.map(run=>{
-  const free=run.filter(p=>p[0]<track.focus);
-  return run.map((p,i)=>{
-    const v=world(p),weight=i<free.length?clamp((Math.hypot(p[1],p[3])-3)/2):0;
-    if(!weight)return v;
-    const [x,y,z]=steady(free,i);
-    return v.lerp(vec(x,10+y,z),weight);
-  });
-});
-const points=smooth.flat();
-// Position between two adjacent exposures. The curve is continuous in flight and
-// keeps the corner at the contact estimate.
+const motion=replayMotion(track),runs=motion.runs;
+const points=track.points.map(world);
 function place(ms){
-  const n=runs.findIndex(run=>ms>=run[0][0]&&ms<=run.at(-1)[0]);
-  if(n<0)return null;
-  const run=runs[n],v=smooth[n],i=Math.max(1,run.findIndex(p=>p[0]>=ms));
-  if(run.length<2)return v[0].clone();
-  const t0=run[i-1][0],t1=run[i][0],span=t1-t0,u=(ms-t0)/span;
-  const slope=j=>{
-    const corner=run[j][0]===track.focus;
-    const a=corner&&j===i?j-1:corner&&j===i-1?j:Math.max(0,j-1),b=corner&&j===i?j:Math.min(run.length-1,j+1);
-    return v[b].clone().sub(v[a]).multiplyScalar(span/(run[b][0]-run[a][0]));
-  };
-  const u2=u*u,u3=u2*u;
-  return v[i-1].clone().multiplyScalar(2*u3-3*u2+1).addScaledVector(slope(i-1),u3-2*u2+u)
-    .addScaledVector(v[i],3*u2-2*u3).addScaledVector(slope(i),u3-u2);
+  const p=motion.at(ms);
+  return p&&world(p);
 }
 const STEPS=220,SIDES=8;
 const strands=runs.map(run=>{
@@ -299,8 +256,8 @@ const strands=runs.map(run=>{
     return {o,radius};
   };
   return {from:run[0][0],to:run.at(-1)[0],layers:[
-    make(.075,plain(0xff8646,{fog:false})),
-    make(.2,plain(0xff6236,{transparent:true,opacity:.2,depthWrite:false,blending:T.AdditiveBlending,fog:false}))]};
+    make(.049,plain(0xff8646,{fog:false})),
+    make(.105,plain(0xff6236,{transparent:true,opacity:.14,depthWrite:false,blending:T.AdditiveBlending,fog:false}))]};
 });
 function trace(strand,from,to,scale){
   const a=Math.max(from,strand.from),b=Math.min(to,strand.to),on=b-a>1;
@@ -328,13 +285,14 @@ function trace(strand,from,to,scale){
 // ---- the likely flight before the cameras saw the ball. Dots, because nobody measured it.
 let estimate,guide;
 if(track.arc){
-  const way=new T.CatmullRomCurve3(track.arc.map(world)),count=Math.max(8,Math.round(way.getLength()/.8)),dot=plain(0xffffff,{transparent:true,opacity:.8,fog:false});
+  const start=track.arc[0][0],span=track.start-start;
+  const count=Math.max(8,Math.round(new T.CatmullRomCurve3(track.arc.map(world)).getLength()/.8)),dot=plain(0xffffff,{transparent:true,opacity:.8,fog:false});
   guide=new T.Group();scene.add(guide);
   const bead=new T.SphereGeometry(.075,8,6);
-  for(let i=0;i<count;i++)mesh(bead,dot,...way.getPoint(i/count).toArray(),guide,false);
+  for(let i=0;i<count;i++)mesh(bead,dot,...world(motion.estimate(start+span*i/count)).toArray(),guide,false);
   estimate=ball.clone();
   estimate.children[0].material=leather.clone();
-  Object.assign(estimate.children[0].material,{transparent:true,opacity:.75});
+  Object.assign(estimate.children[0].material,{transparent:true,opacity:.94});
   scene.add(estimate);
 }
 
@@ -345,7 +303,7 @@ if(spot){
   badge.beginPath();badge.arc(128,128,118,0,tau);badge.fillStyle=team;badge.fill();
   badge.lineWidth=14;badge.strokeStyle='#fff';badge.stroke();
   badge.fillStyle='#fff';badge.textAlign='center';badge.textBaseline='middle';badge.font='700 150px "Barlow Condensed"';
-  badge.fillText(look.jersey??'',128,138);
+  badge.fillText(look.jersey||look.shot||'',128,138,188);
   const flat=mesh(new T.PlaneGeometry(2.5,2.5),plain(0xffffff,{map:texture(badge),transparent:true,fog:false}),spot.x,spot.y+.01,spot.z,scene,false);
   const turn=Math.atan2(spot.x,spot.z);
   // The number reads upright from the opening camera.
@@ -406,7 +364,8 @@ function aim(shot){
   let dir,range;
   const overview=view==='court'?1-ease(shot.approach||0):0;
   if(!near){
-    const go=ease((ms-track.start)/Math.max(1,track.focus-track.start));
+    const begin=track.arc?.[0][0]??track.start;
+    const go=ease((ms-begin)/Math.max(480,track.focus-begin));
     const az=along+side*(aspect<1?.62:1.16)*(1-.09*go)+yaw;
     dir=towards(az,clamp((aspect<1?.3:.27)+.05*go+pitch,.04,1.5));
     target.copy(middle);
@@ -441,8 +400,13 @@ function aim(shot){
     const [az,tilt]=RIM;
     dir=towards(az*(1.12-.12*late)-side*.1*rest+yaw,clamp(tilt+.05*late+pitch,-.35,1.5));
     target.set(0,9.85,-.1);
+    // A fixed rim composition keeps the hoop still through tracking gaps.
+    // Only pan for shots approaching from outside the close frame.
     const p=place(clamp(ms,track.start,track.stop));
-    if(p)target.add(p.sub(target).multiplyScalar(.34).clampLength(0,1.15));
+    if(p&&ms<track.focus){
+      const delta=p.sub(target),reach=delta.length();
+      target.addScaledVector(delta,clamp((reach-1.65)/Math.max(1,reach))*.65);
+    }
     range=(2.25-.2*late)/(tan*Math.min(aspect*keepX,keepY));
   }
   camera.position.copy(target).addScaledVector(dir,range/zoom);
@@ -451,7 +415,10 @@ function aim(shot){
   camera.setViewOffset(1000*aspect,1000,500*aspect*(s.right-s.left),500*(s.bottom-s.top),1000*aspect,1000);
   for(const k of [-1,1])stands[k].visible=camera.position.x*k<half+4;
   lights.visible=camera.position.y<floorY+24;
-  if(guide)for(const dot of guide.children)dot.scale.setScalar(1+1.65*overview);
+  if(guide){
+    guide.visible=!near;
+    for(const dot of guide.children)dot.scale.setScalar(1+1.65*overview);
+  }
   far.visible=camera.position.z>back;
   endWall.visible=camera.position.z<endWall.position.z;
   scene.fog.density=.0085-.006*overview;
@@ -465,7 +432,7 @@ function draw(shot){
   const {ms,view,since=0}=shot,position=place(ms);
   ball.visible=!!position;
   if(estimate){
-    const p=track.estimate?.(ms);
+    const p=motion.estimate(ms);
     estimate.visible=!!p;
     if(p){estimate.position.copy(world(p));estimate.rotation.set(-(ms-track.start)*.008,.58,.17)}
   }
@@ -474,7 +441,7 @@ function draw(shot){
   contact.visible=!!track.sector&&ms>=track.focus-.001&&view!=='wide';
   fan.scale.setScalar(.72+.28*ease(since/260));
   fan.material.opacity=view==='top'?.5:.34;
-  const tail=view==='wide'?track.start:Math.max(track.start,ms-330);
+  const tail=Math.max(track.start,ms-(view==='wide'||view==='court'?900:210));
   for(const strand of strands)trace(strand,tail,ms,view==='wide'?Math.max(.85,Math.min(1.5,Math.hypot(from.x,from.z)/13)):.62);
   aim(shot);
   render.render(scene,camera);

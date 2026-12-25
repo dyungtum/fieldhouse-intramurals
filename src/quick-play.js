@@ -69,7 +69,7 @@ const modeArt={
 
 export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast,navigate}){
   let root,store,view={id:null},session=null,sessions=[],unit=null,camera=false,problem='',spot={x:17,y:25},all=false,busy=false;
-  let drawn='',latestKey='',pending=null,turnOf=0,lock=null,demo,seen=[];
+  let showFloor=false,drawn='',latestKey='',pending=null,turnOf=0,lock=null,demo,seen=[];
   const skipped=new Set();
   const setup=recall(setupKey,{}),openFolds=new Set(),started=new Set();
   const remember=patch=>{Object.assign(setup,patch);keep(setupKey,setup)};
@@ -141,8 +141,8 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
   function counts(s){
     const list=s.players.length>1?mine(s,s.turn):settled(s),t=tally(list),free=s.kind==='free';
     const dots=free&&s.goal?`<div class="qp-dots" role="img" aria-label="${t.makes} made, ${t.attempts-t.makes} missed, ${s.goal-t.attempts} left" style="--n:${Math.min(s.goal,25)}">${Array.from({length:s.goal},(_,i)=>`<i class="${list[i]?list[i].made?'made':'miss':''}"></i>`).join('')}</div>`:'';
-    return `<div class="qp-count"><p class="qp-big" data-tick="${t.makes}/${t.attempts}"><strong>${t.makes}</strong><span>/${free&&s.goal||t.attempts}</span></p>
-      <dl><div><dt>Made</dt><dd>${t.pct==null?'–':t.pct+'%'}</dd></div><div><dt>In a row</dt><dd>${t.streak}</dd></div><div><dt>Best run</dt><dd>${t.best}</dd></div></dl></div>${dots}`;
+    return `<div class="qp-count"><p class="qp-big" aria-label="${t.makes} made in ${t.attempts} attempts" data-tick="${t.makes}/${t.attempts}"><strong>${t.makes}</strong><span>/${t.attempts}</span></p>
+      <dl><div><dt>Accuracy</dt><dd>${t.pct==null?'–':t.pct+'%'}</dd></div>${open(s)?`<div><dt>Streak</dt><dd>${t.streak}</dd></div>`:''}<div><dt>Best streak</dt><dd>${t.best}</dd></div></dl></div>${dots}`;
   }
   function people(s){
     if(!s.players||s.players.length<2)return '';
@@ -167,55 +167,72 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
   };
   function stage(s){
     const g=isGame(s)?current(s):null;
-    const recorded=settled(s).filter(e=>e.trace||e.tracked);
-    const newest=recorded.findLast(e=>e.trace);
-    const active=open(s);
-    if(newest&&(!active||s.kind==='free'&&watching()&&!pending&&counted(s).at(-1)?.id===newest.id)){
+    const shots=settled(s),recorded=shots.filter(e=>e.trace||e.tracked);
+    const newest=recorded.at(-1),active=open(s);
+    const live=active&&watching()&&!pending&&newest&&counted(s).at(-1)?.id===newest.id&&(!g||newest.game===g.id);
+    const switcher=live?`<button type="button" class="btn qp-switch" data-qp="floor">${icon(showFloor?'film':'court')}${showFloor?'3D replay':'Live floor'}</button>`:'';
+    if(newest&&(!active||live&&!showFloor)){
       const action=active?`data-id="${escape(newest.id)}"`:'data-reel="Tracked shots"';
-      return `<button type="button" class="qp-theater" data-qp="replay" ${action} data-track="${escape(newest.id)}">
-        <canvas width="1200" height="720" aria-hidden="true"></canvas>
-        <span>${icon('play')}${active?'Replay last shot':'Watch '+plural(recorded.length,'shot')} in 3D</span></button>`;
+      const label=active?'Replay shot '+shots.length:'Watch '+plural(recorded.length,'shot')+' in 3D';
+      return `<div class="qp-studio">${switcher}
+        <button type="button" class="qp-theater" data-qp="replay" ${action} data-track="${escape(newest.id)}">
+          <canvas width="1080" height="660" aria-hidden="true"></canvas>
+          <span class="qp-phase"></span><span class="btn">${icon('play')}${label}</span><i></i>
+        </button>
+      </div>`;
     }
     // A game scored by hand needs a score, not an empty floor.
     if(isGame(s)&&(!g||(!watching()||!open(s))&&!s.shots.some(e=>e.spot)))return '';
     const list=pending?[...stageShots(s),pending]:stageShots(s),last=pending||(list.at(-1)?.id===counted(s).at(-1)?.id?list.at(-1):null);
     const free=s.kind==='free',aim=open(s)&&!watching()&&!isGame(s)&&!free?spot:null;
     const size=list.findLast?.(e=>e.court)?.court||homeCourt;
-    return arena({kind:'half',court:size,shots:free?[]:list,latest:last?.trace||last&&!aim?last:null,spot:aim,name:`${plural(list.length,'shot')} on the floor`,describe:e=>shotText(s,e)});
+    return (showFloor?switcher:'')+arena({kind:'half',court:size,shots:free?[]:list,latest:last?.trace||last&&!aim?last:null,spot:aim,name:`${plural(list.length,'shot')} on the floor`,describe:e=>shotText(s,e)});
   }
-  // Use the replay scene itself for the poster, without keeping a second
-  // WebGL context alive under the player or replacing the live scoring floor.
+  // The score and the latest track arrive in one update. Leave the floor and
+  // scoring controls available while the shot plays on the scoreboard.
   async function poster(s,button,animate){
-    const canvas=button.querySelector('canvas');
+    const canvas=button.querySelector('canvas'),phase=button.querySelector('.qp-phase');
+    const e=s.shots.find(e=>e.id===button.dataset.track);
     let scene;
     try{
       const [{createScene},{replayTrack,timeline}]=await Promise.all([import('./replay-scene.js'),import('./replay-track.js')]);
-      if(!canvas.isConnected)return;
-      const e=s.shots.find(e=>e.id===button.dataset.track);
-      const track=replayTrack({...e,type:'shot'});
-      if(!track)return;
+      if(!button.isConnected)return;
+      const full=e.trace?e:(await store.tracks(s.id)).find(t=>t.id===e.id);
+      if(!button.isConnected)return;
+      const track=replayTrack({...full,made:e.made,type:'shot'});
+      if(!track)throw Error();
+      const ctx=canvas.getContext('2d');
       const gl=document.createElement('canvas');
       scene=createScene(gl);
-      scene.load(track,{color:getComputedStyle(document.documentElement).getPropertyValue('--home').trim()||'#2262e9'});
-      const timing=timeline(track,{overview:true}),ctx=canvas.getContext('2d');
-      const paint=(view,ms,approach=0)=>{
-        scene.paint({view,ms,approach,size:canvas.width,aspect:canvas.width/canvas.height,safe:{top:.02,bottom:.16,left:.02,right:.02}});
+      const side=e.side==='away'?'away':'home';
+      const color=getComputedStyle(document.documentElement).getPropertyValue('--'+side).match(/#[a-f0-9]{6}/i)?.[0];
+      scene.load(track,{color:color||(side==='home'?'#2262e9':'#db334d'),shot:settled(s).indexOf(e)+1});
+      const timing=timeline(track,{overview:true});
+      const paint=(view,ms,approach=0,since=0)=>{
+        scene.paint({view,ms,approach,since,size:canvas.width,aspect:canvas.width/canvas.height,safe:{top:.14,bottom:.17,left:.04,right:.04}});
         ctx.drawImage(gl,0,0);
+        const status=track.estimate(ms)?'Estimated flight':!track.at(ms)?'Ball out of view':track.arc&&view==='wide'?'Dotted flight estimated':'';
+        if(phase.textContent!==status)phase.textContent=status;
       };
-      if(animate&&!calm()){
+      if(animate&&!calm()&&!document.querySelector('.fh-replays')){
         button.classList.add('playing');
-        const start=performance.now();
-        while(canvas.isConnected&&!document.hidden&&!document.querySelector('.fh-replays')){
-          const t=performance.now()-start;
+        const bar=button.querySelector('i');
+        let last=0,t=0;
+        while(button.isConnected&&!document.hidden&&!document.querySelector('.fh-replays')){
+          const now=await new Promise(requestAnimationFrame);
+          if(!button.isConnected)return;
+          if(last)t+=Math.min(100,now-last);
+          last=now;
           if(t>=timing.duration)break;
-          const ms=timing.sample(t);
-          button.dataset.phase=track.estimate(ms)?'Estimated flight':track.at(ms)?'3D replay':'Tracking gap';
-          paint(timing.camera(t),ms,Math.max(0,Math.min(1,(t-230)/620)));
-          await new Promise(requestAnimationFrame);
+          paint(timing.camera(t),timing.sample(t),Math.max(0,Math.min(1,(t-230)/620)),Math.max(0,t-timing.impact));
+          bar.style.width=(100*t/timing.duration)+'%';
         }
       }
-      if(canvas.isConnected)paint('court',track.focus);
-    }catch{canvas.hidden=true}
+      if(button.isConnected&&(!button.classList.contains('playing')||document.hidden||document.querySelector('.fh-replays'))){
+        const apex=track.arc?.reduce((a,b)=>a[2]>b[2]?a:b);
+        paint(track.arc||!track.rimVisible?'wide':'rim',apex?.[0]??track.focus);
+      }
+    }catch{canvas.hidden=true;phase.textContent=''}
     finally{button.classList.remove('playing');scene?.dispose()}
   }
   // One question at a time, answered with one tap.
@@ -287,12 +304,12 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
     return by>0?`Up from ${like[0].pct}% last time`:`${now.makes} of ${now.attempts}`;
   }
   function last(s){
-    if(s.review)return '';
+    if(s.ended&&!isGame(s))return '';
     const e=counted(s).filter(e=>!waiting(s).includes(e)).at(-1);
     if(!e)return open(s)&&!isGame(s)&&!watching()&&s.kind==='shoot'?'<p class="qp-tip">Tap the floor where you’re shooting from, then make or miss.</p>':
       open(s)&&store.remote&&camera?'<p class="qp-tip">Shoot whenever you’re ready.</p>':'';
     return `<span class="qp-mark ${e.made?'made':'miss'}">${icon(e.made?'check':'close')}</span><span><b>${escape(shotText(s,e))}</b><small>${escape(facts(s,e))}</small></span>
-      <span class="row">${e.trace||e.tracked?`<button type="button" class="btn" data-qp="replay" data-id="${escape(e.id)}">${icon('play')}3D</button>`:''}${s.ended?'':'<button type="button" class="ghost" data-qp="undo">Undo</button>'}</span>${s.people&&!s.ended?helped(s,e):''}`;
+      <span class="row">${(e.trace||e.tracked)&&!root.querySelector('.qp-theater')?`<button type="button" class="btn" data-qp="replay" data-id="${escape(e.id)}">${icon('play')}3D</button>`:''}${s.ended?'':'<button type="button" class="ghost" data-qp="undo">Undo</button>'}</span>${s.people&&!s.ended?helped(s,e):''}`;
   }
   // The stats a camera cannot always see. One tap each, and the game never waits for them.
   function helped(s,e){
@@ -315,14 +332,20 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
   /* ---------- digging in ---------- */
   function deeper(s){
     const list=settled(s).filter(e=>!isGame(s)||e.game),film=list.filter(e=>e.trace||e.tracked),parts=[];
-    if(s.review){
-      let makes=0;
-      return `<h2>Shot log</h2><div class="qp-log">${list.map((e,i)=>{
-        if(e.made)makes++;
-        return `<button data-qp="replay" data-id="${escape(e.id)}" aria-label="Watch shot ${i+1} in 3D, ${e.made?'made':'missed'}">
-          <span class="qp-mark ${e.made?'made':'miss'}">${icon(e.made?'check':'close')}</span>
-          <span>Shot ${i+1} <b>${e.made?'Made':'Missed'}</b></span><strong>${makes}/${i+1}</strong>${icon('play')}</button>`;
-      }).join('')}</div><p class="qp-review-note">Choose a shot to compare either camera with the 3D replay. Dots show the estimated flight from the line.</p>`;
+    const edit=(e,number)=>s.ended?'':`<span class="row-end">${moreMenu([!isGame(s)&&{label:e.made?'Change to missed':'Change to made',icon:e.made?'close':'check',attrs:{'data-qp':'settle','data-id':e.id,'data-made':String(!e.made)}},
+        ...(!isGame(s)&&s.players.length>1?s.players.filter(p=>p.id!==e.by).map(p=>({label:'Shot by '+p.name,icon:'user',attrs:{'data-qp':'settle','data-id':e.id,'data-by':p.id}})):[]),
+        '-',{label:'Remove shot',icon:'close',danger:true,attrs:{'data-qp':'drop','data-id':e.id}}],{name:`Shot ${number}`,look:'ghost'})}</span>`;
+    const summaryRows=!open(s)&&!isGame(s)&&film.length>0;
+    // Saved practice and the unit's private camera review use the same rows.
+    if(summaryRows){
+      const log=list.map((e,i)=>{
+        const tracked=e.trace||e.tracked,who=s.players.length>1?person(s,e.by):'';
+        const text='Shot '+(i+1)+(who?' · '+who:'');
+        return `<li>${tracked?`<button type="button" class="row-open" data-qp="replay" data-id="${escape(e.id)}" aria-label="Watch shot ${i+1} in 3D, ${e.made?'made':'missed'}"></button>`:''}
+          <span class="qp-line"><span class="qp-mark ${e.made?'made':'miss'}">${icon(e.made?'check':'close')}</span>
+          <span class="who-name">${escape(text)}</span></span><span class="row-end">${s.kind==='free'?(e.made?'Made':'Missed'):escape(shotText(s,e))}${tracked?icon('play','go'):''}${edit(e,i+1)}</span></li>`;
+      }).join('');
+      parts.push(`<ul class="rows qp-log">${log}</ul>`);
     }
     const fold=(key,title,body,note='')=>parts.push(`<details class="fold" data-fold="${key}"${openFolds.has(key)?' open':''}><summary><h3>${title}</h3>${note?`<small>${note}</small>`:''}</summary>${body}</details>`);
     if(s.people&&settled(s).length){
@@ -338,13 +361,11 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
     if(!isGame(s)&&s.kind!=='free'&&zones.length)fold('range','By distance',`<ul class="qp-zones">${zones.map(([name,t])=>`<li><span>${name}</span><i style="--p:${t.pct}%"></i><b>${t.makes}/${t.attempts}</b><small>${t.pct}%</small></li>`).join('')}</ul>`);
     const rim=rimMap(film.map(e=>({...e,type:'shot',trace:e.trace||[0,0]})),'data-qp="replay" data-reel="Rim contact"');
     if(rim&&film.some(e=>e.sector&&!e.made))fold('rim','Where misses hit',`<div class="gc-rim">${rim.replace(/^.*?<\/summary>|<\/details>$/gs,'')}</div>`);
-    if(film.length&&(open(s)||!film.some(e=>e.trace)))parts.push(`<button type="button" class="qp-film" data-qp="replay" data-reel="Tracked shots"><h3>3D replays</h3><small>${plural(film.length,'shot')}</small>${icon('right','go')}</button>`);
-    if(list.length)fold('shots','Every shot',`<ul class="rows">${[...list].reverse().map((e,i)=>`<li><span class="qp-line"><span class="qp-mark ${e.made?'made':'miss'}">${icon(e.made?'check':'close')}</span><span><span class="who-name">${escape(shotText(s,e))}</span><span class="sub-line">${escape(facts(s,e))}</span></span></span>
+    if(film.length&&open(s))parts.push(`<button type="button" class="qp-film" data-qp="replay" data-reel="Tracked shots"><h3>3D replays</h3><small>${plural(film.length,'shot')}</small>${icon('right','go')}</button>`);
+    if(list.length&&!summaryRows)fold('shots','Every shot',`<ul class="rows">${[...list].reverse().map((e,i)=>`<li><span class="qp-line"><span class="qp-mark ${e.made?'made':'miss'}">${icon(e.made?'check':'close')}</span><span><span class="who-name">${escape(shotText(s,e))}</span><span class="sub-line">${escape(facts(s,e))}</span></span></span>
       ${e.trace||e.tracked?`<button type="button" class="btn sm qp-shot-replay" data-qp="replay" data-id="${escape(e.id)}" aria-label="Watch shot ${list.length-i} in 3D">${icon('play')}Shot ${list.length-i}</button>`:''}
-      ${s.ended?'':`<span class="row-end">${moreMenu([!isGame(s)&&{label:e.made?'Change to missed':'Change to made',icon:e.made?'close':'check',attrs:{'data-qp':'settle','data-id':e.id,'data-made':String(!e.made)}},
-        ...(!isGame(s)&&s.players.length>1?s.players.filter(p=>p.id!==e.by).map(p=>({label:'Shot by '+p.name,icon:'user',attrs:{'data-qp':'settle','data-id':e.id,'data-by':p.id}})):[]),
-        '-',{label:'Remove shot',icon:'close',danger:true,attrs:{'data-qp':'drop','data-id':e.id}}],{name:`Shot ${list.length-i}`,look:'ghost'})}</span>`}</li>`).join('')}</ul>`,String(list.length));
-    return parts.length?`<h2>${s.kind==='cup'?'Tournament':'Go deeper'}</h2>${parts.join('')}`:'';
+      ${edit(e,list.length-i)}</li>`).join('')}</ul>`,String(list.length));
+    return parts.length?`<h2>${s.kind==='cup'?'Tournament':summaryRows?'Shots':'Go deeper'}</h2>${parts.join('')}`:'';
   }
   function boxTable(s,rows,whole=false){
     const far=s.values[1],any=key=>rows.some(r=>r[key]),spin=whole&&s.format==='rotate';
@@ -380,21 +401,21 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
     if(drawn!==screen){
       root.innerHTML=session?`<div class="gd-heading qp-head" data-part="head"></div><div class="qp-session" data-stagger><section class="qp-board" aria-label="Score"><div data-part="board" aria-live="polite"></div><div data-part="stage"></div></section>
         <section class="qp-main"><section class="card qp-ask" data-part="ask" aria-live="assertive"></section><section class="card qp-who" data-part="who" aria-label="Who is who"></section><div data-part="pad"></div><div class="qp-last" data-part="last"></div><section class="card qp-deeper" data-part="deeper"></section></section></div>`:'<div data-part="home"></div>';
-      drawn=screen;latestKey='';
+      drawn=screen;latestKey='';showFloor=false;
     }
     if(!session){root.classList.add('qp-solo');root.classList.remove('qp-aim','qp-duel');set('home',homeScreen())}
     else{
       const s=session;
       set('head',head(s));set('board',board(s));
-      const e=stageShots(s).at(-1),key=e?e.id+e.made:'';
-      if(set('stage',stage(s))){
+      const newest=settled(s).at(-1),key=newest?newest.id+newest.made:'',html=stage(s);
+      if(set('stage',html)){
         const button=root.querySelector('.qp-theater');
-        if(button)poster(s,button,s.kind==='free'&&latestKey&&key!==latestKey&&button.dataset.track===e?.id);
+        if(button)poster(s,button,latestKey&&key!==latestKey&&button.dataset.track===newest?.id);
         const svg=root.querySelector('.arena');
-        if(svg){wake(svg,stageShots(s).findLast?.(x=>x.court)?.court||homeCourt);if(pending)fly(svg,pending);else if(latestKey&&key!==latestKey&&e?.trace&&e.source!=='demo')fly(svg,e)}
+        if(svg){wake(svg,stageShots(s).findLast?.(x=>x.court)?.court||homeCourt);if(pending)fly(svg,pending);else if(latestKey&&key!==latestKey&&newest?.trace&&newest.spot&&newest.source!=='demo')fly(svg,newest)}
       }
       latestKey=key||'none';
-      root.classList.toggle('qp-solo',!isGame(s));root.classList.toggle('qp-duel',isGame(s)&&!stage(s));root.classList.toggle('qp-aim',open(s)&&!watching()&&s.kind==='shoot');
+      root.classList.toggle('qp-solo',!isGame(s));root.classList.toggle('qp-duel',isGame(s)&&!html);root.classList.toggle('qp-aim',open(s)&&!watching()&&s.kind==='shoot');
       const asks=question(s),dress=asks?'':who(s);
       // One set of names at a time. The question has its own.
       set('ask',asks);set('who',dress);set('pad',s.people&&(asks||dress)&&open(s)?'':pad(s));set('last',pending?'':last(s));set('deeper',deeper(s));
@@ -492,7 +513,7 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
       const full=tracks.find(t=>t.id===e.id);
       if(!full)return;
       const who=isGame(s)?person(s,e.by)||e.side&&team(s,sideOf(s,s.games.find(g=>g.id===e.game)[e.side])).name||'Missed shot':person(s,e.by);
-      const play={...full,made:e.made,type:'shot',version:0,period:1,side:e.side||'home',playerId:who,playerName:who,jersey:'',value:isGame(s)&&s.values[0]===1?e.value?e.value+1:2:e.value||2,label:shotText(s,e)};
+      const play={...full,made:e.made,pointsAwarded:e.value,type:'shot',version:0,period:1,side:e.side||'home',playerId:e.by,playerName:who,jersey:'',value:isGame(s)&&s.values[0]===1?e.value?e.value+1:2:e.value||2,label:shotText(s,e)};
       const track=replayTrack(play),t=isGame(s)?null:tally(list.slice(0,i+1).filter(x=>x.by===e.by));
       const g=isGame(s)&&s.games.find(g=>g.id===e.game),sum=g?score({...s,shots:list.slice(0,i+1)},g):{home:0,away:0};
       const teams=g?{home:team(s,sideOf(s,g.home)).name,away:team(s,sideOf(s,g.away)).name}:{home:who,away:''};
@@ -648,6 +669,7 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
     async drop(d){await send({type:'remove',shot:d.id});toast('Shot removed',()=>attempt(()=>send({type:'remove',shot:d.id,on:false})))},
     undo:()=>{const e=counted(session).filter(e=>!waiting(session).includes(e)).at(-1);return e&&actions.drop({id:e.id})},
     turn:d=>send({type:'turn',by:d.id}),next:()=>send({type:'next'}),player:addPlayer,names:rename,demo:demoShot,
+    floor:()=>{showFloor=!showFloor;draw()},
     replay:d=>replay(d.id,d.reel),resume:()=>send({type:'resume'}),
     async end(){
       if(session.kind==='cup'&&!await ask('Stop the tournament?','The games played so far are kept.','Stop tournament'))return;

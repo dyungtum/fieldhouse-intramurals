@@ -167,3 +167,24 @@ dialog.fh-replays{color-scheme:dark;--panel:color-mix(in srgb,white 8%,var(--sta
   .rp-angles{grid-column:1/3}
   .rp-who strong{display:block}
 }
+
+/* In Quick play the session already has a shot list. Give that space back
+   to the court on phones until someone asks to browse the set. */
+.fh-replays .rp-library.btn{display:none}
+@media(max-width:890px) and (min-height:561px), (max-width:620px){
+  .fh-replays.rp-quick[open]:not(.rp-browse){grid-template-rows:auto minmax(190px,1fr) auto auto}
+  .fh-replays.rp-quick:not(.rp-browse) :is(.rp-shots,.rp-set select){display:none}
+  .fh-replays.rp-quick .rp-library.btn{display:inline-flex}
+  .rp-quick .rp-set{justify-content:space-between;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  .rp-quick .rp-library .ui-icon{fill:none}
+  .rp-quick.rp-browse .rp-library{background:white;color:var(--stadium)}
+  .rp-quick.rp-browse [data-run]{display:none}
+  .rp-quick.rp-browse[open]{grid-template-rows:auto minmax(170px,30dvh) auto minmax(160px,1fr);overflow-y:auto}
+  .rp-quick.rp-browse .rp-shots{flex:1;overflow-y:auto}
+  .rp-quick .rp-who strong{display:inline;font-size:22px;margin-right:10px}
+  .rp-quick .rp-who small{line-height:1.3}
+}
+@media(max-width:360px){
+  .rp-quick .rp-head:has(.rp-compare:not([hidden])) .rp-score{display:none}
+  .rp-quick .rp-compare{margin-right:auto}
+}
