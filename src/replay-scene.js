@@ -307,6 +307,12 @@ function trace(strand,from,to,scale){
   }
 }
 
+// ---- the likely flight before the cameras saw the ball. Dots, because nobody measured it.
+if(track.arc){
+  const way=new T.CatmullRomCurve3(track.arc.map(world)),count=Math.max(8,Math.round(way.getLength()/.8)),dot=plain(0xffffff,{transparent:true,opacity:.5,fog:false});
+  for(let i=0;i<count;i++)mesh(new T.SphereGeometry(.075,8,6),dot,...way.getPoint(i/count).toArray(),scene,false);
+}
+
 // ---- where the shot was taken: a numbered marker and the measured distance on the floor
 const spot=track.spot&&vec(track.spot[1],floorY+.03,track.spot[3]);
 if(spot){

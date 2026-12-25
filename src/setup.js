@@ -66,6 +66,8 @@ export function guide(root,{heading='h2',onclose}={}){
     scene(name){scene.dataset.scene=name},
     // A QR code takes the picture's place at full size, so the cameras get as many pixels as the screen has.
     code(svg,label=''){const box=scene.querySelector('.su-code');box.innerHTML=svg?`<div class="qr" role="img" aria-label="${label}">${svg}</div>`:'';root.classList.toggle('su-showing',!!svg)},
+    // The camera's own picture can take the drawing's place too.
+    picture(node){const box=scene.querySelector('.su-code');box.replaceChildren(node);root.classList.add('su-showing')},
     lenses(a,b){for(const [key,state] of [['a',a],['b',b]])scene.querySelector(`[data-lens=${key}]`).dataset.state=state||''},
     hoop(name){const t=scene.querySelector('.ua-name'),text=name.trim()||' ';t.textContent=text;t.style.fontSize=Math.min(34,Math.max(11,370/Math.max(text.length,1)))+'px'},
   };

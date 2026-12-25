@@ -1,7 +1,7 @@
 // Quick play on a court unit. Sessions live beside the scorebook and never touch it.
 // Anyone paired as staff can start one. The rules are in src/play.js, shared with the browser.
 import {requireValue} from './store.mjs';
-import {change,counted,create,fromCamera,open,over} from '../src/play.js';
+import {change,counted,create,current as playingNow,fromCamera,lineup,open,over} from '../src/play.js';
 import {current,save} from './camera.mjs';
 
 const tracking=['shadow','review','auto'];
@@ -18,11 +18,21 @@ function store(db,s){
 const obey=run=>{try{return run()}catch(e){requireValue(false,e.message,409)}};
 // A finished game lets go of the cameras. Undoing its last shot picks them up again.
 export const playing=(db,c)=>{const s=load(db,c.quick);return !!s&&!s.ended&&!over(s)};
+// The clothes of the people on the floor, as someone pointed them out. The cameras use nothing else to tell players apart.
+export function looks(db,c){
+  const s=load(db,c.quick),on=s&&(s.games?lineup(s,playingNow(s)).map(p=>p.id):s.players.map(p=>p.id));
+  return Object.fromEntries((s?.people||s?.players||[]).filter(p=>p.look&&on.includes(p.id)).map(p=>[p.id,p.look]));
+}
 
 // A detection becomes a shot only in the session that asked for the cameras.
 export function feed(db,c,p){
   const s=load(db,c.quick);
-  if(!s||s.ended||!open(s)||!(p.captured>=c.at))return 'dropped';
+  if(!s||s.ended||!(p.captured>=c.at))return 'dropped';
+  // A rebound can arrive just after the game was won. It belongs to a shot that is already on the list.
+  if(p.kind==='rebound'){
+    try{const next=change(s,{type:'credit',stat:'rebound',shot:p.shot,who:p.who,source:'camera'});if(next!==s)store(db,next);return 'posted'}catch{return 'dropped'}
+  }
+  if(!open(s))return 'dropped';
   const shot=fromCamera(s,p);
   // Two shots this close together may be one ball seen twice. A person decides.
   if(shot.made!==null&&s.shots.some(e=>e.id!==shot.id&&e.source==='camera'&&Math.abs(new Date(e.at)-p.captured)<1400))
@@ -37,7 +47,7 @@ const light=s=>{
   const newest=s.shots.findLast(e=>e.trace);
   return {...s,shots:s.shots.map(e=>{
     if(!e.trace||e===newest)return e;
-    const {trace,contact,court,...rest}=e;
+    const {trace,contact,court,arc,...rest}=e;
     return {...rest,tracked:true};
   })};
 };
@@ -53,13 +63,13 @@ export async function quick(db,rpc,action,user,input,connected){
   const find=()=>{const s=load(db,input.id);requireValue(s,'This session was deleted.',404);return s};
   const release=id=>{if(watching(db,id))save(db,{epoch:crypto.randomUUID(),mode:'stop',at:Date.now(),actor:user.username})};
   async function unit(){
-    const c=current(db),status=connected&&await rpc('status').catch(()=>null);
+    const c=current(db),status=await rpc('status').catch(()=>null);
     const busy=tracking.includes(c.mode)&&!c.quick;
-    return {connected:!!status,online:status?status.cameras.filter(x=>x.online).length:0,ready:!!status?.ready,busy,
+    return {connected:!!status,online:status?status.cameras.filter(x=>x.online).length:0,ready:!!status?.ready,solo:!!status?.lined,busy,
       simulated:status?.version==='Simulation',session:c.quick&&tracking.includes(c.mode)?c.quick:null};
   }
   if(action==='list')return {unit:await unit(),sessions:db.prepare('SELECT data FROM quick ORDER BY updated DESC LIMIT 60').all().map(r=>{
-    const s=JSON.parse(r.data);return {...s,shots:s.shots.map(({trace,contact,court,spot,...e})=>e)}})};
+    const s=JSON.parse(r.data);return {...s,shots:s.shots.map(({trace,contact,court,spot,arc,...e})=>e)}})};
   if(action==='get'){
     const s=find();
     return {unit:await unit(),camera:watching(db,s.id),session:input.version===s.version?null:light(s)};
@@ -70,9 +80,9 @@ export async function quick(db,rpc,action,user,input,connected){
     return {session:s};
   }
   if(action==='change'){
-    const {type,shot,made,side,value,by,name,on,spot,id}=input.command||{};
+    const {type,shot,made,side,value,by,name,on,spot,id,stat,who,look}=input.command||{};
     // A person can add a shot by hand. Only the cameras can add a tracked one.
-    const was=find(),next=obey(()=>change(was,{type,shot,made,side,value,by,name,on,spot,id,at:new Date().toISOString()}));
+    const was=find(),next=obey(()=>change(was,{type,shot,made,side,value,by,name,on,spot,id,stat,who,look,at:new Date().toISOString()}));
     store(db,next);
     if(next.ended)release(next.id);
     else if(over(was)&&!over(next))again(db,next.id);
@@ -85,7 +95,7 @@ export async function quick(db,rpc,action,user,input,connected){
     requireValue(!s.ended,'This session has ended.',409);
     const now=await unit(),c=current(db);
     requireValue(now.connected,'The cameras are not answering. Score by hand for now.',409);
-    requireValue(now.ready,'Line up both cameras first. Until then, score by hand.',409);
+    requireValue(now.ready,'Line up the cameras first. Until then, score by hand.',409);
     requireValue(!now.busy,'The cameras are following a scheduled game. Stop that first.',409);
     requireValue(!now.session||now.session===s.id||input.take===true,'The cameras are counting another quick play.',409);
     if(!watching(db,s.id))save(db,{epoch:crypto.randomUUID(),mode:'review',at:Date.now(),actor:user.username,quick:s.id,previous:c.epoch,
@@ -93,6 +103,8 @@ export async function quick(db,rpc,action,user,input,connected){
       freeThrow:s.kind==='free',period:1,revision:0});
     return {camera:true};
   }
+  // Who the cameras can see, as clothes colors and spots on the floor. Never a picture.
+  if(action==='lineup')return {people:watching(db,input.id)?await rpc('lineup',{}).catch(()=>[]):[]};
   if(action==='replay')return {shots:counted(find()).filter(e=>e.trace)};
   if(action==='live'){
     if(!watching(db,input.id))return {};

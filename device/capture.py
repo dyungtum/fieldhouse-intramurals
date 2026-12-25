@@ -16,7 +16,10 @@ class Capture:
         self.role = role
         self.synchronized = False
         self.exposure = self.gain = None
-        self.frames = deque(maxlen=4)
+        self.infrared = False
+        self.again = False
+        # Two thirds of a second. A short stall anywhere else must not cost the frame where the ball meets the net.
+        self.frames = deque(maxlen=20)
         self.stamps = deque(maxlen=240)
         self.error = ''
         self.count = 0
@@ -26,7 +29,12 @@ class Capture:
         from picamera2 import Picamera2
         while True:
             try:
-                with Picamera2(self.index) as camera:
+                # Some lenses let infrared light in, which turns the court pink. They have their own color profile.
+                extra = {}
+                if self.infrared:
+                    extra['tuning'] = Picamera2.load_tuning_file('ov5647_noir.json')
+                self.again = False
+                with Picamera2(self.index, **extra) as camera:
                     controls = {'FrameRate': 30}
                     if self.role and 'SyncMode' in camera.camera_controls:
                         from libcamera import controls as lib
@@ -43,7 +51,7 @@ class Capture:
                         camera.set_controls({'ExposureTimeMode':lib.ExposureTimeModeEnum.Manual,
                             'AnalogueGainMode':lib.AnalogueGainModeEnum.Auto,
                             'ExposureTime':EXPOSURE_US})
-                    while True:
+                    while not self.again:
                         with camera.captured_request() as req:
                             meta = req.get_metadata()
                             image = req.make_array('main').copy()
@@ -61,6 +69,12 @@ class Capture:
                 self.error = str(exc)[:180]
                 self.frames.clear()
                 time.sleep(3)
+
+    def tint(self, infrared):
+        """Switch color profile. The camera restarts, which takes about a second."""
+        if infrared != self.infrared:
+            self.infrared = infrared
+            self.again = True
 
     def status(self):
         times = list(self.stamps)

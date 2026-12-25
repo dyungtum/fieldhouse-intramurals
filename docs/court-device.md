@@ -6,7 +6,18 @@ One local Raspberry Pi hosts Fieldhouse, the staff interface, two OV5647 streams
 
 A unit set up **At home** opens on Quick play and says “Can play” and “Can manage” instead of Scorekeeper and Organizer. The roles, the protection and the calibration are the same.
 
-A new unit does not need a monitor, a password from the installer or a mount. It can sit on a table.
+### At home: one tap
+
+1. Mount the unit on the backboard near the middle, plug it in and wait about a minute. If it is not on a network yet, put it on the [home Wi-Fi](#home-wi-fi) first.
+2. On a phone on the same Wi-Fi, open [basketball.local:8443](https://basketball.local:8443/). The browser warns about the certificate the first time, because the unit makes its own.
+3. Tap **Add my hoop**. There is no code, name or password to enter. The unit then finds the rim and the lines by itself, in about half a minute, and shows the picture with everything it found drawn on it.
+4. Tap **Shoot free throws**, **1 on 1 or 2 on 2** or **Tournament**. Counting starts right away.
+
+One tap works only for a unit nobody owns, on its own local network, in the first 24 hours after it starts. Until then anyone on that network could add it, so do not leave a new unit on a shared network. Unplugging the unit opens those 24 hours again. Once someone has added it, other phones join through **Add a phone or tablet**. The first phone has no password. Add one under **Devices → Add a password sign-in**, so losing the phone does not mean losing the hoop. If the phone's sign-in ends before any scheduled game was added, the unit can be added again.
+
+### At a gym or league
+
+A new unit does not need a monitor, a password from the installer or a mount. It can sit on a table. On its first page choose **It’s for a gym or league**.
 
 1. Plug it in and wait about a minute. If it is not on a network yet, put it on the [home Wi-Fi](#home-wi-fi) first. On a phone on the same network, open [basketball.local:8443](https://basketball.local:8443/). The browser warns about the certificate the first time, because the unit makes its own.
 2. Tap **Get started** and turn the phone’s screen toward either camera, about 5 inches away. The page shows a random QR code, and the unit has to see it with its own cameras. The phone chimes when it has. That proves you are standing next to it.
@@ -59,8 +70,10 @@ The QR reading range comes from simulated pictures of a phone through the nomina
 
 Quick play counts shots without a schedule, teams or a tournament: shoot around, free throws, a pickup game or a mini tournament. Open **Quick play** in Fieldhouse on the unit, signed in as staff or on a paired phone, and press **Start shooting**. The cameras begin counting by themselves when they are lined up and no scheduled game is using them.
 
-- A shot counts by itself only when both cameras followed the ball at the rim. Otherwise Quick play asks "Did it go in?" Two shots within 1.4 seconds also ask, because they may be one ball seen twice.
-- In a game, the cameras need to know who scored. Choose shirt colors under **Names and rules**, or tap the team after each basket.
+- A shot counts by itself only when the ball was clearly followed at the rim, by both cameras or by one that lined itself up. Otherwise Quick play asks "Did it go in?" Two shots within 1.4 seconds also ask, because they may be one ball seen twice.
+- Add names to keep points, shooting, rebounds, assists and blocks for each player. When a game starts on the unit, Quick play asks **Which one is Ann?** and shows the clothes colors the camera sees, with how far away each person is. One tap per person. Clothes are remembered for three hours in that browser, and faces are never used. Players in similar shirts cannot be told apart, so the camera leaves their shots blank.
+- A camera over the rim often cannot see who let go of the ball. It then counts the shot and asks who took it. A rebound is filled in only when the ball was seen coming to someone. Assists and blocks are always added by hand, with the names under the last shot.
+- Four players in a 2 on 2 tournament rotate partners, so everyone plays with everyone and the standings are personal. More players make teams for a knockout or a round robin.
 - Sessions are stored on the unit apart from the scorebook and never change a scheduled game. They hold shots, spots and ball tracks. No pictures or video are saved.
 - **Finish** lets go of the cameras. A session left open lets go after six hours. A scheduled game keeps the cameras until staff stop it.
 - Before the cameras are lined up, or away from the unit, tap **Make** and **Miss** by hand. On the public site sessions stay in that browser, and its demo camera plays simulated shots.
@@ -75,7 +88,19 @@ Quick play counts shots without a schedule, teams or a tournament: shoot around,
 | Your staff sign-in ended | The unit keeps running | Sign in again and reload |
 | Tracking is paused after a restart | An assignment older than six hours does not resume by itself | Confirm the attacking team, or stop and set up the next game |
 
-## Calibrating both cameras
+## Lining up by itself
+
+A home unit lines itself up when it is added. To do it again after moving it, open **Court camera → Line up** and tap **Find the hoop**.
+
+- It averages a few seconds of pictures, checks the focus of each camera, then looks for a ring of the right size below the lens. The size of the ring gives the distance, and the painted lane, free throw line and three-point line give the tilt, the turn and the rim height. Every backboard and lens position is worked out from the picture. Nothing has to be measured or tapped.
+- One sharp camera is enough. A camera that is out of focus, unplugged or cannot see the hoop is left out, and the page says so. To bring it back, turn its lens until the picture is sharp and line up again.
+- Without painted lines the rim still works. The page then asks how high the rim is, because a ring looks the same at 9 feet close up and at 10 feet farther away.
+- The lines drawn on the picture are the check. If they don’t lie on the rim and the floor, use the tools under **Line up by hand**.
+- Lenses without an infrared filter turn a gym pink. The unit notices and switches to the matching color table by itself.
+
+With one camera, distance comes from how large the ball looks. That is precise near the rim and rough far away. A make counts only after the ball was seen inside the net on its way down. A shot is never counted from predicted movement. The likely flight from the shooter to the rim is drawn with dots and called estimated.
+
+## Calibrating both cameras by hand
 
 - Pause or stop tracking first. Open **Court size**, start from the closest preset and verify each measurement against the floor and ball. Youth is an editable example with no three-point line. Corner offset means the distance from the longitudinal centerline to the straight three-point boundary. Board presets assume a 6 × 3.5 ft board, its bottom a foot below the rim, and a 15 inch rim-center offset from the glass. Omit board points if those dimensions differ.
 - Open **Lens** for each camera and use a rigid, flat [checkerboard](../assets/checkerboard.svg) with 10 by 7 squares. Print without stretching. Capture 12–30 varied, sharp views per camera across the frame, near edges as well as center, through the installed glass, then select **Measure lens**. Only corner positions are retained in RAM during capture. Fitting estimates focal lengths, optical center and four fisheye coefficients.
@@ -170,7 +195,12 @@ node tests/device-ui.cjs
 node tests/pairing-ui.cjs
 # Also needs the static site: FIELDHOUSE_TEST_URL=http://127.0.0.1:3000/
 node tests/quick-play-ui.cjs
+# One camera at home, on drawn hoops: line-up and shot calls, then a whole first evening in the browser
+python tests/one-camera.py
+node tests/home-ui.cjs
 ```
+
+`node tests/home.mjs` serves a simulated home unit that nobody owns yet, with one sharp and one blurry drawn camera. Send `{"people":[…]}` or `{"shoot":{"by":"a","made":true}}` to `/sim` to move players and shoot. On a busy computer set `HOME_SPEED=.25` to slow its clock. In simulation the tracker calls nearly every make, misses about one miss in fifteen, and names the shooter in about half of the shots of a 2 on 2. These are results on drawn pictures and say nothing about accuracy on a real court.
 
 For court validation use a separate comparison run for each side and set of conditions. Mark every real shot promptly with the correct jersey and outcome. The latest run per game matches marks to detections within 2.5 seconds. Unmatched predictions near an existing mark are potential duplicates. Other unmatched predictions are potential false positives. Rapid putbacks and late taps can bias this comparison. Audit manually, especially for no-shot possessions. Include both uniforms, under-rim movement, passes, rebounds, occlusions, free throws, corners and line-adjacent shots. Compare scores and locations with an independent scorer. Track attempts that produce no event. The displayed ratios are correct outcomes over manual marks, not precision estimates. Test outages and restarts outside competition.
 

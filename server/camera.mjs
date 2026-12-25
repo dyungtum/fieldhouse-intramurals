@@ -1,6 +1,6 @@
 import {read,transaction,requireValue} from './store.mjs';
 import {changeScore,rosterFor,scoringState,sides} from '../src/scoring.js';
-import {feed,playing,quick,setupPlay} from './play.mjs';
+import {feed,looks,playing,quick,setupPlay} from './play.mjs';
 
 const tracking=['shadow','review','auto'];
 
@@ -75,7 +75,7 @@ export function assign(db,user,input){
 export function settings(db){
   const c=current(db);
   if(!tracking.includes(c.mode))return c;
-  if(c.quick)return playing(db,c)?c:{...c,mode:'stop',reason:'Quick play ended.'};
+  if(c.quick)return playing(db,c)?{...c,looks:looks(db,c)}:{...c,mode:'stop',reason:'Quick play ended.'};
   const {data}=read(db),g=data.games[c.game];
   const held=(hold,reason)=>({...c,mode:'pause',hold,reason});
   if(!eligible(data,g)||sides.some(s=>g[s]!==c[s]))return held('matchup','The matchup changed. Choose the game again.');
@@ -330,7 +330,7 @@ export function bridge(db,env){
     if(action==='assign'){
       if(tracking.includes(input.mode)){
         const unit=await rpc('status').catch(()=>null);
-        requireValue(unit?.ready,'Connect and calibrate both cameras first.',409);
+        requireValue(unit?.ready,'Connect and line up the cameras first.',409);
         if(input.mode==='auto')requireValue(unit.canPost&&unit.cameras.every(c=>c.online),
           'Check both cameras, synchronization and calibration approval.',409);
       }
@@ -350,9 +350,9 @@ export function bridge(db,env){
     requireValue(['status','frame','calibrate','benchmark','restart'].includes(action),'Unknown camera action.',404);
     if(['calibrate','restart','benchmark'].includes(action)){
       requireValue(user.role==='organizer','Only an organizer can change the device.');
-      requireValue(!tracking.includes(hold(db).mode),'Pause tracking before changing the device.',409);
+      requireValue(input.action==='progress'||!tracking.includes(hold(db).mode),'Pause tracking before changing the device.',409);
     }
-    if(action==='calibrate')valid(['hint','sample','clear','lens','pose','preview','save','load','delete'].includes(input.action),'Unknown calibration step.');
+    if(action==='calibrate')valid(['auto','progress','height','hint','sample','clear','lens','pose','preview','save','load','delete'].includes(input.action),'Unknown calibration step.');
     if(action==='frame'||input.i!==undefined)valid([0,1].includes(input.i),'Choose camera 1 or 2.');
     return rpc(action,input).catch(e=>{if(e.status)throw e;requireValue(false,'Camera service unavailable.',503)});
   }};

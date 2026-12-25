@@ -2,6 +2,7 @@ import {tracker} from './live-tracker.js';
 import {icon} from './identity.js';
 import {periodLabel} from './scoring.js';
 import {ask,escape} from './dialog.js';
+import {factLine,heightPicker,lineup,other as otherCamera} from './lineup.js';
 import {devicesPage} from './devices.js';
 import {moreMenu} from './menu.js';
 import {enter,slide,tick} from './motion.js';
@@ -508,7 +509,7 @@ function draw(){
   $('locked').hidden=link==='ok'&&!!status&&!tracking.includes(data.config.mode);
   const locked=link!=='ok'?'Calibration opens when this page reconnects.':status?'Tracking is on. Pause it to change the calibration.':'Waiting for the camera service. Calibration opens when it answers.';
   if($('locked').textContent!==locked){$('locked').innerHTML=icon('lock');$('locked').append(el('span',locked))}
-  if(status)drawCalibration();
+  if(status){drawAuto();drawCalibration()}
   devices.update(status,data.connected);
   slide();
 }
@@ -610,6 +611,32 @@ $('manual').onchange=()=>{view().manual=$('manual').checked;stale();draw()};
 const wrong=v=>Object.entries(v.residuals||{}).filter(([,px])=>px>8).sort((a,b)=>b[1]-a[1]);
 const quality=v=>v.error==null?[enough(v)?'Ready to check':`${Object.keys(v.marks).length} of 6 points`]:v.error>=4?['Rough fit','attn']:wrong(v).length?['Check a point','attn']:['Good fit','good'];
 const tuned=()=>placed&&view().marks[placed];
+// ---- Lining up by itself ----
+let eye,finding='',failed='',shownHeight='';
+function drawAuto(){
+  if(page!=='align')return;
+  eye??=lineup($('autoView'));
+  const found=status.lined;
+  if(!finding&&JSON.stringify(eye.found)!==JSON.stringify(found))eye.show(found);
+  // A pair lined up by hand before this keeps its tools open.
+  if($('byHand').dataset.set!==String(!!found)){$('byHand').dataset.set=!!found;$('byHand').open=!found&&status.ready}
+  $('autoTitle').textContent=finding?'Finding the hoop':failed?'Can’t find the hoop yet':found?'Lined up':'Let it find the hoop';
+  $('autoNote').textContent=finding||failed||(found?`${factLine(found)}.`:'The unit looks for the rim and the court lines by itself. It takes about half a minute.');
+  $('autoOther').textContent=found&&!finding?otherCamera(found):'';
+  $('autoRun').textContent=failed?'Try again':found?'Line up again':'Find the hoop';
+  $('autoRun').className=found&&!failed?'btn':'pri';$('autoRun').hidden=!!finding;
+  $('autoPlay').hidden=!found||!!finding;
+  const height=found&&!finding&&found.height!=='measured'?heightPicker(found):'';
+  if(shownHeight!==height){
+    shownHeight=height;$('autoHeight').innerHTML=height;
+    for(const b of $('autoHeight').querySelectorAll('button'))b.onclick=()=>eye.height(+b.dataset.height).then(refresh).catch(error);
+  }
+}
+$('autoRun').onclick=async()=>{
+  failed='';finding='Looking through the cameras';drawAuto();
+  try{await eye.run(step=>{finding=step;drawAuto()})}catch(e){failed=e.message}
+  finding='';await refresh();
+};
 function drawProfiles(){
   const active=status.profile,edits=unsaved(),known=!!active.ids||status.ready;
   $('profileState').className='pill '+(edits?'partial':known?'ok':'');

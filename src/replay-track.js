@@ -46,7 +46,9 @@ export function replayTrack(shot) {
     return b.map((v,k)=>a[k]+(v-a[k])*(ms-a[0])/(b[0]-a[0]));
   };
   const rimVisible=near(close)<1.5;
-  return {points,sector,focus:focus[0],impact,at,start,stop,court:c,gaps,distance,spot,rimVisible,right};
+  // Worked out from where the shooter stood, not seen. The replay draws it as dots.
+  const arc=Array.isArray(shot.arc)&&shot.arc.length<40&&shot.arc.every(p=>Array.isArray(p)&&p.length===4&&p.every(Number.isFinite))?shot.arc.map(local):null;
+  return {points,arc,sector,focus:focus[0],impact,at,start,stop,court:c,gaps,distance,spot,rimVisible,right};
 }
 
 // The broadcast clock. A wide shot follows the flight, then a cut to the rim slows

@@ -15,10 +15,12 @@ import cv2
 import numpy as np
 import psutil
 
+from autocal import NotFound, elsewhere, focus, lane_parts, steady, CIRCLE, RIM
 from capture import open_pair, SIZE
 from detect import Motion, Detector, rim_hint, digits
 from geometry import Camera, initial, layout, board, intrinsics, solve
 from network import Joiner, Network
+from solo import Court, Solo
 from tracking import Tracks, Shots, locate, live_sample
 
 cv2.setNumThreads(1)
@@ -78,6 +80,13 @@ class Storage:
                 db.execute("INSERT OR REPLACE INTO preferences VALUES ('active',?)", (name,))
             row = db.execute("SELECT data FROM profiles JOIN preferences ON profiles.name=value WHERE preferences.name='active'").fetchone()
             return json.loads(row[0]) if row else None
+
+    def note(self, name, value=None):
+        with self.db() as db:
+            if value is not None:
+                db.execute('INSERT OR REPLACE INTO preferences VALUES (?,?)', (name, value))
+            row = db.execute('SELECT value FROM preferences WHERE name=?', (name,)).fetchone()
+            return row[0] if row else None
 
     def remove(self, name):
         with self.db() as db:
@@ -144,7 +153,16 @@ class Worker:
         self.reading = None
         self.read_times = deque(maxlen=90)
         self.joiner = None
-        for target in (self.process, self.players, self.wifi):
+        # The empty court, kept in memory only. It learns one picture every two seconds while nobody plays.
+        self.idle = [deque(maxlen=15) for _ in range(2)]
+        self.rooms = [None, None]
+        self.focus = [None, None]
+        self.solo = None
+        self.lining = dict(state='none')
+        if storage.note('infrared'):
+            for s in sensors:
+                s.infrared = True
+        for target in (self.process, self.players, self.wifi, self.watch):
             threading.Thread(target=self.guard, args=(target,), daemon=True).start()
 
     def guard(self, target):
@@ -160,7 +178,42 @@ class Worker:
 
     def ready(self):
         p = self.profile
-        return bool(p and p['ids']==self.ids() and all(v['size']==list(SIZE) for v in p['views']))
+        return bool(p and p['ids']==self.ids() and all(v['size']==list(SIZE) for v in p['views'])
+                    and any(not v.get('off') for v in p['views']))
+
+    def eye(self):
+        """The camera that works alone, after the unit lined itself up. None for a pair lined up by hand."""
+        return self.profile.get('solo') if self.ready() else None
+
+    def watch(self):
+        """Between games: learn the empty court, read the focus and fix the color of a lens that sees infrared."""
+        pink = 0
+        while True:
+            time.sleep(2)
+            if self.active() or self.lining['state']=='working':
+                continue
+            tints = []
+            for i, s in enumerate(self.sensors):
+                if not s.frames or not s.status()['online']:
+                    continue
+                image = s.frames[-1][1]
+                self.idle[i].append(image)
+                if self.rooms[i]:
+                    self.rooms[i].changed(image, s.frames[-1][0])
+                elif len(self.idle[i])>5:
+                    self.rooms[i] = Court(steady(list(self.idle[i])))
+                self.focus[i] = focus(image)
+                b, g, r = image[::8, ::8].reshape(-1, 3).mean(0)
+                if b+g+r>90:
+                    tints.append(2*g/(b+r))
+            pink = pink+1 if tints and max(tints)<.88 else 0
+            if pink>=3 and self.sensors and not any(s.infrared for s in self.sensors):
+                self.store.note('infrared', '1')
+                for s in self.sensors:
+                    s.tint(True)
+                for q in self.idle:
+                    q.clear()
+                self.rooms = [None, None]
 
     def active(self):
         return self.cfg['mode'] in ('shadow', 'review', 'auto')
@@ -178,7 +231,7 @@ class Worker:
             if not self.detector or not (self.active() or time.monotonic()<self.benchmark_until):
                 continue
             for i, cam in enumerate(self.sensors):
-                if not cam.frames:
+                if not cam.frames or self.eye() not in (None, i):
                     continue
                 t, image = cam.frames[-1]
                 if t-prev[i] < .12:
@@ -238,13 +291,24 @@ class Worker:
             key = (cfg.get('epoch'), cfg['mode'], id(profile))
             if key != identity:
                 tracks, motion, consumed = Tracks(), [Motion(), Motion()], [0, 0]
-                cameras = [Camera(p) for p in profile['views']] if ready else []
+                alone = self.eye()
+                cameras = [Camera(p) for p in profile['views']] if ready and alone is None else []
+                solo = self.start_solo(alone) if ready and alone is not None and cfg['mode']!='stop' else None
+                self.solo = solo
                 shots = Shots(profile['court']) if ready else None
                 self.layers, self.neural = {}, {}
                 identity = key
                 previous = [now, now]
             active = cfg['mode'] in ('auto','review','shadow')
             if not active and now >= self.benchmark_until:
+                continue
+            if active and solo:
+                try:
+                    previous[alone] = self.follow(solo, alone, previous[alone], consumed, cfg)
+                except Exception as exc:
+                    # Start this game's tracking over instead of leaving the evening without a counter.
+                    self.errors.append(('Tracking: '+str(exc))[:180])
+                    identity = None
                 continue
             available = {i: list(cam.frames) for i, cam in enumerate(self.sensors) if cam.frames}
             frames = pair_frames(available, previous, now)
@@ -291,15 +355,46 @@ class Worker:
                     event = shots.observe(stamp, *observation, tracks, cfg,
                                           int((time.time()-age)*1000), validated, synchronized)
                     if event:
-                        # Keep the same UUID on temporary SQLite contention or storage outages.
-                        while True:
-                            try:
-                                self.store.enqueue(event)
-                                break
-                            except sqlite3.OperationalError as exc:
-                                self.errors.append(str(exc)[:180])
-                                time.sleep(1)
+                        self.keep(event)
             self.latency.append((time.monotonic()-stamp)*1000)
+
+    def start_solo(self, i):
+        if not self.rooms[i]:
+            shots = list(self.idle[i]) or [f for _, f in list(self.sensors[i].frames)]
+            if not shots:
+                raise ValueError('No live signal.')
+            self.rooms[i] = Court(steady(shots))
+        return Solo(Camera(self.profile['views'][i]), self.profile['court'], self.rooms[i])
+
+    def follow(self, solo, i, previous, consumed, cfg):
+        """Every frame counts this close to the rim, so work through all of them in order."""
+        fresh = [f for f in list(self.sensors[i].frames) if f[0]>previous]
+        for t, image in fresh:
+            at, people, found = self.neural.get(i, (0, [], []))
+            self.turn = (getattr(self, 'turn', 0)+1) % 4
+            new = at>consumed[i] or not self.detector and self.turn==0
+            if at>consumed[i]:
+                consumed[i] = at
+            wall = int((time.time()-(time.monotonic()-t))*1000)
+            held = [dict(uv=c, r=r) for c, r, score in found if score>.3] if new else ()
+            events = solo.step(t, image, people if new else None, cfg, wall, held)
+            self.counts[i].append(t)
+            self.live = t, solo.live(t, cfg)
+            self.layers[i] = t, [(uv, r, 'Ball' if on else '') for uv, r, on in solo.overlay]
+            for event in events:
+                self.keep(event)
+            self.latency.append((time.monotonic()-t)*1000)
+            previous = t
+        return previous
+
+    def keep(self, event):
+        # Keep the same UUID on temporary SQLite contention or storage outages.
+        while True:
+            try:
+                return self.store.enqueue(event)
+            except sqlite3.OperationalError as exc:
+                self.errors.append(str(exc)[:180])
+                time.sleep(1)
 
     def frame(self, i, overlay):
         if i >= len(self.sensors) or not self.sensors[i].frames or not self.sensors[i].status()['online']:
@@ -308,7 +403,7 @@ class Worker:
         if overlay:
             image = image.copy()
             at, items = self.layers.get(i, (0, []))
-            if self.ready():
+            if self.ready() and not self.profile['views'][i].get('off'):
                 view, court = self.profile['views'][i], self.profile['court']
                 points = Camera(view).project([[court['rim']+.75*np.cos(a), court['width']/2+.75*np.sin(a),
                                                 court['height']] for a in np.linspace(0, 2*np.pi, 48)])
@@ -352,10 +447,95 @@ class Worker:
                 self.scanning.release()
         return dict(codes=sorted(codes), seen=seen, online=len(online))
 
+    def line_up(self, court):
+        """Line up every camera that is in focus, then keep the one that sees the hoop best."""
+        views, found = [dict(initial(i, SIZE), off='missing') for i in range(2)], {}
+        for i, s in enumerate(self.sensors):
+            try:
+                shots = []
+                until = time.monotonic()+20
+                while len(shots)<15 and time.monotonic()<until:
+                    if s.frames and s.status()['online']:
+                        shots.append(s.frames[-1][1])
+                    self.lining['step'] = 'Looking through the cameras'
+                    time.sleep(.2)
+                if len(shots)<5:
+                    raise NotFound('No picture from this camera.')
+                image = steady(shots)
+                self.focus[i] = focus(image)
+                if self.focus[i]<18:
+                    views[i]['off'] = 'blurry'
+                    continue
+                found[i] = elsewhere(image, court, lambda text: self.lining.update(step=text))
+                views[i] = found[i]['view']
+            except NotFound as exc:
+                views[i]['off'] = 'unseen'
+                self.lining['why'] = str(exc)
+        if not found:
+            blurry = len(self.sensors) and all(v['off']=='blurry' for v in views[:len(self.sensors)])
+            raise NotFound('Both cameras are out of focus.' if blurry else self.lining.get('why') or 'The cameras could not find the hoop.')
+        best = max(found, key=lambda i: found[i]['rim']+.2*found[i]['lines'])
+        court = found[best]['court']
+        # The other camera measured the same hoop. Its floor is the same floor.
+        profile = dict(name='Lined up by itself', court=court, views=views, ids=self.ids(), solo=best, approved=False, baseline=None,
+                       coverage=[[0]*2499 if v.get('off') else Camera(v).coverage(court) for v in views],
+                       found={k: v for k, v in found[best].items() if k not in ('view', 'court')})
+        self.profile = self.store.profile(profile['name'], profile)
+        return self.lined()
+
+    def lined(self):
+        """What the cameras found, as lines to draw over the picture."""
+        p, i = self.profile, self.eye()
+        if i is None:
+            return None
+        cam, court = Camera(p['views'][i]), p['court']
+        mid = court['width']/2
+
+        def draw(points):
+            uv = cam.project(points)
+            return [[round(float(x), 1), round(float(y), 1)] if x>-900 else None for x, y in uv]
+        lines = {'rim': [draw([[court['rim']+RIM*np.cos(a), mid+RIM*np.sin(a), court['height']] for a in [*CIRCLE[::2], 0]])]}
+        found = p.get('found') or {}
+        if found.get('lines'):
+            for name, curves in lane_parts(court['lane'], court['ft']-court['rim'], court['arc'] if found.get('arc') else None, court['corner']).items():
+                lines[name] = [draw(np.column_stack([c[:, 0]+court['rim'], c[:, 1]+mid, np.zeros(len(c))])[::3]) for c in curves]
+        return dict(camera=i, draw=lines, court=court, **found,
+                    others=[v.get('off') for j, v in enumerate(p['views']) if j!=i])
+
     def calibration(self, body):
         action, i = body['action'], body.get('i', 0)
+        if action=='progress':
+            return self.lining
         if self.active():
             raise ValueError('Pause the game first.')
+        if action=='auto':
+            if self.lining['state']!='working':
+                self.lining = dict(state='working', step='Looking through the cameras')
+
+                def run():
+                    try:
+                        self.lining = dict(state='done', result=self.line_up(dict(DEFAULT)))
+                    except NotFound as exc:
+                        self.lining = dict(state='failed', error=str(exc))
+                    except Exception as exc:
+                        self.errors.append(str(exc)[:180])
+                        self.lining = dict(state='failed', error='Something went wrong while lining up. Try again.')
+                threading.Thread(target=run, daemon=True).start()
+            return self.lining
+        if action=='height':
+            if self.eye() is None:
+                raise ValueError('Line up the cameras first.')
+            height = float(body['height'])
+            if not 6<=height<=11:
+                raise ValueError('Enter a rim height between 6 and 11 feet.')
+            p = json.loads(json.dumps(self.profile))
+            for v in p['views']:
+                if not v.get('off'):
+                    v['position'][2] += height-p['court']['height']
+            p['court']['height'] = height
+            p['found']['height'] = 'entered'
+            self.profile = self.store.profile(p['name'], p)
+            return self.lined()
         if action=='sample':
             self.samples[i].append(board(self.frame(i, False)))
             self.samples[i] = self.samples[i][-40:]
@@ -377,7 +557,7 @@ class Worker:
             self.store.remove(name)
             return {'ok': True}
         court = body['court']
-        views = body['views']
+        views = [{k: x for k, x in v.items() if k not in ('off', 'auto', 'score', 'focus')} for v in body['views']]
         if len(views)!=2 or len(self.sensors)!=2 or any(v['size']!=list(SIZE) for v in views):
             raise ValueError('Both cameras must match the operating resolution.')
         if not .55<=court['diameter']<=.85:
@@ -406,7 +586,8 @@ class Worker:
         with self.store.db() as db:
             profiles = [r[0] for r in db.execute('SELECT name FROM profiles')]
             pending = db.execute('SELECT COUNT(*) FROM queue').fetchone()[0]
-        return dict(cameras=[dict(s.status(), processing=rate(self.counts[i])) for i, s in enumerate(self.sensors)],
+        return dict(cameras=[dict(s.status(), processing=rate(self.counts[i]), focus=self.focus[i]) for i, s in enumerate(self.sensors)],
+                    lined=self.lined(), lining=self.lining['state'],
                     cpu=getattr(self, 'cpu', None), memory=psutil.virtual_memory().percent,
                     temperature=float(temp.read_text())/1000 if temp.exists() else None,
                     network=[k for k, v in psutil.net_if_stats().items() if v.isup and k!='lo'],
@@ -434,6 +615,8 @@ class Worker:
         if route=='telemetry':
             stamp, sample = self.live
             return sample if self.active() and time.monotonic()-stamp < .35 else {}
+        if route=='lineup':
+            return self.solo.lineup(time.monotonic()) if self.solo and self.active() else []
         if route=='frame':
             return cv2.imencode('.jpg', self.frame(body['i'], body.get('overlay')), [cv2.IMWRITE_JPEG_QUALITY, 78])[1].tobytes()
         if route=='status':

@@ -53,7 +53,10 @@ class Camera:
         local = (np.asarray(xyz).reshape(-1, 3)-self.center) @ self.R.T
         uv = cv2.fisheye.projectPoints(local.reshape(-1, 1, 3), np.zeros(3),
                                        np.zeros(3), self.K, self.D)[0].reshape(-1, 2)
-        uv[local[:, 2] <= 0] = -1000
+        # Behind the lens, or so far to the side that the lens model folds back into the picture.
+        bend = float(np.ravel(self.D)[0])
+        limit = min(1.75, .97*math.sqrt(-1/(3*bend))) if bend < 0 else 1.75
+        uv[(local[:, 2] <= 0) | (np.arctan2(np.hypot(local[:, 0], local[:, 1]), local[:, 2]) > limit)] = -1000
         return uv
 
     def rays(self, uv):

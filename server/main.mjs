@@ -7,7 +7,7 @@ import {readFile} from 'node:fs/promises';
 import {extname} from 'node:path';
 import {openDatabase,session,authenticate} from './accounts.mjs';
 import {requireValue,register,snapshot,transaction,update} from './store.mjs';
-import {access,check,claimed,finish,fresh,issue,leave,presence,rename,unitName,unitPlace,unpair} from './pairing.mjs';
+import {access,add,addable,addLogin,check,claimed,finish,fresh,issue,leave,presence,rename,unitName,unitPlace,unpair} from './pairing.mjs';
 import {checkout,webhook} from './checkout.mjs';
 
 const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp','.png':'image/png'};
@@ -52,7 +52,8 @@ export function makeServer(db,env){
     requireValue(++rates.get(bucket).count<=limit,'Too many attempts. Retry in a minute.',429);
   }
   const camera=env.VISION_TOKEN?.length>=32?bridge(db,env):null;
-  const nearby=presence(db,camera);
+  const nearby=presence(db,camera),since=Date.now();
+  const open=req=>!!camera&&addable(db,req.socket.remoteAddress,since,!!(req.headers.forwarded||req.headers['x-forwarded-for']));
   const certificate=env.TLS_CERT?new X509Certificate(readFileSync(env.TLS_CERT)).fingerprint256:null;
   const handler=async(req,res)=>{
     try{
@@ -88,7 +89,7 @@ export function makeServer(db,env){
         return send(res,state);
       }
       if(req.method==='GET'&&path==='/api/unit')
-        return send(res,{name:unitName(db),place:unitPlace(db),claimed:claimed(db),fresh:!!camera&&fresh(db),cameras:!!camera});
+        return send(res,{name:unitName(db),place:unitPlace(db),claimed:claimed(db),fresh:!!camera&&fresh(db),open:open(req),cameras:!!camera});
       requireValue(req.method==='POST'&&req.headers.origin===origin.origin&&req.headers['content-type']==='application/json');
       const quick=path.startsWith('/api/play/'),onUnit=quick||path.startsWith('/api/camera/');
       let input;
@@ -122,6 +123,15 @@ export function makeServer(db,env){
           throttle(req,'look',150);
           return send(res,await nearby.look(user.owner));
         }
+        if(action==='add'){
+          throttle(req,'claim',20);
+          requireValue(open(req),claimed(db)?'Someone already added this hoop. Ask them to add your phone.':
+            'Unplug the unit, plug it back in, then try again on the same Wi-Fi.',409);
+          const {username,unit}=add(db,input);
+          leave(db,user.username);
+          session(db,req,res,secure,username,true);
+          return send(res,{unit});
+        }
         if(action==='check'||action==='finish'){
           throttle(req,'pair',10);
           if(action==='check')return send(res,check(db,input.code));
@@ -136,6 +146,7 @@ export function makeServer(db,env){
         if(action==='invite')return send(res,issue(db,{kind:'device',role:input.role,by:user.username}));
         if(action==='cancel')db.prepare('DELETE FROM pairing WHERE maker=?').run(user.username);
         else if(action==='rename')rename(db,input.name);
+        else if(action==='login'){throttle(req,'login',10);addLogin(db,input)}
         else if(action==='remove')unpair(db,user,input.username);
         else requireValue(false,'Not found.',404);
         return send(res,access(db,user));

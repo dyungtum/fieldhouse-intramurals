@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {champion,change,create,current,fromCamera,mine,open,over,score,settled,settings,sideOf,standings,summary,tally,upNext,valueAt,waiting,winner} from '../src/play.js';
+import {boxScore,champion,championName,change,create,current,fromCamera,mine,open,over,places,score,settled,settings,sideOf,standings,summary,tally,upNext,valueAt,waiting,winner} from '../src/play.js';
 import demo from '../src/quick-demo.js';
 
 let n=0;
@@ -142,4 +142,62 @@ test('demo shots are simulated tracks the rules accept',()=>{
   for(const [i,shot] of demo.shots.entries())s=change(s,fromCamera(s,{...shot,id:'d'+i,captured:Date.parse(at)},'demo'));
   assert.ok(s.shots.every(e=>e.source==='demo'&&e.trace));
   assert.ok(waiting(s).length>=1&&waiting(s).length<=3,'some shots ask a question');
+});
+
+const twoOnTwo=(more={})=>start({kind:'game',size:2,to:7,teams:[{players:['Ann','Bo']},{players:['Cy','Di']}],...more});
+test('names on a team keep points, rebounds, assists and blocks for each player',()=>{
+  let s=twoOnTwo();
+  assert.deepEqual(s.teams.map(t=>t.name),['Ann & Bo','Cy & Di']);
+  const go=cmd=>{s=change(s,cmd)},shot=(id,by,made,value=2)=>go({type:'shot',id,at:'2026-01-01T00:00:00Z',by,made,value});
+  shot('a','p1',true);go({type:'credit',shot:'a',stat:'assist',who:'p2'});
+  shot('b','p3',false,1);go({type:'credit',shot:'b',stat:'rebound',who:'p2'});go({type:'credit',shot:'b',stat:'block',who:'p1'});
+  shot('c','p4',true,1);
+  const rows=Object.fromEntries(boxScore(s,s.games[0]).map(r=>[r.name,r]));
+  assert.deepEqual([rows.Ann.points,rows.Ann.blocks,rows.Bo.rebounds,rows.Bo.assists,rows.Cy.shots,rows.Cy.points,rows.Di.points],[2,1,1,1,1,0,1]);
+  assert.deepEqual(score(s,s.games[0]),{home:2,away:1});
+  // Stats that cannot happen are refused in words.
+  assert.throws(()=>go({type:'credit',shot:'a',stat:'assist',who:'p3'}),/teammate/);
+  assert.throws(()=>go({type:'credit',shot:'a',stat:'rebound',who:'p3'}),/missed/);
+  assert.throws(()=>go({type:'credit',shot:'b',stat:'block',who:'p4'}),/other team/);
+  // The camera fills in what nobody said yet, and never changes what someone did.
+  go({type:'credit',shot:'b',stat:'rebound',who:'p4',source:'camera'});
+  assert.equal(s.shots[1].rebound,'p2');
+  go({type:'credit',shot:'b',stat:'rebound',who:'p2'});
+  assert.equal(s.shots[1].rebound,null,'the same tap takes it back');
+  go({type:'credit',shot:'b',stat:'rebound',who:'p4',source:'camera'});
+  assert.equal(s.shots[1].rebound,null,'and the camera leaves it that way');
+  // Giving the basket to someone else moves the points and drops an assist that no longer fits.
+  go({type:'settle',shot:'a',by:'p2'});
+  assert.equal(boxScore(s).find(r=>r.name==='Bo').points,2);
+  assert.equal(s.shots[0].assist,undefined);
+  go({type:'rename',id:'p1',name:'Anna'});
+  assert.equal(s.teams[0].name,'Anna & Bo');
+});
+test('four players rotate partners, and the winner is a person',()=>{
+  let s=start({kind:'cup',format:'rotate',to:7,players:['Ann','Bo','Cy','Di']}),n=0;
+  const pairs=s.games.map(g=>[g.home,g.away].map(id=>s.teams.find(t=>t.id===id).people.join('')).sort().join(' '));
+  assert.deepEqual(pairs,['p1p2 p3p4','p1p3 p2p4','p1p4 p2p3']);
+  for(let game=0;game<3;game++){
+    s=change(s,{type:'next'});
+    for(let i=0;i<4;i++)s=change(s,{type:'shot',id:'s'+n++,at:'2026-01-01T00:00:00Z',by:'p1',made:true,value:2});
+  }
+  assert.ok(over(s));
+  assert.equal(championName(s),'Ann');
+  assert.deepEqual(places(s).map(r=>[r.name,r.wins]),[['Ann',3],['Bo',1],['Cy',1],['Di',1]]);
+  assert.throws(()=>start({kind:'cup',format:'rotate',players:['Ann','Bo','Cy']}),/four players/);
+  assert.deepEqual(start(settings(s)).teams,s.teams);
+});
+test('a camera names the shooter only by who is in this game',()=>{
+  let s=twoOnTwo();
+  const seen=who=>fromCamera(s,{id:'x'+who,captured:Date.now(),made:true,points:2,confidence:.97,reason:'',trace:null,team:'unknown',who});
+  s=change(s,seen('p3'));
+  assert.deepEqual([s.shots[0].by,s.shots[0].side],['p3','away']);
+  s=change(s,{...seen('p9'),at:'2026-01-01T00:00:00Z'});
+  assert.equal(s.shots[1].by,undefined);
+  assert.equal(waiting(s).length,1,'nobody is guessed, a person taps the name');
+  const look=[[120,130,140],null];
+  s=change(s,{type:'look',id:'p1',look});
+  assert.deepEqual(s.people[0].look,look);
+  assert.throws(()=>change(s,{type:'look',id:'p1',look:[null,null]}),/could not be read/);
+  assert.throws(()=>change(s,{type:'look',id:'p1',look:['a photo',null]}),/could not be read/);
 });

@@ -50,7 +50,7 @@ export function evidence({play:p,track:t}){
   const gap=t.gaps.reduce((n,[a,b])=>n+b-a,0);
   return [t.sector?rimLabel(t.sector)+', estimated from the ball’s path':
       !t.rimVisible?'Track ends before the rim':p.made?'':'Rim contact unconfirmed',
-    gap?'Ball out of view for '+(gap/1000).toFixed(1)+' s':'',p.version?'Corrected play':''].filter(Boolean).join('. ');
+    t.arc?'Dotted flight is estimated':'',gap?'Ball out of view for '+(gap/1000).toFixed(1)+' s':'',p.version?'Corrected play':''].filter(Boolean).join('. ');
 }
 
 const angles=[['auto','Auto'],['wide','Side'],['rim','Rim'],['top','Top']];

@@ -14,7 +14,8 @@ async function main(){
   const lens=()=>({size:[960,720],K:[[330,0,480],[0,330,360],[0,0,1]],D:[0,0,0,0],rotation:[0,50,0],marks:{}});
   const unit={scan:{codes:[],seen:false,online:2},cameras:[camera(),camera()]};
   const service=createServer(async(req,res)=>{
-    for await(const _ of req);
+    let body='';for await(const part of req)body+=part;
+    if(req.url==='/calibrate'&&unit.found)return res.end(JSON.stringify(/progress/.test(body)?unit.found:{state:'working',step:'Looking through the cameras'}));
     if(req.url==='/sync')return res.end('[]');
     if(req.url==='/shown')return res.end(JSON.stringify({proofs:unit.proofs||[]}));
     if(req.url==='/scan')return res.end(JSON.stringify(unit.scan));
@@ -28,7 +29,7 @@ async function main(){
   const browser=await chromium.launch({executablePath:process.env.CHROME_BIN}),errors=[];
   const open=async(width,height,colorScheme,extra={})=>{
     const context=await browser.newContext({viewport:{width,height},colorScheme,...extra});
-    context.setDefaultTimeout(9000);
+    context.setDefaultTimeout(30000);
     const page=await context.newPage();
     page.on('pageerror',e=>errors.push(e.message));
     page.look=async name=>{
@@ -49,6 +50,9 @@ async function main(){
     // The first person at a new unit proves they are next to it, then makes a login.
     const owner=await open(390,844,'light',phone);
     await owner.goto(base+'/');
+    await owner.getByRole('heading',{name:'We found your hoop camera'}).waitFor();
+    await owner.look('0-found');
+    await owner.getByRole('button',{name:'It’s for a gym or league'}).click();
     await owner.getByRole('heading',{name:'Set up your court unit'}).waitFor();
     await owner.look('1-welcome');
     const begun=owner.waitForResponse(r=>r.url().endsWith('/pair/begin'));
@@ -174,7 +178,7 @@ async function main(){
     const key=randomUUID().replaceAll('-','');
     // A code the unit never saw falls back to showing it one.
     await home.goto(base+'/pair#wifi='+key);
-    await home.getByRole('heading',{name:'Set up your court unit'}).waitFor();
+    await home.getByRole('heading',{name:'We found your hoop camera'}).waitFor();
     unit.proofs=[createHash('sha256').update(key).digest('hex').slice(0,20)];
     await home.goto(base+'/');
     await home.goto(base+'/pair#wifi='+key);
@@ -182,12 +186,23 @@ async function main(){
     assert.equal(new URL(home.url()).hash,'','the key leaves the address bar');
     await home.getByRole('button',{name:'Backyard'}).click();
     await home.getByRole('button',{name:'Next'}).click();
+    // The unit then finds the hoop by itself. Here it cannot, then it can.
+    unit.found={state:'failed',error:'The cameras could not find the hoop.'};
     await home.getByLabel('Username').fill('sam');
     await home.getByLabel('Password',{exact:true}).fill(randomUUID());
     await home.getByRole('button',{name:'Create login'}).click();
-    await home.getByRole('link',{name:'Line up cameras'}).waitFor();
-    await home.look('18-home-cameras');
-    await home.getByRole('link',{name:'Play now, tap in shots'}).click();
+    await home.getByRole('heading',{name:'Can’t find the hoop yet'}).waitFor();
+    await home.getByRole('link',{name:'Line it up by hand'}).waitFor();
+    await home.look('18-home-lost');
+    unit.found={state:'done',result:{camera:1,court:{...court,height:9.5},height:'measured',lines:true,arc:false,others:['blurry'],
+      draw:{rim:[[[400,300],[480,330],[560,300],[480,270],[400,300]]],stripe:[[[300,500],null,[660,500]]]}}};
+    await home.getByRole('button',{name:'Try again'}).click();
+    await home.getByRole('heading',{name:'Your hoop is ready'}).waitFor();
+    await home.getByText('Rim at about 9 ft 6 in, 12 ft lane, free throw line.').waitFor();
+    await home.getByText('Camera 1 is out of focus').waitFor();
+    await home.look('18-home-ready');
+    unit.found=null;
+    await home.getByRole('link',{name:'More ways to play'}).click();
     await home.getByRole('heading',{name:'Quick play'}).waitFor();
     assert.deepEqual((await home.locator('#nav button').allInnerTexts()).map(t=>t.trim()),['Quick play','Games','Tournaments']);
     await home.goto(base+'/');

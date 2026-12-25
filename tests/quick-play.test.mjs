@@ -143,8 +143,23 @@ test('a finished game frees the cameras, and undoing its last shot takes them ba
 test('cameras that are off or not lined up are refused in plain words',async t=>{
   const {state,call}=await setup(t),{session:s}=await call('create',{session:{kind:'shoot'}});
   state.ready=false;
-  assert.match((await call('camera',{id:s.id,on:true})).error,/Line up both cameras/);
+  assert.match((await call('camera',{id:s.id,on:true})).error,/Line up the cameras/);
   state.down=true;
   assert.equal((await call('list')).unit.connected,false);
   assert.match((await call('camera',{id:s.id,on:true})).error,/not answering/);
+});
+test('named players send their clothes colors to the cameras, and rebounds come back',async t=>{
+  const {db,call,begin,shot}=await setup(t),s=await begin({kind:'game',size:1,to:7,teams:[{players:['Ann']},{players:['Bo']}]});
+  assert.deepEqual(settings(db).looks,{});
+  const look=[[120,130,140],[60,128,128]];
+  await call('change',{id:s.id,command:{type:'look',id:'p1',look}});
+  assert.deepEqual(settings(db).looks,{p1:look});
+  const miss=shot({made:false,who:'p1'});
+  assert.equal(ingest(db,miss),'posted');
+  const rebound={id:crypto.randomUUID(),kind:'rebound',shot:miss.id,epoch:miss.epoch,who:'p2',captured:Date.now(),confidence:.8};
+  assert.equal(ingest(db,rebound),'posted');
+  assert.equal(ingest(db,{...rebound,id:crypto.randomUUID(),shot:'gone'}),'dropped');
+  const got=(await call('get',{id:s.id})).session.shots;
+  assert.deepEqual([got.length,got[0].by,got[0].rebound],[1,'p1','p2']);
+  assert.deepEqual((await call('lineup',{id:s.id})).people.length??0,0);
 });

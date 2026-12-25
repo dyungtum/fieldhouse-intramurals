@@ -8,7 +8,7 @@ import {createHash} from 'node:crypto';
 import {once} from 'node:events';
 import {createServer} from 'node:http';
 import {openDatabase,provision,provisionSetup,session} from '../server/accounts.mjs';
-import {claimed,fresh,issue,unitName,unitPlace} from '../server/pairing.mjs';
+import {addable,claimed,fresh,issue,sameNetwork,unitName,unitPlace} from '../server/pairing.mjs';
 import {transaction} from '../server/store.mjs';
 import {makeServer} from '../server/main.mjs';
 
@@ -105,7 +105,7 @@ test('codes expire, a new one replaces the last, and guessing is slowed down',as
 test('a new unit is claimed only by the browser whose code its cameras see',async t=>{
   const {db,view,browser}=await setup(t,{staff:false}),owner=browser(),other=browser();
   assert.equal((await owner('/')).location,'/pair');
-  assert.deepEqual((await owner('/api/unit')).body,{name:'Court unit',place:'gym',claimed:false,fresh:true,cameras:true});
+  assert.deepEqual((await owner('/api/unit')).body,{name:'Court unit',place:'gym',claimed:false,fresh:true,open:true,cameras:true});
   assert.equal((await owner('/api/pair/look',{})).status,410);
   const {token}=(await owner('/api/pair/begin',{})).body;
   await other('/api/pair/begin',{});
@@ -117,10 +117,56 @@ test('a new unit is claimed only by the browser whose code its cameras see',asyn
   assert.equal((await owner('/api/pair/finish',{code,username:'coach',password:'short'})).status,400);
   assert.equal((await owner('/api/pair/finish',{code,username:'coach',password:pw(),unit:'Main gym'})).status,200);
   assert.equal((await owner.account()).role,'organizer');
-  assert.deepEqual((await owner('/api/unit')).body,{name:'Main gym',place:'gym',claimed:true,fresh:false,cameras:true});
+  assert.deepEqual((await owner('/api/unit')).body,{name:'Main gym',place:'gym',claimed:true,fresh:false,open:false,cameras:true});
   assert.equal((await owner('/')).status,200);
   for(const path of ['begin','look'])assert.equal((await other('/api/pair/'+path,{})).status,409,'closed once claimed');
   assert.ok(claimed(db));
+});
+
+test('one tap adds a new unit at home, once, and a password sign-in can follow',async t=>{
+  const {db,browser}=await setup(t,{staff:false}),owner=browser(),late=browser();
+  // Something passed along by another server may come from anywhere.
+  assert.equal((await owner('/api/unit',null,{'x-forwarded-for':'203.0.113.9'})).body.open,false);
+  assert.equal((await owner('/api/pair/add',{name:'Phone'},{'x-forwarded-for':'203.0.113.9'})).status,409);
+  assert.equal((await owner('/api/pair/add',{name:'Phone'},{origin:'https://elsewhere.test'})).status,403);
+  assert.deepEqual((await owner('/api/pair/add',{name:'My phone',kind:'phone'})).body,{unit:'Home hoop'});
+  const account=await owner.account();
+  assert.deepEqual([account.role,account.label,account.paired],['organizer','My phone',true]);
+  const unit=(await late('/api/unit')).body;
+  assert.deepEqual([unit.place,unit.claimed,unit.open],['home',true,false]);
+  assert.match((await late('/api/pair/add',{name:'Late'})).body.error,/already added/);
+  // A phone can be lost, so its owner can add a password too.
+  const password=pw();
+  assert.equal((await late('/api/pair/login',{username:'sam',password})).status,403);
+  assert.equal((await owner('/api/pair/login',{username:'sam',password:'short'})).status,400);
+  assert.equal((await owner('/api/pair/login',{username:'sam',password})).status,200);
+  assert.equal((await owner('/api/pair/login',{username:'Sam',password})).status,409);
+  assert.equal((await late('/api/login',{username:'sam',password})).status,200);
+});
+
+test('a hoop whose only phone is gone can be added again',async t=>{
+  const {db,browser}=await setup(t,{staff:false}),owner=browser(),next=browser();
+  await owner('/api/pair/add',{name:'Phone'});
+  assert.ok(claimed(db));
+  db.prepare('UPDATE sessions SET expires=?').run(Date.now()-1);
+  assert.ok(!claimed(db));
+  assert.equal((await next('/api/unit')).body.open,true);
+  assert.equal((await next('/api/pair/add',{name:'Phone'})).status,200);
+  assert.equal((await next.account()).role,'organizer');
+  assert.equal(await owner.account(),null);
+});
+
+test('adding with one tap needs the same home network and a unit that just powered up',()=>{
+  const home={wlan0:[{address:'192.168.4.20',cidr:'192.168.4.20/24',family:'IPv4',internal:false},
+    {address:'fd12:3456:789a:1::5',cidr:'fd12:3456:789a:1::5/64',family:'IPv6',internal:false}],
+    tun0:[{address:'100.80.1.2',cidr:'100.80.1.2/32',family:'IPv4',internal:false}]};
+  for(const ip of ['192.168.4.7','::ffff:192.168.4.7','fd12:3456:789a:1::9','127.0.0.1'])assert.ok(sameNetwork(ip,home),ip);
+  for(const ip of ['192.168.5.7','203.0.113.9','100.80.1.3','fd12:3456:789a:2::9','','nonsense',undefined])assert.ok(!sameNetwork(ip,home),String(ip));
+  const db=openDatabase(':memory:');
+  assert.ok(addable(db,'127.0.0.1',Date.now()));
+  assert.ok(!addable(db,'127.0.0.1',Date.now()-86400001),'closes after a day');
+  provision(db,'director','organizer',pw());
+  assert.ok(!addable(db,'127.0.0.1',Date.now()),'closes once owned');
 });
 
 test('expired setup accounts leave a unit unclaimed and are cleared by the new owner',async t=>{
