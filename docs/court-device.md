@@ -93,6 +93,7 @@ Quick play counts shots without a schedule, teams or a tournament: shoot around,
 A home unit lines itself up when it is added. To do it again after moving it, open **Court camera → Line up** and tap **Find the hoop**.
 
 - It averages a few seconds of pictures, checks the focus of each camera, then looks for a ring of the right size below the lens. The size of the ring gives the distance, and the painted lane, free throw line and three-point line give the tilt, the turn and the rim height. Every backboard and lens position is worked out from the picture. Nothing has to be measured or tapped.
+- If it is dark, the page asks for the lights and carries on by itself once they are on.
 - One sharp camera is enough. A camera that is out of focus, unplugged or cannot see the hoop is left out, and the page says so. To bring it back, turn its lens until the picture is sharp and line up again.
 - Without painted lines the rim still works. The page then asks how high the rim is, because a ring looks the same at 9 feet close up and at 10 feet farther away.
 - The lines drawn on the picture are the check. If they don’t lie on the rim and the floor, use the tools under **Line up by hand**.

@@ -57,7 +57,7 @@ class Sensor:
     def status(self):
         s = list(self.stamps)
         on = bool(s) and time.monotonic()-s[-1]<1
-        return dict(id=self.identifier, fps=round((len(s)-1)/(s[-1]-s[0]), 1) if on and len(s)>1 else 0, count=self.count, online=on,
+        return dict(id=self.identifier, fps=round((len(s)-1)/(s[-1]-s[0]), 1) if on and s[-1]>s[0] else 0, count=self.count, online=on,
                     error='', age=time.monotonic()-s[-1] if s else None, synchronized=on, exposure=8000, gain=2.)
 
 
@@ -68,8 +68,9 @@ class Gym:
         image, self.view, self.court = gym(np.random.default_rng(seed), dict(height=height))
         self.scene, self.sensors = Scene(image, self.view, self.court), sensors
         self.blurry = cv2.GaussianBlur(image, (0, 0), 14)
+        self.glow = np.clip(self.rng.normal((34, 18, 30), 3, image.shape), 0, 255).astype(np.uint8)
         self.hoop = self.scene.hoop
-        self.people, self.ball, self.shirts = {}, None, SHIRTS
+        self.people, self.ball, self.shirts, self.lights = {}, None, SHIRTS, True
         self.lock, self.last = threading.Lock(), 0
         self.now = time.monotonic
         if sensors:
@@ -84,6 +85,7 @@ class Gym:
         if 'shoot' in body:
             return self.shoot(**body['shoot'])
         with self.lock:
+            self.lights = body.get('lights', self.lights)
             if 'people' in body:
                 self.people = {}
                 for p in body['people']:
@@ -151,9 +153,10 @@ class Gym:
         while True:
             time.sleep(max(0, self.last+1/30-time.monotonic()))
             t = time.monotonic()
-            self.sensors[1].add(t, self.picture(t))
+            # With the lights off a camera shows only its own glow.
+            self.sensors[1].add(t, self.picture(t) if self.lights else self.glow)
             if n%6==0:
-                self.sensors[0].add(t, self.blurry)
+                self.sensors[0].add(t, self.blurry if self.lights else self.glow)
             n += 1
 
 

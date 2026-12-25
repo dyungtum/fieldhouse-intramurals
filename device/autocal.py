@@ -47,6 +47,12 @@ def focus(image):
     return round(100*float(np.clip((fine/coarse-1.05)/1.6, 0, 1)))
 
 
+def dark(image):
+    """Nobody could play in this. Without light the camera only shows its own noise and glow."""
+    gray = cv2.GaussianBlur(cv2.cvtColor(image[::4, ::4], cv2.COLOR_BGR2GRAY), (0, 0), 1.5)
+    return bool(gray.mean()<45 and np.percentile(gray, 98)<80)
+
+
 def edges(image):
     soft = cv2.GaussianBlur(image, (0, 0), 1.3)
     gx, gy = cv2.Sobel(soft, cv2.CV_32F, 1, 0), cv2.Sobel(soft, cv2.CV_32F, 0, 1)

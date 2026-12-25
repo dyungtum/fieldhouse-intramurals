@@ -15,7 +15,7 @@ import cv2
 import numpy as np
 import psutil
 
-from autocal import NotFound, elsewhere, focus, lane_parts, steady, CIRCLE, RIM
+from autocal import NotFound, dark, elsewhere, focus, lane_parts, steady, CIRCLE, RIM
 from capture import open_pair, SIZE
 from detect import Motion, Detector, rim_hint, digits
 from geometry import Camera, initial, layout, board, intrinsics, solve
@@ -204,7 +204,8 @@ class Worker:
                     self.rooms[i] = Court(steady(list(self.idle[i])))
                 self.focus[i] = focus(image)
                 b, g, r = image[::8, ::8].reshape(-1, 3).mean(0)
-                if b+g+r>90:
+                # A dark room looks pink through any lens.
+                if b+g+r>150:
                     tints.append(2*g/(b+r))
             pink = pink+1 if tints and max(tints)<.88 else 0
             if pink>=3 and self.sensors and not any(s.infrared for s in self.sensors):
@@ -450,6 +451,17 @@ class Worker:
     def line_up(self, court):
         """Line up every camera that is in focus, then keep the one that sees the hoop best."""
         views, found = [dict(initial(i, SIZE), off='missing') for i in range(2)], {}
+        # Wait for the lights instead of failing. It carries on by itself once they are on.
+        until = time.monotonic()+300
+        while self.unlit():
+            if time.monotonic()>until:
+                raise NotFound('It’s too dark to see the hoop. Turn the lights on, then try again.')
+            self.lining['step'] = 'Too dark to see. Turn the lights on'
+            time.sleep(1)
+            if not self.unlit():
+                # The camera takes a moment to adjust.
+                self.lining['step'] = 'Looking through the cameras'
+                time.sleep(3)
         for i, s in enumerate(self.sensors):
             try:
                 shots = []
@@ -482,6 +494,10 @@ class Worker:
                        found={k: v for k, v in found[best].items() if k not in ('view', 'court')})
         self.profile = self.store.profile(profile['name'], profile)
         return self.lined()
+
+    def unlit(self):
+        views = [s.frames[-1][1] for s in self.sensors if s.frames and s.status()['online']]
+        return bool(views) and all(map(dark, views))
 
     def lined(self):
         """What the cameras found, as lines to draw over the picture."""
@@ -587,7 +603,7 @@ class Worker:
             profiles = [r[0] for r in db.execute('SELECT name FROM profiles')]
             pending = db.execute('SELECT COUNT(*) FROM queue').fetchone()[0]
         return dict(cameras=[dict(s.status(), processing=rate(self.counts[i]), focus=self.focus[i]) for i, s in enumerate(self.sensors)],
-                    lined=self.lined(), lining=self.lining['state'],
+                    lined=self.lined(), lining=self.lining['state'], dark=self.unlit(),
                     cpu=getattr(self, 'cpu', None), memory=psutil.virtual_memory().percent,
                     temperature=float(temp.read_text())/1000 if temp.exists() else None,
                     network=[k for k, v in psutil.net_if_stats().items() if v.isup and k!='lo'],
@@ -655,8 +671,11 @@ class Handler(BaseHTTPRequestHandler):
             data = json.dumps({'error': str(exc)[:180]}).encode()
             self.send_response(400)
         self.send_header('Content-Length', str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
+        try:
+            self.end_headers()
+            self.wfile.write(data)
+        except ConnectionError:
+            pass  # The page was closed or stopped waiting.
 
 
 if __name__=='__main__':

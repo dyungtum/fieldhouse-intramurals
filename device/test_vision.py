@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 import numpy as np
 import cv2
+from autocal import dark
 from geometry import Camera, initial, layout, solve, value_and_spot
 from tracking import Shots, Tracks, locate, impact
 from detect import Motion
@@ -44,6 +45,16 @@ class Tests(unittest.TestCase):
         # Any other QR code in the gym is noticed and never passed on.
         self.assertEqual(setup_codes(reader, flat, phone('WIFI-GYM-PASSWORD', 18)), (set(), True))
         self.assertEqual(setup_codes(reader, flat, np.full((720, 960, 3), 90, np.uint8)), (set(), False))
+
+    def test_lights_off(self):
+        rng = np.random.default_rng(3)
+        glow = np.clip(rng.normal((34, 18, 30), 4, (720, 960, 3)), 0, 255).astype(np.uint8)
+        self.assertTrue(dark(glow))
+        # A dim driveway with one lit patch is still a place to play.
+        dim = glow.copy()
+        dim[200:500, 300:700] = 120
+        self.assertFalse(dark(dim))
+        self.assertFalse(dark(np.full((720, 960, 3), 90, np.uint8)))
 
     def test_wifi_code(self):
         reader, views = cv2.QRCodeDetector(), (straighten(), straighten(1200, 1400))

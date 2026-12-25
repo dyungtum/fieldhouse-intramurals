@@ -102,6 +102,7 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
     if(!unit)return ['Checking…',''];
     if(!unit.connected||!unit.online)return ['Cameras offline','bad'];
     if(unit.busy)return ['Cameras in use','busy'];
+    if(unit.dark)return ['Too dark to count','busy'];
     return unit.ready?[unit.simulated?'Simulated cameras':'Cameras ready','on']:['Line up cameras','busy'];
   }
   function homeScreen(){
@@ -374,6 +375,19 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
   async function list(){
     try{const got=await store.list();sessions=got.sessions;unit=got.unit}catch(e){if(!e.offline)toast(e.message);else unit={connected:false}}
   }
+  // The camera service was still starting or slow to answer. Join it as soon as it is there.
+  async function later(id){
+    for(let n=0;n<20;n++){
+      await sleep(1500);
+      if(session?.id!==id||session.ended||camera)return;
+      const got=await store.list().catch(()=>null);
+      if(!got?.unit?.connected)continue;
+      unit=got.unit;
+      if(session?.id===id&&!camera&&unit.ready&&!unit.busy&&!unit.session)try{({camera}=await store.call('camera',{id,on:true}))}catch{continue}
+      if(session?.id===id)draw();
+      return;
+    }
+  }
   async function start(input){
     if(busy)return;
     busy=true;
@@ -390,6 +404,7 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
         started.add(s.id);
       }
       await show(s.id);
+      if(store.remote&&!unit?.connected)later(s.id);
       const known=store.remote?recent():{};
       for(const p of roster(s))if(known[p.name]&&p.name!=='You')await send({type:'look',id:p.id,look:known[p.name].look});
       if(s.kind==='cup')await send({type:'next'});
@@ -535,7 +550,7 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
   function connect(){
     if(store.remote&&unit?.connected&&unit.online&&!unit.busy&&!unit.ready)return sheet('Line up the cameras',`<p>Once the unit is up on the backboard, it finds the rim by itself in about half a minute. Until then you can tap shots in by hand.</p><div class="row ends"><a class="pri" href="/device#align">Line up now</a></div>`);
     if(store.remote){
-      const text=!unit?.connected||!unit.online?'The cameras are not answering. Check that the unit has power, then give it a minute.':unit.busy?'The cameras are following a scheduled game. Stop that game’s tracking to use them here.':unit.simulated?'These cameras are simulated. No real court is being watched.':`${unit.solo?'The camera is':'Both cameras are'} on and lined up. Counting starts when you start playing.`;
+      const text=!unit?.connected||!unit.online?'The cameras are not answering. Check that the unit has power, then give it a minute.':unit.busy?'The cameras are following a scheduled game. Stop that game’s tracking to use them here.':unit.dark?'It’s too dark for the cameras to see. Turn the lights on and they start counting by themselves.':unit.simulated?'These cameras are simulated. No real court is being watched.':`${unit.solo?'The camera is':'Both cameras are'} on and lined up. Counting starts when you start playing.`;
       return sheet('Court cameras',`<p>${text}</p><div class="row ends"><a class="btn" href="/device${!unit?.connected||!unit.online?'#health':''}">Open court camera</a></div>`);
     }
     const here=hosted&&hasUnit,row=(attrs,symbol,title,text,href)=>`<li>${href?`<a class="row-open" ${attrs} href="${href}" target="_blank" rel="noopener" aria-label="${title}"></a>`:`<button type="button" class="row-open" ${attrs} aria-label="${title}"></button>`}<span class="qp-kind">${icon(symbol)}<span><span class="who-name">${title}</span><span class="sub-line">${text}</span></span></span>${icon('right','go')}</li>`;

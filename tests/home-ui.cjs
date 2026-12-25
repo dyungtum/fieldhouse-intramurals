@@ -37,7 +37,8 @@ async function main(){
     return got;
   }
   try{
-    // One tap, and the unit does the rest.
+    // One tap, and the unit does the rest. The lights are still off, so it waits for them.
+    await unit.sim({lights:false});
     if(!away)await wait(14000);
     await page.goto(unit.origin+'/');
     await page.getByRole('heading',{name:'We found your hoop camera'}).waitFor();
@@ -45,8 +46,12 @@ async function main(){
     await page.getByRole('button',{name:'Add my hoop'}).click();
     await page.getByRole('heading',{name:'Finding your hoop'}).waitFor();
     await page.locator('.lu img:not([hidden])').waitFor();
+    await page.getByText('Turn the lights on').waitFor();
+    await look('02-dark');
+    await unit.sim({lights:true});
+    await page.getByText('Looking for the rim').waitFor({timeout:240000});
     await look('02-finding');
-    await page.getByRole('heading',{name:'Your hoop is ready'}).waitFor({timeout:180000});
+    await page.getByRole('heading',{name:'Your hoop is ready'}).waitFor({timeout:400000});
     assert.match(await page.locator('.su-lead').innerText(),/Rim at about 10 ft, 12 ft lane, free throw line/);
     assert.match(await page.locator('.su-panel').innerText(),/out of focus/);
     await wait(900);await look('03-ready');

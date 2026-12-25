@@ -43,7 +43,7 @@ export function lineup(node){
   node.classList.add('lu');
   node.innerHTML=`<div class="lu-view"><img alt="What the camera sees" hidden><div class="lu-lines"></div><p class="lu-wait">${icon('camera')}<span>Waiting for the picture</span></p></div>`;
   const img=node.querySelector('img'),lines=node.querySelector('.lu-lines'),wait=node.querySelector('.lu-wait');
-  let eye=null,found=null,stopped=false,url='';
+  let eye=null,looks=0,found=null,stopped=false,url='';
   const self={
     get found(){return found},
     show(next){found=next;eye=next?.camera??eye;lines.innerHTML=drawing(next);node.classList.toggle('found',!!next)},
@@ -52,7 +52,8 @@ export function lineup(node){
     async watch(){
       while(!stopped&&node.isConnected){
         if(!document.hidden&&node.getClientRects().length)try{
-          if(eye===null){const {cameras}=await camera('status');eye=cameras[1]?.online&&(cameras[1].focus??0)>(cameras[0]?.focus??0)?1:cameras[0]?.online?0:cameras[1]?.online?1:null}
+          // Which one is sharper only shows once the lights are on, so ask again until the hoop is found.
+          if(eye===null||!found&&++looks%5===0){const {cameras}=await camera('status');eye=cameras[1]?.online&&(cameras[1].focus??0)>(cameras[0]?.focus??0)?1:cameras[0]?.online?0:cameras[1]?.online?1:null}
           if(eye!==null){
             const next=URL.createObjectURL(await camera('frame',{i:eye}));
             if(stopped)return URL.revokeObjectURL(next);
