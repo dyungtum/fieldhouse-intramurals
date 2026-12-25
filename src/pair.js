@@ -98,7 +98,7 @@ const play=(what,text,look='pri')=>link('/?play='+what,text,look);
 async function findHoop(){
   eye?.stop();
   const box=document.createElement('div');
-  const mine=g.show({picture:'done',title:'Finding your hoop',lead:'About half a minute. Keep people out from under the rim if you can.',
+  const mine=g.show({picture:'done',title:'Finding your hoop',lead:'Allow about a minute for both cameras. Keep the area under the rim clear.',
     body:'<p class="su-look" role="status">Looking through the cameras</p>',foot:play('1','Skip, tap shots in by hand','ghost')});
   g.picture(box);eye=lineup(box);
   const say=text=>{const node=find('.su-look');if(node&&node.textContent!==text)node.textContent=text};

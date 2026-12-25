@@ -211,7 +211,7 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
       if(won)return `<div class="qp-result">${icon('trophy')}<h2>${escape(championName(s))} won the tournament</h2>${leaders(boxScore(s))||'<p>Saved in Recent</p>'}<div class="row">${again}${back}</div></div>`;
       if(s.ended)return `<div class="qp-result"><h2>Tournament stopped</h2><p>Saved in Recent</p><div class="row">${again}${back}</div></div>`;
       if(!next)return '';
-      const line=g?`${escape(team(s,winner(s,g)).name)} win${/s$/i.test(team(s,winner(s,g)).name)?'':'s'}`:'';
+      const line=g?`${escape(team(s,winner(s,g)).name)} won`:'';
       return `<div class="qp-result">${line?`<h2>${line}</h2>`:''}${g?leaders(boxScore(s,g)):''}<p><span>Up next · ${roundName(next)}</span><b>${pair(team(s,sideOf(s,next.home)).name)} vs ${pair(team(s,sideOf(s,next.away)).name)}</b></p><button type="button" class="pri" data-qp="next">Start game</button></div>`;
     }
     let title='Finished';
@@ -225,8 +225,9 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
   }
   // The names a game is remembered for. Only stats someone actually has.
   function leaders(rows){
-    const list=[['points','points'],['rebounds','rebounds'],['assists','assists']].map(([key,word])=>{
+    const list=['points','rebounds','assists'].map(key=>{
       const top=Math.max(0,...rows.map(r=>r[key])),who=rows.filter(r=>r[key]===top);
+      const word=top===1?key.slice(0,-1):key;
       return top?`<div><dt>${word}</dt><dd><b>${top}</b>${escape(who.length>2?who.length+' players':who.map(r=>r.name).join(' & '))}</dd></div>`:'';
     }).join('');
     return list?`<dl class="qp-stars">${list}</dl>`:'';
@@ -550,7 +551,7 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
   function connect(){
     if(store.remote&&unit?.connected&&unit.online&&!unit.busy&&!unit.ready)return sheet('Line up the cameras',`<p>Once the unit is up on the backboard, it finds the rim by itself in about half a minute. Until then you can tap shots in by hand.</p><div class="row ends"><a class="pri" href="/device#align">Line up now</a></div>`);
     if(store.remote){
-      const text=!unit?.connected||!unit.online?'The cameras are not answering. Check that the unit has power, then give it a minute.':unit.busy?'The cameras are following a scheduled game. Stop that game’s tracking to use them here.':unit.dark?'It’s too dark for the cameras to see. Turn the lights on and they start counting by themselves.':unit.simulated?'These cameras are simulated. No real court is being watched.':`${unit.solo?'The camera is':'Both cameras are'} on and lined up. Counting starts when you start playing.`;
+      const text=!unit?.connected||!unit.online?'The cameras are not answering. Check that the unit has power, then give it a minute.':unit.busy?'The cameras are following a scheduled game. Stop that game’s tracking to use them here.':unit.dark?'It’s too dark for the cameras to see. Turn the lights on and they start counting by themselves.':unit.simulated?'These cameras are simulated. No real court is being watched.':unit.paired?'Both cameras are lined up. They work together to track the ball near the rim.':`${unit.solo||unit.online===1?'One camera is':'Both cameras are'} on and lined up. Counting starts when you start playing.`;
       return sheet('Court cameras',`<p>${text}</p><div class="row ends"><a class="btn" href="/device${!unit?.connected||!unit.online?'#health':''}">Open court camera</a></div>`);
     }
     const here=hosted&&hasUnit,row=(attrs,symbol,title,text,href)=>`<li>${href?`<a class="row-open" ${attrs} href="${href}" target="_blank" rel="noopener" aria-label="${title}"></a>`:`<button type="button" class="row-open" ${attrs} aria-label="${title}"></button>`}<span class="qp-kind">${icon(symbol)}<span><span class="who-name">${title}</span><span class="sub-line">${text}</span></span></span>${icon('right','go')}</li>`;

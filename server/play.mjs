@@ -65,7 +65,8 @@ export async function quick(db,rpc,action,user,input,connected){
   async function unit(){
     const c=current(db),status=await rpc('status').catch(()=>null);
     const busy=tracking.includes(c.mode)&&!c.quick;
-    return {connected:!!status,online:status?status.cameras.filter(x=>x.online).length:0,ready:!!status?.ready,solo:!!status?.lined,dark:!!status?.dark,busy,
+    const online=status?status.cameras.filter(x=>x.online).length:0;
+    return {connected:!!status,online,ready:!!status?.ready,solo:!!status?.lined,paired:online===2&&!!status.lined?.paired&&status.cameras.every(c=>c.synchronized),dark:!!status?.dark,busy,
       simulated:status?.version==='Simulation',session:c.quick&&tracking.includes(c.mode)?c.quick:null};
   }
   if(action==='list')return {unit:await unit(),sessions:db.prepare('SELECT data FROM quick ORDER BY updated DESC LIMIT 60').all().map(r=>{
