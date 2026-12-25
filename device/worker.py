@@ -678,9 +678,14 @@ class Handler(BaseHTTPRequestHandler):
             pass  # The page was closed or stopped waiting.
 
 
+class Service(ThreadingHTTPServer):
+    # Several phones and the scoreboard can all ask in the same instant.
+    request_queue_size = 64
+
+
 if __name__=='__main__':
     token = os.environ['VISION_TOKEN']
     if len(token)<32:
         raise ValueError('Set VISION_TOKEN')
     worker = Worker(Storage(os.environ['VISION_DB']), open_pair())
-    ThreadingHTTPServer(('127.0.0.1', int(os.getenv('VISION_PORT', 8791))), Handler).serve_forever()
+    Service(('127.0.0.1', int(os.getenv('VISION_PORT', 8791))), Handler).serve_forever()

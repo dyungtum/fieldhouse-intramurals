@@ -12,7 +12,6 @@ import tempfile
 import threading
 import time as real
 from collections import deque
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 os.environ['VISION_VERSION'] = 'Simulation'
@@ -172,7 +171,7 @@ if __name__=='__main__':
         gymnasium = Gym(sensors, height=float(os.getenv('HOME_RIM', 10)))
         worker.worker = Home(worker.Storage(Path(root)/'home.sqlite'), sensors)
         worker.worker.gym = gymnasium
-        with ThreadingHTTPServer(('127.0.0.1', 0), worker.Handler) as server:
+        with worker.Service(('127.0.0.1', 0), worker.Handler) as server:
             print(server.server_port, flush=True)
             threading.Thread(target=server.serve_forever, daemon=True).start()
             sys.stdin.read()

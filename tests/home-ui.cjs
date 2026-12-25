@@ -62,7 +62,12 @@ async function main(){
     await page.getByText('Simulated cameras').waitFor();
     await wait(1500);
     const plan=[true,false,true,true];
-    for(const made of plan)assert.equal(await shoot({by:'a',made}),1,'each shot counts once');
+    // About one miss in twenty leaves the picture and is never noticed. Then it is taken again. A make never is.
+    for(const made of plan){
+      let n=0;
+      for(let tries=0;tries<(made?1:3)&&!n;tries++)n=await shoot({by:'a',made});
+      assert.equal(n,1,'each shot counts once');
+    }
     await page.locator('.qp-big strong',{hasText:'3'}).waitFor();
     assert.equal(await page.locator('.qp-big').innerText().then(t=>t.replace(/\s/g,'')),'3/10');
     await look('04-free');
@@ -82,15 +87,17 @@ async function main(){
     await place();
     await page.getByRole('button',{name:'Start',exact:true}).click();
     // Whose shirt is that? The page shows colors and how far away each person is.
+    const shirts={red:[190,50,60],yellow:[215,190,60],blue:[40,90,170],white:[210,215,215]};
     for(const name of names){
       await page.getByRole('heading',{name:`Which one is ${name}?`}).waitFor();
       const all=page.locator('.qp-looks button');
       let best;
       for(let n=0;n<40&&!best;n++){
         await wait(200);
-        const list=await all.evaluateAll(b=>b.map(x=>+/(\d+) feet/.exec(x.ariaLabel)[1]));
-        const i=list.findIndex(feet=>Math.abs(feet-spots[name][0])<2);
-        if(i>=0&&list.length>=names.length-names.indexOf(name))best=all.nth(i);
+        const list=await all.evaluateAll(b=>b.map(x=>x.querySelector('i').style.background.match(/rgb\((\d+), (\d+), (\d+)\)/).slice(1).map(Number)));
+        // The way a person picks: by the color of the shirt.
+        const kind=list.map(c=>Object.keys(shirts).sort((x,y)=>Math.hypot(...c.map((v,k)=>v-shirts[x][k]))-Math.hypot(...c.map((v,k)=>v-shirts[y][k])))[0]);
+        if(kind.filter(k=>k===spots[name][2]).length===1&&list.length>=names.length-names.indexOf(name))best=all.nth(kind.indexOf(spots[name][2]));
       }
       assert.ok(best,name+' is in view');
       if(name==='Ann')await look('08-who');
@@ -101,7 +108,6 @@ async function main(){
     const shots=[['Ann',true],['Bo',false,'Cy'],['Cy',true],['Di',false,'Di'],['Bo',true]];
     const called=[];
     for(const [by,made,rebound] of shots){
-      // About one miss in twenty leaves the picture and is never noticed. Then it is taken again. A make never is.
       let n=0;
       for(let tries=0;tries<(made?1:3)&&!n;tries++){await place();await wait(2200);n=await shoot({by,made,rebound})}
       called.push(n);
@@ -118,7 +124,8 @@ async function main(){
       assert.ok(!e.rebound||who(e.rebound)===shots[i][2],'so does a rebound');
     }
     // A person fills in what the camera could not see.
-    for(let n=0;n<4&&await page.locator('.qp-ask').isVisible();n++)await page.locator('.qp-ask .qp-add').first().click();
+    const asked=page.locator('.qp-ask .qp-add').first();
+    for(let n=0;n<8&&await asked.isVisible();n++){const id=await asked.getAttribute('data-id');await asked.click();await page.locator(`.qp-ask .qp-add[data-id="${id}"]`).first().waitFor({state:'detached'})}
     await page.getByRole('button',{name:'Finish'}).click();
     await page.locator('.qp-result').waitFor();
     await look('10-game-done');

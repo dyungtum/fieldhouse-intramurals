@@ -174,7 +174,7 @@ function describe(){
       lead:`${g.period!==c.period?periodLabel(g.period)+' started. ':c.hold==='restart'?'The unit restarted. ':''}Shots are not being watched.`,detail:`${mode!==c.policy&&c.policy==='auto'?'Automatic posting is unavailable, so shots will wait for review.':'After you resume: '+policies[mode][0].toLowerCase()+policies[mode].slice(1)}`};
   }
   return {pill:'Ready',tone:'ok',title:'Ready to track',alerts:cameraAlerts(),setup:true,
-    detail:`Calibrated with ${status.profile.name||'the current profile'}.${status.canPost?'':' Automatic posting is not available yet, so shots wait for review.'}`};
+    detail:`${status.lined?'The camera lined itself up.':`Calibrated with ${status.profile.name||'the current profile'}.`}${status.canPost?'':' Automatic posting is not available yet, so shots wait for review.'}`};
 }
 function drawBar(){
   const s=describe(),c=data.config,on=tracking.includes(c.mode),waiting=pendingShots().length;
