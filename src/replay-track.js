@@ -47,17 +47,27 @@ export function replayTrack(shot) {
   };
   const rimVisible=near(close)<1.5;
   // Worked out from where the shooter stood, not seen. The replay draws it as dots.
-  const arc=Array.isArray(shot.arc)&&shot.arc.length<40&&shot.arc.every(p=>Array.isArray(p)&&p.length===4&&p.every(Number.isFinite))?shot.arc.map(local):null;
-  return {points,arc,sector,focus:focus[0],impact,at,start,stop,court:c,gaps,distance,spot,rimVisible,right};
+  const arc=Array.isArray(shot.arc)&&shot.arc.length>=2&&shot.arc.length<40&&
+    shot.arc.every((p,i)=>Array.isArray(p)&&p.length===4&&p.every(Number.isFinite)&&p[3]>=0&&p[3]<40&&
+      p[0]>=start-2500&&(!i||p[0]>shot.arc[i-1][0]))&&shot.arc.at(-1).every((v,i)=>v===samples[0][i])?shot.arc.map(local):null;
+  // Keep the estimated lead-in out of at(), contact checks and missing frames.
+  const estimate=ms=>{
+    if(!arc||ms<arc[0][0]||ms>=start)return null;
+    const i=arc.findIndex(p=>p[0]>ms),a=arc[i-1],b=arc[i];
+    return b.map((v,k)=>a[k]+(v-a[k])*(ms-a[0])/(b[0]-a[0]));
+  };
+  return {points,arc,estimate,sector,focus:focus[0],impact,at,start,stop,court:c,gaps,distance,spot,rimVisible,right};
 }
 
 // The broadcast clock. A wide shot follows the flight, then a cut to the rim slows
 // the last approach and holds the contact estimate. Time never runs backward, so
 // seeking stays deterministic. A gap passes quickly with no ball drawn.
-export function timeline(track) {
+export function timeline(track,{overview=false}={}) {
   const {start,stop,focus,sector,gaps,rimVisible}=track;
   const cut=rimVisible?Math.max(start,focus-(sector?240:210)):stop;
-  const segments=[[start,420]];
+  const begin=track.arc?.[0][0]??start;
+  const segments=[[begin,overview?850:420]];
+  if(begin<start)segments.push([start,(start-begin)*1.55]);
   let from=start;
   const run=(to,pace)=>{
     if(to<=from)return;
@@ -66,7 +76,7 @@ export function timeline(track) {
   const stops=[...new Set([...gaps.flat(),cut,focus,stop])].filter(n=>n>start).sort((a,b)=>a-b);
   let impact=null,cutAt=null;
   const length=()=>segments.reduce((n,s)=>n+s[1],0);
-  if(cut===start)cutAt=0;
+  if(cut===start)cutAt=length();
   const hold=()=>{impact=length();segments.push([focus,sector?1900:rimVisible?260:0])};
   if(focus===start)hold();
   for(const to of stops){
@@ -77,11 +87,11 @@ export function timeline(track) {
   }
   segments.push([stop,850]);
   const duration=length();
-  const cuts=[[0,'wide']];
+  const cuts=overview?[[0,'court'],[850,'wide']]:[[0,'wide']];
   if(cutAt!==null)cuts.push([cutAt,'rim']);
   if(sector)cuts.push([impact+700,'top'],[impact+1900,'rim']);
   function sample(t){
-    let at=start;
+    let at=begin;
     for(const [to,span] of segments){
       if(span>0&&t<=span)return at+(to-at)*Math.max(0,t)/span;
       t-=span;at=to;
@@ -90,7 +100,7 @@ export function timeline(track) {
   }
   // Clip time at which a recorded moment is first shown. Used to mark the scrubber.
   function when(ms){
-    let at=start,t=0;
+    let at=begin,t=0;
     for(const [to,span] of segments){
       if(to>=ms&&to>at)return t+span*Math.max(0,ms-at)/(to-at);
       t+=span;at=to;

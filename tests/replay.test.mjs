@@ -69,6 +69,18 @@ test('the camera cuts to the rim before contact and overhead during the hold',()
     for(const [a,b] of timing.gaps)assert.equal(t.at(timing.sample((a+b)/2)),null);
   }
 });
+test('Quick play opens on the court and keeps estimated flight separate from observations',()=>{
+  const first=front.trace[0],start=first[0];
+  const arc=[[start-950,20,25,7],[start-450,12,25,13],first];
+  const track=replayTrack({...front,arc}),time=timeline(track,{overview:true});
+  assert.equal(time.camera(0),'court');
+  assert.equal(time.camera(time.when(start-500)),'wide');
+  assert.equal(time.camera(time.impact),'rim');
+  assert.equal(track.at(start-500),null);
+  assert.equal(track.estimate(start-500)[0],start-500);
+  assert.equal(track.estimate(start),null);
+  assert.equal(replayTrack({...front,arc:arc.slice(0,2)}).arc,null);
+});
 test('a reel plays every tracked clip once behind a title that counts them',()=>{
   const book=shotBook(shots,{home:'Lightning',away:'Select'}),player=collections(book).find(([,,who])=>who?.playerName==='Alex Ellis');
   const film=sequence(book),clips=film.clips.filter(c=>!c.card);

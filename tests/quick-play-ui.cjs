@@ -214,8 +214,20 @@ async function check(){
     for(let i=1;i<=5;i++){
       await post('/drill/stripe');
       await page.waitForFunction(n=>document.querySelectorAll('.qp-dots .made').length===n,i);
+      if(i===1){
+        await page.locator('.qp-theater.playing canvas').waitFor();
+        await page.locator('.qp-theater').click();
+        await page.locator('[data-angle=court]:enabled').click();
+        assert.equal(await page.locator('[data-angle=court]').getAttribute('aria-pressed'),'true');
+        assert.equal(await page.locator('.rp-compare').isVisible(),false,'no original footage for simulation');
+        await page.locator('.fh-replays [data-close]').click();
+      }
     }
     await page.getByText('5 of 5',{exact:true}).waitFor();
+    await page.locator('.qp-theater').click();
+    await page.locator('.rp-picture canvas').waitFor();
+    assert.equal(await page.locator('.rp-shots [data-clip]').count(),5);
+    await page.locator('.fh-replays [data-close]').click();
     await page.waitForFunction(()=>!document.querySelector('.qp-tag'));
     assert.equal(await page.getByText('The cameras stopped counting').count(),0);
     assert.equal(await score(),before,'the scorebook never changes');

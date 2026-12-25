@@ -48,7 +48,7 @@ function addGame(db){
 }
 
 test('private practice review requires the session owner, even on clip range requests',async t=>{
-  const {url,env,cookie}=await setup(t);
+  const {url,env,cookie,call}=await setup(t);
   const get=(path,headers={})=>fetch(url+'/review'+path,{headers});
   assert.equal((await get('',{cookie})).status,404);
   const dir=await mkdtemp(join(tmpdir(),'fh-review-'));
@@ -56,12 +56,23 @@ test('private practice review requires the session owner, even on clip range req
   env.FIELDHOUSE_REVIEW_DIR=dir;
   const save=owner=>writeFile(join(dir,'review.json'),JSON.stringify({owner,shots:[{made:true}]}));
   await save('director');
+  const id='film-review';
+  assert.equal((await call('get',{id})).status,404);
+  assert.equal((await call('list')).sessions.length,0);
   await writeFile(join(dir,'1-left.mp4'),'abcdefgh');
   for(const path of ['','/shots','/1-left.mp4']){
     assert.equal((await get(path)).status,403);
     assert.equal((await get(path,{cookie,range:'bytes=0-1'})).status,403);
   }
   await save('scorer');
+  const session=(await call('get',{id})).session;
+  assert.equal(session.review,true);
+  assert.equal(session.shots[0].made,true);
+  assert.equal((await call('list')).sessions[0].id,id);
+  assert.equal((await call('replay',{id})).shots[0].clip.number,1);
+  for(const action of ['change','delete','camera'])assert.equal((await call(action,{id})).status,409);
+  const redirect=await fetch(url+'/review',{headers:{cookie},redirect:'manual'});
+  assert.equal(redirect.headers.get('location'),'/?play='+id);
   assert.equal((await get('',{cookie})).status,200);
   assert.deepEqual(await (await get('/shots',{cookie})).json(),[{made:true}]);
   const clip=await get('/1-left.mp4',{cookie,range:'bytes=0-1'});

@@ -53,7 +53,7 @@ export function evidence({play:p,track:t}){
     t.arc?'Dotted flight is estimated':'',gap?'Ball out of view for '+(gap/1000).toFixed(1)+' s':'',p.version?'Corrected play':''].filter(Boolean).join('. ');
 }
 
-const angles=[['auto','Auto'],['wide','Side'],['rim','Rim'],['top','Top']];
+const angles=[['auto','Auto'],['wide','Side'],['rim','Rim'],['top','Top'],['court','Court']];
 const speeds=[1,.5,.25],speedNames=['Normal speed','Half speed','Quarter speed'];
 const formats=['video/mp4;codecs=avc1.42E01F','video/mp4','video/webm;codecs=vp9','video/webm'];
 
@@ -66,9 +66,12 @@ export function openReplays({items,id,simulation=false,allowed=()=>true,reel=fal
   dialog.className='fh-replays';
   dialog.setAttribute('aria-label','3D shot replay');
   dialog.innerHTML=`<header class="rp-head"><div class="rp-score" role="status"></div>
+      <div class="rp-seg rp-compare" role="group" aria-label="Compare original footage" hidden>
+        <button data-original="off" aria-pressed="true">3D only</button><button data-original="left" aria-label="Compare left camera">+ Left</button><button data-original="right" aria-label="Compare right camera">+ Right</button>
+      </div>
       ${simulation?'<span class="rp-sim">Simulation</span>':''}<button type="button" class="rp-icon" data-close aria-label="Close replay">${icon('close')}</button></header>
     <section class="rp-stage"><div class="rp-picture"><canvas tabindex="0"></canvas><button type="button" class="rp-reset" data-reset hidden>Reset view</button>
-      <span class="rp-hint">Drag to look around</span></div><div class="rp-empty" role="status"></div></section>
+      <span class="rp-hint">Drag to look around</span></div><div class="rp-source" hidden><video muted playsinline preload="auto"></video><span></span></div><div class="rp-empty" role="status"></div></section>
     <section class="rp-desk">
       <div class="rp-caption"><div class="rp-who"></div></div>
       <div class="rp-tools">
@@ -94,6 +97,40 @@ export function openReplays({items,id,simulation=false,allowed=()=>true,reel=fal
   let orbit={yaw:0,pitch:0,zoom:1},make,menu,savable=false;
   const mime=canvas.captureStream&&window.MediaRecorder&&formats.find(type=>MediaRecorder.isTypeSupported(type));
   const playable=()=>player&&current?.track;
+  const compare=find('.rp-compare'),source=find('.rp-source'),movie=find('video'),label=find('.rp-source span');
+  let original='off';
+  // No media request until someone asks to compare. Both surfaces follow
+  // the same exposure time, including slow motion, seeks and the rim hold.
+  function syncClip(){
+    if(source.hidden||!current?.timing||!movie.readyState||movie.seeking)return;
+    const {timing,play}=current;
+    // Include the camera's lead-in and follow-through during the 3D holds.
+    // Never extend the reconstruction past the measured samples.
+    const seconds=(play.clip.end+timing.sample(elapsed))/1000;
+    const remaining=timing.duration-elapsed;
+    const target=Math.max(0,Math.min(movie.duration,elapsed<850?seconds*elapsed/850:
+      remaining<850?movie.duration+(seconds-movie.duration)*remaining/850:seconds));
+    if(Math.abs(movie.currentTime-target)>.015)movie.currentTime=target;
+  }
+  movie.onloadedmetadata=movie.onseeked=syncClip;
+  movie.onerror=()=>{label.textContent='Original unavailable'};
+  function compareWith(key){
+    original=key;
+    const clip=current?.play.clip;
+    compare.hidden=!clip;
+    source.hidden=!clip||key==='off';
+    picture.parentNode.classList.toggle('paired',!source.hidden);
+    for(const b of compare.children)b.setAttribute('aria-pressed',String(b.dataset.original===key));
+    if(source.hidden){
+      if(movie.hasAttribute('src')){movie.removeAttribute('src');movie.load()}
+    }else{
+      label.textContent=(key==='left'?'Left':'Right')+' camera · Approx. sync';
+      const url='/review/'+clip.number+'-'+key+'.mp4';
+      if(movie.getAttribute('src')!==url)movie.src=url;
+      syncClip();
+    }
+  }
+  for(const b of compare.children)b.onclick=()=>compareWith(b.dataset.original);
   const tracked=()=>rows.filter(s=>s.track);
   const after=step=>{const clips=tracked();return clips[clips.indexOf(current)+step]};
 
@@ -118,6 +155,7 @@ export function openReplays({items,id,simulation=false,allowed=()=>true,reel=fal
     }
   }
   function paint(){
+    syncClip();
     if(!playable())return controls();
     const next=running&&after(1);
     player.draw(elapsed,{view:angle,graphics:false,unit,orbit,enter:running&&frame&&current!==tracked()[0]?elapsed:null,leave:next&&frame?current.timing.duration-elapsed:null});
@@ -152,7 +190,7 @@ export function openReplays({items,id,simulation=false,allowed=()=>true,reel=fal
   function atRim(){
     if(!current.track?.rimVisible)return;
     pause();running=false;frozen=true;
-    if(angle==='wide')look('auto');
+    if(angle==='wide'||angle==='court')look('auto');
     // Auto cuts overhead here, where the four sides of the rim read best.
     elapsed=current.timing.impact+(current.track.sector?1000:0);
     paint();
@@ -162,10 +200,11 @@ export function openReplays({items,id,simulation=false,allowed=()=>true,reel=fal
     pause();frozen=false;
     const {play:p,track:t,teams,ids,tally}=item,changed=item!==current;
     current=item;
+    compareWith(original);
     const mark=side=>`<span class="${side}">${crest(ids?.[side],teams[side])}<b>${safe(teams[side])}</b></span>`;
     find('.rp-score').innerHTML=item.plain?`<span class="home"><b>${safe(item.team)}</b></span><strong>${safe(item.plain)}</strong>`:`${mark('home')}<strong>${tally.home}<i>–</i>${tally.away}</strong>${mark('away')}<small>${safe([item.period,item.clock].filter(Boolean).join(' '))}</small>`;
     const distance=shotDistance(p),facts=evidence(item);
-    find('.rp-who').innerHTML=`${jersey(p,true)}<div><strong>${safe(p.playerName||item.team)}</strong><span>${describe(p)}${distance!=null&&p.value!==1?', '+distance.toFixed(1)+' ft':''}</span>${facts?`<small>${safe(facts)}</small>`:''}</div>`;
+    find('.rp-who').innerHTML=`${jersey(p,true)}<div><strong>${item.number?'Shot '+item.number+' · ':''}${safe(p.playerName||item.team)}</strong><span>${describe(p)}${distance!=null&&p.value!==1?', '+distance.toFixed(1)+' ft':''}</span>${facts?`<small>${safe(facts)}</small>`:''}</div>`;
     canvas.setAttribute('aria-label',`3D replay. ${p.playerName||item.team}, ${describe(p).toLowerCase()}. ${facts}`);
     for(const row of list.children)row.setAttribute('aria-pressed',String(rows[+row.dataset.clip]===item));
     const active=list.querySelector('[aria-pressed=true]');
@@ -189,8 +228,8 @@ export function openReplays({items,id,simulation=false,allowed=()=>true,reel=fal
     if(!player){if(!make)return;empty.innerHTML='<p>Setting up the court…</p>';return}
     if(changed)level();
     player.load(item);
-    elapsed=autoplay?0:item.timing.impact+(t.sector?1000:0);
-    if(!autoplay&&t.rimVisible)frozen=true;
+    elapsed=autoplay||item.number?0:item.timing.impact+(t.sector?1000:0);
+    if(!autoplay&&!item.number&&t.rimVisible)frozen=true;
     if(autoplay)play();
     paint();
   }
@@ -199,7 +238,7 @@ export function openReplays({items,id,simulation=false,allowed=()=>true,reel=fal
     run.disabled=!player||!tracked().length;
     list.innerHTML=rows.map((s,i)=>{
       const p=s.play,sector=s.track?.sector;
-      return `<button type="button" data-clip="${i}">${jersey(p)}<span><b>${safe(p.playerName||s.team)}</b><small>${describe(p)}${sector?', '+rimLabel(sector).toLowerCase():s.track?'':', not tracked'}</small></span>
+      return `<button type="button" data-clip="${i}">${jersey(p)}<span><b>${s.number?'Shot '+s.number+' · ':''}${safe(p.playerName||s.team)}</b><small>${describe(p)}${sector?', '+rimLabel(sector).toLowerCase():s.track?'':', not tracked'}</small></span>
         <span class="rp-at"><strong>${s.score.replaceAll(' ','')}</strong><small>${safe([s.period,s.clock].filter(Boolean).join(' '))}</small></span></button>`;
     }).join('');
     select(item||tracked()[0]||rows[0],autoplay);
@@ -322,6 +361,7 @@ export function openReplays({items,id,simulation=false,allowed=()=>true,reel=fal
   dialog.onclose=()=>{
     alive=false;clearInterval(check);cancelAnimationFrame(frame);fit.disconnect();
     document.removeEventListener('visibilitychange',hide);
+    movie.removeAttribute('src');movie.load();
     player?.dispose();dialog.remove();
   };
   dialog.showModal();

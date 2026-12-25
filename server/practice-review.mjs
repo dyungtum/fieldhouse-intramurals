@@ -3,6 +3,29 @@ import {readFile,stat} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
 import {join} from 'node:path';
 import {requireValue} from './store.mjs';
+import {create,change} from '../src/play.js';
+
+export const reviewId='film-review';
+
+// Reprocessings are read-only Quick Play sessions. Never add their attempts to
+// the live counter, or put the camera clips in the shared session database.
+export async function practiceSession(dir,user){
+  if(!dir||!user.username)return null;
+  const file=join(dir,'review.json');
+  const data=await readFile(file,'utf8').catch(()=>null);
+  if(!data)return null;
+  const {owner,shots}=JSON.parse(data);
+  if(!owner||owner!==user.username||!shots?.length)return null;
+  const at=(await stat(file)).mtime.toISOString();
+  let s=create({id:reviewId,kind:'free',goal:0,at,by:owner});
+  for(const [i,row] of shots.entries()){
+    const {trace,court,basket,spot,arc,made}=row;
+    s=change(s,{type:'shot',id:'throw-'+(i+1),source:'camera',at,trace,court,basket,spot,arc,made});
+    const e=s.shots.at(-1);
+    e.clip={number:i+1,camera:row.camera==='left'?'left':'right',end:row.end};
+  }
+  return {...s,review:true,ended:at};
+}
 
 export async function practiceReview(req,res,path,user,dir){
   requireValue(['GET','HEAD'].includes(req.method),'Not found.',404);
@@ -18,9 +41,8 @@ export async function practiceReview(req,res,path,user,dir){
   const {owner,shots}=JSON.parse(manifest);
   requireValue(owner&&owner===user.username,'Open this review on the device that started practice.');
   if(path==='/review'){
-    const html=await readFile(new URL('../device/review.html',import.meta.url));
-    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
-    return res.end(html);
+    res.writeHead(302,{Location:'/?play='+reviewId});
+    return res.end();
   }
   if(path==='/review/shots'){
     res.writeHead(200,{'Content-Type':'application/json'});

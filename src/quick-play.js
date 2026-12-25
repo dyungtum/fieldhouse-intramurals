@@ -108,7 +108,7 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
   function homeScreen(){
     const cameras=unitState(),going=sessions.filter(s=>!s.ended&&!over(s)&&s.shots.length),now=going[0];
     const mode=(kind,hint)=>`<button type="button" class="qp-mode" data-qp="setup" data-kind="${kind}"><span class="qp-art" aria-hidden="true">${modeArt[kind]}</span><span><b>${kinds[kind].name}</b><small>${hint}</small></span></button>`;
-    const past=s=>`<li><button type="button" class="row-open" data-qp="open" data-id="${escape(s.id)}" aria-label="Open ${kinds[s.kind].name}, ${escape(summary(s))}"></button><span><span class="who-name">${escape(summary(s))}</span><span class="sub-line">${kinds[s.kind].name} · ${when(s.at)}${simulated(s)?' · Demo':''}</span></span><span class="row-end">${going.includes(s)?'<span class="pill">Keep going</span>':''}${icon('right','go')}</span></li>`;
+    const past=s=>`<li><button type="button" class="row-open" data-qp="open" data-id="${escape(s.id)}" aria-label="Open ${kinds[s.kind].name}, ${escape(summary(s))}"></button><span><span class="who-name">${escape(summary(s))}</span><span class="sub-line">${kinds[s.kind].name} · ${s.review?'Camera review':when(s.at)}${simulated(s)?' · Demo':''}</span></span><span class="row-end">${s.review?'<span class="pill">3D + video</span>':going.includes(s)?'<span class="pill">Keep going</span>':''}${icon('right','go')}</span></li>`;
     const list=sessions.filter(s=>s!==now&&(s.shots.length||!s.ended)),shown=list.slice(0,all?60:4);
     // The floor shows the last real shoot around, so the first thing you see is your own shots.
     const before=sessions.find(s=>s.kind==='shoot'&&s!==now&&settled(s).length&&!simulated(s)),t=before&&tally(settled(before));
@@ -130,7 +130,7 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
       s.players&&live&&{label:'Add a shooter',icon:'plus',attrs:{'data-qp':'player'}},{label:'Change names',icon:'pencil',attrs:{'data-qp':'names'}},
       s.ended&&!over(s)&&{label:'Keep going',icon:'play',attrs:{'data-qp':'resume'}},'-',{label:'Delete session',icon:'close',danger:true,attrs:{'data-qp':'delete'}}];
     return `<button type="button" class="ghost qp-back" data-qp="home" aria-label="Back to Quick play">${icon('right')}</button><h1>${heading(s)}</h1>
-      ${live?'<button type="button" class="btn" data-qp="end">Finish</button>':''}${moreMenu(items,{name:'More for this session'})}`;
+      ${live?'<button type="button" class="btn" data-qp="end">Finish</button>':''}${s.review?'<span class="pill">Private review</span>':moreMenu(items,{name:'More for this session'})}`;
   }
   const badge=s=>{
     const demoShots=demoOn()&&open(s)||s.shots.some(e=>e.source==='demo');
@@ -167,12 +167,56 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
   };
   function stage(s){
     const g=isGame(s)?current(s):null;
+    const recorded=settled(s).filter(e=>e.trace||e.tracked);
+    const newest=recorded.findLast(e=>e.trace);
+    const active=open(s);
+    if(newest&&(!active||s.kind==='free'&&watching()&&!pending&&counted(s).at(-1)?.id===newest.id)){
+      const action=active?`data-id="${escape(newest.id)}"`:'data-reel="Tracked shots"';
+      return `<button type="button" class="qp-theater" data-qp="replay" ${action} data-track="${escape(newest.id)}">
+        <canvas width="1200" height="720" aria-hidden="true"></canvas>
+        <span>${icon('play')}${active?'Replay last shot':'Watch '+plural(recorded.length,'shot')} in 3D</span></button>`;
+    }
     // A game scored by hand needs a score, not an empty floor.
     if(isGame(s)&&(!g||(!watching()||!open(s))&&!s.shots.some(e=>e.spot)))return '';
     const list=pending?[...stageShots(s),pending]:stageShots(s),last=pending||(list.at(-1)?.id===counted(s).at(-1)?.id?list.at(-1):null);
     const free=s.kind==='free',aim=open(s)&&!watching()&&!isGame(s)&&!free?spot:null;
     const size=list.findLast?.(e=>e.court)?.court||homeCourt;
     return arena({kind:'half',court:size,shots:free?[]:list,latest:last?.trace||last&&!aim?last:null,spot:aim,name:`${plural(list.length,'shot')} on the floor`,describe:e=>shotText(s,e)});
+  }
+  // Use the replay scene itself for the poster, without keeping a second
+  // WebGL context alive under the player or replacing the live scoring floor.
+  async function poster(s,button,animate){
+    const canvas=button.querySelector('canvas');
+    let scene;
+    try{
+      const [{createScene},{replayTrack,timeline}]=await Promise.all([import('./replay-scene.js'),import('./replay-track.js')]);
+      if(!canvas.isConnected)return;
+      const e=s.shots.find(e=>e.id===button.dataset.track);
+      const track=replayTrack({...e,type:'shot'});
+      if(!track)return;
+      const gl=document.createElement('canvas');
+      scene=createScene(gl);
+      scene.load(track,{color:getComputedStyle(document.documentElement).getPropertyValue('--home').trim()||'#2262e9'});
+      const timing=timeline(track,{overview:true}),ctx=canvas.getContext('2d');
+      const paint=(view,ms,approach=0)=>{
+        scene.paint({view,ms,approach,size:canvas.width,aspect:canvas.width/canvas.height,safe:{top:.02,bottom:.16,left:.02,right:.02}});
+        ctx.drawImage(gl,0,0);
+      };
+      if(animate&&!calm()){
+        button.classList.add('playing');
+        const start=performance.now();
+        while(canvas.isConnected&&!document.hidden&&!document.querySelector('.fh-replays')){
+          const t=performance.now()-start;
+          if(t>=timing.duration)break;
+          const ms=timing.sample(t);
+          button.dataset.phase=track.estimate(ms)?'Estimated flight':track.at(ms)?'3D replay':'Tracking gap';
+          paint(timing.camera(t),ms,Math.max(0,Math.min(1,(t-230)/620)));
+          await new Promise(requestAnimationFrame);
+        }
+      }
+      if(canvas.isConnected)paint('court',track.focus);
+    }catch{canvas.hidden=true}
+    finally{button.classList.remove('playing');scene?.dispose()}
   }
   // One question at a time, answered with one tap.
   function question(s){
@@ -205,6 +249,7 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
       <button type="button" class="${watching()?'btn':'qp-miss'}" data-qp="shot" data-made="false">${icon('close')}Miss</button></div>`;
   }
   function result(s){
+    if(s.review)return '';
     const again=`<button type="button" class="pri" data-qp="again">${s.kind==='shoot'?'Shoot again':'Play again'}</button>`,back='<button type="button" class="btn" data-qp="home">Done</button>';
     if(s.kind==='cup'){
       const won=champion(s),g=current(s),next=!won&&upNext(s);
@@ -242,6 +287,7 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
     return by>0?`Up from ${like[0].pct}% last time`:`${now.makes} of ${now.attempts}`;
   }
   function last(s){
+    if(s.review)return '';
     const e=counted(s).filter(e=>!waiting(s).includes(e)).at(-1);
     if(!e)return open(s)&&!isGame(s)&&!watching()&&s.kind==='shoot'?'<p class="qp-tip">Tap the floor where you’re shooting from, then make or miss.</p>':
       open(s)&&store.remote&&camera?'<p class="qp-tip">Shoot whenever you’re ready.</p>':'';
@@ -269,6 +315,15 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
   /* ---------- digging in ---------- */
   function deeper(s){
     const list=settled(s).filter(e=>!isGame(s)||e.game),film=list.filter(e=>e.trace||e.tracked),parts=[];
+    if(s.review){
+      let makes=0;
+      return `<h2>Shot log</h2><div class="qp-log">${list.map((e,i)=>{
+        if(e.made)makes++;
+        return `<button data-qp="replay" data-id="${escape(e.id)}" aria-label="Watch shot ${i+1} in 3D, ${e.made?'made':'missed'}">
+          <span class="qp-mark ${e.made?'made':'miss'}">${icon(e.made?'check':'close')}</span>
+          <span>Shot ${i+1} <b>${e.made?'Made':'Missed'}</b></span><strong>${makes}/${i+1}</strong>${icon('play')}</button>`;
+      }).join('')}</div><p class="qp-review-note">Choose a shot to compare either camera with the 3D replay. Dots show the estimated flight from the line.</p>`;
+    }
     const fold=(key,title,body,note='')=>parts.push(`<details class="fold" data-fold="${key}"${openFolds.has(key)?' open':''}><summary><h3>${title}</h3>${note?`<small>${note}</small>`:''}</summary>${body}</details>`);
     if(s.people&&settled(s).length){
       const g=current(s);
@@ -283,8 +338,9 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
     if(!isGame(s)&&s.kind!=='free'&&zones.length)fold('range','By distance',`<ul class="qp-zones">${zones.map(([name,t])=>`<li><span>${name}</span><i style="--p:${t.pct}%"></i><b>${t.makes}/${t.attempts}</b><small>${t.pct}%</small></li>`).join('')}</ul>`);
     const rim=rimMap(film.map(e=>({...e,type:'shot',trace:e.trace||[0,0]})),'data-qp="replay" data-reel="Rim contact"');
     if(rim&&film.some(e=>e.sector&&!e.made))fold('rim','Where misses hit',`<div class="gc-rim">${rim.replace(/^.*?<\/summary>|<\/details>$/gs,'')}</div>`);
-    if(film.length)parts.push(`<button type="button" class="qp-film" data-qp="replay" data-reel="Tracked shots"><h3>3D replays</h3><small>${plural(film.length,'shot')}</small>${icon('right','go')}</button>`);
+    if(film.length&&(open(s)||!film.some(e=>e.trace)))parts.push(`<button type="button" class="qp-film" data-qp="replay" data-reel="Tracked shots"><h3>3D replays</h3><small>${plural(film.length,'shot')}</small>${icon('right','go')}</button>`);
     if(list.length)fold('shots','Every shot',`<ul class="rows">${[...list].reverse().map((e,i)=>`<li><span class="qp-line"><span class="qp-mark ${e.made?'made':'miss'}">${icon(e.made?'check':'close')}</span><span><span class="who-name">${escape(shotText(s,e))}</span><span class="sub-line">${escape(facts(s,e))}</span></span></span>
+      ${e.trace||e.tracked?`<button type="button" class="btn sm qp-shot-replay" data-qp="replay" data-id="${escape(e.id)}" aria-label="Watch shot ${list.length-i} in 3D">${icon('play')}Shot ${list.length-i}</button>`:''}
       ${s.ended?'':`<span class="row-end">${moreMenu([!isGame(s)&&{label:e.made?'Change to missed':'Change to made',icon:e.made?'close':'check',attrs:{'data-qp':'settle','data-id':e.id,'data-made':String(!e.made)}},
         ...(!isGame(s)&&s.players.length>1?s.players.filter(p=>p.id!==e.by).map(p=>({label:'Shot by '+p.name,icon:'user',attrs:{'data-qp':'settle','data-id':e.id,'data-by':p.id}})):[]),
         '-',{label:'Remove shot',icon:'close',danger:true,attrs:{'data-qp':'drop','data-id':e.id}}],{name:`Shot ${list.length-i}`,look:'ghost'})}</span>`}</li>`).join('')}</ul>`,String(list.length));
@@ -332,6 +388,8 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
       set('head',head(s));set('board',board(s));
       const e=stageShots(s).at(-1),key=e?e.id+e.made:'';
       if(set('stage',stage(s))){
+        const button=root.querySelector('.qp-theater');
+        if(button)poster(s,button,s.kind==='free'&&latestKey&&key!==latestKey&&button.dataset.track===e?.id);
         const svg=root.querySelector('.arena');
         if(svg){wake(svg,stageShots(s).findLast?.(x=>x.court)?.court||homeCourt);if(pending)fly(svg,pending);else if(latestKey&&key!==latestKey&&e?.trace&&e.source!=='demo')fly(svg,e)}
       }
@@ -368,7 +426,7 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
     else{
       const got=await attempt(()=>store.get(id));
       if(!got){view={id:null};session=null}
-      else{session=got.session;camera=!!got.camera;unit=got.unit??unit;seen=[];for(const key of ['box','all'])openFolds.add(key);if(session.kind==='cup')openFolds.add('games')}
+      else{session=got.session;camera=!!got.camera;unit=got.unit??unit;seen=[];for(const key of ['box','all'])openFolds.add(key);if(session.kind==='cup')openFolds.add('games');if(session.review)openFolds.add('shots')}
     }
     draw();
     if(push){navigate();scrollTo(0,0);const title=root.querySelector('h1');if(title){title.tabIndex=-1;title.focus({preventScroll:true})}}
@@ -438,9 +496,10 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
       const track=replayTrack(play),t=isGame(s)?null:tally(list.slice(0,i+1).filter(x=>x.by===e.by));
       const g=isGame(s)&&s.games.find(g=>g.id===e.game),sum=g?score({...s,shots:list.slice(0,i+1)},g):{home:0,away:0};
       const teams=g?{home:team(s,sideOf(s,g.home)).name,away:team(s,sideOf(s,g.away)).name}:{home:who,away:''};
-      items.push({play,track,team:who,teams,ids:{},tally:sum,period:g?roundName(g).replace('Round undefined',''):'',clock:'',plain:g?'':`${t.makes} of ${t.attempts}`,score:g?`${sum.home} – ${sum.away}`:`${t.makes}/${t.attempts}`,timing:track?timeline(track):null});
+      items.push({play,track,number:i+1,team:who,teams,ids:{},tally:sum,period:g?roundName(g).replace('Round undefined',''):'',clock:'',plain:g?'':`${t.makes} of ${t.attempts}`,score:g?`${sum.home} – ${sum.away}`:`${t.makes}/${t.attempts}`,timing:track?timeline(track,{overview:true}):null});
     });
-    if(items.length)openReplays({items,id,reel:reel||false,simulation:tracks.some(e=>e.source==='demo')||!!unit?.simulated,allowed:()=>session?.id===s.id});
+    const allowed=()=>root?.isConnected&&session?.id===s.id&&(!s.review||staff());
+    if(items.length)openReplays({items,id,reel:reel||false,simulation:tracks.some(e=>e.source==='demo')||!!unit?.simulated,allowed});
   }
 
   const names=(list,label,least,placeholder)=>`<fieldset class="qp-names"><legend class="vh">${label}</legend><div class="qp-names-head"><span aria-hidden="true">${label}</span>${least===2?'':`<div class="qp-step" data-least="${least}"><button type="button" data-less aria-label="Remove a ${placeholder.toLowerCase()}">${icon('minus')}</button><output aria-live="polite">${list.length}</output><button type="button" data-add aria-label="Add a ${placeholder.toLowerCase()}">${icon('plus')}</button></div>`}</div>
@@ -617,6 +676,7 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
       if(mine!==turnOf||!root.isConnected||document.hidden||!store.remote)continue;
       try{
         if(!session){await list();draw();continue}
+        if(session.review)continue;
         const id=session.id,got=await store.get(id,session.version);
         if(session?.id!==id)continue;
         unit=got.unit;

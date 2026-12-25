@@ -9,7 +9,7 @@ import {openDatabase,session,authenticate} from './accounts.mjs';
 import {requireValue,register,snapshot,transaction,update} from './store.mjs';
 import {access,add,addable,addLogin,check,claimed,finish,fresh,issue,leave,presence,rename,unitName,unitPlace,unpair} from './pairing.mjs';
 import {checkout,webhook} from './checkout.mjs';
-import {practiceReview} from './practice-review.mjs';
+import {practiceReview,practiceSession,reviewId} from './practice-review.mjs';
 
 const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp','.png':'image/png'};
 const send=(res,obj,code=200)=>{
@@ -158,7 +158,25 @@ export function makeServer(db,env){
       }
       if(onUnit&&camera){
         requireValue(user.role==='organizer'||user.role==='scorekeeper','Sign in as staff to use the camera unit.',401);
-        if(quick)return send(res,await camera.play(path.slice('/api/play/'.length),user,input));
+        if(quick){
+          const action=path.slice('/api/play/'.length);
+          if(input.id===reviewId||action==='list'){
+            // A missing or damaged film must never block a new scoring session.
+            const review=await practiceSession(env.FIELDHOUSE_REVIEW_DIR,user).catch(()=>null);
+            if(action==='list'){
+              const result=await camera.play(action,user,input);
+              if(review){
+                result.sessions.unshift({...review,shots:review.shots.map(({id,by,made,value,source})=>({id,by,made,value,source}))});
+              }
+              return send(res,result);
+            }
+            requireValue(review,'This review is unavailable.',404);
+            if(action==='get')return send(res,{camera:false,session:review});
+            if(action==='replay')return send(res,{shots:review.shots});
+            requireValue(false,'This review is read-only.',409);
+          }
+          return send(res,await camera.play(action,user,input));
+        }
         const result=await camera.handle(path.slice('/api/camera/'.length),user,input);
         if(Buffer.isBuffer(result)){
           res.writeHead(200,{'Content-Type':'image/jpeg'});
