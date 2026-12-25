@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Free throw review | Fieldhouse</title>
+<link rel="icon" href="/assets/mark.svg">
+<link rel="stylesheet" href="/assets/styles.css">
+<link rel="stylesheet" href="/assets/fieldhouse.css">
+<link rel="stylesheet" href="/assets/practice-review.css">
+<script type="module" src="/src/practice-review.js"></script>
+</head>
+<body>
+<main>
+  <header><a href="/?play=1"><img src="/assets/mark.svg" alt="Fieldhouse" width="38" height="32">Quick play</a><span>Private review</span></header>
+  <section class="score"><h1>Free throws</h1><strong id="total"></strong></section>
+  <nav aria-label="Choose a shot"></nav>
+  <div class="views">
+    <section>
+      <div class="bar"><h2>Original</h2><div class="seg" role="group" aria-label="Camera" id="camera">
+        <button value="left">Left</button><button value="right">Right</button>
+      </div></div>
+      <video muted playsinline preload="auto" aria-label="Original camera footage"></video>
+    </section>
+    <section>
+      <div class="bar"><h2>3D replay</h2><div class="seg" role="group" aria-label="3D angle" id="angle">
+        <button value="wide">Side</button><button value="rim" aria-pressed="true">Rim</button><button value="top">Top</button>
+      </div></div>
+      <div class="model"><canvas aria-label="3D reconstruction"></canvas><span id="note"></span></div>
+    </section>
+  </div>
+  <div class="bar"><strong id="call" aria-live="polite"></strong><span id="time"></span></div>
+  <input type="range" id="seek" aria-label="Shot position" min="0" max="1" step=".001" value="0">
+  <div class="tools">
+    <button class="pri" id="play">Play</button><button class="btn" id="freeze">Freeze at rim</button>
+    <select aria-label="Playback speed" id="speed"><option value="1">1×</option><option value=".5" selected>0.5×</option><option value=".25">0.25×</option></select>
+    <button class="ghost" id="all">Play all</button>
+  </div>
+  <p role="status">Loading shots…</p>
+</main>
+</body>
+</html>

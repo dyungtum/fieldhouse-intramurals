@@ -3,6 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
+import {mkdtemp,rm,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {openDatabase,provision} from '../server/accounts.mjs';
 import {makeServer} from '../server/main.mjs';
 import {read,transaction} from '../server/store.mjs';
@@ -33,7 +36,7 @@ async function setup(t){
   };
   const shot=(more={})=>({id:crypto.randomUUID(),epoch:current(db).epoch,captured:Date.now(),team:'unknown',made:true,jersey:'',spot:{x:14,y:25},points:2,
     confidence:.95,reason:'',trace:[[-100,14,25,8],[0,5,25,10]],...more});
-  return {db,state,call,begin,shot};
+  return {db,state,call,begin,shot,env,url,cookie};
 }
 function addGame(db){
   transaction(db,d=>{
@@ -44,6 +47,33 @@ function addGame(db){
   return assign(db,user,{game:'g',mode:'auto',team:'home',basket:'right',colors:{home:'#002255',away:'#cc0033'}});
 }
 
+test('private practice review requires the session owner, even on clip range requests',async t=>{
+  const {url,env,cookie}=await setup(t);
+  const get=(path,headers={})=>fetch(url+'/review'+path,{headers});
+  assert.equal((await get('',{cookie})).status,404);
+  const dir=await mkdtemp(join(tmpdir(),'fh-review-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  env.FIELDHOUSE_REVIEW_DIR=dir;
+  const save=owner=>writeFile(join(dir,'review.json'),JSON.stringify({owner,shots:[{made:true}]}));
+  await save('director');
+  await writeFile(join(dir,'1-left.mp4'),'abcdefgh');
+  for(const path of ['','/shots','/1-left.mp4']){
+    assert.equal((await get(path)).status,403);
+    assert.equal((await get(path,{cookie,range:'bytes=0-1'})).status,403);
+  }
+  await save('scorer');
+  assert.equal((await get('',{cookie})).status,200);
+  assert.deepEqual(await (await get('/shots',{cookie})).json(),[{made:true}]);
+  const clip=await get('/1-left.mp4',{cookie,range:'bytes=0-1'});
+  assert.equal(clip.status,206);
+  assert.equal(clip.headers.get('content-range'),'bytes 0-1/8');
+  assert.equal(clip.headers.get('cache-control'),'no-store');
+  assert.equal(await clip.text(),'ab');
+  assert.equal(await (await get('/1-left.mp4',{cookie,range:'bytes=5-'})).text(),'fgh');
+  assert.equal((await get('/1-left.mp4',{cookie,range:'bytes=8-'})).status,416);
+  assert.equal((await get('/review.json',{cookie})).status,404);
+  assert.equal((await get('/2-left.mp4',{cookie})).status,404);
+});
 test('only signed-in staff reach Quick play',async t=>{
   const {call}=await setup(t);
   for(const action of ['list','create','get','change','delete','camera','replay','live'])assert.equal((await call(action,{},'')).status,401,action);

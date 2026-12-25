@@ -1,0 +1,42 @@
+body{background:var(--stadium);color:white;color-scheme:dark;font-variant-numeric:tabular-nums}
+main{width:min(1120px,100%);margin:auto;padding:18px 24px 32px}
+header,.score,.bar,.tools,header a{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header,header a,p,#time{color:var(--on-stadium);font-size:14px}
+header a{text-decoration:none;font-weight:600}
+.score{margin:18px 0 14px}
+h1,h2,.score strong{margin:0;font:700 44px/1 var(--display);text-transform:uppercase;color:white}
+h2{font-size:24px}
+nav{display:flex;gap:6px;overflow-x:auto}
+nav button{flex:1;min-width:40px;display:flex;align-items:center;gap:6px;justify-content:center;background:transparent;color:white;border:1px solid color-mix(in srgb,white 22%,transparent);border-radius:9px;font:600 16px var(--sans);min-height:46px;cursor:pointer}
+nav button[aria-pressed=true],#play{background:var(--brand);color:var(--stadium);border-color:transparent}
+nav svg{width:17px;height:17px}
+.views{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:12px 0}
+.views section{min-width:0}
+.bar{padding:6px 0;width:100%}
+.seg{--track:color-mix(in srgb,white 9%,var(--stadium));--mut:var(--on-stadium);--raised:white;--ink:var(--stadium)}
+video,.model,canvas{display:block;width:100%;aspect-ratio:4/3;background:var(--stadium);border-radius:12px}
+.model{position:relative;overflow:hidden}
+#note:not(:empty){position:absolute;bottom:10px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:5px 10px;background:var(--stadium);border-radius:6px;font:600 13px var(--sans)}
+#seek{display:block;width:100%;padding:0;margin:0 0 8px;accent-color:var(--brand);height:26px;cursor:pointer}
+.tools{justify-content:flex-start;flex-wrap:wrap}
+.tools button,.tools select{min-height:44px;width:auto;font-size:14px}
+#play{min-width:96px}
+#all{margin-left:auto;color:white}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid white}
+@media(max-width:700px){
+  main{padding:12px}
+  header img{width:28px;height:24px}
+  h1,.score strong{font-size:34px}
+  .score{margin:10px 0}
+  nav{gap:4px}
+  nav button{gap:1px;min-width:36px;padding:0;flex-direction:column;font-size:14px}
+  nav svg{width:15px;height:15px}
+  .views{grid-template-columns:1fr;gap:4px;margin:4px 0}
+  .seg button{min-height:32px;padding:5px 11px}
+  .bar{padding:4px 0}
+  video{width:100%;height:min(65vw,27dvh);object-fit:contain}
+  .model,canvas{aspect-ratio:16/9}
+  .tools{gap:4px}
+  .tools button,.tools select{font-size:13px;padding:6px 8px}
+  #play{min-width:64px}
+}

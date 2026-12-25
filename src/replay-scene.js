@@ -290,7 +290,8 @@ function trace(strand,from,to,scale){
   for(const {o} of strand.layers)o.visible=on;
   if(!on)return;
   const path=[];
-  for(let i=0;i<STEPS;i++)path.push(place(a+(b-a)*i/(STEPS-1)));
+  // Rounding beyond the last exposure puts the end of the tube in a gap.
+  for(let i=0;i<STEPS;i++)path.push(place(Math.min(b,a+(b-a)*i/(STEPS-1))));
   const ax=vec(),ay=vec(),dir=vec();
   for(const {o,radius} of strand.layers){
     const out=o.geometry.attributes.position;

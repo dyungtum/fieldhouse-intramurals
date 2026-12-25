@@ -9,6 +9,7 @@ import {openDatabase,session,authenticate} from './accounts.mjs';
 import {requireValue,register,snapshot,transaction,update} from './store.mjs';
 import {access,add,addable,addLogin,check,claimed,finish,fresh,issue,leave,presence,rename,unitName,unitPlace,unpair} from './pairing.mjs';
 import {checkout,webhook} from './checkout.mjs';
+import {practiceReview} from './practice-review.mjs';
 
 const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp','.png':'image/png'};
 const send=(res,obj,code=200)=>{
@@ -63,6 +64,10 @@ export function makeServer(db,env){
       res.setHeader('Content-Security-Policy',"default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:");
       requireValue(URL.canParse(req.url,origin),'Not found.',404);
       const path=new URL(req.url,origin).pathname;
+      if(camera&&env.FIELDHOUSE_REVIEW_DIR&&(path==='/review'||path.startsWith('/review/'))){
+        const user=session(db,req,res,secure);
+        return await practiceReview(req,res,path,user,env.FIELDHOUSE_REVIEW_DIR);
+      }
       if(path==='/device'&&camera){
         const staff=session(db,req,res,secure).role;
         res.writeHead(staff?200:403,{'Content-Type':types['.html']});

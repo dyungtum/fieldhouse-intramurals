@@ -101,17 +101,36 @@ class Balls:
         wide = float(np.mean(np.arccos(np.clip(rays[1:]@rays[0], -1, 1))))
         return self.cam.center+rays[0]*self.r/math.sin(max(wide, .008))
 
+    def nearby(self, mask):
+        # Backboard vibration moves the whole net and every high-contrast edge.
+        # Remove thin shapes before joining gaps across the face of a close ball.
+        thick = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((11, 11), np.uint8))
+        if cv2.countNonZero(thick)<280:
+            return []
+        whole = cv2.morphologyEx(thick, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
+        return [b for b in self.circles(whole, 20, 150) if np.linalg.norm(b['xyz']-self.hoop)<4]
+
     def find(self, mask):
-        # The rim crosses in front of the ball. Net strings do too, but they are thin.
-        whole = mask | (self.rim & cv2.dilate(mask, np.ones((9, 9), np.uint8)))
-        whole = cv2.morphologyEx(whole, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
-        whole = cv2.morphologyEx(whole, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
-        count, labels, stats, _ = cv2.connectedComponentsWithStats(whole)
+        # On a steady hoop the stationary rim itself can cut the ball in two.
+        # Keep fine detail unless thin moving edges cover much of the frame.
+        clean = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+        if cv2.countNonZero(mask)-cv2.countNonZero(clean)<1200:
+            whole = mask | (self.rim & cv2.dilate(mask, np.ones((9, 9), np.uint8)))
+            whole = cv2.morphologyEx(whole, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+            whole = cv2.morphologyEx(whole, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+            return self.circles(whole, 2.4, 150), whole
+        whole = cv2.morphologyEx(clean, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+        return self.nearby(mask)+self.circles(whole, 2.4, 20), whole
+
+    def circles(self, whole, low, high):
+        _, labels, stats, _ = cv2.connectedComponentsWithStats(whole)
         found = []
         w, h = HALF
-        for i in range(1, count):
+        for i in np.flatnonzero(stats[1:, 4]>=max(16, .7*low*low))+1:
             x, y, bw, bh, area = stats[i]
-            if area<16 or max(bw, bh)>.8*w:
+            if max(bw, bh)>min(.8*w, 5*high) or min(bw, bh)<.75*low:
+                continue
+            if high<=20 and (max(bw, bh)>1.8*min(bw, bh) or area<.5*bw*bh):
                 continue
             part = (labels[y:y+bh, x:x+bw]==i).astype(np.uint8)
             outline = max(cv2.findContours(part, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0], key=len)[:, 0]+[x, y]
@@ -121,7 +140,7 @@ class Balls:
                 c, r = cv2.minEnclosingCircle(outline.astype(np.float32))
                 choices.append((np.array(c), r))
             free = outline[~cut].astype(float)
-            if len(free)>=12:
+            if len(free)>=12 and (high>20 or cut.any() or area>100):
                 c, r = circle(free)
                 for _ in range(2):
                     near = np.abs(np.hypot(*(free-c).T)-r)<max(1.5, .08*r)
@@ -136,20 +155,21 @@ class Balls:
                 choices.append((np.array(at, float)+[x-1, y-1], r))
             best = None
             for c, r in choices:
-                if not 2.4<=r<=150:
+                if not low<=r<=high:
                     continue
                 gap = np.abs(np.hypot(*(free-c).T)-r) if len(free) else np.array([9.])
                 # How much of the circle's edge the outline follows, how full it is, and what sticks out.
                 turn = np.degrees(np.arctan2(*(free[gap<max(1.6, .11*r)]-c).T[::-1])).astype(int)//12
                 around = len(np.unique(turn))/30
-                inside = [np.arange(max(0, int(c[k]-r)), min((w, h)[k], int(c[k]+r)+1)) for k in (0, 1)]
-                if not len(inside[0]) or not len(inside[1]):
+                if around<.18:
                     continue
-                gx, gy = np.meshgrid(*inside)
-                disc = np.hypot(gx-c[0], gy-c[1])<=r
-                seen = disc.sum()/(math.pi*r*r)
-                full = float(whole[gy[disc], gx[disc]].mean()) if disc.any() else 0
-                extra = max(0, area-disc.sum()*full)/(math.pi*r*r)
+                x0, y0 = max(0, int(c[0]-r)), max(0, int(c[1]-r))
+                x1, y1 = min(w, int(c[0]+r)+1), min(h, int(c[1]+r)+1)
+                disc = (np.arange(x0, x1)-c[0])**2+(np.arange(y0, y1)[:, None]-c[1])**2<=r*r
+                pixels = disc.sum()
+                seen = pixels/(math.pi*r*r)
+                full = float(whole[y0:y1, x0:x1][disc].mean()) if pixels else 0
+                extra = max(0, area-pixels*full)/(math.pi*r*r)
                 if seen<.3 or full<.72 or around<.42*min(1, seen+.15):
                     continue
                 quality = .45*around/max(seen, .5)+.35*full+.2*max(0, 1-extra)
@@ -160,7 +180,7 @@ class Balls:
                 xyz = self.place(c, r)
                 if -8<xyz[0]<70 and -.6<xyz[2]<26:
                     found.append(dict(uv=c*2, r=r*2, xyz=xyz, quality=float(min(quality, 1)), alone=extra<.5, whole=seen>.93, far=r<4))
-        return found, whole
+        return found
 
 
 TONE = np.array([.45, 1.15, 1.15])  # Brightness counts less, because light falls off across a room.
@@ -346,14 +366,20 @@ class SecondView:
 
     def refine(self, t, image, primary, ball):
         mask, _ = self.scene.changed(image, t)
+        candidates = self.balls.nearby(mask)
         if not ball or np.linalg.norm(ball['xyz']-self.balls.hoop)>3:
-            return
-        candidates, _ = self.balls.find(mask)
+            # The ball can enter from outside the primary lens. Keep secondary
+            # pixels out of the primary player detector and camera overlay.
+            close = [b for b in candidates if b['quality']>.72 and np.linalg.norm(b['xyz']-self.balls.hoop)<2.6]
+            if len(close)==1:
+                return dict(close[0], second=True)
+            return ball
         point = self.match(primary, ball, candidates)
         if point is not None:
             ball['xyz'] = point
             ball['paired'] = True
             self.matches += 1
+        return ball
 
     def match(self, primary, ball, candidates):
         # The apparent diameter gives an independent depth check on each ray.
@@ -394,7 +420,6 @@ class Solo:
         self.quiet = 0
         self.last = -9.
         self.after = None
-        self.flight = None
         self.crowd, self.looks = 0, {}
         self.overlay = []
 
@@ -415,7 +440,14 @@ class Solo:
         balls = [b for b in balls if not b['far']]
         ball = self.choose(t, balls)
         if self.second is not None and companion is not None:
-            self.second.refine(t, companion, self.cam, ball)
+            ball = self.second.refine(t, companion, self.cam, ball)
+        if ball and self.near:
+            last = self.near[-1]
+            delta, seconds = ball['xyz']-last[4], t-last[0]
+            # A knot in a swinging net can look round. A ball cannot jump
+            # from above the ring into the bottom of the net in one frame.
+            if np.linalg.norm(delta)>45*seconds+.4 or abs(delta[2])>28*seconds+.25:
+                ball = None
         if ball:
             self.path.append((t, ball['xyz'], ball['quality'], ball))
         self.overlay = [(b['uv'], b['r'], b is ball) for b in balls]
@@ -434,7 +466,7 @@ class Solo:
                 gap = np.linalg.norm(b['xyz'][:2]-recent[1][:2])
                 value -= .05*max(0, gap-38*(t-recent[0])-.5)
             # Something round that never moves is not the ball.
-            if any(at>t-1 and at<t-.3 and np.linalg.norm(b['uv']-other['uv'])<2 for at, _, _, other in self.path):
+            if any(at>t-1 and at<t-.3 and not other.get('second') and np.linalg.norm(b['uv']-other['uv'])<2 for at, _, _, other in self.path):
                 value -= .45
             if value>.55 and (best is None or value>best[0]):
                 best = value, b
@@ -456,7 +488,18 @@ class Solo:
             if t-last>.2 or t-first>1.5:
                 self.near = []
             return
-        inside = [n for n in self.near if n[1]<.58 and -1.8<n[2]<-.1]
+        # A rim or net strand can hide part of the ball, biasing its apparent
+        # depth outwards. Allow that error below the ring only after seeing
+        # the centre pass through the opening and continue down without a gap.
+        inside = []
+        through = None
+        for n in self.near:
+            if n[1]<.45 and abs(n[2])<.15:
+                through = n
+            if through and (n[0]-through[0]>.2 or n[2]>through[2]+.1):
+                through = None
+            if n[1]<(.72 if through else .58) and -1.8<n[2]<-.1:
+                inside.append(n)
         # Only falling samples, each lower than the one before, after the ball was at rim height or above.
         run = []
         for n in inside:
@@ -513,35 +556,22 @@ class Solo:
     def missed(self, t, ball, cfg, wall_ms):
         """A ball that went up toward the hoop, left the picture over the rim and came back down beside it.
         The whole net is always in view, so a ball that never showed up in it did not go in."""
-        if ball and ball['alone']:
-            up = [p for p in self.path if t-p[0]<.22 and p[3]['alone']]
-            if len(up)>3:
-                rise, span = up[-1][1]-up[0][1], up[-1][0]-up[0][0]
-                away = [np.linalg.norm(p[1][:2]-self.hoop[:2]) for p in (up[0], up[-1])]
-                if rise[2]>11*span and up[-1][1][2]>7.6 and away[0]>3 and away[0]-away[1]>3*span and span>.09:
-                    self.flight = t
-        f = self.flight
-        if not self.near and self.fell(t, ball) and t-self.quiet>1.8:
-            sure = not self.blind(t-.9, t)
-            return self.report(t-.45, t, False if sure else None, .9 if sure else .6, cfg, wall_ms)
-        if f is None:
+        # A rising object and an unrelated low one later are not evidence of
+        # a miss. Require the return flight and keep those actual observations.
+        if self.near or t-self.quiet<=1.8 or not ball or not ball['alone']:
             return
-        if t-f>3.2:
-            self.flight = None
-        elif t-f>.75 and not self.near and ball and ball['xyz'][2]<9.4 and t>=self.quiet:
-            before = [p for p in self.path if f<p[0]<t]
-            # It has to be a new sight of the ball, after a moment without it over the rim.
-            if before and t-before[-1][0]<.3:
-                return
-            sure = not self.blind(f, t)
-            return self.report(min(t, f+.7), t, False if sure else None, .9 if sure else .6, cfg, wall_ms)
+        down = [p for p in self.path if t-p[0]<.2]
+        if self.fell(t, down):
+            sure = not self.blind(t-.9, t)
+            self.near = [(at, float(np.linalg.norm(v[:2]-self.hoop[:2])), float(v[2]-self.hoop[2]),
+                          quality, v, b['whole']) for at, v, quality, b in down]
+            return self.report(t-.45, t, False if sure else None, .9 if sure else .6, cfg, wall_ms)
 
-    def fell(self, t, ball):
+    def fell(self, t, down):
         """The ball dropped into the picture from above the rim, close to the hoop."""
-        if not ball or not ball['alone']:
-            return False
-        down = [(p[0], p[1]) for p in self.path if t-p[0]<.2]
         if len(down)<4 or any(t-p[0]<.6 and p[0]<down[0][0] for p in self.path):
+            return False
+        if any(np.linalg.norm(b[1]-a[1])>45*(b[0]-a[0])+.4 for a, b in zip(down, down[1:])):
             return False
         when = np.array([p[0] for p in down])-down[0][0]
         a, b = down[0][1], down[-1][1]
@@ -555,7 +585,7 @@ class Solo:
         return np.linalg.norm(over)<7 and over[0]>-1.5
 
     def report(self, at, t, made, sure, cfg, wall_ms):
-        close, self.near, self.flight = self.near, [], None
+        close, self.near = self.near, []
         # A ball that bounces on the rim twice is still one miss.
         again, self.last = made is False and t-self.last<1.3, t
         self.quiet = t+.35
@@ -568,6 +598,7 @@ class Solo:
         if spot is not None:
             points, place = value_and_spot(spot, self.court, dict(cfg, freeThrow=False))
         if cfg.get('freeThrow'):
+            spot, when = [self.court['ft'], self.court['width']/2], None
             points, place = 1, dict(x=round(self.court['ft']*94/self.court['length'], 1), y=25.)
         reasons = [] if made is not None else ['Check rim crossing']
         if not points:

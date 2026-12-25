@@ -8,7 +8,7 @@ import numpy as np
 import cv2
 from autocal import dark
 from geometry import Camera, initial, layout, solve, value_and_spot
-from solo import SecondView
+from solo import Court, SecondView, Solo
 from worker import align_pair, companion_frame
 from tracking import Shots, Tracks, locate, impact
 from detect import Motion
@@ -37,6 +37,68 @@ def phone(text, distance, width=6.5, wifi=False):
     noise = np.random.default_rng(4).normal(0, 6, screen.shape)
     image = np.clip(cv2.GaussianBlur(screen.astype(float), (0, 0), 1)+noise, 0, 255).astype(np.uint8)
     return cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
+
+
+class RimTracking(unittest.TestCase):
+    def setUp(self):
+        self.blank = np.zeros((720, 960, 3), np.uint8)
+        self.camera = Camera(dict(initial(0, (960, 720)), rotation=[-32, 53, 28],
+                                  position=[3.91, 24.82, DEFAULT['height']+.91]))
+        self.tracker = Solo(self.camera, DEFAULT, self.blank)
+        self.cfg = dict(CFG, freeThrow=True)
+
+    def ball(self, x, z):
+        return dict(xyz=self.tracker.hoop+[x, 0, z], quality=.9, whole=True, alone=True)
+
+    def test_companion_sees_ball_through_moving_net(self):
+        other = SecondView(self.camera, DEFAULT, Court(self.blank))
+        center = tuple(np.rint(self.camera.project([self.tracker.hoop])[0]).astype(int))
+        picture = self.blank.copy()
+        for x in range(0, 960, 36):
+            cv2.line(picture, (x, 0), (x, 719), (180, 180, 180), 4)
+        self.assertIsNone(other.refine(0, picture, self.camera, None))
+        cv2.circle(picture, center, 110, (100, 100, 100), -1)
+        observation = other.refine(.033, picture, self.camera, None)
+        self.assertTrue(observation['second'])
+        self.assertEqual(other.matches, 0)
+        self.assertLess(np.linalg.norm(observation['xyz']-self.tracker.hoop), .5)
+
+    def test_rattle_then_net_and_outside_miss(self):
+        for side, made in ((.32, True), (.87, False)):
+            o = Solo(self.camera, DEFAULT, self.blank)
+            events = []
+            for i, (x, z) in enumerate([(.74, .42), (.61, .6), (.55, .4), (side, .04),
+                                       (side+.07, -.2), (side+.22, -.42), (side+.33, -.73),
+                                       (side+.35, -.95)]):
+                event = o.shot(1+i/30, self.ball(x, z), self.cfg, 2000)
+                if event:
+                    events.append(event)
+            event = o.shot(3, None, self.cfg, 4000)
+            if event:
+                events.append(event)
+            self.assertEqual([e['made'] for e in events], [made])
+            e = events[0]
+            self.assertEqual(e['arc'][-1], e['trace'][0])
+            self.assertEqual(e['trace'][-1][0], 0)
+            self.assertIsNone(e['contact'])
+
+    def test_release_and_unrelated_low_object_do_not_score(self):
+        o = self.tracker
+        for t, x, z in [(1, 14, -4), (1.04, 13, -3), (1.08, 12, -2), (1.12, 11, -1), (2, 9, -6)]:
+            b = self.ball(x, z)
+            o.path.append((t, b['xyz'], .9, b))
+            self.assertIsNone(o.missed(t, b, self.cfg, round(t*1000)))
+
+    def test_airball_replays_only_the_observed_descent(self):
+        o = self.tracker
+        for i in range(4):
+            t = 3+i/30
+            b = self.ball(3, -1-.6*i)
+            o.path.append((t, b['xyz'], .9, b))
+            event = o.missed(t, b, self.cfg, round(t*1000))
+        self.assertIs(event['made'], False)
+        self.assertEqual([p[0] for p in event['trace']], [-100, -67, -33, 0])
+        self.assertIsNone(event['arc'])
 
 
 class Tests(unittest.TestCase):
