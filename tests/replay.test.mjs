@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import demo from '../src/demo-game.js';
 import {replayTrack,sequence,timeline} from '../src/replay-track.js';
+import {replayMotion} from '../src/replay-motion.js';
 import {collections,evidence,reelTitle,shotBook} from '../src/replays.js';
 import {frameAt,rimFrame} from '../src/court.js';
 
@@ -23,6 +24,39 @@ test('only a confirmed miss with a valid sector highlights the rim',()=>{
 
 const shots=demo.scenes.filter(s=>s.play).map(s=>({...s.play,trace:s.sample,period:s.q}));
 const front=shots.find(s=>s.contact?.sector==='front');
+test('replay steadies near-rim stereo spikes without moving the scorebook or bridging gaps',()=>{
+  const points=[[-340,0,.8,.4],[-310,0,.7,.3],[-280,0,.6,1.1],[-250,0,.5,.1],[-220,0,.4,0],
+    [-120,1,.8,1],[-30,1,.7,.8],[0,1,.6,.6]];
+  const original=structuredClone(points),motion=replayMotion({points});
+  assert.ok(Math.abs(motion.at(-280)[3]-.2)<.06);
+  for(const ms of [-400,-218,-180,-119,-31,1])assert.equal(motion.at(ms),null);
+  for(const i of [0,4,5,6,7])assert.deepEqual(motion.at(points[i][0]),points[i]);
+  assert.deepEqual(points,original);
+  const sample=motion.at(-290);
+  motion.at(-10);
+  assert.deepEqual(motion.at(-290),sample,'seeking is frame-rate independent');
+});
+test('contact stays exact, rebound changes direction and interpolation cannot overshoot',()=>{
+  const t=replayTrack(front);
+  assert.deepEqual(replayMotion(t).at(t.focus),t.impact);
+  const points=[[-155,0,1,.9],[-124,0,.68,.8],[-93,0,.4,.75],[-62,0,.6,.5],[0,0,.72,.2]];
+  const motion=replayMotion({points});
+  assert.deepEqual(motion.at(-93),points[2]);
+  for(let ms=-155;ms<=0;ms++){
+    const p=motion.at(ms);
+    assert.ok(p[2]>=.4&&p[2]<=1);
+    assert.ok(p[3]>=.2&&p[3]<=.9);
+  }
+});
+test('a dotted approach joins the first sample and proximity alone never stops playback',()=>{
+  const t=replayTrack({...front,contact:null,sector:null,arc:[[-3000,24,25,7],front.trace[0]]});
+  const motion=replayMotion(t),clock=timeline(t);
+  assert.equal(motion.estimate(t.start),null);
+  assert.equal(motion.at(t.start-1),null);
+  motion.estimate(t.start-.001).slice(1).forEach((v,k)=>assert.ok(Math.abs(v-t.points[0][k+1])<.001));
+  assert.equal(clock.sample(clock.impact),t.focus);
+  assert.ok(clock.sample(clock.impact+50)>t.focus);
+});
 test('Gamecast builds the library from existing attempts and excludes voids',()=>{
   const book=shotBook([...shots,{...front,voided:true}],{home:'Lightning',away:'Select'});
   assert.equal(book.length,20);
@@ -68,6 +102,18 @@ test('the camera cuts to the rim before contact and overhead during the hold',()
     assert.equal(timing.camera(timing.impact+1000)==='top',!!t.sector);
     for(const [a,b] of timing.gaps)assert.equal(t.at(timing.sample((a+b)/2)),null);
   }
+});
+test('Quick play opens on the court and keeps estimated flight separate from observations',()=>{
+  const first=front.trace[0],start=first[0];
+  const arc=[[start-950,20,25,7],[start-450,12,25,13],first];
+  const track=replayTrack({...front,arc}),time=timeline(track,{overview:true});
+  assert.equal(time.camera(0),'court');
+  assert.equal(time.camera(time.when(start-500)),'wide');
+  assert.equal(time.camera(time.impact),'rim');
+  assert.equal(track.at(start-500),null);
+  assert.equal(track.estimate(start-500)[0],start-500);
+  assert.equal(track.estimate(start),null);
+  assert.equal(replayTrack({...front,arc:arc.slice(0,2)}).arc,null);
 });
 test('a reel plays every tracked clip once behind a title that counts them',()=>{
   const book=shotBook(shots,{home:'Lightning',away:'Select'}),player=collections(book).find(([,,who])=>who?.playerName==='Alex Ellis');

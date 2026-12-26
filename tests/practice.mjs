@@ -97,7 +97,7 @@ site.on('request',async (req,res)=>{
       }
       const result=await fetch('http://127.0.0.1:'+workerPort+'/run',{method:'POST',redirect:'error',
         headers:{authorization:'Bearer '+token,'content-type':'application/json'},
-        body:JSON.stringify({case:name,config}),signal:AbortSignal.timeout(8000)});
+        body:JSON.stringify({case:name,config}),signal:AbortSignal.timeout(30000)});
       res.writeHead(result.status,{'Content-Type':'application/json','Cache-Control':'no-store'});
       res.end(await result.text());
     }catch{fail(503,'Practice service offline.')}

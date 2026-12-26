@@ -35,6 +35,7 @@
 .su :is(.pri,.btn,.ghost){min-height:54px;padding-inline:20px;border-radius:14px;font-size:17px;text-align:center}
 .su .ghost{min-height:48px;font-size:16px}
 .su-foot>*{width:100%}
+.su-two{display:grid;grid-template-columns:3fr 2fr;gap:8px}.su-two>*{padding-inline:8px;white-space:nowrap}
 .su-safe{display:flex;align-items:center;justify-content:center;gap:7px;font-size:14px;color:var(--mut)}
 .su-safe .ui-icon{width:16px;height:16px;flex:none}
 

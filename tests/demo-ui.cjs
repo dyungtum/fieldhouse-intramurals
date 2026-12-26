@@ -47,7 +47,7 @@ const {resolve}=require('node:path');
       await page.locator('[data-focus]').click();
       assert.match(await page.locator('.rp-caption').innerText(),/Front rim, estimated/);
       assert.equal(await page.locator('[data-focus]').getAttribute('aria-pressed'),'true');
-      for(const angle of ['wide','rim','top','auto']){
+      for(const angle of ['court','wide','rim','top','auto']){
         await page.locator(`[data-angle=${angle}]`).click();
         assert.equal(await page.locator(`[data-angle=${angle}]`).getAttribute('aria-pressed'),'true');
       }

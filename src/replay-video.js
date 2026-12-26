@@ -86,7 +86,7 @@ export function video(output,{simulation=false}={}){
       text('Estimated contact',px+w/2,py+51*u,small,{face:'text',fill:tone.silver,align:'center'});
       ctx.restore();
     }else if(!track.at(ms)){
-      const label='Ball out of view',size=16*u,w=measure(label,size,'text')+44*u,h=38*u;
+      const label=track.estimate?.(ms)?'Estimated flight':'Ball out of view',size=16*u,w=measure(label,size,'text')+44*u,h=38*u;
       const x=(box.w+box.left-box.right-w)/2,y=box.h-box.bottom-h-10*u;
       plate(x,y,w,h,tone.navy);
       text(label,x+w/2,y+25*u,size,{face:'text',align:'center'});
@@ -114,7 +114,7 @@ export function video(output,{simulation=false}={}){
   }
   const before=()=>{
     const p=item.play,score={...item.tally};
-    if(p.made)score[p.side]-=p.value;
+    if(p.made)score[p.side]-=p.pointsAwarded??p.value;
     return score;
   };
   // Score, then period. The scoring side counts up once the ball is through.
@@ -212,7 +212,8 @@ export function video(output,{simulation=false}={}){
     const tall=H>W,k=graphics?(tall?W/900:H/900):unit;
     const safe=!graphics?{top:18*unit/H,bottom:18*unit/H,left:18*unit/W,right:18*unit/W}:
       tall?{top:.17,bottom:.23,left:.05,right:.05}:{top:.12,bottom:.23,left:.05,right:.05};
-    model.paint({ms,view:angle,aspect:W/H,size:W,orbit,safe,since:Math.max(0,t-timing.impact)});
+    model.paint({ms,view:angle,aspect:W/H,size:W,orbit,safe,since:Math.max(0,t-timing.impact),
+      approach:view==='auto'&&angle==='court'?clamp((t-230)/620):0});
     ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;
     ctx.drawImage(gl,0,0,W,H);
     if(title)card(t,title,W,H);
@@ -238,7 +239,7 @@ export function video(output,{simulation=false}={}){
       if(item===next)return;
       item=next;
       marks={home:artwork(next.ids?.home,next.teams?.home),away:artwork(next.ids?.away,next.teams?.away)};
-      model.load(next.track,{color:tone[next.play.side],brand:tone.brand,jersey:next.play.jersey});
+      model.load(next.track,{color:tone[next.play.side],brand:tone.brand,jersey:next.play.jersey,shot:next.number});
     },
     ready:()=>Promise.all([marks?.home?.ready,marks?.away?.ready]),
     draw,dispose:()=>model.dispose()

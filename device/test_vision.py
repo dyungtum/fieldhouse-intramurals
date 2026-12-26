@@ -6,7 +6,10 @@ import unittest
 from pathlib import Path
 import numpy as np
 import cv2
+from autocal import dark
 from geometry import Camera, initial, layout, solve, value_and_spot
+from solo import Court, SecondView, Solo
+from worker import align_pair, companion_frame
 from tracking import Shots, Tracks, locate, impact
 from detect import Motion
 from network import Joiner, likely, parse
@@ -36,6 +39,68 @@ def phone(text, distance, width=6.5, wifi=False):
     return cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
 
 
+class RimTracking(unittest.TestCase):
+    def setUp(self):
+        self.blank = np.zeros((720, 960, 3), np.uint8)
+        self.camera = Camera(dict(initial(0, (960, 720)), rotation=[-32, 53, 28],
+                                  position=[3.91, 24.82, DEFAULT['height']+.91]))
+        self.tracker = Solo(self.camera, DEFAULT, self.blank)
+        self.cfg = dict(CFG, freeThrow=True)
+
+    def ball(self, x, z):
+        return dict(xyz=self.tracker.hoop+[x, 0, z], quality=.9, whole=True, alone=True)
+
+    def test_companion_sees_ball_through_moving_net(self):
+        other = SecondView(self.camera, DEFAULT, Court(self.blank))
+        center = tuple(np.rint(self.camera.project([self.tracker.hoop])[0]).astype(int))
+        picture = self.blank.copy()
+        for x in range(0, 960, 36):
+            cv2.line(picture, (x, 0), (x, 719), (180, 180, 180), 4)
+        self.assertIsNone(other.refine(0, picture, self.camera, None))
+        cv2.circle(picture, center, 110, (100, 100, 100), -1)
+        observation = other.refine(.033, picture, self.camera, None)
+        self.assertTrue(observation['second'])
+        self.assertEqual(other.matches, 0)
+        self.assertLess(np.linalg.norm(observation['xyz']-self.tracker.hoop), .5)
+
+    def test_rattle_then_net_and_outside_miss(self):
+        for side, made in ((.32, True), (.87, False)):
+            o = Solo(self.camera, DEFAULT, self.blank)
+            events = []
+            for i, (x, z) in enumerate([(.74, .42), (.61, .6), (.55, .4), (side, .04),
+                                       (side+.07, -.2), (side+.22, -.42), (side+.33, -.73),
+                                       (side+.35, -.95)]):
+                event = o.shot(1+i/30, self.ball(x, z), self.cfg, 2000)
+                if event:
+                    events.append(event)
+            event = o.shot(3, None, self.cfg, 4000)
+            if event:
+                events.append(event)
+            self.assertEqual([e['made'] for e in events], [made])
+            e = events[0]
+            self.assertEqual(e['arc'][-1], e['trace'][0])
+            self.assertEqual(e['trace'][-1][0], 0)
+            self.assertIsNone(e['contact'])
+
+    def test_release_and_unrelated_low_object_do_not_score(self):
+        o = self.tracker
+        for t, x, z in [(1, 14, -4), (1.04, 13, -3), (1.08, 12, -2), (1.12, 11, -1), (2, 9, -6)]:
+            b = self.ball(x, z)
+            o.path.append((t, b['xyz'], .9, b))
+            self.assertIsNone(o.missed(t, b, self.cfg, round(t*1000)))
+
+    def test_airball_replays_only_the_observed_descent(self):
+        o = self.tracker
+        for i in range(4):
+            t = 3+i/30
+            b = self.ball(3, -1-.6*i)
+            o.path.append((t, b['xyz'], .9, b))
+            event = o.missed(t, b, self.cfg, round(t*1000))
+        self.assertIs(event['made'], False)
+        self.assertEqual([p[0] for p in event['trace']], [-100, -67, -33, 0])
+        self.assertIsNone(event['arc'])
+
+
 class Tests(unittest.TestCase):
     def test_setup_code(self):
         reader, flat, text = cv2.QRCodeDetector(), straighten(), 'FH8K2MQ9XD4T7VBN3A'
@@ -44,6 +109,16 @@ class Tests(unittest.TestCase):
         # Any other QR code in the gym is noticed and never passed on.
         self.assertEqual(setup_codes(reader, flat, phone('WIFI-GYM-PASSWORD', 18)), (set(), True))
         self.assertEqual(setup_codes(reader, flat, np.full((720, 960, 3), 90, np.uint8)), (set(), False))
+
+    def test_lights_off(self):
+        rng = np.random.default_rng(3)
+        glow = np.clip(rng.normal((34, 18, 30), 4, (720, 960, 3)), 0, 255).astype(np.uint8)
+        self.assertTrue(dark(glow))
+        # A dim driveway with one lit patch is still a place to play.
+        dim = glow.copy()
+        dim[200:500, 300:700] = 120
+        self.assertFalse(dark(dim))
+        self.assertFalse(dark(np.full((720, 960, 3), 90, np.uint8)))
 
     def test_wifi_code(self):
         reader, views = cv2.QRCodeDetector(), (straighten(), straighten(1200, 1400))
@@ -172,6 +247,27 @@ class Tests(unittest.TestCase):
         np.testing.assert_allclose(by_hand['rotation'], np.array(fitted['rotation'])+.1)
         back = Camera(fitted).floor(cam.project([[19, 25, 0]])[0])
         np.testing.assert_allclose(back, [19, 25], atol=.01)
+
+    def test_auto_pair(self):
+        views = {i: dict(view=dict(initial(i,(960,720)), position=[3.9, 25.2-.4*i, h+1]),
+                         lens='measured', rim=.8, court=dict(DEFAULT, height=h))
+                 for i,h in enumerate((9.,9.5))}
+        self.assertIsNone(align_pair({0:views[0]}, 0))
+        self.assertAlmostEqual(align_pair(views, 1), 121.9)
+        a,b = [Camera(v['view']) for v in views.values()]
+        self.assertEqual(a.center[2], b.center[2])
+        target = np.array([5.25,25.,9.5])
+        first = dict(uv=a.project([target])[0], xyz=target+.04)
+        second = dict(uv=b.project([target])[0], xyz=target-.04, quality=.95)
+        helper = SecondView(b, views[1]['court'], None)
+        np.testing.assert_allclose(helper.match(a, first, [second]), target, atol=.001)
+        for bad in ([], [second,second], [dict(second, xyz=target+1)], [dict(second, quality=.4)]):
+            self.assertIsNone(helper.match(a, first, bad))
+        self.assertEqual(companion_frame([(1., 'same'),(1.033,'later')],1.001),(1.,'same'))
+        self.assertIsNone(companion_frame([(1.,'late')],1.003))
+        self.assertIsNone(companion_frame([],1.))
+        views[1]['view']['position'][1] += 2
+        self.assertIsNone(align_pair(views, 1))
 
     def test_stereo(self):
         cams, observations = [], {}

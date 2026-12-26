@@ -30,7 +30,8 @@ export function collections(items){
   }
   for(const rows of players.values()){
     const first=rows[0].play;
-    groups.set(rows[0].team+' · #'+first.jersey+' '+first.playerName,Object.assign(rows,{player:first}));
+    const name=first.jersey===''?first.playerName:rows[0].team+' · #'+first.jersey+' '+first.playerName;
+    groups.set(name,Object.assign(rows,{player:first}));
   }
   return [...groups].filter(([,rows])=>rows.length).map(([name,rows])=>[name,rows,rows.player]);
 }
@@ -40,6 +41,7 @@ export function reelTitle(name,rows,player){
   const clips=rows.filter(s=>s.track),made=clips.filter(s=>s.play.made).length;
   const first=clips[0],last=clips.at(-1),{teams}=first;
   const count=clips.length+(clips.length===1?' tracked shot':' tracked shots')+', '+made+' made';
+  if(first.plain)return {name:player?.playerName||name,detail:clips.every(s=>s.play.value===1)?'Free throws':'Shoot around',note:count};
   return player?{name:player.playerName,number:player.jersey,side:player.side,detail:teams[player.side],note:count}:
     {name,detail:teams.home+' vs '+teams.away,note:count+(first.period===last.period?' · '+first.period:' · '+first.period+' to '+last.period)};
 }
@@ -50,10 +52,10 @@ export function evidence({play:p,track:t}){
   const gap=t.gaps.reduce((n,[a,b])=>n+b-a,0);
   return [t.sector?rimLabel(t.sector)+', estimated from the ball’s path':
       !t.rimVisible?'Track ends before the rim':p.made?'':'Rim contact unconfirmed',
-    gap?'Ball out of view for '+(gap/1000).toFixed(1)+' s':'',p.version?'Corrected play':''].filter(Boolean).join('. ');
+    t.arc?'Dotted flight is estimated':'',gap?'Ball out of view for '+(gap/1000).toFixed(1)+' s':'',p.version?'Corrected play':''].filter(Boolean).join('. ');
 }
 
-const angles=[['auto','Auto'],['wide','Side'],['rim','Rim'],['top','Top']];
+const angles=[['auto','Auto'],['wide','Side'],['rim','Rim'],['top','Top'],['court','Court']];
 const speeds=[1,.5,.25],speedNames=['Normal speed','Half speed','Quarter speed'];
 const formats=['video/mp4;codecs=avc1.42E01F','video/mp4','video/webm;codecs=vp9','video/webm'];
 
@@ -61,14 +63,18 @@ const formats=['video/mp4;codecs=avc1.42E01F','video/mp4','video/webm;codecs=vp9
 export function openReplays({items,id,simulation=false,allowed=()=>true,reel=false}){
   if(!items.length||!allowed())return;
   document.querySelector('dialog.fh-replays')?.close();
-  const groups=collections(items),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const quick=!!items[0].number,solo=quick&&items.every(s=>s.plain&&s.team===items[0].team);
+  const groups=collections(items).filter(([name,rows],i)=>!quick||!i||rows.length<items.length),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
   const dialog=document.createElement('dialog');
-  dialog.className='fh-replays';
+  dialog.className=quick?'fh-replays rp-quick':'fh-replays';
   dialog.setAttribute('aria-label','3D shot replay');
   dialog.innerHTML=`<header class="rp-head"><div class="rp-score" role="status"></div>
+      <div class="rp-seg rp-compare" role="group" aria-label="Compare original footage" hidden>
+        <button data-original="off" aria-pressed="true">3D only</button><button data-original="left" aria-label="Compare left camera">Left cam</button><button data-original="right" aria-label="Compare right camera">Right cam</button>
+      </div>
       ${simulation?'<span class="rp-sim">Simulation</span>':''}<button type="button" class="rp-icon" data-close aria-label="Close replay">${icon('close')}</button></header>
     <section class="rp-stage"><div class="rp-picture"><canvas tabindex="0"></canvas><button type="button" class="rp-reset" data-reset hidden>Reset view</button>
-      <span class="rp-hint">Drag to look around</span></div><div class="rp-empty" role="status"></div></section>
+      <span class="rp-hint">Drag to look around</span></div><div class="rp-source" hidden><video muted playsinline preload="auto"></video><span></span></div><div class="rp-empty" role="status"></div></section>
     <section class="rp-desk">
       <div class="rp-caption"><div class="rp-who"></div></div>
       <div class="rp-tools">
@@ -84,16 +90,59 @@ export function openReplays({items,id,simulation=false,allowed=()=>true,reel=fal
           <p>Silent video, saved only on this device. Check before sharing players’ names.</p>
           <button class="pri">Save video</button><div class="rp-progress" hidden><progress max="1" value="0"></progress><span role="status"></span><button type="button" class="btn" data-cancel>Cancel</button></div></form></div></div>
     </section>
-    <aside class="rp-rail"><div class="rp-set"><select aria-label="Highlight reel">${groups.map(([name,rows],i)=>`<option value="${i}">${safe(name)} (${rows.length})</option>`).join('')}</select>
+    <aside class="rp-rail"><div class="rp-set">${quick?`<button class="btn rp-library" type="button" aria-expanded="false">${icon('list')}Shots (${items.length})</button>`: ''}<select aria-label="Highlight reel">${groups.map(([name,rows],i)=>`<option value="${i}">${safe(name)} (${rows.length})</option>`).join('')}</select>
       <button type="button" class="btn" data-run>${icon('play')}Play all</button></div><div class="rp-shots"></div></aside>`;
   document.body.append(dialog);
   const find=s=>dialog.querySelector(s),canvas=find('canvas'),picture=find('.rp-picture'),slider=find('.rp-scrub input');
   const empty=find('.rp-empty'),toggle=find('[data-toggle]'),freeze=find('[data-focus]'),more=find('.rp-options'),panel=find('.rp-save');
   const run=find('[data-run]'),list=find('.rp-shots'),filter=find('.rp-set select'),reset=find('[data-reset]'),hint=find('.rp-hint');
+  const library=find('.rp-library');
+  function showShots(on){
+    if(!library)return;
+    library.setAttribute('aria-expanded',String(on));
+    library.innerHTML=on?icon('close')+'Close list':icon('list')+'Shots ('+items.length+')';
+    dialog.classList.toggle('rp-browse',on);
+    if(on)list.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
+  }
+  if(library)library.onclick=()=>showShots(!dialog.classList.contains('rp-browse'));
   let rows=items,group=0,current,player,elapsed=0,frame=0,last=0,running=false,frozen=false,angle='auto',speed=0,alive=true,unit=1,job=null;
   let orbit={yaw:0,pitch:0,zoom:1},make,menu,savable=false;
   const mime=canvas.captureStream&&window.MediaRecorder&&formats.find(type=>MediaRecorder.isTypeSupported(type));
   const playable=()=>player&&current?.track;
+  const compare=find('.rp-compare'),source=find('.rp-source'),movie=find('video'),label=find('.rp-source span');
+  let original='off';
+  // No media request until someone asks to compare. Both surfaces follow
+  // the same exposure time, including slow motion, seeks and the rim hold.
+  function syncClip(){
+    if(source.hidden||!current?.timing||!movie.readyState||movie.seeking)return;
+    const {timing,play}=current;
+    // Include the camera's lead-in and follow-through during the 3D holds.
+    // Never extend the reconstruction past the measured samples.
+    const seconds=(play.clip.end+timing.sample(elapsed))/1000;
+    const remaining=timing.duration-elapsed;
+    const target=Math.max(0,Math.min(movie.duration,elapsed<850?seconds*elapsed/850:
+      remaining<850?movie.duration+(seconds-movie.duration)*remaining/850:seconds));
+    if(Math.abs(movie.currentTime-target)>.015)movie.currentTime=target;
+  }
+  movie.onloadedmetadata=movie.onseeked=syncClip;
+  movie.onerror=()=>{label.textContent='Original unavailable'};
+  function compareWith(key){
+    original=key;
+    const clip=current?.play.clip;
+    compare.hidden=!clip;
+    source.hidden=!clip||key==='off';
+    picture.parentNode.classList.toggle('paired',!source.hidden);
+    for(const b of compare.children)b.setAttribute('aria-pressed',String(b.dataset.original===key));
+    if(source.hidden){
+      if(movie.hasAttribute('src')){movie.removeAttribute('src');movie.load()}
+    }else{
+      label.textContent=(key==='left'?'Left':'Right')+' camera · Approx. sync';
+      const url='/review/'+clip.number+'-'+key+'.mp4';
+      if(movie.getAttribute('src')!==url)movie.src=url;
+      syncClip();
+    }
+  }
+  for(const b of compare.children)b.onclick=()=>compareWith(b.dataset.original);
   const tracked=()=>rows.filter(s=>s.track);
   const after=step=>{const clips=tracked();return clips[clips.indexOf(current)+step]};
 
@@ -118,6 +167,7 @@ export function openReplays({items,id,simulation=false,allowed=()=>true,reel=fal
     }
   }
   function paint(){
+    syncClip();
     if(!playable())return controls();
     const next=running&&after(1);
     player.draw(elapsed,{view:angle,graphics:false,unit,orbit,enter:running&&frame&&current!==tracked()[0]?elapsed:null,leave:next&&frame?current.timing.duration-elapsed:null});
@@ -152,7 +202,7 @@ export function openReplays({items,id,simulation=false,allowed=()=>true,reel=fal
   function atRim(){
     if(!current.track?.rimVisible)return;
     pause();running=false;frozen=true;
-    if(angle==='wide')look('auto');
+    if(angle==='wide'||angle==='court')look('auto');
     // Auto cuts overhead here, where the four sides of the rim read best.
     elapsed=current.timing.impact+(current.track.sector?1000:0);
     paint();
@@ -162,10 +212,11 @@ export function openReplays({items,id,simulation=false,allowed=()=>true,reel=fal
     pause();frozen=false;
     const {play:p,track:t,teams,ids,tally}=item,changed=item!==current;
     current=item;
+    compareWith(original);
     const mark=side=>`<span class="${side}">${crest(ids?.[side],teams[side])}<b>${safe(teams[side])}</b></span>`;
     find('.rp-score').innerHTML=item.plain?`<span class="home"><b>${safe(item.team)}</b></span><strong>${safe(item.plain)}</strong>`:`${mark('home')}<strong>${tally.home}<i>–</i>${tally.away}</strong>${mark('away')}<small>${safe([item.period,item.clock].filter(Boolean).join(' '))}</small>`;
     const distance=shotDistance(p),facts=evidence(item);
-    find('.rp-who').innerHTML=`${jersey(p,true)}<div><strong>${safe(p.playerName||item.team)}</strong><span>${describe(p)}${distance!=null&&p.value!==1?', '+distance.toFixed(1)+' ft':''}</span>${facts?`<small>${safe(facts)}</small>`:''}</div>`;
+    find('.rp-who').innerHTML=`${jersey(p,true)}<div><strong>${item.number?'Shot '+item.number+(solo?'':' · '):''}${solo?'':safe(p.playerName||item.team)}</strong><span>${describe(p)}${distance!=null&&p.value!==1?', '+distance.toFixed(1)+' ft':''}</span>${facts?`<small>${safe(facts)}</small>`:''}</div>`;
     canvas.setAttribute('aria-label',`3D replay. ${p.playerName||item.team}, ${describe(p).toLowerCase()}. ${facts}`);
     for(const row of list.children)row.setAttribute('aria-pressed',String(rows[+row.dataset.clip]===item));
     const active=list.querySelector('[aria-pressed=true]');
@@ -189,8 +240,8 @@ export function openReplays({items,id,simulation=false,allowed=()=>true,reel=fal
     if(!player){if(!make)return;empty.innerHTML='<p>Setting up the court…</p>';return}
     if(changed)level();
     player.load(item);
-    elapsed=autoplay?0:item.timing.impact+(t.sector?1000:0);
-    if(!autoplay&&t.rimVisible)frozen=true;
+    elapsed=autoplay||item.number?0:item.timing.impact+(t.sector?1000:0);
+    if(!autoplay&&!item.number&&t.rimVisible)frozen=true;
     if(autoplay)play();
     paint();
   }
@@ -199,15 +250,15 @@ export function openReplays({items,id,simulation=false,allowed=()=>true,reel=fal
     run.disabled=!player||!tracked().length;
     list.innerHTML=rows.map((s,i)=>{
       const p=s.play,sector=s.track?.sector;
-      return `<button type="button" data-clip="${i}">${jersey(p)}<span><b>${safe(p.playerName||s.team)}</b><small>${describe(p)}${sector?', '+rimLabel(sector).toLowerCase():s.track?'':', not tracked'}</small></span>
+      return `<button type="button" data-clip="${i}">${jersey(p)}<span><b>${s.number?'Shot '+s.number+(solo?'':' · '):''}${solo?'':safe(p.playerName||s.team)}</b><small>${describe(p)}${sector?', '+rimLabel(sector).toLowerCase():s.track?'':', not tracked'}</small></span>
         <span class="rp-at"><strong>${s.score.replaceAll(' ','')}</strong><small>${safe([s.period,s.clock].filter(Boolean).join(' '))}</small></span></button>`;
     }).join('');
     select(item||tracked()[0]||rows[0],autoplay);
   }
-  function all(){running=true;select(tracked()[0],true)}
+  function all(){showShots(false);running=true;select(tracked()[0],true)}
 
-  filter.onchange=()=>{running=!calm;fill(+filter.value,null,!calm)};
-  list.onclick=e=>{const b=e.target.closest('[data-clip]');if(b){running=false;select(rows[+b.dataset.clip],!calm)}};
+  filter.onchange=()=>{showShots(false);running=!calm;fill(+filter.value,null,!calm)};
+  list.onclick=e=>{const b=e.target.closest('[data-clip]');if(b){running=false;showShots(false);select(rows[+b.dataset.clip],!calm);if(library&&library.offsetWidth)library.focus({preventScroll:true})}};
   toggle.onclick=()=>{if(frame){pause();paint()}else play()};
   run.onclick=all;freeze.onclick=()=>frozen?play():atRim();reset.onclick=level;
   slider.oninput=()=>{pause();running=frozen=false;elapsed=current.timing.duration*slider.value/1000;paint()};
@@ -322,6 +373,7 @@ export function openReplays({items,id,simulation=false,allowed=()=>true,reel=fal
   dialog.onclose=()=>{
     alive=false;clearInterval(check);cancelAnimationFrame(frame);fit.disconnect();
     document.removeEventListener('visibilitychange',hide);
+    movie.removeAttribute('src');movie.load();
     player?.dispose();dialog.remove();
   };
   dialog.showModal();

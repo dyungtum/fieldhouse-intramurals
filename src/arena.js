@@ -173,7 +173,9 @@ function drawn(s,e,ms){
   if(!points.length)return '';
   const line=flat=>points.map((p,i)=>(i&&p[0]-points[i-1][0]<=85?'L':'M')+s.at([p[1],p[2],flat?0:p[3]]).slice(0,2).map(n2).join(' ')).join('');
   const now=ms<last?frameAt(flight(s,e),ms):null,[bx,by,k]=now?s.at(now.slice(1)):[];
-  return `<path class="ar-shadow" d="${line(true)}"/><path class="ar-arc under" d="${line()}"/><path class="ar-arc" d="${line()}"/>${
+  // Between the shooter and the first sight of the ball near the rim, the flight is worked out. It is dotted, never solid.
+  const guess=e.arc?.map(p=>s.at(place(s,p.slice(1),e)).slice(0,2).map(n2).join(' ')).join('L');
+  return `${guess?`<path class="ar-guess" d="M${guess}"><title>Estimated flight</title></path>`:''}<path class="ar-shadow" d="${line(true)}"/><path class="ar-arc under" d="${line()}"/><path class="ar-arc" d="${line()}"/>${
     now?basketball(n2(bx),n2(by),n2(k*.62),ms*.18):''}`;
 }
 const sceneOf=svg=>svg._scene;

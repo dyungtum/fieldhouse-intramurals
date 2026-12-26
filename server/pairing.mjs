@@ -1,6 +1,8 @@
 // Pairing codes, paired phones and tablets, and first-time setup of a court unit.
 // Codes are random, single use and short lived. Only their hashes are stored.
 import {randomBytes,createHash} from 'node:crypto';
+import {BlockList,isIP} from 'node:net';
+import {networkInterfaces} from 'node:os';
 import {provision,openDatabase,reserved} from './accounts.mjs';
 import {read,requireValue} from './store.mjs';
 
@@ -20,9 +22,11 @@ function atomic(db,run){
   try{const value=run();db.exec('COMMIT');return value}
   catch(e){db.exec('ROLLBACK');throw e}
 }
-// A unit is claimed while some organizer could still sign in.
+// A unit is claimed while some organizer could still sign in. A paired phone has no password,
+// so once its own session is gone it no longer counts.
 export const claimed=db=>!!db.prepare(`SELECT 1 FROM staff LEFT JOIN setup_access USING(username)
-  WHERE role='organizer' AND (until IS NULL OR until>?)`).get(Date.now());
+  WHERE role='organizer' AND (until IS NULL OR until>?) AND (username NOT IN (SELECT username FROM devices)
+    OR username IN (SELECT username FROM sessions WHERE expires>?))`).get(Date.now(),Date.now());
 
 // Only an empty unit opens itself to whoever stands next to it. One that lost its last organizer but
 // still holds a scorebook needs a setup code from someone who can reach the unit itself.
@@ -85,6 +89,48 @@ export function finish(db,input){
     }
     db.prepare('DELETE FROM pairing WHERE hash=?').run(pass.hash);
     return {username,kind:pass.kind,role:pass.role};
+  });
+}
+// One tap adds a new unit, for people on the same home network. It is open for a day after the unit
+// powers up, and only while nobody owns it. Unplugging the unit opens it again.
+const openFor=86400000;
+export function addable(db,address,since,forwarded=false){
+  return Date.now()-since<openFor&&!forwarded&&sameNetwork(address)&&fresh(db);
+}
+export function sameNetwork(address='',interfaces=networkInterfaces()){
+  const ip=address.replace(/^::ffff:(?=\d+\.)/i,'').replace(/%.*$/,''),v=isIP(ip);
+  if(!v)return false;
+  if(ip==='127.0.0.1'||ip==='::1')return true;
+  // The address has to be on a network this unit is plugged into. A route through a tunnel or the internet is not.
+  return Object.values(interfaces).flat().some(({address:own,cidr,internal,family})=>{
+    if(internal||family!=='IPv'+v||!cidr)return false;
+    const bits=+cidr.split('/')[1];
+    if(v===4&&(bits<16||bits>30||!/^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(own))||v===6&&bits!==64)return false;
+    const list=new BlockList();list.addSubnet(own,bits,'ipv'+v);
+    return list.check(ip,'ipv'+v);
+  });
+}
+export function add(db,input){
+  const now=Date.now();
+  return atomic(db,()=>{
+    requireValue(fresh(db),'Someone already added this hoop. Ask them to add your phone.',409);
+    const name=line(input.name,40)||'Phone',username=accountName(db,name);
+    provision(db,username,'organizer',randomBytes(32).toString('hex'));
+    db.prepare('INSERT INTO devices VALUES (?,?,?,?,?,?,?)').run(username,name,kinds.includes(input.kind)?input.kind:'phone',now,now,null,null);
+    rename(db,line(input.unit,40)||'Home hoop');
+    db.prepare("UPDATE unit SET place='home' WHERE id=1").run();
+    db.prepare("DELETE FROM pairing WHERE kind='owner'").run();
+    return {username,unit:unitName(db)};
+  });
+}
+// A way back in when the phone that added the unit is lost.
+export function addLogin(db,input){
+  const username=line(input.username,60);
+  requireValue(/^[a-z0-9_-]{3,40}$/i.test(username)&&!reserved.includes(username.toLowerCase()),'Use 3 to 40 letters, numbers, hyphens or underscores for the username.',400);
+  requireValue(typeof input.password==='string'&&input.password.length>=14&&input.password.length<500,'Use a password with at least 14 characters.',400);
+  atomic(db,()=>{
+    requireValue(!db.prepare('SELECT 1 FROM staff WHERE username=? COLLATE NOCASE').get(username),'That username is taken. Choose another.',409);
+    provision(db,username,'organizer',input.password);
   });
 }
 function drop(db,username){

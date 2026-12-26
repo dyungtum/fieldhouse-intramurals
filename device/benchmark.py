@@ -22,6 +22,11 @@ def rpc(route, **body):
 
 
 if __name__=='__main__':
+    # The cameras need a moment after a restart.
+    for _ in range(30):
+        if all(c['online'] for c in rpc('status')['cameras']):
+            break
+        time.sleep(1)
     for i in range(2):
         image = cv2.imdecode(np.frombuffer(rpc('frame', i=i, overlay=False), np.uint8), cv2.IMREAD_COLOR)
         print('Camera', i+1, 'live JPEG', image.shape, flush=True)

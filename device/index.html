@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="/assets/replays.css">
 <link rel="stylesheet" href="/assets/shell.css">
 <link rel="stylesheet" href="/assets/device.css">
+<link rel="stylesheet" href="/assets/setup.css">
 <script src="/assets/vendor/qrcode-generator.js"></script>
 <script type="module" src="/src/device.js"></script>
 </head>
@@ -80,6 +81,9 @@
 <section id="align" hidden>
 <p id="locked" class="card" hidden></p>
 <fieldset id="lock" data-stagger>
+<div class="card" id="auto"><div class="auto-view" id="autoView"></div><div class="auto-text"><h2 id="autoTitle"></h2><p id="autoNote" role="status"></p><div id="autoHeight"></div><p id="autoOther" class="muted"></p>
+<div class="row"><button type="button" class="pri" id="autoRun">Find the hoop</button><a class="btn" id="autoPlay" href="/?play=1" hidden>Start playing</a></div></div></div>
+<details id="byHand"><summary><h2>Line up by hand</h2></summary>
 <div class="row intro"><p id="profileNote"></p><span id="profileState" class="pill"></span></div>
 
 <div class="card"><div class="row step"><i class="mark"></i><h2>Line up each camera <span data-tip="Mark the center of the rim and at least five other points in each camera. Spread them out. Left and right are as you face midcourt from behind the hoop, the same way the cameras look." data-label="How to line up a camera"></span></h2>
@@ -118,6 +122,7 @@
 <div class="row save edit"><label>Profile name<input id="name" placeholder="Court 1" maxlength="60" autocomplete="off"></label><button class="pri" id="save">Save profile</button></div></div>
 
 <details class="card" id="saved"><summary>Saved profiles</summary><div id="profiles" class="rows"></div></details>
+</details>
 </fieldset></section>
 
 <section id="health" hidden>

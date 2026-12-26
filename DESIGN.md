@@ -237,6 +237,7 @@ Setting up something physical gets the whole screen, not a pop-up form. Use `gui
 - `arena()` in `src/arena.js` draws the court from the stands: `full` for a game between two teams, `half` for one basket. Use it to show what just happened. Use the flat court in `src/gamecast.js` for a chart of many shots.
 - Show one play at a time. Choosing a row in the play list puts that play on the court, and the buttons for it sit under the court, not in every row.
 - Draw a ball's path only from tracked samples. A shot without a track gets a mark and no path.
+- The one exception is the likely flight from a shooter to the first tracked sample. It is drawn with dots, never a line, and the words next to it say it is estimated.
 - When someone shoots alone their shots are orange. Blue and red stay for two teams.
 - Quick play shows your own last session on its first screen. Demo sessions are marked Demo and never count as your last time or your best.
 - Quick play opens on the floor itself, with Start shooting beside it. On a computer the floor runs to the edge of the window and is cut at the slant, with the orange bar of the mark along it. The other ways to play are cards with a picture of the court they use. Those pictures never show real or invented shots as results.
@@ -245,6 +246,10 @@ Setting up something physical gets the whole screen, not a pop-up form. Use `gui
 - A pickup game scored by hand has no floor to show, so its scoreboard takes the whole width: two solid fields cut at the slant, with each team's buttons right under its side.
 - The end of a session is one dark card: the result, that it was saved, and Shoot again.
 - The first shot fills in the page. It never moves the buttons.
+- With names, each player gets one row: name, points, two baskets and a miss. Rebound, assist and block are small name chips under the last shot, because they come after it and are often skipped.
+- When the camera needs to know who is who, it shows clothes colors and how far away each person stands. Never a photo of anyone.
+- When the camera did not see who shot, the page asks. It never fills in a guess.
+- The camera's own picture appears only while the hoop is being lined up, with the rim in orange and the floor lines in white on top.
 - Quick play uses one giant number that reads from across a driveway, and buttons at least 76px tall for Make and Miss.
 
 ## Writing

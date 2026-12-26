@@ -1,6 +1,7 @@
 // Pairs this phone, tablet or computer, or sets up a court unit nobody owns yet.
 import {icon} from './identity.js';
 import {escape,qr} from './dialog.js';
+import {factLine,heightPicker,lineup,other} from './lineup.js';
 import {chime,field,guide,peeking,readySound,wrong} from './setup.js';
 const g=guide(document.getElementById('stage'),{heading:'h1'});
 const find=g.find,atHome=()=>unit.place==='home';
@@ -38,7 +39,7 @@ function thisDevice(){
 function enterCode(note=''){
   g.show({picture:'idle',form:true,title:unit.claimed?'Pair this device':'Enter a setup code',
     lead:unit.claimed?atHome()?'On the phone that set up this hoop, open the account menu, then <b>Add a phone or tablet</b>.':'An organizer opens <b>Court camera</b>, then <b>Devices</b>, then <b>Add device</b>.':'Whoever installed the unit can make one with <b>device/claim.sh</b>.',
-    back:unit.fresh?welcome:null,
+    back:unit.open?()=>addHoop():unit.fresh?welcome:null,
     body:`<div class="su-field"><label for="su-code">Code</label><input id="su-code" name="code" class="su-codebox" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" maxlength="12" aria-describedby="su-code-note"><p class="su-note" id="su-code-note"></p></div>`,
     foot:`<p class="err" role="alert">${escape(note)}</p><button class="pri">Continue</button>${unit.claimed?link('/','Sign in with a password','ghost'):''}`});
   const input=find('[name=code]');
@@ -72,8 +73,60 @@ function nameDevice(code,pass){
 }
 
 // ---- First-time setup ----
+// A new unit on the same Wi-Fi is one tap away: it is added, then it finds the hoop by itself.
+function addHoop(note=''){
+  const [name,kind]=thisDevice();
+  g.show({picture:'done',title:'We found your hoop camera',lead:'It’s new and on this Wi-Fi. Add it, and it finds the rim by itself.',
+    foot:`<p class="err" role="alert">${escape(note)}</p>`+go('add','Add my hoop')+go('gym','It’s for a gym or league','ghost')});
+  on('gym',welcome);
+  on('add',async()=>{
+    const b=find('[data-go=add]');b.disabled=true;b.textContent='Adding…';
+    try{
+      const {unit:named}=await request('pair/add',{name,kind});
+      Object.assign(unit,{name:named,claimed:true,fresh:false,open:false,place:'home'});document.getElementById('unit').textContent=named;
+      findHoop();
+    }catch(e){
+      const now=await request('unit').catch(()=>null);
+      if(now?.claimed){unit=now;return enterCode(e.message)}
+      addHoop(e.message);
+    }
+  });
+}
+// The camera's view fills the picture while it looks for the rim, then shows what it found.
+let eye;
+const play=(what,text,look='pri')=>link('/?play='+what,text,look);
+async function findHoop(){
+  eye?.stop();
+  const box=document.createElement('div');
+  const mine=g.show({picture:'done',title:'Finding your hoop',lead:'Allow about a minute for both cameras. Keep the area under the rim clear.',
+    body:'<p class="su-look" role="status">Looking through the cameras</p>',foot:play('1','Skip, tap shots in by hand','ghost')});
+  g.picture(box);eye=lineup(box);
+  const say=text=>{const node=find('.su-look');if(node&&node.textContent!==text)node.textContent=text};
+  let found;
+  try{found=await eye.run(say)}catch(e){
+    if(!g.is(mine))return;
+    g.show({picture:'done',title:'Can’t find the hoop yet',lead:escape(e.message),
+      body:'<p class="su-note">The camera needs to see the whole rim. Turn the lights on, and check that nothing covers the lens. If the unit isn’t up yet, put it on the backboard first, near the middle.</p>',
+      foot:go('again','Try again')+link('/device#align','Line it up by hand','btn')+play('1','Play now, tap shots in','ghost')});
+    g.picture(box);on('again',findHoop);
+    return;
+  }
+  if(!found||!g.is(mine))return;
+  chime();ready(found,box);
+}
+function ready(found,box){
+  const note=other(found);
+  g.show({picture:'done',title:'Your hoop is ready',lead:`${factLine(found)}.`,
+    body:(found.height==='usual'?heightPicker(found):'')+(note?`<p class="su-note">${escape(note)}</p>`:''),
+    foot:play('free','Shoot free throws')+`<div class="su-two">${play('game','1 on 1 or 2 on 2','btn')}${play('cup','Tournament','btn')}</div>`+play('1','More ways to play','ghost')});
+  g.picture(box);
+  for(const b of g.all('[data-height]'))b.onclick=async()=>{
+    for(const x of g.all('[data-height]'))x.setAttribute('aria-pressed',x===b);
+    try{await eye.height(+b.dataset.height);find('.su-lead').textContent=factLine(eye.found)+'.'}catch(e){find('.su-lead').textContent=e.message}
+  };
+}
 function welcome(){
-  g.show({picture:'done',title:'Set up your court unit',lead:'It takes about two minutes. Keep the unit on a table for now. It goes up over the hoop at the end.',
+  g.show({picture:'done',back:unit.open?()=>addHoop():null,title:'Set up your court unit',lead:'It takes about two minutes. Keep the unit on a table for now. It goes up over the hoop at the end.',
     foot:go('start','Get started')+go('code','I have a setup code','ghost')});
   on('start',()=>{readySound();showCamera()});on('code',()=>enterCode());
 }
@@ -184,7 +237,8 @@ function createLogin(code,step){
 }
 async function checkCameras(step=3){
   if(!unit.cameras)return location.assign('/');
-  const home=atHome();
+  // At home the next step is the hoop itself. The unit looks for it and says so when it isn't up yet.
+  if(atHome())return findHoop();
   const mine=g.show({picture:'idle',step,of,title:'Checking the cameras',body:'<p class="su-lead" id="verdict" role="status">Asking the unit…</p><ul class="su-checks" id="checks"></ul>',foot:'<div class="su-foot" id="nexts"></div>'});
   g.lenses('wait','wait');
   while(g.is(mine)){
@@ -198,14 +252,11 @@ async function checkCameras(step=3){
       (s.temperature>=80?line('Too hot',`${Math.round(s.temperature)} °C. Give it some shade or air.`,false):'');
     if(find('#checks')._html!==html){find('#checks')._html=html;find('#checks').innerHTML=html}
     if(s)g.lenses(...cameras.map(c=>c?.online?'on':'bad'));
-    const good=all&&synced,ready=good&&s.ready;
-    g.title(!good?'Checking the cameras':home?ready?'Your hoop is ready':'The cameras work':'The unit works');
-    const verdict=home?good?ready?s.version==='Simulation'?'These cameras are simulated.':'The cameras count your shots from here.':
-      'Put the unit up over the hoop, then line the cameras up once so they can count your shots.':'You can play now and tap your shots in by hand.':
-      good?'Next, pair the scorer’s phone or tablet. Mount the unit when you’re at the court.':'You can finish now and come back to this under Devices.';
+    const good=all&&synced;
+    g.title(good?'The unit works':'Checking the cameras');
+    const verdict=good?'Next, pair the scorer’s phone or tablet. Mount the unit when you’re at the court.':'You can finish now and come back to this under Devices.';
     if(find('#verdict').textContent!==verdict)find('#verdict').textContent=verdict;
-    const next=!home?link('/device#devices','Finish setup'):!good?link('/?play=1','Skip and start playing','btn'):ready?link('/?play=1','Start playing')+link('/device#add','Add another phone','ghost'):
-      link('/device#align','Line up cameras')+link('/?play=1','Play now, tap in shots','ghost');
+    const next=link('/device#devices','Finish setup');
     if(find('#nexts')._html!==next){find('#nexts')._html=next;find('#nexts').innerHTML=next}
     await new Promise(resolve=>setTimeout(resolve,2000));
   }
@@ -219,8 +270,9 @@ async function start(){
   document.title=(unit.claimed?'Pair a device':'Set up your court unit')+' | Fieldhouse';
   if(code.startsWith('wifi=')){
     pending='';
-    if(unit.fresh)return request('pair/wifi',{key:code.slice(5)}).then(pass=>nameHoop(pass.code),e=>{if(!e.status)throw e;welcome()});
+    if(unit.fresh)return request('pair/wifi',{key:code.slice(5)}).then(pass=>nameHoop(pass.code),e=>{if(!e.status)throw e;unit.open?addHoop():welcome()});
   }else if(code)return useCode(code).catch(e=>{if(!e.status)throw e;pending='';enterCode(e.message)});
+  if(unit.open)return addHoop();
   if(unit.fresh)return welcome();
   if(!unit.claimed)return enterCode();
   const account=(await request('state').catch(()=>null))?.account;

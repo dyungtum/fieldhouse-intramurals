@@ -1,7 +1,12 @@
-// Cloudflare Workers settings for the preview site. The app is static files, served as-is.
+// The app is static. Only the private Quick Play API runs on the worker.
 {
   "name": "fieldhouse",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "." },
+  "main": "server/profile-worker.mjs",
+  "assets": { "directory": ".", "run_worker_first": ["/profile-api/*"] },
+  "durable_objects": { "bindings": [{ "name": "PROFILES", "class_name": "PlayerProfile" }] },
+  "migrations": [{ "tag": "profile-v1", "new_sqlite_classes": ["PlayerProfile"] }],
+  // Public fingerprints only. Each unit keeps its own random writing key.
+  "vars": { "COURT_WRITERS": "e869988a392bf81ffaa4920ed408c1cced3a6bec99424f9b967ecbc3e3b36bda" },
   "previews": {}
 }

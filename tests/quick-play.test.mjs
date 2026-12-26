@@ -3,6 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
+import {mkdtemp,rm,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {openDatabase,provision} from '../server/accounts.mjs';
 import {makeServer} from '../server/main.mjs';
 import {read,transaction} from '../server/store.mjs';
@@ -33,7 +36,7 @@ async function setup(t){
   };
   const shot=(more={})=>({id:crypto.randomUUID(),epoch:current(db).epoch,captured:Date.now(),team:'unknown',made:true,jersey:'',spot:{x:14,y:25},points:2,
     confidence:.95,reason:'',trace:[[-100,14,25,8],[0,5,25,10]],...more});
-  return {db,state,call,begin,shot};
+  return {db,state,call,begin,shot,env,url,cookie};
 }
 function addGame(db){
   transaction(db,d=>{
@@ -44,6 +47,44 @@ function addGame(db){
   return assign(db,user,{game:'g',mode:'auto',team:'home',basket:'right',colors:{home:'#002255',away:'#cc0033'}});
 }
 
+test('private practice review requires the session owner, even on clip range requests',async t=>{
+  const {url,env,cookie,call}=await setup(t);
+  const get=(path,headers={})=>fetch(url+'/review'+path,{headers});
+  assert.equal((await get('',{cookie})).status,404);
+  const dir=await mkdtemp(join(tmpdir(),'fh-review-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  env.FIELDHOUSE_REVIEW_DIR=dir;
+  const save=owner=>writeFile(join(dir,'review.json'),JSON.stringify({owner,shots:[{made:true}]}));
+  await save('director');
+  const id='film-review';
+  assert.equal((await call('get',{id})).status,404);
+  assert.equal((await call('list')).sessions.length,0);
+  await writeFile(join(dir,'1-left.mp4'),'abcdefgh');
+  for(const path of ['','/shots','/1-left.mp4']){
+    assert.equal((await get(path)).status,403);
+    assert.equal((await get(path,{cookie,range:'bytes=0-1'})).status,403);
+  }
+  await save('scorer');
+  const session=(await call('get',{id})).session;
+  assert.equal(session.review,true);
+  assert.equal(session.shots[0].made,true);
+  assert.equal((await call('list')).sessions[0].id,id);
+  assert.equal((await call('replay',{id})).shots[0].clip.number,1);
+  for(const action of ['change','delete','camera'])assert.equal((await call(action,{id})).status,409);
+  const redirect=await fetch(url+'/review',{headers:{cookie},redirect:'manual'});
+  assert.equal(redirect.headers.get('location'),'/?play='+id);
+  assert.equal((await get('',{cookie})).status,200);
+  assert.deepEqual(await (await get('/shots',{cookie})).json(),[{made:true}]);
+  const clip=await get('/1-left.mp4',{cookie,range:'bytes=0-1'});
+  assert.equal(clip.status,206);
+  assert.equal(clip.headers.get('content-range'),'bytes 0-1/8');
+  assert.equal(clip.headers.get('cache-control'),'no-store');
+  assert.equal(await clip.text(),'ab');
+  assert.equal(await (await get('/1-left.mp4',{cookie,range:'bytes=5-'})).text(),'fgh');
+  assert.equal((await get('/1-left.mp4',{cookie,range:'bytes=8-'})).status,416);
+  assert.equal((await get('/review.json',{cookie})).status,404);
+  assert.equal((await get('/2-left.mp4',{cookie})).status,404);
+});
 test('only signed-in staff reach Quick play',async t=>{
   const {call}=await setup(t);
   for(const action of ['list','create','get','change','delete','camera','replay','live'])assert.equal((await call(action,{},'')).status,401,action);
@@ -143,8 +184,23 @@ test('a finished game frees the cameras, and undoing its last shot takes them ba
 test('cameras that are off or not lined up are refused in plain words',async t=>{
   const {state,call}=await setup(t),{session:s}=await call('create',{session:{kind:'shoot'}});
   state.ready=false;
-  assert.match((await call('camera',{id:s.id,on:true})).error,/Line up both cameras/);
+  assert.match((await call('camera',{id:s.id,on:true})).error,/Line up the cameras/);
   state.down=true;
   assert.equal((await call('list')).unit.connected,false);
   assert.match((await call('camera',{id:s.id,on:true})).error,/not answering/);
+});
+test('named players send their clothes colors to the cameras, and rebounds come back',async t=>{
+  const {db,call,begin,shot}=await setup(t),s=await begin({kind:'game',size:1,to:7,teams:[{players:['Ann']},{players:['Bo']}]});
+  assert.deepEqual(settings(db).looks,{});
+  const look=[[120,130,140],[60,128,128]];
+  await call('change',{id:s.id,command:{type:'look',id:'p1',look}});
+  assert.deepEqual(settings(db).looks,{p1:look});
+  const miss=shot({made:false,who:'p1'});
+  assert.equal(ingest(db,miss),'posted');
+  const rebound={id:crypto.randomUUID(),kind:'rebound',shot:miss.id,epoch:miss.epoch,who:'p2',captured:Date.now(),confidence:.8};
+  assert.equal(ingest(db,rebound),'posted');
+  assert.equal(ingest(db,{...rebound,id:crypto.randomUUID(),shot:'gone'}),'dropped');
+  const got=(await call('get',{id:s.id})).session.shots;
+  assert.deepEqual([got.length,got[0].by,got[0].rebound],[1,'p1','p2']);
+  assert.deepEqual((await call('lineup',{id:s.id})).people.length??0,0);
 });

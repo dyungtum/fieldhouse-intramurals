@@ -285,7 +285,7 @@ test('a dropped worker reconnects with the current assignment',async t=>{
   t.after(link.close);
   await until(()=>unit.seen.length);
   assert.equal((await link.handle('dashboard',user,{})).connected,false);
-  await assert.rejects(link.handle('assign',user,{mode:'review'}),/calibrate/);
+  await assert.rejects(link.handle('assign',user,{mode:'review'}),/line up the cameras/);
   score(db,{type:'period',period:2});
   queue.push(event);
   unit.state.down=false;

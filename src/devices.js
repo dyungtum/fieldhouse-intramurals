@@ -6,11 +6,11 @@ import {slide} from './motion.js';
 const words={
   gym:{name:{scorekeeper:'Scorekeeper',organizer:'Organizer'},
     hint:{scorekeeper:'Scores games, sets up tracking and reviews shots.',organizer:'Everything a scorekeeper can do, plus calibration, teams, schedules and devices.'},
-    step:'Scoring device added',pair:'Pair the phone or tablet at the scorer’s table.',mount:'Mount the unit over a basket, then mark the court in each camera.',
+    step:'Scoring device added',pair:'Pair the phone or tablet at the scorer’s table.',mount:'Mount the unit over a basket. It finds the rim by itself.',
     none:'Add the one at the scorer’s table. It scans a code and is ready to score, with no password to type.',confirmed:'An organizer confirmed the test on this court.'},
   home:{name:{scorekeeper:'Can play',organizer:'Can manage'},
     hint:{scorekeeper:'Starts games, takes shots and keeps score.',organizer:'Can also line up the cameras and add or remove phones.'},
-    step:'Another phone added',pair:'Add a phone for family or friends.',mount:'Put the unit up over the hoop, then mark the court in each camera.',
+    step:'Another phone added',pair:'Add a phone for family or friends.',mount:'Put the unit up over the hoop. It finds the rim by itself.',
     none:'Add one for family or friends. It scans a code and is ready to play, with no password to type.',confirmed:'You confirmed the test on this court.'},
 };
 function ago(at){
@@ -31,7 +31,7 @@ export function readiness(status,connected,devices,say=words.gym){
       online.length?`Camera ${online[0]===0?2:1} has no picture. Check its cable.`:'No picture from either camera. Check the cables.',go:'health',verb:'Open diagnostics'},
     {name:'Cameras in step',done:synced,note:synced?'Both take each picture at the same moment.':'Waiting for both cameras to run together.',go:'health',verb:'Open diagnostics'},
     {name:say.step,done:devices>0,note:devices?devices===1?'1 phone, tablet or computer is paired.':`${devices} phones, tablets or computers are paired.`:say.pair,go:'add',verb:'Add a device'},
-    {name:'Mounted and lined up',done:!!status?.ready,note:status?.ready?`Using ${status.profile.name||'the saved profile'}.`:say.mount,go:'align',verb:'Calibrate'},
+    {name:'Mounted and lined up',done:!!status?.ready,note:status?.ready?`Using ${status.profile.name||'the saved profile'}.`:say.mount,go:'align',verb:'Line up'},
     {name:'Tested with real shots',done:tested,note:tested?say.confirmed:status?.version==='Simulation'?'These cameras are simulated, so there is no real court to test.':'Until then, every shot waits for a person to confirm it.',go:'align',verb:'Open checks'},
   ];
 }
@@ -40,7 +40,7 @@ export function devicesPage(root,{send,notify,problem,show}){
   root.innerHTML=`<div class="columns even" data-stagger><div class="card" id="unitCard"><div class="row"><h2 id="unitName"></h2><span id="unitState" class="pill"></span><button type="button" class="ghost sm" id="unitRename" aria-label="Rename this unit">${icon('pencil')}</button></div>
       <details id="steps" open><summary>Every step is done</summary><ol class="rows ready" id="ready"></ol></details></div>
     <div class="access"><div class="card"><div class="row"><h2>Paired devices</h2><button type="button" class="pri" id="addDevice">${icon('plus')}Add device</button></div><div id="paired"></div></div>
-      <details class="card" id="passwords"><summary>Password sign-ins</summary><ul class="rows" id="logins"></ul></details></div></div>`;
+      <details class="card" id="passwords"><summary>Password sign-ins</summary><ul class="rows" id="logins"></ul><div class="row"><button type="button" class="btn" id="addLogin">Add a password sign-in</button></div></details></div></div>`;
   const find=id=>root.querySelector('#'+id);
   const set=(node,html)=>{if(node.dataset.key!==html){node.dataset.key=html;node.innerHTML=html;return true}};
   const post=async(action,input)=>{const next=await send(action,input);if(next.devices){info=next;draw()}return next};
@@ -52,7 +52,7 @@ export function devicesPage(root,{send,notify,problem,show}){
     find('unitName').textContent=info.unit;
     // Once everything is done the list folds away. Until then it stays in view.
     if(ready!==!left){ready=!left;find('steps').classList.toggle('all-done',ready);find('steps').open=!ready}
-    find('passwords').firstElementChild.textContent=`Password sign-ins (${info.accounts.length})`;
+    find('passwords').firstElementChild.textContent=info.accounts.length?`Password sign-ins (${info.accounts.length})`:'Add a password, in case you lose this phone';
     find('unitState').className='pill '+(left?'':'ok');
     find('unitState').textContent=left?`${steps.length-left} of ${steps.length} ready`:'Ready';
     if(set(find('ready'),steps.map(s=>`<li class="${s.done?'done':s===next?'now':''}"><span class="mark" aria-hidden="true">${s.done?icon('check'):''}</span><span><span class="who-name">${s.name}<span class="vh">${s.done?', done':', to do'}</span></span><span class="sub-line">${escape(s.note)}</span></span>
@@ -141,6 +141,17 @@ export function devicesPage(root,{send,notify,problem,show}){
     again();
   }
   find('addDevice').onclick=guard(find('addDevice'),add);
+  find('addLogin').onclick=()=>{
+    const dialog=sheet('Add a password sign-in',`<form autocomplete="on"><p class="muted">It gets you back in from any phone on this Wi-Fi.</p><label>Username<input name="username" maxlength="40" required autocomplete="username" autocapitalize="none" spellcheck="false"></label><label>Password<input name="password" type="password" minlength="14" maxlength="400" required autocomplete="new-password"></label><p class="muted">At least 14 characters. A few random words work well.</p><p class="err" role="alert"></p><div class="row"><button type="button" class="ghost" data-cancel>Cancel</button><button class="pri">Add sign-in</button></div></form>`);
+    const form=dialog.querySelector('form');
+    form.username.focus();
+    dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      try{await post('login',{username:form.username.value.trim(),password:form.password.value});dialog.close();notify('Password sign-in added')}
+      catch(error){dialog.querySelector('.err').textContent=error.message}
+    };
+  };
   find('unitRename').onclick=()=>{
     const dialog=sheet('Name this unit',`<form><label>Name<input name="unit" maxlength="40" required autocomplete="off" value="${escape(info.unit)}"></label><p class="err" role="alert"></p><div class="row"><button type="button" class="ghost" data-cancel>Cancel</button><button class="pri">Save name</button></div></form>`);
     const form=dialog.querySelector('form');

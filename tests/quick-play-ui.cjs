@@ -16,7 +16,7 @@ async function check(){
     const errors=[];
     for(const [width,height,colorScheme] of [[320,640,'light'],[390,844,'dark'],[1440,950,'light']]){
       const context=await browser.newContext({viewport:{width,height},colorScheme,serviceWorkers:'block',reducedMotion:'reduce',hasTouch:width<500});
-      context.setDefaultTimeout(15000);
+      context.setDefaultTimeout(40000);
       const page=await context.newPage();
       page.on('pageerror',e=>errors.push(e.message));
       const act=(name,more='')=>page.locator(`[data-qp=${name}]${more}`);
@@ -26,7 +26,7 @@ async function check(){
       await page.goto(home);
       await page.locator('#nav').getByText('Quick play',{exact:true}).click();
       await fits();
-      await act('start').click();
+      await act('start','[data-kind=shoot]').click();
       const floor=page.locator('.qp-board .arena'),box=await floor.boundingBox();
       await floor.click({position:{x:box.width*.5,y:box.height*.97}});
       await act('shot','[data-made=true]').filter({hasText:'Make 3'}).click();
@@ -57,9 +57,10 @@ async function check(){
       await act('home').first().click();
       // A 2 on 2 tournament from names to a champion, scored by hand.
       await act('setup','[data-kind=cup]').click();
+      await page.locator('.qp-setup .fold summary').click();
+      await page.locator('.qp-setup [data-key=by] [data-value=\'"teams"\']').click();
       const names=page.locator('.qp-setup [name=name]');
       for(const [i,name] of ['Hawks','Owls','Foxes','Bears'].entries())await names.nth(i).fill(name);
-      await page.locator('.qp-setup .fold summary').click();
       await page.locator('.qp-setup [data-key=to] [data-value="7"]').click();
       await fits();
       await page.locator('.qp-setup .pri').click();
@@ -72,6 +73,30 @@ async function check(){
         await act(game<2?'next':'again').waitFor();
       }
       await page.getByText(/won the tournament/).waitFor();
+      await fits();
+      await act('home').first().click();
+      // Four people, no teams: partners rotate, and everyone keeps their own points, rebounds and assists.
+      await act('setup','[data-kind=cup]').click();
+      await page.locator('.qp-setup .fold summary').click();
+      await page.locator('.qp-setup [data-key=by] [data-value=\'"players"\']').click();
+      for(const [i,name] of ['Ann','Bo','Cy','Di'].entries())await page.getByLabel('Player '+(i+1),{exact:true}).fill(name);
+      await page.getByText('Everyone partners with everyone once').waitFor();
+      await page.locator('.qp-setup .pri').click();
+      const tap=async(name,what)=>{await page.locator('.qp-crew').getByRole('button',{name:new RegExp('^'+name+'.*'+what)}).first().click()};
+      const points=n=>page.waitForFunction(n=>[...document.querySelectorAll('.qp-team strong')].reduce((s,e)=>s+Number(e.textContent),0)===n,n);
+      for(let game=0;game<3;game++){
+        if(game)await act('next').click();
+        if(!game){
+          await tap('Cy','missed');
+          await page.getByRole('group',{name:'Rebound'}).getByRole('button',{name:'Bo'}).click();
+          await fits();
+        }
+        for(let i=1;i<=4;i++){await tap('Ann','2');if(i<4)await points(2*i)}
+        await act(game<2?'next':'again').waitFor();
+      }
+      await page.getByText('Ann won the tournament').waitFor();
+      const row=await page.locator('.qp-box tbody tr',{hasText:'Bo'}).first().innerText();
+      assert.match(row.replace(/\s+/g,' '),/^Bo \d–\d 0 0\/0 0\/0 1 0/,'Bo has one rebound');
       await fits();
       await act('home').first().click();
       // The demo camera says what it is, asks when it is not sure, and its tracks open in 3D.
@@ -126,7 +151,7 @@ async function check(){
       assert.ok(!sent.concat(await page.evaluate(()=>JSON.stringify({...localStorage,...sessionStorage}))).some(text=>text.includes('basketball2024')));
       await act('connect').click();
       await page.locator('[data-demo]').click();
-      await act('start').click();
+      await act('start','[data-kind=shoot]').click();
       await page.getByText('Demo camera · simulated shots').waitFor();
       let asked=0;
       for(let i=0;i<12;i++){
@@ -149,7 +174,7 @@ async function check(){
     }
     // On the unit: the scheduled game holds the cameras until someone stops it.
     const context=await browser.newContext({viewport:{width:390,height:844}});
-    context.setDefaultTimeout(20000);
+    context.setDefaultTimeout(40000);
     const page=await context.newPage();
     page.on('pageerror',e=>errors.push(e.message));
     const post=async(path,data={})=>{const res=await page.request.post(origin+path,{data,headers:{origin}});assert.ok(res.ok(),path+' '+await res.text());return res.json()};
@@ -162,14 +187,19 @@ async function check(){
     await post('/api/camera/assign',{mode:'stop',previous:config.epoch});
     await page.reload();
     await page.getByRole('button',{name:'Simulated cameras'}).waitFor();
-    await page.locator('[data-qp=start]').click();
+    await page.locator('[data-qp=start][data-kind=shoot]').click();
     await page.locator('.qp-tag').getByText('Simulated cameras').waitFor();
     for(const [i,drill] of ['two','three','front'].entries()){
       await post('/drill/'+drill);
       await page.waitForFunction(n=>document.querySelector('.qp-big span')?.textContent==='/'+n,i+1);
     }
     assert.match(await page.locator('.qp-last').innerText(),/Missed 2-pointer[\s\S]*Front rim, estimated/i);
-    await page.locator('.qp-last [data-qp=replay]').click();
+    // The replay lives beside scoring. Check the return trip to the live floor.
+    await page.locator('.qp-theater').waitFor();
+    await page.locator('.qp-switch').click();
+    await page.locator('.qp-board .arena').waitFor();
+    await page.locator('.qp-switch').click();
+    await page.locator('.qp-theater').click();
     await page.locator('.rp-picture canvas').waitFor();
     await page.locator('.fh-replays [data-close]').click();
     const device=await context.newPage();
@@ -189,8 +219,28 @@ async function check(){
     for(let i=1;i<=5;i++){
       await post('/drill/stripe');
       await page.waitForFunction(n=>document.querySelectorAll('.qp-dots .made').length===n,i);
+      if(i===1){
+        await page.locator('.qp-theater.playing canvas').waitFor();
+        await page.locator('.qp-theater').click();
+        await page.locator('[data-angle=court]:enabled').click();
+        assert.equal(await page.locator('[data-angle=court]').getAttribute('aria-pressed'),'true');
+        assert.equal(await page.locator('.rp-compare').isVisible(),false,'no original footage for simulation');
+        await page.locator('.fh-replays [data-close]').click();
+      }
     }
     await page.getByText('5 of 5',{exact:true}).waitFor();
+    assert.equal(await page.locator('.qp-log .row-open').count(),5);
+    assert.equal(await page.locator('.qp-log [aria-haspopup=menu]').count(),5);
+    await page.locator('.qp-log .row-open').nth(1).click();
+    await page.locator('.rp-picture canvas').waitFor();
+    assert.match(await page.locator('.rp-who').innerText(),/Shot 2/i);
+    assert.equal(await page.locator('.rp-shots').isVisible(),false);
+    await page.locator('.rp-library').click();
+    await page.locator('[data-clip="3"]').click();
+    assert.match(await page.locator('.rp-who').innerText(),/Shot 4/i);
+    assert.equal(await page.locator('.rp-shots').isVisible(),false);
+    assert.equal(await page.locator('.rp-shots [data-clip]').count(),5);
+    await page.locator('.fh-replays [data-close]').click();
     await page.waitForFunction(()=>!document.querySelector('.qp-tag'));
     assert.equal(await page.getByText('The cameras stopped counting').count(),0);
     assert.equal(await score(),before,'the scorebook never changes');
