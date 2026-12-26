@@ -72,8 +72,10 @@ export async function quick(db,rpc,action,user,input,connected){
   if(action==='list')return {unit:await unit(),sessions:db.prepare('SELECT data FROM quick ORDER BY updated DESC LIMIT 60').all().map(r=>{
     const s=JSON.parse(r.data);return {...s,shots:s.shots.map(({trace,contact,court,spot,arc,...e})=>e)}})};
   if(action==='get'){
-    const s=find();
-    return {unit:await unit(),camera:watching(db,s.id),session:input.version===s.version?null:light(s)};
+    // A final attempt can release the cameras while the status RPC is in
+    // flight. Read the session and assignment together after it completes.
+    const status=await unit(),s=find();
+    return {unit:status,camera:watching(db,s.id),session:input.version===s.version?null:light(s)};
   }
   if(action==='create'){
     const s=obey(()=>create({...input.session,id:crypto.randomUUID(),at:new Date().toISOString(),by:user.username}));
