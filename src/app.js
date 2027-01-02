@@ -1,7 +1,7 @@
 import { advanceText, BEST_RECORDS, placesPerPool, bracketDefs, estGames, feasibility, groupAgenda, includesBracket, nextGameFor, poolChoices, poolCount, poolTarget, poolText, reservations, restorePlaces, rulesFor, targetPairs } from './tournament-planner.js';
 import { statsPanel, teamReport, teamStatsPanel } from './tournament-stats.js';
 import { importPage, sourceName } from './import-page.js';
-import { followTeam, followingStore, pickPlayer, unfollowTeam } from './following.js';
+import { followTeam, followingStore, unfollowTeam } from './following.js';
 import { ticketing, startScanner, serviceFee, feeLabel, ticketAlphabet, normCode } from './tickets.js';
 import { NEW_TIEBREAKERS, TIEBREAKERS, rankRows, advanceOrder, outsideOrder, poolOrder, tieOrder, tieText } from './standings.js';
 import { scheduleGrid } from './schedule-grid.js';
@@ -24,7 +24,7 @@ import { playerPage } from './player-page.js';
 import { teamGames } from './team-games.js';
 import { homeStats } from './home-stats.js';
 import { homeLive, pauseHomeLive, playHomeLive, storyOf } from './home-live.js';
-import { homeSeason, playHomeSeason, seasonStory, showSpan } from './home-season.js';
+import { homeSeason, teamStory, playHomeSeason, seasonStory, showSpan } from './home-season.js';
 import { playerGames, seasonOf as playerSeason } from './player-season.js';
 import { changeScore, checkScoreMatchup, hideNames, isNumberOnly, numberAndName, periodLabel, rosterFor, scoringEvents, scoringState, statNames } from './scoring.js';
 
@@ -230,9 +230,11 @@ function checkGameSheetEdit(game,{leagues,tours,roles}){
 const guestPreview=()=>account?.role==='organizer'&&viewAs==='player';
 function gameDayAccount(selected=account){
   if(selected===account&&guestPreview())return {...account,role:'guest',tournaments:Object.keys(S.tours)};
-  if(!['guest','coach'].includes(selected?.role))return selected;
+  if(!['guest','coach','parent'].includes(selected?.role))return selected;
   const events=new Set(selected.tournaments);
   for(const team of Object.values(S.teams))if(team.tour&&team.coach===selected.id)events.add(team.tour);
+  // A coach's yes opens every tournament that player is in.
+  if(selected.role==='parent'&&selected===account)for(const id of kidIds())for(const team of Object.values(S.teams))if(team.tour&&(team.roster||[]).some(player=>player.playerId===id))events.add(team.tour);
   for(const ticket of Object.values(S.tix))if(ticket.buyer===selected.id)events.add(ticket.tour);
   return {...selected,tournaments:[...events]};
 }
@@ -1914,7 +1916,7 @@ function render(){
     }else main.innerHTML=content;
     grid.refresh();
     flyHomeShot();
-    playHomeLive($('.home-live'),$('.home-live')&&demoStory(),esc);
+    playHomeLive($('.home-live'),$('.home-live')&&heroStory,esc);
     playHomeSeason($('.home-season'));
     const courtBoard=main.querySelector('#court-board');
     if(courtBoard)main.querySelector('#court-board-hint').hidden=courtBoard.scrollWidth<=courtBoard.clientWidth;
@@ -2524,10 +2526,18 @@ const A={
   gamesView:({id})=>{ctx.gv=id;render();remember()},
   gamesMine:({id})=>{ctx.gmine=id;render();remember()},
   followFind:({id})=>followDialog(id),
-  followPick:({id})=>{if(!followsTeam(id)){followStore.write(me,followTeam(followStore.read(me),id));render();toast(`You’re following ${tName(id)}.`)}teamDialog(id)},
+  // On Home and Games the page itself changes to the new team. Anywhere else, that team opens.
+  followPick:({id})=>{
+    if(followsTeam(id))return teamDialog(id);
+    followStore.write(me,followTeam(followStore.read(me),id));
+    const stays=account?.role==='parent'&&!account.real&&['home','games','join'].includes(tab);
+    if(stays){closeM();if(tab==='join'){tab='home';gameRoute('',{view:currentView()})}const key=gamesTeams().find(team=>team.entries.some(item=>item.id===id))?.key;ctx.homeTeam=ctx.gmine=key;ctx.homePlayer=''}
+    render();toast(`You’re following ${tName(id)}.`);
+    if(stays){scrollTo(0,0);$('#main h1')?.focus({preventScroll:true})}else teamDialog(id);
+  },
+  coachInvite:({id})=>coachInvite(id),
+  playerAdd:({id})=>{openJoin(`team-${id}`);render();gameRoute('',{push:true,view:currentView()});scrollTo(0,0);$('#join-form [name=player]')?.focus({preventScroll:true})},
   followToggle:({id})=>{const on=followsTeam(id);followStore.write(me,(on?unfollowTeam:followTeam)(followStore.read(me),id));render();teamDialog(id);$('#modal [data-act=followToggle]')?.focus();toast(on?`You stopped following ${tName(id)}.`:`You’re following ${tName(id)}.`)},
-  followPlayer:({id,b})=>{followStore.write(me,pickPlayer(followStore.read(me),id,b));render();teamDialog(id);[...document.querySelectorAll('#modal [data-act=followPlayer]')].find(button=>button.dataset.b===b)?.focus()},
-  followStats:d=>A.playerOpen({id:d.b,b:d.id}),
   playerOpen:({id,b:team})=>{
     if(!seesPlayer(team))return;
     saveCurrentView({fromPlayer:id});
@@ -2554,10 +2564,11 @@ const A={
     // A season high or one of the last five leads to that game's shots.
     $('.player-shooting-block')?.scrollIntoView({block:'start',behavior:calm()?'auto':'smooth'});
   },
-  homePlayer:({id})=>{ctx.homePlayer=id;if(account?.children?.includes(id))ctx.homeSide='';render()},
+  homePlayer:({id})=>{ctx.homePlayer=id;if(kidIds().includes(id))ctx.homeSide='';render()},
+  homeTeam:({id})=>{ctx.homeTeam=id;ctx.homePlayer='';render()},
   homeSide:({id})=>{ctx.homeSide=id;ctx.homePlayer='';render()},
   homeSpan:({id})=>showSpan(id,$('.home-season'),render),
-  homePause:()=>{const off=pauseHomeLive(),button=$('.hl-pause');button.innerHTML=icon(off?'play':'pause');button.setAttribute('aria-label',`${off?'Play':'Pause'} the demo`)},
+  homePause:()=>{const off=pauseHomeLive(),button=$('.hl-pause');button.innerHTML=icon(off?'play':'pause');button.setAttribute('aria-label',button.getAttribute('aria-label').replace(/^\w+/,off?'Play':'Pause'))},
   playerShots:({id})=>{person={...person,view:id};render();saveCurrentView()},
   goHome:()=>A.tab({id:places()[0][0]}),
   tab:d=>{
@@ -4942,14 +4953,24 @@ const followStore=followingStore(()=>localStorage);
 const canFollow=()=>role()==='player'&&!leagueSpace();
 const following=()=>canFollow()?followStore.read(me).filter(({team})=>S.teams[team]&&tournamentVisible(S.tours[S.teams[team].tour])):[];
 const followsTeam=id=>following().some(item=>item.team===id);
-// Coaches see full names on their own team, and so do parents with a child linked to it. Anyone can follow a team
-// without approval, so followers see "Alex E." Every other team shows jersey numbers. Directors and staff see every name.
+// A parent's own players: linked to their account, or on a team whose coach said yes.
+const kidIds=()=>[...new Set([...account?.children||[],...account&&!account.real?myPlayers().filter(item=>item.status==='in'&&item.playerId).map(item=>item.playerId):[]])];
+// A parent who has no team yet sees what a visitor sees, with Find your team as the main button.
+const newParent=()=>account?.role==='parent'&&!account.real&&canFollow()&&!hosted&&!guestPreview()&&!following().length&&!myPlayers().length&&!account.children?.length;
+const seesDemo=()=>!hosted&&!leagueSpace()&&(!account||newParent());
+// The demo's players are made up, so everyone can read their names in it.
+let inDemo=false;
+const withNames=work=>{const was=inDemo;inDemo=true;try{return work()}finally{inDemo=was}};
+// Coaches see full names on their own team, and so do parents once the coach says yes. Anyone can follow a team without
+// being asked who they are, so followers see jersey numbers, like on every other team. Directors and staff see every name.
 hideNames(id=>{
   const team=S.teams[id];
+  if(inDemo&&S.tours[team?.tour]?.sample)return false;
   // Demo players are made up, so a visitor can read their names.
   if(!account&&!hosted&&S.tours[team?.tour]?.sample)return false;
-  if(!team?.tour||role()!=='player'||mineT(team)||(team.roster||[]).some(player=>(account?.children||[]).includes(player.playerId)))return false;
-  return followsTeam(id)?'short':true;
+  if(!team?.tour||role()!=='player'||mineT(team))return false;
+  const kids=kidIds();
+  return !(team.roster||[]).some(player=>kids.includes(player.playerId));
 });
 const isBasketballEvent=T=>/^basketball$/i.test(S.sports[T.sport]?.name?.trim());
 const canPickPlayer=T=>isBasketballEvent(T)&&canSeeTournamentStats(gameDayAccount(),T.id);
@@ -4962,24 +4983,13 @@ function followPrompt(tour=''){
     <ul>${shown.map(team=>`<li><button type="button" data-act="followPick" data-id="${esc(team.id)}" aria-label="Follow ${esc(team.name)}">${crest(team.id,team.name)}<span>${esc(team.name)}</span></button></li>`).join('')}
     ${teams.length>shown.length?`<li><button type="button" data-act="followFind" data-id="${esc(tour)}"><i>${icon('people')}</i><span>All teams</span></button></li>`:''}</ul></section>`;
 }
-// A fan's player: the game being played now, or their last one.
-function playerLine(T,team,id){
-  const player=teamReport(tGames(T.id),S.teams,team.id,true).players.find(row=>row.id===id);
-  if(!player)return null;
-  const live=player.games.find(entry=>entry.row.outcome==='live'),playing=tGames(T.id).some(g=>g.status==='live'&&[g.home,g.away].includes(team.id)),last=live||player.games.at(-1);
-  const line=last?[pl1(last.points,'point'),pl1(last.rebounds,'rebound'),pl1(last.assists,'assist')].join(' · '):'';
-  return {player,text:playing&&!live?'Playing now. No stats yet.':last?`${live?'This game':'Last game'}: ${line}`:'Stats show up here once games start.',live:Boolean(live)};
-}
 function followingCard(){
   const list=following();
   if(!list.length)return '';
-  return block('Following',`<ul class="follow-card">${list.map(({team:id,player})=>{
+  return block('Following',`<ul class="follow-card">${list.map(({team:id})=>{
     const team=S.teams[id],T=S.tours[team.tour],rows=rankTeams(lgTeams(team.league),lgGames(team.league)),record=rows.find(row=>row.t.id===id);
-    const line=player&&canPickPlayer(T)?playerLine(T,team,player):null;
     return `<li style="${matchColors(id,id)}"><button type="button" class="team-tile" data-act="tTeam" data-id="${esc(id)}" aria-label="Open ${esc(team.name)}">
-      ${crest(id,team.name)}<span><b>${esc(team.name)}</b><small>${esc([record?.gp?`${record.w}–${record.l}`:'',S.leagues[team.league]?.name,T.name].filter(Boolean).join(' · '))}</small></span>${goIcon()}</button>
-      ${line?`<button type="button" class="team-tile-player" data-act="followStats" data-id="${esc(id)}" data-b="${esc(player)}" aria-label="Open ${esc(line.player.name)}’s stats">
-      <span class="follow-number">${esc(line.player.number||'–')}</span><span><b>${esc(line.player.name)}</b><small>${esc(line.text)}</small></span>${goIcon()}</button>`:''}</li>`}).join('')}</ul>`,`<button type="button" class="ghost see-all" data-act="followFind">Add a team${icon('plus')}</button>`);
+      ${crest(id,team.name)}<span><b>${esc(team.name)}</b><small>${esc([record?.gp?`${record.w}–${record.l}`:'',S.leagues[team.league]?.name,T.name].filter(Boolean).join(' · '))}</small></span>${goIcon()}</button></li>`}).join('')}</ul>`,`<button type="button" class="ghost see-all" data-act="followFind">Add a team${icon('plus')}</button>`);
 }
 // Every team this person could follow, by tournament. Choosing one opens its page, where they can pick their player.
 function followDialog(tour){
@@ -4989,7 +4999,8 @@ function followDialog(tour){
     ${events.length?'<label class="vh" for="follow-query">Team name</label><input id="follow-query" type="search" placeholder="Team name" autocomplete="off">':''}
     <div class="follow-list">${events.map(T=>`<section><h4>${esc(T.name)}</h4><ul class="rows">${tTeams(T.id).sort((a,b)=>a.name.localeCompare(b.name)).map(team=>`<li data-search="${esc(gameDayModule.searchText([team.name,team.club,S.leagues[team.league]?.name].filter(Boolean).join(' ')))}">
       <button type="button" class="row-open" data-act="followPick" data-id="${esc(team.id)}" aria-label="${followsTeam(team.id)?'Open':'Follow'} ${esc(team.name)}"></button>${crest(team.id,team.name)}<span><span class="who-name">${esc(team.name)}</span><span class="sub-line">${esc(S.leagues[team.league]?.name||'')}</span></span><span class="row-end">${followsTeam(team.id)?`<span class="muted">Following</span>`:goIcon()}</span></li>`).join('')}</ul></section>`).join('')}</div>
-    <p class="muted follow-none" role="status"${events.length?' hidden':''}>${events.length?'No teams match that name.':'Teams show up here once a tournament is published.'}</p>`);
+    <p class="muted follow-none" role="status"${events.length?' hidden':''}>${events.length?'No teams match that name.':'Teams show up here once a tournament is published.'}</p>
+    ${account?.real||hosted?'':'<div class="follow-missing"><span>Can’t find your team?</span><button type="button" class="ghost" data-act="coachInvite">Invite the coach</button></div>'}`);
   sh.classList.add('follow-dialog');
   const input=sh.querySelector('#follow-query');
   input?.addEventListener('input',()=>{
@@ -5005,7 +5016,7 @@ const eventGames=()=>arr('games').filter(g=>g.tour&&g.home&&g.away&&!S.tours[g.t
 const seeAll=(id,label)=>`<button type="button" class="ghost see-all" data-act="tab" data-id="${id}">${label}${icon('right')}</button>`;
 const keepsScore=game=>offish()&&gameDay.canOpen(game)&&S.tours[game.tour]?.status!=='complete';
 /* The one game that matters most right now, with one button. */
-function leadGame(game,ours){
+function leadGame(game,ours,{top='',below=''}={}){
   const live=game.status==='live',over=done(game),saved=showingSavedSchedule(),winner=over?result(game)?.winner:'';
   const mine=ours&&followedTeams(game.tour).find(team=>[game.home,game.away].includes(team.id)),named=mine&&canFollow()?`${esc(mine.name)}: `:'';
   const title=named+(live?(saved?'In progress when last saved':named&&hosted?'playing now':liveScheduleLabel()):over?(named?'latest result':'Latest result'):named?'next game':ours?'Your next game':'Next game');
@@ -5023,11 +5034,11 @@ function leadGame(game,ours){
   const pitch=!account&&!hosted&&!named;
   const words=pitch?`<div><h2 id="home-hero-title">Every shot,<br>tracked.</h2><p>AI cameras at the hoop turn every game into live scores, shot maps and stats.</p></div>
       <div class="home-hero-actions">${button.replace(label,live?'Watch the live game':label)}<button type="button" class="btn" data-act="tab" data-id="play">Shoot around</button></div>`
-    :`<div><h2 id="home-hero-title" class="home-hero-state">${live&&!saved?'<i class="live-dot"></i>':''}${esc(title)}${chip&&(live||game.status==='forfeit')?`<span>${esc(chip)}</span>`:''}</h2>
+    :`<div>${top}<h2 id="home-hero-title" class="home-hero-state">${live&&!saved?'<i class="live-dot"></i>':''}${esc(title)}${chip&&(live||game.status==='forfeit')?`<span>${esc(chip)}</span>`:''}</h2>
       <ol class="home-hero-teams">${row(game.home,0)}${row(game.away,1)}</ol>
       <p>${points?'':`<b>${esc([day,when].filter(Boolean).join(', '))}</b>`}${detail}</p></div>${button?`<div class="home-hero-actions">${button}</div>`:''}`;
   return `<section class="home-hero lead-game${live&&!saved?' live':''}${pitch?' pitch':''}" aria-labelledby="home-hero-title"><div class="home-hero-in"><div class="home-court">${floor}</div>
-    <div class="home-hero-text">${words}</div>${pitch?`<div class="home-hero-chip"><b>${esc(title)}</b>${courtAgenda([game],'',{day:true,list:true})}</div>`:''}</div></section>`;
+    <div class="home-hero-text">${words}</div>${pitch?`<div class="home-hero-chip"><b>${esc(title)}</b>${courtAgenda([game],'',{day:true,list:true})}</div>`:''}</div>${below}</section>`;
 }
 const shotsOf=game=>(game.scoring?.events||[]).filter(event=>event.type==='shot'&&event.spot&&!event.voided);
 // Once for each new shot, never again on a redraw.
@@ -5052,7 +5063,7 @@ function posterRow(events,detail){
 }
 // Coaches, parents and anyone with their own account see their own games, and the tournaments those teams are in.
 // Everyone else, such as a visitor, sees everything that's on.
-const ownGamesOnly=()=>role()==='player'&&Boolean(account)&&!hosted&&!guestPreview()&&!leagueSpace()&&(account.real||account.role==='coach'||account.children?.length>0);
+const ownGamesOnly=()=>role()==='player'&&Boolean(account)&&!hosted&&!guestPreview()&&!leagueSpace()&&(account.real||account.role==='coach'||account.role==='parent'&&!newParent());
 const childTeams=id=>[...new Set(arr('tours').filter(T=>tournamentVisible(T)&&!T.archive).flatMap(T=>tTeams(T.id)).filter(team=>(team.roster||[]).some(player=>player.playerId===id)).map(team=>team.name))].join(' · ');
 // Their teams or players, then their games, then what else is on in the same tournaments.
 // Two short lists side by side, or one by itself as cards.
@@ -5075,21 +5086,22 @@ function statsBlock(teams){
 }
 // What a visitor sees first: a demo tournament's game, told shot by shot. Its players are made up.
 const demoStory=()=>{
-  if(account||hosted||leagueSpace())return null;
+  if(!seesDemo())return null;
   const games=eventGames().filter(game=>S.tours[game.tour].sample&&['live','final'].includes(game.status)&&countsForPlayers(game)&&gameDay.canOpen(game)).reverse();
-  for(const game of [...games.filter(game=>game.status==='live'),...games]){const story=storyOf(game,S.teams);if(story)return story}
+  for(const game of [...games.filter(game=>game.status==='live'),...games]){const story=withNames(()=>storyOf(game,S.teams));if(story)return story}
   return null;
 };
 // A demo player with a season behind them. Working it out takes a while, so it's only done again when a result changes.
 let seasonKnown={key:''};
 const demoSeason=()=>{
-  if(account||hosted||leagueSpace())return null;
+  if(!seesDemo())return null;
   const visible=game=>game.status==='final'&&Boolean(S.tours[game.tour]?.sample)&&countsForPlayers(game);
   const key=Object.values(S.games).filter(visible).map(game=>[game.id,game.hs,game.as].join()).join('|');
-  if(key!==seasonKnown.key)seasonKnown={key,story:key?seasonStory(S,visible,demoStory()?.names.home):null};
+  if(key!==seasonKnown.key)seasonKnown={key,story:key?withNames(()=>seasonStory(S,visible,demoStory()?.names.home)):null};
   return seasonKnown.story;
 };
 function visitorHero(story){
+  if(account)return homeLive({story,esc,actions:`<button type="button" class="pri lead-main" data-act="followFind">Find your team</button><button type="button" class="btn" data-act="gdOpen" data-id="${esc(story.game.id)}">Watch the ${story.game.status==='live'?'live ':''}game</button>`});
   return homeLive({story,esc,actions:`<button type="button" class="pri lead-main" data-act="gdOpen" data-id="${esc(story.game.id)}">Watch the ${story.game.status==='live'?'live ':''}game</button><button type="button" class="btn" data-act="tab" data-id="play">Shoot around</button>`});
 }
 function ownHome({lead,live,next,results,ours,teams,several,tiles,kids,tournaments}){
@@ -5112,14 +5124,66 @@ function ownHome({lead,live,next,results,ours,teams,several,tiles,kids,tournamen
     ${others}${tournaments}
   </div>`;
 }
+/* A parent's Home is the visitor's Home about their own team: the game on now or their last one, then the season.
+   Their player comes in once the coach says yes. */
+let heroStory=null;
+const squadWithCoach=team=>{const id=team.squad?.id||team.entries.map(item=>item.squad).find(id=>S.squads?.[id]?.coach);return id&&S.squads[id]?{...S.squads[id],id}:null};
+const firstName=name=>String(name||'').trim().split(/\s+/)[0];
+function playerAsk(team,approved){
+  if(approved)return `<h3>${esc(firstName(approved.name))}</h3><p>Stats show up here after the first game.</p>`;
+  const squad=squadWithCoach(team),waiting=squad&&myPlayers().find(item=>item.squad===squad.id&&item.status==='waiting');
+  if(waiting)return `<h3>Sent to the coach</h3><p>${esc(firstName(waiting.player))}’s stats show up here once ${esc(coachOf(squad))} says yes.</p><button type="button" class="btn" data-act="playerLeave" data-id="${esc(waiting.id)}">Take back request</button>`;
+  return squad?'<h3>Your player</h3><p>See their points, shots and heat map.</p>'+`<button type="button" class="pri" data-act="playerAdd" data-id="${esc(squad.id)}">Add your player</button>`
+    :`<h3>Your player</h3><p>The coach isn’t on QuantaTracker yet.</p><button type="button" class="pri" data-act="coachInvite" data-id="${esc(team.entries[0]?.id||'')}">Invite the coach</button>`;
+}
+function parentHome(teams){
+  const team=teams.find(item=>item.key===ctx.homeTeam)||teams[0],entry=S.teams[team.id]||team.entries[0],ids=teamIds(team);
+  const mine=game=>ids.has(game.home)||ids.has(game.away),kids=kidIds();
+  const onTeam=Object.values(S.teams).filter(item=>ids.has(item.id)).flatMap(item=>rosterFor(item)).filter((player,i,all)=>kids.includes(player.id)&&all.findIndex(other=>other.id===player.id)===i);
+  const kid=onTeam.find(player=>player.id===ctx.homePlayer)||onTeam[0];
+  const games=Object.values(S.games).filter(game=>mine(game)&&S.tours[game.tour]&&(!S.tours[game.tour].archive||S.tours[game.tour].sample)).sort(byWhen);
+  const shown=games.filter(game=>!S.tours[game.tour].archive&&(gameDay.canOpen(game)||tournamentVisible(S.tours[game.tour])));
+  const live=shown.find(game=>game.status==='live'),last=games.findLast(game=>game.status==='final'&&countsForPlayers(game)&&shotsOf(game).length);
+  const coming=[...shown.filter(game=>!done(game)&&game.status!=='live'),...team.squad?seasonGames(team.squad).filter(game=>!done(game)):[]].sort(byWhen),next=coming[0];
+  const told=live&&shotsOf(live).length?live:!live&&last;
+  const story=heroStory=told?storyOf(told,S.teams,true):null;
+  const season=entry?teamStory(S,entry,game=>game.status==='final'&&countsForPlayers(game),kid?.id):null;
+  const switcher=teams.length>1?`<div class="seg" role="group" aria-label="Team">${teams.map(item=>`<button type="button" data-act="homeTeam" data-id="${esc(item.key)}" aria-pressed="${item===team}">${esc(item.name)}</button>`).join('')}</div>`:'';
+  let hero='';
+  if(story){
+    const side=ids.has(told.home)?'home':'away';
+    story.live=told===live;
+    if(kid)story.kid={playerId:kid.id,playerName:kid.name,jersey:kid.number,side};else story.ask=playerAsk(team);
+    const opponent=game=>game.season?game.names[game.home===team.squad?.id?'away':'home']:tName(ids.has(game.home)?game.away:game.home),date=next?.when?.slice(0,10),day=date&&[nearDay(date)||shortDay(next.when),next.untimed?'':hm(next.when.slice(11))].filter(Boolean).join(', ');
+    const line=live?`<b>Playing now</b>vs ${esc(opponent(live))}`:next?`<b>${esc(day?`Next: ${day}`:'Next game')}</b>vs ${esc(opponent(next))}${next.location?` · ${esc(next.location)}`:''}`:'No games coming up.';
+    hero=homeLive({story,esc,label:live?'Live':'Last game',titles:{feed:'Play-by-play',feedNote:live?'Every play, as it happens':`${fmtDate(told.when.slice(0,10))}, the last few shots`,playerNote:live?'Right up to the last shot':'In this game'},
+      words:`<div>${switcher}<h2 id="home-hero-title">${esc(team.name)}</h2><p>${line}</p></div>`,
+      actions:`${gameDay.canOpen(told)&&!S.tours[told.tour].archive?`<button type="button" class="pri lead-main" data-act="gdOpen" data-id="${esc(told.id)}">${live?'Watch the game':'See the game'}</button>`:''}<button type="button" class="btn" data-act="tab" data-id="games">All games</button>`});
+  }else{
+    const lead=live||shown.find(game=>!done(game)),ask=`<div class="hl-panels one"><section>${playerAsk(team,kid)}</section></div>`;
+    hero=lead?leadGame(lead,true,{top:switcher,below:ask}):`<section class="home-hero bare" aria-labelledby="home-hero-title"><div class="home-hero-in"><div class="home-hero-text"><div>${switcher}<h2 id="home-hero-title">${esc(team.name)}</h2><p>No games coming up.</p></div></div></div>${ask}</section>`;
+  }
+  const tiles=list=>courtAgenda(list,'',{day:true,list:true,several:true});
+  const scored=team.squad?seasonGames(team.squad).filter(game=>done(game)&&game.hs!=null):[],latest=[...shown.filter(done),...scored].sort(byWhen).reverse().slice(0,3);
+  const event=shown.length&&S.tours[(live||shown.find(game=>!done(game))||shown.at(-1)).tour],others=event?eventGames().filter(game=>game.tour===event.id&&!mine(game)&&!done(game)).sort((a,b)=>(b.status==='live')-(a.status==='live')||byWhen(a,b)).slice(0,3):[];
+  return `<h1 class="vh" tabindex="-1">Home</h1><div class="event-home" data-home="${esc(me)}">${hero}
+    ${season?homeSeason({story:season,esc,people:onTeam}):''}
+    ${pairUp(coming.length?block('Upcoming games',tiles(coming.slice(0,latest.length?3:6)),team.squad?`<button type="button" class="ghost see-all" data-act="seasonOpen" data-id="${esc(team.squad.id)}">Full schedule${icon('right')}</button>`:''):'',latest.length?block('Latest scores',tiles(latest)):'')}
+    ${others.length?block(`More in ${esc(event.name)}`,tiles(others),`<button type="button" class="ghost see-all" data-act="squadSchedule" data-id="${esc(event.id)}">Full schedule${icon('right')}</button>`):''}
+    ${kids.length||myPlayers().length?familyBlock(childRows()):''}${followingCard()||block('Follow another team','',`<button type="button" class="ghost see-all" data-act="followFind">Add a team${icon('plus')}</button>`)}</div>`;
+}
+const childRows=()=>(account?.children||[]).filter(id=>S.people[id]).map(id=>`<li><button type="button" class="row-open" data-act="openChild" data-id="${esc(id)}" aria-label="Open ${esc(nm(id))}’s history"></button>
+      <span><span class="who-name">${esc(nm(id))}</span><span class="sub-line">${esc(childTeams(id)||'Games, stats and shots')}</span></span><span class="row-end">${goIcon()}</span></li>`);
 function eventHome(){
   agendaWarnings=new Map();
+  heroStory=null;
+  if(account?.role==='parent'&&ownGamesOnly()&&!account.real){const teams=gamesTeams();if(teams.length)return parentHome(teams)}
   const all=eventGames(),R=role(),groups=Object.fromEntries(groupAgenda(all,nowS()).map(({key,games})=>[key,games]));
   const {live=[],result:late=[],next=[],done:over=[]}=groups;
   const tours=arr('tours').filter(tournamentVisible),teams=new Set(R==='player'?tours.flatMap(T=>followedTeams(T.id)).map(team=>team.id):[]);
   const ours=game=>teams.has(game.home)||teams.has(game.away),results=[...over].reverse();
   // Someone with their own team sees that team first, even while other games are on.
-  const personal=ownGamesOnly(),story=demoStory(),season=story&&demoSeason();
+  const personal=ownGamesOnly(),story=heroStory=demoStory(),season=story&&demoSeason();
   // A game the coach typed in can come first. Then the list below starts with it.
   const coming=next.find(ours),sooner=personal&&coming&&mySeasonGames().some(game=>!done(game)&&game.when&&game.when<coming.when);
   const lead=personal?live.find(ours)||(sooner?null:coming):live.find(ours)||next.find(ours)||results.find(ours)||live[0]||next[0]||results[0];
@@ -5136,13 +5200,12 @@ function eventHome(){
   const also=wall[0]?.[0]==='Also live'?walls.shift():'',pair=also+pairUp(walls[0]||'',walls[1]||'');
   const phase=T=>{const status=tournamentRegistration(T);return (account?.real&&T.sample?'Demo · ':'')+(R==='admin'?tNext(T).t:status==='open'&&!eventEnded(T)?'Registration open':T.venues?.[0]?.name||T.city||'')};
   const open=tours.filter(T=>T.status!=='complete'&&!eventEnded(T)).sort((a,b)=>(a.start||'9').localeCompare(b.start||'9'));
-  const events=(open.length?open:tours).slice(0,3),children=(account?.children||[]).filter(id=>S.people[id]);
-  const kids=familyBlock(children.map(id=>`<li><button type="button" class="row-open" data-act="openChild" data-id="${esc(id)}" aria-label="Open ${esc(nm(id))}’s history"></button>
-      <span><span class="who-name">${esc(nm(id))}</span><span class="sub-line">${esc(childTeams(id)||'Games, stats and shots')}</span></span><span class="row-end">${goIcon()}</span></li>`));
+  const events=(open.length?open:tours).slice(0,3);
+  const kids=familyBlock(childRows());
   if(personal)return ownHome({lead,live,next,results,ours,teams,several,tiles,kids,tournaments:events.length?block('Tournaments',posterRow(events,phase),tours.length>events.length?seeAll('tours','All tournaments'):''):''});
   return `<h1 class="vh" tabindex="-1">Home</h1><div class="event-home" data-home="${esc(me)}">
-    ${story?visitorHero(story):lead?leadGame(lead,ours(lead)):''}${season?homeSeason({story:season,esc}):''}
-    ${canFollow()&&!teams.size&&tours.some(T=>tTeams(T.id).length)?followPrompt():''}${squadsCard()}${followingCard()}
+    ${story?visitorHero(story):lead?leadGame(lead,ours(lead)):''}${season?withNames(()=>homeSeason({story:season,esc})):''}
+    ${canFollow()&&!teams.size&&!newParent()&&tours.some(T=>tTeams(T.id).length)?followPrompt():''}${squadsCard()}${followingCard()}
     ${offish()&&late.length?block('Needs a result',tiles(late.slice(0,3),true)):''}
     ${theirs.length?block(teams.size===1?`More ${esc(S.teams[[...teams][0]].name)} games`:'More of your teams’ games',tiles(theirs)):''}
     ${pair}${statsBlock()}
@@ -5151,12 +5214,12 @@ function eventHome(){
   </div>`;
 }
 // Until a visitor picks a team, the site shows what following one is like, with the team from the demo game.
-const demoTeam=()=>{if(!canFollow()||account||following().length)return null;const story=demoStory();return story&&S.teams[story.game.home]||null};
+const demoTeam=()=>{if(!canFollow()||account&&!newParent()||following().length)return null;const story=demoStory();return story&&S.teams[story.game.home]||null};
 const plainName=name=>String(name||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 // The teams this person's Games page can be about. A team in several tournaments, or with a season of its own, is one team.
 function gamesTeams(){
   if(role()!=='player'||leagueSpace())return [];
-  const demo=demoTeam(),entered=demo?[demo]:arr('tours').flatMap(T=>followedTeams(T.id)),out=new Map();
+  const demo=demoTeam(),entered=demo?[demo]:arr('tours').filter(T=>!T.archive).flatMap(T=>followedTeams(T.id)),out=new Map();
   for(const squad of scheduleTeams())out.set(squad.id,{key:squad.id,id:squad.id,name:squad.name,squad,entries:[]});
   for(const team of entered){
     const key=team.squad&&out.has(team.squad)?team.squad:`${team.sample?'sample:':team.coach+':'}${plainName(team.name)}`;
@@ -5169,9 +5232,14 @@ function gamesTeams(){
   return [...out.values()];
 }
 // Every game that team has this season, seen from its side. A demo team's games in past demo tournaments come along.
-function teamSeason(team){
+// The same team in every tournament, and in the demo's finished league.
+function teamIds(team){
   const ids=new Set([team.id,team.squad?.id,...team.entries.map(item=>item.id)].filter(Boolean));
   if(team.entries.some(item=>item.sample))for(const item of Object.values(S.teams))if(item.sample&&item.tour&&S.tours[item.tour]?.archive&&plainName(item.name)===plainName(team.name))ids.add(item.id);
+  return ids;
+}
+function teamSeason(team){
+  const ids=teamIds(team);
   const games=[...Object.values(S.games).filter(game=>game.tour&&game.home&&game.away&&(ids.has(game.home)||ids.has(game.away))&&(S.tours[game.tour]?.archive?S.tours[game.tour].sample:gameDay.canOpen(game)||tournamentVisible(S.tours[game.tour]))),...team.squad?seasonGames(team.squad):[]];
   return [...new Map(games.map(game=>[game.id,game])).values()].sort(byWhen).map(game=>{
     const home=ids.has(game.home),other=game[home?'away':'home'],live=game.status==='live',over=done(game),scored=live||over&&game.hs!=null&&game.as!=null,winner=over&&scored?result(game)?.winner:'',own=scored?(home?game.hs:game.as)??0:null,against=scored?(home?game.as:game.hs)??0:null;
@@ -5422,7 +5490,7 @@ function agendaGroups(groups,{limit=Infinity,byDay=false,...options}={}){
     ${courtAgenda(list.slice(0,limit),'',{enter:key==='result',grouped:key==='done'&&day===undefined,...options,...day!==undefined&&{day:false}})}</section>`).join('');
 }
 // Coaches and parents came for their own team's next game, so it sits above the full schedule.
-const followedTeams=tid=>tTeams(tid).filter(team=>mineT(team)||followsTeam(team.id)||(account?.children||[]).some(id=>rosterFor(team).some(player=>player.id===id)));
+const followedTeams=tid=>tTeams(tid).filter(team=>mineT(team)||followsTeam(team.id)||kidIds().some(id=>rosterFor(team).some(player=>player.id===id)));
 function nextGameCard(T,all,listed=[]){
   const teams=role()==='player'?followedTeams(T.id):[];
   if(canFollow()&&!teams.length&&!following().length&&!eventEnded(T)&&T.status!=='complete')return followPrompt(T.id);
@@ -6513,7 +6581,7 @@ async function saveMember(id,change){
 function parentsPart(squad){
   const members=parentsOf(squad.id).sort((a,b)=>(a.status==='in')-(b.status==='in')||a.parentName.localeCompare(b.parentName)),onRoster=item=>squad.roster.find(player=>player.playerId===item.playerId)?.name||item.player;
   return `<section class="squad-parents"><header class="block-head"><h3>Parents</h3><button class="btn sm" type="button" data-act="inviteParents" data-id="${esc(squad.id)}">Invite parents<span class="vh"> to ${esc(squad.name)}</span></button></header>
-    ${members.length?`<ul class="rows">${members.map(item=>`<li><span><span class="who-name">${esc(item.parentName)}</span><span class="sub-line">${item.status==='in'?esc(onRoster(item)):`Wants to join for ${esc(item.player)}${item.number?` #${esc(item.number)}`:''}`}</span></span><span class="row-end">${item.status==='in'
+    ${members.length?`<ul class="rows">${members.map(item=>`<li><span><span class="who-name">${esc(item.parentName)}</span><span class="sub-line">${item.status==='in'?esc(onRoster(item)):`Wants to join for ${esc(item.player)}${item.number?` #${esc(item.number)}`:''}`}</span>${item.email&&item.status!=='in'?`<span class="sub-line">${esc(item.email)} · Verified</span>`:''}</span><span class="row-end">${item.status==='in'
       ?moreMenu([{act:'memberRemove',id:item.id,icon:'close',label:'Remove from team',danger:true}],{name:`More actions for ${item.parentName}`,look:'ghost sm'})
       :`<button class="pri sm" type="button" data-act="memberApprove" data-id="${esc(item.id)}">Review<span class="vh"> ${esc(item.parentName)}</span></button>`}</span></li>`).join('')}</ul>`:'<p class="muted">Parents you approve can see this team’s schedule.</p>'}</section>`;
 }
@@ -6523,22 +6591,18 @@ async function makeInvite(id){
   await store.editCollections(['squadInvites'],()=>({squadInvites:{[id]:{code,coach:me}}}));
   return code;
 }
-async function inviteDialog(id,fresh=false){
-  const squad=squadsNow()[id];
-  if(squad?.coach!==me)return;
-  const code=!fresh&&inviteCode(id)||await makeInvite(id),url=new URL(location.pathname,location.origin);
-  url.searchParams.set('join',code);
-  // One short message that fits in a text. The link comes last, so messaging apps show its picture.
-  const message=`Join ${squad.name} on QuantaTracker to see our schedule: ${url.href}`,phone=matchMedia('(pointer: coarse)').matches,canShare=typeof navigator.share==='function';
-  const sheet=modal(`<div class="gd-sign-head"><h2>Invite parents</h2><button type="button" data-act="close" class="ghost close-x" aria-label="Close">${icon('close')}</button></div>
-    <p class="muted">Text this to your parents or a group chat. You approve each one before they see the schedule.</p>
-    <label class="field">Message<textarea rows="4" data-message>${esc(message)}</textarea></label><p class="err" role="alert"></p>
-    <div class="row">${phone||canShare?`<button type="button" class="pri" data-send>${phone?'Text or share':'Share'}</button>`:''}<button type="button" class="${phone||canShare?'btn':'pri'}" data-copy>Copy message</button><span role="status"></span></div>
-    <div class="invite-more"><button type="button" class="ghost" data-new>Make a new link</button><button type="button" class="ghost" data-off>Turn off link</button></div>`);
+// A short message someone sends themselves, from their own phone or group chat.
+const messageFields=message=>{
+  const phone=matchMedia('(pointer: coarse)').matches,canShare=typeof navigator.share==='function';
+  return `<label class="field">Message<textarea rows="4" data-message>${esc(message)}</textarea></label><p class="err" role="alert"></p>
+    <div class="row">${phone||canShare?`<button type="button" class="pri" data-send>${phone?'Text or share':'Share'}</button>`:''}<button type="button" class="${phone||canShare?'btn':'pri'}" data-copy>Copy message</button><span role="status"></span></div>`;
+};
+function shareMessage(sheet,link){
+  const canShare=typeof navigator.share==='function';
   sheet.classList.add('invite-dialog');
-  const box=sheet.querySelector('[data-message]'),note=sheet.querySelector('[role="status"]'),more=sheet;
-  // A coach can change the words. The link always goes along.
-  const text=()=>{const words=box.value.trim();return words.includes(url.href)?words:`${words} ${url.href}`.trim()};
+  const box=sheet.querySelector('[data-message]'),note=sheet.querySelector('[role="status"]');
+  // They can change the words. The link always goes along.
+  const text=()=>{const words=box.value.trim();return words.includes(link)?words:`${words} ${link}`.trim()};
   const copy=async()=>{
     try{await navigator.clipboard.writeText(text());note.textContent='Copied. Paste it into a text or group chat.'}
     catch{box.value=text();box.focus();box.select();note.textContent='Select and copy the message.'}
@@ -6551,8 +6615,28 @@ async function inviteDialog(id,fresh=false){
     try{await navigator.share({text:text()})}
     catch(error){if(error.name!=='AbortError')await copy()}
   };
-  more.querySelector('[data-new]').onclick=()=>confirmM('Make a new link?',()=>{setTimeout(()=>run(()=>inviteDialog(id,true)))},{summary:'The old link stops working. Parents who already joined stay.',submitLabel:'Make a new link'});
-  more.querySelector('[data-off]').onclick=()=>run(async()=>{
+}
+// For a team whose coach has no account yet, or that isn't here at all.
+function coachInvite(id){
+  const name=S.teams[id]?.name,link=`${location.origin}/`;
+  const sheet=modal(`<div class="gd-sign-head"><h2>Invite the coach</h2><button type="button" data-act="close" class="ghost close-x" aria-label="Close">${icon('close')}</button></div>
+    <p class="muted">Text this to your coach.</p>${messageFields(`Hi Coach! ${name?`${name} is on QuantaTracker.`:'Can you add our team to QuantaTracker?'} Parents can see live scores, shots and stats once you ${name?'make an account':'join'}: ${link}`)}`);
+  shareMessage(sheet,link);
+}
+async function inviteDialog(id,fresh=false){
+  const squad=squadsNow()[id];
+  if(squad?.coach!==me)return;
+  const code=!fresh&&inviteCode(id)||await makeInvite(id),url=new URL(location.pathname,location.origin);
+  url.searchParams.set('join',code);
+  // One short message that fits in a text. The link comes last, so messaging apps show its picture.
+  const message=`Join ${squad.name} on QuantaTracker to see our schedule: ${url.href}`;
+  const sheet=modal(`<div class="gd-sign-head"><h2>Invite parents</h2><button type="button" data-act="close" class="ghost close-x" aria-label="Close">${icon('close')}</button></div>
+    <p class="muted">Text this to your parents or a group chat. You approve each one before they see the schedule.</p>
+    ${messageFields(message)}
+    <div class="invite-more"><button type="button" class="ghost" data-new>Make a new link</button><button type="button" class="ghost" data-off>Turn off link</button></div>`);
+  shareMessage(sheet,url.href);
+  sheet.querySelector('[data-new]').onclick=()=>confirmM('Make a new link?',()=>{setTimeout(()=>run(()=>inviteDialog(id,true)))},{summary:'The old link stops working. Parents who already joined stay.',submitLabel:'Make a new link'});
+  sheet.querySelector('[data-off]').onclick=()=>run(async()=>{
     if(account.real){await cloud.removeInvite(id);const {[id]:_,...rest}=cloudInvites;cloudInvites=rest}
     else await store.editCollections(['squadInvites'],()=>({squadInvites:{[id]:null}}));
     closeM();toast('Link turned off. Parents who already joined stay.');
@@ -6570,19 +6654,22 @@ function approveForm(id){
       await saveWithSquads(['teams','tours','games'],records=>{const saved=saveSquadRecords(records,{id:squad.id,before:roster,after:[...roster,player]});return {squads:saved.squads,teams:saved.teams}});
     }
     await saveMember(id,{status:'in',playerId});
-    toast(`${member.parentName} can see the schedule now.`);
-  },{sub:'Approve',intro:`They asked to join for <b>${esc(member.player)}</b>${member.number?` #${esc(member.number)}`:''}. Only approve people you know.`,left:'<button type="button" class="ghost danger" data-decline>Decline</button>'});
+    toast(`${member.parentName} can see the team now.`);
+  },{sub:'Approve',intro:`${member.email?`<b>${esc(member.parentName)}</b> (${esc(member.email)}, verified) says <b>${esc(member.player)}</b>${member.number?` #${esc(member.number)}`:''} is their kid. ${same?'That name is on your roster.':'That name isn’t on your roster.'}`:`They asked to join for <b>${esc(member.player)}</b>${member.number?` #${esc(member.number)}`:''}.`} Only approve people you know.`,left:'<button type="button" class="ghost danger" data-decline>Decline</button>'});
   sheet.querySelector('[data-decline]').onclick=()=>run(async()=>{await saveMember(id,null);closeM();toast('Request declined.')});
 }
 // The page a coach's link opens.
 let joinCode='',invitedTo;
-function openJoin(value){joinCode=String(value||'').toLowerCase().replace(/[^0-9a-f]/g,'').slice(0,32);invitedTo=undefined;tab='join'}
+// A parent who followed a demo team asks from there, without a link.
+const fromTeam=()=>joinCode.startsWith('team-');
+function openJoin(value){joinCode=/^team-[\w-]+$/.test(value||'')?value:String(value||'').toLowerCase().replace(/[^0-9a-f]/g,'').slice(0,32);invitedTo=undefined;tab='join'}
 async function findInvite(){
   const code=joinCode;
   invitedTo=null;
   let found;
   try{
-    if(cloud.available)found=await cloud.openInvite(code);
+    if(fromTeam()){const id=code.slice(5);found=S.squads?.[id]&&!account?.real?teamFor({...S.squads[id],id}):null}
+    else if(cloud.available)found=await cloud.openInvite(code);
     else{const [id]=Object.entries(S.squadInvites||{}).find(([,invite])=>invite.code===code)||[];found=id&&S.squads[id]?teamFor({...S.squads[id],id}):null}
   }catch(error){found={problem:errMsg(error)}}
   if(code===joinCode){invitedTo=found||{missing:true};queue()}
@@ -6596,11 +6683,11 @@ function familyBlock(rows){
   return account?.role==='parent'&&(!account.real||cloudLoaded&&!cloudProblem)?`<section class="card empty"><h2>Join your player’s team</h2><p class="muted">Ask the coach for their team link, then open it on this device.</p><button class="pri" type="button" data-act="joinOpen">I have a link</button></section>`:'';
 }
 V.join=()=>{
-  if(!joinCode)return `<div class="join-page"><div class="gd-heading"><h1 tabindex="-1">Join a team</h1></div><form class="card" id="join-link"><label class="field">Team link from the coach<input name="link" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Paste it here"></label><p class="err" role="alert"></p><button class="pri">Continue</button></form></div>`;
+  if(!joinCode)return `<div class="join-page"><div class="gd-heading"><h1 tabindex="-1">Join a team</h1></div><form class="card" id="join-link"><label class="field">Team link from the coach<input name="link" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Paste it here"></label><p class="err" role="alert"></p><button class="pri">Continue</button></form>${account?.role==='parent'&&!account.real?'<div class="follow-missing"><span>No link?</span><button type="button" class="ghost" data-act="followFind">Find your team</button></div>':''}</div>`;
   if(invitedTo===undefined)findInvite();
   if(!invitedTo||account?.real&&!cloudLoaded)return workspaceHeading('Join a team')+'<p class="muted" role="status">Opening your invite…</p>';
   if(invitedTo.missing||invitedTo.problem)return `<div class="join-page"><section class="card empty"><h1 tabindex="-1">${invitedTo.problem?'This link didn’t open':'This link no longer works'}</h1><p class="muted">${esc(invitedTo.problem||'Ask the coach for a new one.')}</p>${invitedTo.problem?'<button class="pri" type="button" data-act="joinRetry">Try again</button>':'<button class="btn" type="button" data-act="joinOpen">Use another link</button>'}</section></div>`;
-  const team=invitedTo,mine=myPlayers().filter(item=>item.squad===team.id),signedIn=cloud.available?account?.real:Boolean(account),own=squadsNow()?.[team.id]?.coach===me&&signedIn;
+  const team=invitedTo,mine=myPlayers().filter(item=>item.squad===team.id),signedIn=cloud.available&&!fromTeam()?account?.real:Boolean(account),own=squadsNow()?.[team.id]?.coach===me&&signedIn;
   const demo=!cloud.available&&account?.id!=='demo-parent'?'<button class="pri" type="button" data-act="joinDemo">Continue as the demo parent</button>':'';
   const body=own?`<h2>This is your team’s link</h2><p class="muted">Send it to your parents. This is the page they’ll see.</p>${demo}`
     :!signedIn?`<h2>See your player’s schedule</h2><p class="muted">Sign in, then tell ${esc(coachOf(team))} which player is yours.</p>${cloud.available?'<button class="pri" type="button" data-act="joinSignIn">Sign in or create an account</button>':demo}`
@@ -6608,7 +6695,7 @@ V.join=()=>{
     :`${mine.length?`<ul class="rows">${mine.map(playerRow).join('')}</ul>${mine.some(item=>item.status==='in')?`<button class="pri" type="button" data-act="seasonOpen" data-id="${esc(team.id)}">See the schedule</button>`:`<p class="muted">You’ll see the schedule once ${esc(coachOf(team))} says yes.</p>`}`:''}
       <form id="join-form"><h2>${mine.length?'Another player on this team?':'Who’s your player?'}</h2>${account.real?'<p class="muted">We’re still testing. Please use made-up player names for now.</p>':''}
         <div class="join-fields"><label class="field">Player’s name<input name="player" required maxlength="80" autocomplete="off" placeholder="First and last name"></label><label class="field">Jersey number<input name="number" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="Optional" data-digits></label></div>
-        <p class="err" role="alert"></p><button class="${mine.length?'btn':'pri'}">Ask to join</button></form>`;
+        ${account.real||!account.email?'':`<p class="muted">${esc(coachOf(team).replace(/^the/,'The'))} will see your name and email, ${esc(account.email)}.</p>`}<p class="err" role="alert"></p><button class="${mine.length?'btn':'pri'}">Ask the coach</button></form>`;
   return `<div class="join-page"><section class="team-hero squad" aria-labelledby="join-team"><header class="team-band" style="${nameColors(team.name)}"><div class="team-dialog-head">${crest(team.id,team.name)}<div><h1 id="join-team" tabindex="-1">${esc(team.name)}</h1><p>${esc([team.club,team.coachName?coachOf(team):''].filter(Boolean).join(' · ')||'You’re invited')}</p></div></div></header><div class="join-body">${body}</div></section></div>`;
 };
 function useJoinLink(sheet){
@@ -6626,10 +6713,13 @@ async function askToJoin(sheet){
   button.disabled=true;
   try{
     if(account.real){await cloud.joinTeam({code:joinCode,player,number});await loadSquads().catch(()=>{})}
-    else await store.editCollections(['squadMembers'],()=>({squadMembers:{[crypto.randomUUID()]:{squad:team.id,parent:me,parentName:nm(me),player,number,playerId:'',status:'waiting'}}}));
+    else await store.editCollections(['squadMembers'],()=>({squadMembers:{[crypto.randomUUID()]:{squad:team.id,parent:me,parentName:nm(me),...account.email&&{email:account.email},player,number,playerId:'',status:'waiting'}}}));
+    // Their Home shows that team while they wait.
+    if(account.role==='parent'&&!account.real){const entry=arr('teams').find(item=>item.squad===team.id&&tournamentVisible(S.tours[item.tour])&&!S.tours[item.tour].archive);if(entry){followStore.write(me,followTeam(followStore.read(me),entry.id));ctx.homeTeam=gamesTeams().find(item=>item.entries.some(({id})=>id===entry.id))?.key}}
     sheet.reset();
-    toast(`Sent. ${coachOf(team).replace(/^the/,'The')} will confirm it’s you.`);
-    render();
+    toast(account.real?`Sent. ${coachOf(team).replace(/^the/,'The')} will confirm it’s you.`:'Sent to the coach.');
+    // The answer shows up on Home, where the team is.
+    if(fromTeam()){tab='home';gameRoute('',{view:currentView()});render();scrollTo(0,0);$('#main h1')?.focus({preventScroll:true})}else render();
   }catch(error){problem.textContent=errMsg(error)}
   finally{button.disabled=false}
 }
@@ -7069,16 +7159,16 @@ function teamDialog(id){
       g.status==='forfeit'?`<b class="${g.forfeit===id?'team-loss':'team-win'}">${g.forfeit===id?'Forfeit loss':'Forfeit win'}</b>`:`<span class="muted">${esc((g.location||'Court TBD').split(' · ').at(-1))}</span>`;
     return `<li>${crest(g[opponent],teamLabel(g,opponent))}<span>${g[opponent]?`<button class="team-link" type="button" data-act="tTeam" data-id="${esc(g[opponent])}">${esc(tName(g[opponent]))}</button>`:esc(teamLabel(g,opponent))}<small>${g.stage==='playoff'?`${esc(gTag(g))} · `:''}${esc(fmtWhen(g.when)||'Time TBD')}</small></span><span class="team-game-result">${status}</span></li>`;
   };
-  const fan=canFollow()&&!mine,follow=fan&&following().find(item=>item.team===id),picking=follow&&canPickPlayer(T);
-  // A player opens their season, unless the fan is choosing which one to follow.
+  const fan=canFollow()&&!mine,follow=fan&&following().find(item=>item.team===id);
+  // A player opens their season.
   const stats=canPickPlayer(T);
-  const rosterRow=player=>picking?`<li><button type="button" class="follow-pick" data-act="followPlayer" data-id="${esc(id)}" data-b="${esc(player.id)}" aria-pressed="${player.id===follow.player}"><b>${esc(player.number||'–')}</b><span>${esc(player.name)}</span>${player.id===follow.player?`<small>My player</small>${icon('check')}`:''}</button></li>`:stats?`<li><button type="button" class="follow-pick" data-act="playerOpen" data-id="${esc(player.id)}" data-b="${esc(id)}"><b>${esc(player.number||'–')}</b><span>${esc(player.name)}</span>${icon('right')}</button></li>`:`<li><b>${esc(player.number||'–')}</b><span>${esc(player.name)}</span></li>`;
+  const rosterRow=player=>stats?`<li><button type="button" class="follow-pick" data-act="playerOpen" data-id="${esc(player.id)}" data-b="${esc(id)}"><b>${esc(player.number||'–')}</b><span>${esc(player.name)}</span>${icon('right')}</button></li>`:`<li><b>${esc(player.number||'–')}</b><span>${esc(player.name)}</span></li>`;
   const paid=entryPaid(T,t),due=entryDue(T,t);
   const entry=fee||paid?`<div class="team-entry"><div class="row sp"><b>Entry fee · ${money(fee)}</b>${entryPill(T,t)}</div><span class="muted">${entryState(T,t)==='paid'?'Paid in full':paid?`${money(paid)} paid · ${money(due)} still due`:`${money(due)} due`}</span></div>`:'';
   const sh=modal(`<header class="team-band" style="${matchColors(id)}">${arenaMark(id)}<div class="team-dialog-head">${crest(id)}<div><h3>${esc(t.name)}</h3><p>${esc(L?.name||'')}${t.pool?'&nbsp;· Pool '+esc(t.pool):''}${t.club?'&nbsp;· '+esc(t.club):''}</p></div><button class="ghost close-x" type="button" data-act="close" aria-label="Close">${icon('close')}</button></div>
     <dl class="team-stats"><div><dt>Record</dt><dd>${record?.gp?`${record.w}-${record.l}`:'0-0'}</dd></div><div><dt>Point differential</dt><dd>${record?.gp?(record.diff>0?'+':'')+record.diff:'–'}</dd></div><div><dt>${t.pool?'Pool '+esc(t.pool):'Division'}</dt><dd>${place&&record?.gp?ordinalPlace(place):'–'}</dd></div><div><dt>Players</dt><dd>${roster.length}</dd></div></dl></header>
     ${admin?`<div class="team-contact"><p><b>Coach</b> ${esc(t.coachName||'Not given')}</p><p class="muted">${t.email?esc(t.email):'No email'}${t.phone?' · '+esc(t.phone):''}</p>${entry}</div>`:''}
-    <div class="team-dialog-cols"><section><h4>Roster</h4>${picking&&roster.length&&!follow.player?'<p class="muted follow-hint">Here for one player? Tap their name to see their stats on Home.</p>':''}${roster.length&&roster.every(player=>isNumberOnly(player.name)||player.name==='Player')?`<p class="roster-numbers">${roster.map(player=>stats?`<button type="button" data-act="playerOpen" data-id="${esc(player.id)}" data-b="${esc(id)}">${esc(player.name)}</button>`:`<b>${esc(player.name)}</b>`).join('')}</p>`:roster.length?`<ol class="team-roster">${roster.map(rosterRow).join('')}</ol>`:'<p class="muted">No players added yet.</p>'}</section>
+    <div class="team-dialog-cols"><section><h4>Roster</h4>${roster.length&&roster.every(player=>isNumberOnly(player.name)||player.name==='Player')?`<p class="roster-numbers">${roster.map(player=>stats?`<button type="button" data-act="playerOpen" data-id="${esc(player.id)}" data-b="${esc(id)}">${esc(player.name)}</button>`:`<b>${esc(player.name)}</b>`).join('')}</p>`:roster.length?`<ol class="team-roster">${roster.map(rosterRow).join('')}</ol>`:'<p class="muted">No players added yet.</p>'}</section>
     <section><h4>Games</h4>${games.length?`<ul class="tg-page">${games.map(gameRow).join('')}</ul>`:'<p class="muted">Not on the schedule yet.</p>'}</section></div>
     ${admin||mine||fan||tGames(T.id).length?`<div class="row end team-dialog-actions">${admin?moreMenu([{act:'tDelTeam',id,icon:'close',label:'Remove team',danger:true}],{name:`More actions for ${t.name}`}):''}${tGames(T.id).length&&/^basketball$/i.test(S.sports[T.sport]?.name?.trim())?`<button class="btn" type="button" data-act="tStatTeam" data-id="${esc(id)}">View stats</button>`:''}${fan?`<button class="${follow?'btn':'pri'}" type="button" data-act="followToggle" data-id="${esc(id)}">${follow?'Stop following':'Follow team'}</button>`:''}${admin&&fee&&(due>0||entryPayments(T,t).length)?`<button class="${due>0?'pri':'btn'}" type="button" data-act="tPaid" data-id="${esc(id)}">${due>0?'Record payment':'Payments'}</button>`:''}${guestPreview()||!(admin||mine)?'':`<button class="${admin&&due>0?'btn':'pri'}" type="button" data-act="tEditTeam" data-id="${esc(id)}">${admin?'Edit team':'Edit team & roster'}</button>`}</div>`:''}`);
   sh.classList.add('team-dialog');

@@ -1,4 +1,4 @@
-// The teams a fan follows, and the one player on each they care about most. It only changes what this person sees
+// The teams a fan follows. It only changes what this person sees
 // first, so it needs no approval from the team. Kept in this browser, separately for each account.
 const key = id => `quantatracker-following:${id || 'visitor'}`;
 const clean = list => (Array.isArray(list) ? list : []).filter(item => item && typeof item.team === 'string' && item.team)
@@ -6,10 +6,6 @@ const clean = list => (Array.isArray(list) ? list : []).filter(item => item && t
 
 export const followTeam = (list, team) => list.some(item => item.team === team) ? list : [...list, {team, player: ''}];
 export const unfollowTeam = (list, team) => list.filter(item => item.team !== team);
-// Choosing the same player again clears the choice. Choosing a player follows the team too.
-export const pickPlayer = (list, team, player) => followTeam(list, team)
-  .map(item => item.team === team ? {team, player: item.player === player ? '' : player} : item);
-
 export function followingStore(storage) {
   const memory = new Map();
   const read = id => {

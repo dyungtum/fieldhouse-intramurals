@@ -2,7 +2,9 @@ export const demoAccounts = [
   { id: 'demo-scorekeeper', username: 'scorekeeper', password: 'scorekeeper1', role: 'scorekeeper', label: 'Scorekeeper' },
   { id: 'demo-guest', username: 'guest', password: 'guest1', role: 'guest', label: 'Tournament guest', tournaments: ['demo-hoops-classic', 'demo-river-city'] },
   { id: 'demo-coach', username: 'coach', password: 'coach1', role: 'coach', label: 'Coach', tournaments: ['demo-hoops-classic', 'demo-river-city'] },
-  { id: 'demo-parent', username: 'parent', password: 'parent1', role: 'parent', label: 'Parent', tournaments: ['demo-hoops-classic'], children: ['demo-athlete-alex', 'demo-sharks-4'] },
+  { id: 'demo-parent', username: 'parent', password: 'parent1', role: 'parent', label: 'Parent', email: 'jamie.ellis@example.com', tournaments: ['demo-hoops-classic'], children: ['demo-athlete-alex', 'demo-sharks-4'] },
+  // Someone who just made an account: no team and no player yet. Everything starts from here.
+  { id: 'demo-new-parent', username: 'newparent', password: 'newparent1', role: 'parent', label: 'New parent', email: 'dana.vance@example.com' },
   { id: 'demo-user', username: 'organizer', password: 'organizer1', role: 'organizer', label: 'Organizer' },
   { id: 'demo-player', username: 'morgan', password: 'morgan1', role: 'player', workspace: 'im', label: 'Morgan Player' },
   { id: 'league-sam', username: 'sam', password: 'sam1', role: 'player', workspace: 'im', label: 'Sam Rivera' },

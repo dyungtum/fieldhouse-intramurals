@@ -15,7 +15,7 @@ const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
 
     // Before joining, a parent sees nothing of this team, and a made-up link opens nothing.
     await open('?signin=parent');
-    assert.doesNotMatch(await main(), /Harbor Hawks/);
+    assert.doesNotMatch(await main(), /Harbor Middle School/);
     await open(`?signin=parent&join=${'0'.repeat(32)}`);
     await see('This link no longer works');
 
@@ -55,9 +55,9 @@ const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
     await see('You already asked about remy vance.');
     await open('?signin=parent');
     assert.match(await main(), /My players[\s\S]*Remy Vance[\s\S]*Waiting/);
-    assert.doesNotMatch(await main(), /Harbor Hawks/, 'no schedule before the coach approves');
+    assert.doesNotMatch(await main(), /Harbor Middle School/, 'no schedule before the coach approves');
     await open('?signin=parent&screen=schedule');
-    assert.doesNotMatch(await main(), /Harbor Hawks/);
+    assert.doesNotMatch(await main(), /Harbor Middle School/);
 
     await open('?signin=coach&screen=teams');
     const review = async player => { await page.locator('.squad-parents li').filter({ hasText: player }).getByRole('button', { name: /^Review/ }).click(); };
@@ -76,11 +76,11 @@ const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
     await page.waitForFunction(() => !document.querySelector('[data-act=memberApprove]'));
 
     await open('?signin=parent');
-    assert.match(await main(), /Upcoming games[\s\S]*Harbor Hawks/);
+    assert.match(await main(), /Upcoming games[\s\S]*Harbor Middle School/);
     assert.doesNotMatch(await main(), /Waiting/);
     await page.getByRole('button', { name: /Open Cedar Wolves’s schedule/ }).first().click();
     await page.getByRole('heading', { name: 'Schedule', exact: true, level: 1 }).waitFor({ state: 'attached' });
-    assert.match(await main(), /Maple Grove Bears/);
+    assert.match(await main(), /Harbor Middle School/);
     assert.equal(await page.locator('[data-act=seasonAdd],[data-act=seasonUpload],[data-act=seasonGame]').count(), 0, 'a parent can only look');
     assert.doesNotMatch(await main(), /Lennon Cole|Sage Holt|Ellis Ford/);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -103,7 +103,7 @@ const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
       await sheet.locator('#ok').click();
       await closed();
       await page.waitForFunction(count => document.querySelectorAll('#main [data-act=seasonOpen].row-open').length === count, left);
-      assert.equal(/Harbor Hawks/.test(await main()), Boolean(left));
+      assert.equal(/Harbor Middle School/.test(await main()), Boolean(left));
     }
     // On a phone, the share screen gets the whole message. Without one, a new text opens.
     if (width === 390) for (const share of [true, false]) {
