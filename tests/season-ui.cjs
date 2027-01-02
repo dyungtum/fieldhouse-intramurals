@@ -66,7 +66,7 @@ const day = add => { const date = new Date(Date.now() + add * 864e5); return `${
     assert.match(await main(), /Valley Vipers/);
     // Nobody else sees it.
     await open('?signin=parent');
-    assert.doesNotMatch(await main(), /Lincoln Lions|Harbor Hawks/);
+    assert.doesNotMatch(await main(), /Lincoln Lions|Maple Grove Bears/);
     assert.deepEqual(errors, []);
     console.log(`Passed a coach’s season at ${width}px`);
     await page.close();

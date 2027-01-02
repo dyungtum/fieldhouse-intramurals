@@ -18,7 +18,7 @@ const noise=s=>s*(rnd()+rnd()+rnd()-1.5);
 const round=(n,k=2)=>Number(n.toFixed(k));
 
 export function track(shot){
-  const from=[25-shot.spot.y,94-shot.spot.x-court.rim],reach=Math.hypot(...from),sector=misses[shot.id];
+  const from=[25-shot.spot.y,94-shot.spot.x-court.rim],reach=Math.hypot(...from),sector=misses[shot.id]||(shot.made?undefined:['front','left','back','right'][Number(shot.id.split('-').at(-1))%4]);
   // Lateral, depth and height of the ball center when it meets the ring, or the middle of the hoop.
   const end=shot.made?[0,0,10]:{front:[.05,1,10.33],back:[.03,-.55,10.36],left:[-.98,.1,10.34],right:[.98,.12,10.34]}[sector];
   const z0=shot.value===1?7.2:6.9,apex=12.6+reach*.13;
@@ -60,6 +60,15 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
     if(!made||(made.sector||undefined)!==misses[shot.id])throw Error('Unusable track '+shot.id+' '+made?.sector);
     text=text.replace(new RegExp(`^( *)"id": "${shot.id}",\\n`,'m'),(line,pad)=>line+Object.entries(extra).map(([k,v])=>`${pad}"${k}": ${JSON.stringify(v)},\n`).join(''));
   }
+  // The end of Cedar Wolves' last game, which a parent of that team sees again on Home. One event is one line there.
+  const last='demo-b-1',ending=JSON.parse(text).collections.games[last].scoring.events.filter(shot=>shot.type==='shot').slice(-18).map(shot=>shot.id);
+  text=text.split('\n').map(line=>{
+    const id=line.match(/^ +\{"id": "(demo-b-1-\d+)"/)?.[1];
+    if(!ending.includes(id))return line;
+    const {trace:_,basket:_b,court:_c,sector:_s,contact:_k,...shot}=JSON.parse(line.trim().replace(/,$/,'')),extra=trackAt(shot);
+    if(!replayTrack({...shot,...extra}))throw Error('Unusable track '+id);
+    return line.slice(0,line.indexOf('{'))+JSON.stringify({id,...extra,...shot}).replace('{"id":"','{"id": "')+(line.endsWith(',')?',':'');
+  }).join('\n');
   JSON.parse(text);
   writeFileSync(file,text);
 }

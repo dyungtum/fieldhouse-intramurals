@@ -1,16 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { followTeam, followingStore, pickPlayer, unfollowTeam } from '../src/following.js';
+import { followTeam, followingStore, unfollowTeam } from '../src/following.js';
 
 const fake = (data = {}) => ({ data, getItem: key => data[key] ?? null, setItem(key, value) { data[key] = value; }, removeItem(key) { delete data[key]; } });
 
-test('a fan can follow several teams and pick one player on each', () => {
-  let list = followTeam(followTeam(followTeam([], 'a'), 'b'), 'a');
+test('a fan can follow several teams', () => {
+  const list = followTeam(followTeam(followTeam([], 'a'), 'b'), 'a');
   assert.deepEqual(list.map(item => item.team), ['a', 'b']);
-  list = pickPlayer(list, 'b', 'p1');
-  assert.equal(list[1].player, 'p1');
-  assert.equal(pickPlayer(list, 'b', 'p1')[1].player, '');
-  assert.deepEqual(pickPlayer([], 'c', 'p2'), [{ team: 'c', player: 'p2' }]);
   assert.deepEqual(unfollowTeam(list, 'a').map(item => item.team), ['b']);
 });
 test('each account keeps its own teams, and a visitor’s teams move to the account they sign in with', () => {

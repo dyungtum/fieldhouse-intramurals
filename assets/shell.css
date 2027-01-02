@@ -216,15 +216,13 @@ select:not([multiple], [size]) { appearance: none; padding-right: 34px !importan
 .team-logo text { fill: white; stroke-width: 9; stroke-linejoin: round; paint-order: stroke; font-family: "Barlow Condensed", sans-serif; font-weight: 700; }
 .open-spot { fill: none; stroke: currentColor; stroke-width: 6; stroke-dasharray: 12 9; opacity: .45; }
 :is(.follow-card, .follow-list) .rows > li { display: flex; align-items: center; gap: 12px; }
-:is(.follow-card, .follow-list) .rows > li > span:not(.row-end, .follow-number) { flex: 1; min-width: 0; }
+:is(.follow-card, .follow-list) .rows > li > span:not(.row-end) { flex: 1; min-width: 0; }
 :is(.follow-card, .follow-list) .rows .club { flex: none; width: 32px; height: 32px; }
 :is(.follow-card, .follow-list) .rows > li[hidden] { display: none; }
-.follow-number { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--bg); font: 700 18px/1 var(--display); }
 .follow-dialog #follow-query { margin: 12px 0 4px; }
 .follow-list { max-height: min(60vh, 520px); overflow-y: auto; padding-inline: 10px; margin-inline: -10px; }
 .follow-list h4 { margin: 16px 0 4px; }
 .follow-list [hidden] { display: none; }
-.follow-hint { margin: 0 0 8px; font-size: 14px; }
 .team-roster li:has(> .follow-pick) { display: block; padding: 0; }
 .follow-pick { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 4px 8px 4px 0; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .follow-pick > b { width: 34px; flex: none; }

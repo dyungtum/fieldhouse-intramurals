@@ -37,6 +37,16 @@ export function seasonStory(records, visible, prefer = '') {
   return { player, team, games, ours, mates, live, pick, opponent: id => records.teams[id]?.name || '' };
 }
 
+// A parent's own team, and their player once the coach has said yes. Without one, the team itself takes the big card.
+export function teamStory(records, team, visible, kid = '') {
+  const mates = rosterFor(team).map(mate => ({ ...mate, games: playerGames(records, team.id, mate.id, visible) })).filter(mate => mate.games.length);
+  const ours = [...new Map(mates.flatMap(mate => mate.games).map(row => [row.game.id, row])).values()].sort((a, b) => String(a.game.when).localeCompare(String(b.game.when)))
+    .map(row => ({ ...row, events: scoringEvents(row.game).filter(event => event.side === row.side && isPlay(event)) }));
+  if (!ours.length) return null;
+  const player = mates.find(mate => mate.id === kid) || null, games = player?.games || ours.map(row => ({ ...row, points: row.own }));
+  return { own: true, player, team, games, ours, mates, pick: last(games), opponent: id => records.teams[id]?.name || '' };
+}
+
 // Kept outside the page, so a redraw never turns it back or plays it again.
 // The demo game above it is one game, so this opens on the season.
 let span = 'season';
@@ -53,34 +63,40 @@ function phone(game, name, esc) {
   return `<div class="hz-phone"><p>${crest(game.home, name(game.home))}<b>${game.hs ?? 0}</b><small>${game.status === 'live' ? `<i class="live-dot"></i>${esc(periodLabel(scoringState(game).period))}` : 'Final'}</small><b>${game.as ?? 0}</b>${crest(game.away, name(game.away))}</p>
     <ol>${plays.map(event => `<li><i class="${event.side}">${esc(event.jersey ?? '')}</i><span><b>${esc(event.playerName)}</b>${event.type === 'rebound' ? 'gets the rebound' : `${event.made ? 'makes' : 'misses'} ${made[event.value]}`}</span></li>`).join('')}</ol></div>`;
 }
-export function homeSeason({ story, esc }) {
+// `people` are a parent's players on this team, when there is more than one.
+export function homeSeason({ story, esc, people = [] }) {
   const { player, team, games, ours, mates, live, opponent } = story, one = span === 'game', latest = story.pick;
   const rows = one ? [latest] : games, count = rows.length, places = one ? 0 : 1, total = totalOf(rows);
-  const side = one ? [ours[games.indexOf(latest)]] : ours, club = playerStats(side.flatMap(row => row.events)), sum = key => side.reduce((all, row) => all + row[key], 0) / count;
-  const won = games.filter(row => row.outcome === 'W').length, versus = `vs ${opponent(latest.opponent)}`;
+  const side = one ? [ours.find(row => row.game.id === latest.game.id)] : ours, club = playerStats(side.flatMap(row => row.events)), sum = key => side.reduce((all, row) => all + row[key], 0) / count;
+  const won = ours.filter(row => row.outcome === 'W').length, versus = `vs ${opponent(latest.opponent)}`;
   const big = (key, line) => `<dl class="hz-numbers">${lines.map(([name, label]) => `<div><dt>${label}</dt><dd>${num(`${key}-${name}`, line[name] / count, places)}</dd></div>`).join('')}</dl>`;
   const peak = Math.max(...games.map(row => row.points));
   const box = mates.map(mate => {
     const own = one ? mate.games.filter(row => row.game.id === latest.game.id) : mate.games, line = totalOf(own);
     return own.length ? { mate, values: lines.map(([name]) => line[name] / own.length) } : null;
   }).filter(Boolean).sort((a, b) => b.values[0] - a.values[0]).slice(0, 5);
-  return `<section class="home-season" aria-labelledby="season-title"><header><div><h2 id="season-title"><span>Every player.</span> <span>Every team.</span> <span>All season.</span></h2><p>Each game on its own, and how it all adds up. Demo stats.</p></div>
-      <div class="seg" role="group" aria-label="Show stats for">${Object.entries(spans).map(([id, label]) => `<button type="button" data-act="homeSpan" data-id="${id}" aria-pressed="${id === span}">${label}</button>`).join('')}</div></header>
+  const mine = story.own, head = mine ? `<h2 id="season-title">${player ? 'This season' : 'Team stats'}</h2>` : '<h2 id="season-title"><span>Every player.</span> <span>Every team.</span> <span>All season.</span></h2><p>Each game on its own, and how it all adds up. Demo stats.</p>';
+  const score = `<dl class="hz-score"><div><dt>Points</dt><dd>${num('team-own', sum('own'), places)}</dd></div><div><dt>Allowed</dt><dd>${num('team-against', sum('against'), places)}</dd></div></dl>`;
+  const named = `<div class="hz-name">${crest(team.id, team.name)}<p><b>${esc(team.name)}</b><small>${one ? `${latest.outcome === 'W' ? 'Beat' : 'Played'} ${esc(opponent(latest.opponent))}` : `${won}–${ours.length - won} this season`}</small></p></div>`;
+  const others = `<dl class="hz-small">${lines.slice(1).map(([name, label]) => `<div><dt>${label}</dt><dd>${num(`team-${name}`, club[name] / count, places)}</dd></div>`).join('')}</dl>`;
+  const table = `<section class="card" data-panel="box"><h3>${one ? 'Box score' : 'Team averages'}</h3><table class="hz-box"><thead><tr><th scope="col"><span class="vh">Player</span></th><th scope="col" aria-label="Points">PTS</th><th scope="col" aria-label="Rebounds">REB</th><th scope="col" aria-label="Assists">AST</th></tr></thead>
+          <tbody>${box.map(({ mate, values }) => `<tr${mate.id === player?.id ? ' class="on"' : ''}><th scope="row">${esc(mate.name)}</th>${values.map((value, i) => `<td>${num(`box-${mate.number}-${i}`, value, places)}</td>`).join('')}</tr>`).join('')}</tbody></table></section>`;
+  const pick = people.length > 1 ? `<div class="seg" role="group" aria-label="Player">${people.map(({ id, name }) => `<button type="button" data-act="homePlayer" data-id="${esc(id)}" aria-pressed="${id === player?.id}">${esc(name)}</button>`).join('')}</div>` : '';
+  const map = `<div class="hz-map"><h3>${player ? 'Heat map' : 'Team heat map'}</h3>${shotPicture({ rows: player ? rows : side, team: team.name, chosen: 'heat', esc, plain: true })}</div>`;
+  return `<section class="home-season${mine ? ' own' : ''}" aria-labelledby="season-title"><header><div>${head}</div>
+      ${games.length > 1 ? `<div class="seg" role="group" aria-label="Show stats for">${Object.entries(spans).map(([id, label]) => `<button type="button" data-act="homeSpan" data-id="${id}" aria-pressed="${id === span}">${mine && id === 'game' ? 'Last game' : label}</button>`).join('')}</div>` : ''}</header>
     <div class="hz-grid">
-      <section class="hz-player" data-panel="player"><div class="hz-who"><h3>Player stats</h3>
-          <div class="hz-name">${crest(team.id, team.name)}<p><b>${esc(player.name)}</b><small>${one ? esc(versus) : `Average of ${count} games`}</small></p></div>${big('player', total)}${bars('player', total)}</div>
-        <div class="hz-map"><h3>Heat map</h3>${shotPicture({ rows, team: team.name, chosen: 'heat', esc, plain: true })}</div></section>
+      ${player ? `<section class="hz-player" data-panel="player"><div class="hz-who">${mine ? `<div class="hz-top"><h3>Player stats</h3><button type="button" class="ghost" data-act="playerOpen" data-id="${esc(player.id)}" data-b="${esc(team.id)}">All stats</button></div>` : '<h3>Player stats</h3>'}${pick}
+          <div class="hz-name">${crest(team.id, team.name)}<p><b>${esc(player.name)}</b><small>${one ? esc(versus) : `Average of ${count} game${count === 1 ? '' : 's'}`}</small></p></div>${big('player', total)}${bars('player', total)}</div>
+        ${map}</section>
       <section class="card hz-team" data-panel="team" style="${matchColors(team.id)}"><h3>Team stats</h3>
-        <div class="hz-name">${crest(team.id, team.name)}<p><b>${esc(team.name)}</b><small>${one ? `${latest.outcome === 'W' ? 'Beat' : 'Played'} ${esc(opponent(latest.opponent))}` : `${won}–${games.length - won} this season`}</small></p></div>
-        <dl class="hz-score"><div><dt>Points</dt><dd>${num('team-own', sum('own'), places)}</dd></div><div><dt>Allowed</dt><dd>${num('team-against', sum('against'), places)}</dd></div></dl>
-        ${bars('team', club)}
-        <dl class="hz-small">${lines.slice(1).map(([name, label]) => `<div><dt>${label}</dt><dd>${num(`team-${name}`, club[name] / count, places)}</dd></div>`).join('')}</dl></section>
+        ${named}${score}${bars('team', club)}${others}</section>`
+      : `<section class="hz-player wide" data-panel="team"><div class="hz-who">${named}${score.replace('hz-score', 'hz-numbers')}${bars('team', club)}${others}</div>${map}</section>`}
       <div class="hz-tiles">
-        <section class="card" data-panel="box"><h3>${one ? 'Box score' : 'Team averages'}</h3><table class="hz-box"><thead><tr><th scope="col"><span class="vh">Player</span></th><th scope="col" aria-label="Points">PTS</th><th scope="col" aria-label="Rebounds">REB</th><th scope="col" aria-label="Assists">AST</th></tr></thead>
-          <tbody>${box.map(({ mate, values }) => `<tr${mate.id === player.id ? ' class="on"' : ''}><th scope="row">${esc(mate.name)}</th>${values.map((value, i) => `<td>${num(`box-${mate.number}-${i}`, value, places)}</td>`).join('')}</tr>`).join('')}</tbody></table></section>
+        ${table}
         <section class="card" data-panel="trend"><h3>Game by game</h3><ul class="hz-trend">${games.slice(-6).map(row => `<li${!one || row === latest ? ' class="on"' : ''}><b>${row.points}</b><i style="--h:${(row.points / peak).toFixed(3)}"></i>${crest(row.opponent, opponent(row.opponent))}<span class="vh">points ${esc(`vs ${opponent(row.opponent)}`)}</span></li>`).join('')}</ul></section>
-        <section class="card" data-panel="zones"><h3>Shooting zones</h3>${zoneMap(rows.flatMap(row => row.events.filter(event => event.type === 'shot').map(event => onChart({ ...event, side: 'home', basket: event.basket || (event.spot?.x > 47 ? 'right' : 'left') }))))}</section>
-        <section class="card hz-live" data-panel="live"><header><h3>Live play-by-play</h3><p>Updates from anywhere</p></header>${phone(live, opponent, esc)}</section>
+        <section class="card" data-panel="zones"><h3>Shooting zones</h3>${zoneMap((player ? rows : side).flatMap(row => row.events.filter(event => event.type === 'shot').map(event => onChart({ ...event, side: 'home', basket: event.basket || (event.spot?.x > 47 ? 'right' : 'left') }))))}</section>
+        ${mine ? '' : `<section class="card hz-live" data-panel="live"><header><h3>Live play-by-play</h3><p>Updates from anywhere</p></header>${phone(live, opponent, esc)}</section>`}
       </div></div></section>`;
 }
 
